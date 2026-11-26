@@ -36,7 +36,8 @@ struct TodayCaptureState: Equatable {
     }
 }
 
-/// Capture without leaving Today: a text field, an explicit destination and one primary action.
+/// Capture without leaving Today: a native text field, an explicit destination and the view's one primary action.
+/// Vault destinations open the exact-path review sheet first; nothing reaches the vault without it.
 struct TodayCaptureSection: View {
     @EnvironmentObject private var model: AppModel
     @State private var state = TodayCaptureState()
@@ -47,22 +48,25 @@ struct TodayCaptureSection: View {
     var onCaptured: () -> Void = {}
 
     var body: some View {
-        Panel("Capture") {
-            field
-            HStack(alignment: .center, spacing: Space.s3) {
-                Picker("Save to", selection: $state.destination) {
-                    ForEach(AppModel.CaptureDestination.allCases) { destination in
-                        Text(destination.title).tag(destination)
+        TodaySection("Capture") {
+            VStack(alignment: .leading, spacing: Space.s3) {
+                field
+                HStack(alignment: .center, spacing: Space.s3) {
+                    Picker("Save to", selection: $state.destination) {
+                        ForEach(AppModel.CaptureDestination.allCases) { destination in
+                            Text(destination.title).tag(destination)
+                        }
                     }
+                    .pickerStyle(.menu)
+                    .fixedSize()
+                    Spacer(minLength: 0)
+                    Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
+                        .buttonStyle(.primary)
+                        .disabled(!state.canCapture)
                 }
-                .pickerStyle(.menu)
-                .fixedSize()
-                Spacer(minLength: 0)
-                Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
-                    .buttonStyle(.primary)
-                    .disabled(!state.canCapture)
+                statusLine
             }
-            statusLine
+            .padding(.top, Space.s1)
         }
         .onChange(of: state.draft) { state.edited() }
         .sheet(isPresented: $showVaultReview) {
@@ -78,23 +82,12 @@ struct TodayCaptureSection: View {
     }
 
     private var field: some View {
-        TextField(
-            "Capture a thought…", text: $state.draft,
-            prompt: Text("Capture a thought…").foregroundStyle(Theme.inkMuted)
-        )
-        .textFieldStyle(.plain)
-        .font(TextRole.body.font)
-        .foregroundStyle(Theme.ink)
-        .focused($focused)
-        .onSubmit(commit)
-        .padding(.horizontal, Space.s3)
-        .frame(height: Metrics.controlMd)
-        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.field))
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .strokeBorder(focused ? Theme.focusRing : Theme.borderStrong, lineWidth: Metrics.borderWidth)
-        }
-        .accessibilityLabel("Capture text")
+        TextField("Capture text", text: $state.draft, prompt: Text("Capture a thought…"))
+            .textFieldStyle(.roundedBorder)
+            .controlSize(.large)
+            .focused($focused)
+            .onSubmit(commit)
+            .accessibilityLabel("Capture text")
     }
 
     @ViewBuilder private var statusLine: some View {

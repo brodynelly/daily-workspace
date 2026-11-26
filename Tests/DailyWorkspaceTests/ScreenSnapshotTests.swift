@@ -84,6 +84,12 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
         SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+        // Calendar not connected on Today: the agenda's permission state and the "—" events count.
+        SnapshotScene(screen: "today", state: "calendarOff", options: SnapshotOptions(calendarAuthorized: false)),
+        // The narrowest window: the week's actions fold into More and the month opens from the title.
+        SnapshotScene(screen: "calendar", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.go(.calendar)
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

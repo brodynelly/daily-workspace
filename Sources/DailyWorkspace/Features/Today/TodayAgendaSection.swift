@@ -1,16 +1,15 @@
 import SwiftUI
 
-/// Today's events as record rows (time, title, calendar), or the Calendar connect state while access is not
-/// allowed. Events are shown only once the calendar service holds today, never another day's agenda.
+/// Today's events as list rows (time, calendar colour, title, calendar), or the Calendar connect state while access
+/// is not allowed. Events are shown only once the calendar service holds today, never another day's agenda. Rows
+/// here are read-only; events are edited on the Calendar screen.
 struct TodayAgendaSection: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var calendar: CalendarService
 
     var body: some View {
-        Panel("Agenda", description: updated) {
-            Button("Calendar") { model.navigation.section = .calendar }
-                .buttonStyle(.text)
-                .accessibilityLabel("Open Calendar")
+        TodaySection("Agenda") {
+            TodayLink("Calendar", accessibilityLabel: "Open Calendar") { model.navigation.section = .calendar }
         } content: {
             if calendar.status == .authorized {
                 let events = Self.events(of: calendar)
@@ -20,16 +19,20 @@ struct TodayAgendaSection: View {
                         .foregroundStyle(Theme.inkMuted)
                         .padding(.vertical, Space.s2)
                 } else {
-                    RecordList(variant: .rows) {
-                        ForEach(events) { AgendaRecord(event: $0) }
-                    }
-                    .accessibilityLabel("Today's events")
+                    TodayRows(events) { AgendaEventRow(event: $0, style: .list, editable: false) }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("Today's events")
+                }
+                if let updated {
+                    Text(updated)
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                        .monospacedDigit()
                 }
             } else {
                 CalendarConnect(status: calendar.status) { await calendar.requestAccess() }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// The calendar service's events when it shows today; none while it still shows another day.
@@ -44,43 +47,19 @@ struct TodayAgendaSection: View {
     }
 }
 
-/// One event: the start and end time in tabular numerals, the title with its location, and the calendar as a tag.
-private struct AgendaRecord: View {
-    let event: AgendaEvent
-
-    var body: some View {
-        RecordRow(title: event.title, meta: event.location) {
-            Text(verbatim: time)
-                .textRole(.bodySmall, lineBox: false)
-                .foregroundStyle(Theme.inkBody)
-                .monospacedDigit()
-                .frame(width: 150, alignment: .leading)
-        } trailing: {
-            Tag(event.calendarTitle)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var time: String {
-        if event.isAllDay { return "All day" }
-        let start = event.start.formatted(date: .omitted, time: .shortened)
-        let end = event.end.formatted(date: .omitted, time: .shortened)
-        return "\(start)–\(end)"
-    }
-}
-
-/// Calendar access as a connect-style empty state: what access gives, then the one control that grants it.
+/// Calendar access as a compact permission state where the events would be: what is missing, why it matters, then
+/// the one control that fixes it. A secondary button: Capture is Today's one accent action.
 private struct CalendarConnect: View {
     let status: PermissionStatus
     let request: () async -> Void
 
     var body: some View {
-        EmptyState(title, description: description, systemImage: "calendar") {
+        EmptyState(title, description: description, systemImage: "calendar", tone: status.tone) {
             switch status {
             case .notRequested:
-                Button("Allow Calendar Access…") { Task { await request() } }.buttonStyle(.primary)
+                Button("Allow Calendar Access…") { Task { await request() } }.buttonStyle(.secondary)
             case .denied, .restricted:
-                Button("Open System Settings") { SystemSettingsPane.calendars.open() }.buttonStyle(.primary)
+                Button("Open System Settings") { SystemSettingsPane.calendars.open() }.buttonStyle(.secondary)
             case .authorized, .unavailable:
                 EmptyView()
             }

@@ -138,6 +138,50 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertNil(state.status)
     }
 
+    func testDueRowsNameTheirOwnerAndSayOverdueInWords() async throws {
+        let store = try await makeStore()
+        let items = TodayDue.items(from: store, on: today)
+        let overdue = try XCTUnwrap(items.first { $0.isOverdue })
+        let current = try XCTUnwrap(items.first { !$0.isOverdue })
+
+        let overdueMeta = TodayDue.meta(overdue, on: today)
+        XCTAssertTrue(overdueMeta.hasPrefix("Local · Overdue"), overdueMeta)
+        XCTAssertEqual(TodayDue.meta(current, on: today), "Local", "No date line for an item due today without a time")
+    }
+
+    func testSummaryCountsSayWhyACountIsMissing() {
+        let counts = TodayDue.stats(
+            counts: OpenLoopCounts(open: 5, dueToday: 2, overdue: 1, bySource: [:]), events: nil)
+        XCTAssertEqual(TodaySummary.spoken(counts[1]), "Due today, 2")
+        XCTAssertEqual(TodaySummary.spoken(counts[0]), "Events today, not available: Calendar not connected")
+    }
+
+    func testAgendaAndDueSitSideBySideOnlyWhenBothFit() throws {
+        XCTAssertNil(TodayColumns.widths(TodayColumns.minimumSideBySide - 1))
+        let (left, right) = try XCTUnwrap(TodayColumns.widths(1080))
+        XCTAssertEqual(left + right + TodayColumns.gap, 1080)
+        XCTAssertEqual(left, right)
+    }
+
+    func testNotePreviewRendersMarkdownLinesWithoutReadingCheckboxesAsTasks() {
+        let lines = [
+            "# 2026-11-26", "", "", "## Plan", "- Land the harness", "  - Nested step", "- [ ] Old box",
+            "- [x] Done box", "1. First", "> Quoted", "Plain **bold** line",
+        ]
+        XCTAssertEqual(
+            TodayNoteBlock.blocks(lines),
+            [
+                .heading(level: 1, text: "2026-11-26"), .blank, .heading(level: 2, text: "Plan"),
+                .item(depth: 0, marker: .bullet, text: "Land the harness"),
+                .item(depth: 1, marker: .bullet, text: "Nested step"),
+                .item(depth: 0, marker: .checkbox(checked: false), text: "Old box"),
+                .item(depth: 0, marker: .checkbox(checked: true), text: "Done box"),
+                .item(depth: 0, marker: .number("1."), text: "First"), .quote("Quoted"),
+                .paragraph("Plain **bold** line"),
+            ])
+        XCTAssertEqual(TodayNoteBlock.parse("#hashtag"), .paragraph("#hashtag"), "A tag is not a heading")
+    }
+
     func testVaultDestinationsRequireReviewWithoutClearingDraft() {
         var state = TodayCaptureState()
         state.draft = "Keep this thought"

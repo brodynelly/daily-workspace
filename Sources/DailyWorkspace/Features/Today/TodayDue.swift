@@ -68,6 +68,14 @@ enum TodayDue {
         return "\(todays.label) \(time)"
     }
 
+    /// The line under a due row's title: the owner, "Overdue" for an overdue item, and when it is due. "Local ·
+    /// Overdue · Due Nov 24", "Reminders · Scheduled 9:30 AM", or just "Local".
+    static func meta(_ item: TodayDueItem, on day: LocalDay, calendar: Calendar = .current) -> String {
+        [sourceName(item.loop.authority), item.isOverdue ? "Overdue" : nil, when(item, on: day, calendar: calendar)]
+            .compactMap { $0 }
+            .joined(separator: " · ")
+    }
+
     private static func time(of date: LoopDate, calendar: Calendar) -> String? {
         guard let hour = date.hour else { return nil }
         let components = DateComponents(
