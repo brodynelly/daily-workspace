@@ -97,6 +97,20 @@ final class ProjectsStoreTests: XCTestCase {
         let escaped = await store.wholeGoal(of: outside)
         XCTAssertNil(none, "An excluded path is never read")
         XCTAssertNil(escaped, "A path outside the vault is never read")
+
+        // The hub swapped for a symbolic link after the scan, or moved under a nested repository: not read.
+        let swapped = root.appendingPathComponent("01-projects/long/long.md")
+        try FileManager.default.removeItem(at: swapped)
+        try FileManager.default.createSymbolicLink(
+            at: swapped, withDestinationURL: root.appendingPathComponent("01-projects/long/elsewhere.md"))
+        try write(hub, to: root.appendingPathComponent("01-projects/long/elsewhere.md"))
+        let linked = await store.wholeGoal(of: long)
+        XCTAssertNil(linked, "A symbolic link is never followed")
+        try FileManager.default.removeItem(at: swapped)
+        try write(hub, to: swapped)
+        try write("", to: root.appendingPathComponent("01-projects/long/.git/HEAD"))
+        let nested = await store.wholeGoal(of: long)
+        XCTAssertNil(nested, "A note inside a nested repository is never read")
     }
 
     func testEditsNeedASelectionAndAFullPath() async {

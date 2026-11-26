@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A toned box (Mantine Alert) for outages, open questions and a source's activity: the tone's soft ground
-/// with its shape mark at the lead and body ink. Untoned, it is a muted note on the muted surface.
+/// A toned box for a page-level outage: the tone's soft ground with its shape mark at the lead and body ink.
+/// Untoned, it is a muted note on the muted surface. For a reason inside a section or beside a control, use the
+/// lighter `ReasonNote` (mark and words, no box) or `EmptyState`.
 struct Callout<Content: View>: View {
     var tone: Tone?
     @ViewBuilder var content: Content
@@ -36,8 +37,9 @@ extension Callout where Content == Text {
     }
 }
 
-/// A recorded reason in the tone of the state it explains: a 3 pt tone rule, the tone's mark, and the
-/// reason in the tone's colour. With `next`, the next allowed step follows flush under it.
+/// A recorded reason in the tone of the state it explains, inline where it applies: the tone's mark, then the
+/// reason in the tone's colour (mark, colour and words, no box). With `next`, the next allowed step follows under
+/// the reason's text.
 struct ReasonNote: View {
     let reason: String
     let tone: Tone
@@ -51,19 +53,23 @@ struct ReasonNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s1) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
+            HStack(alignment: .firstTextBaseline, spacing: Self.markGap) {
                 ToneMark(tone: tone).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 Text(reason).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(tone.foreground)
-            .ruled(tone.markColor)
-            if let next { NextStepNote(next) }
+            if let next {
+                NextStepNote(next).padding(.leading, Metrics.markSize + Self.markGap)
+            }
         }
         .textRole(.bodySmall, lineBox: false)
     }
+
+    private static let markGap = Space.s1Half
 }
 
-/// The next allowed step, on its own line, ruled in the accent: the accent means Brody acts.
+/// The next allowed step, on its own line in the body ink. Where buttons already offer the step, say it in the
+/// surrounding text instead.
 struct NextStepNote: View {
     let text: String
 
@@ -74,18 +80,7 @@ struct NextStepNote: View {
             .textRole(.bodySmall, lineBox: false)
             .foregroundStyle(Theme.inkBody)
             .fixedSize(horizontal: false, vertical: true)
-            .ruled(Theme.accent)
             .accessibilityLabel(Text("Next step: \(text)"))
-    }
-}
-
-extension View {
-    /// A 3 pt leading rule with the content inset 8 pt from it.
-    fileprivate func ruled(_ color: Color) -> some View {
-        padding(.leading, Space.s2)
-            .overlay(alignment: .leading) {
-                Rectangle().fill(color).frame(width: Metrics.ruleWidth).accessibilityHidden(true)
-            }
     }
 }
 

@@ -110,7 +110,7 @@ struct StatusLine: View {
 
     var body: some View {
         Label {
-            Text(label).textRole(.caption, lineBox: false).foregroundStyle(.secondary).lineLimit(1)
+            Text(label).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted).lineLimit(1)
         } icon: {
             ToneMark(tone: tone)
         }

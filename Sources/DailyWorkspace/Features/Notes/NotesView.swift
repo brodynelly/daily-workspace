@@ -32,7 +32,8 @@ struct NotesPage: View {
 
     private var showsBrowser: Bool {
         NotesLayout.showsBrowser(
-            pageWidth: pageWidth, choice: browserChoice, searching: navigation.notesMode == .search)
+            pageWidth: pageWidth, choice: browserChoice, searching: navigation.notesMode == .search,
+            previewShown: preferences.showNotePreview && document.url != nil)
     }
 
     var body: some View {
@@ -88,12 +89,24 @@ struct NotesPage: View {
             Button("Discard draft", systemImage: "xmark.bin") { navigation.reviewedAssistantNote = nil }
                 .help("Discard the Assistant's draft without saving")
         }
-        if vaultAvailable {
+        // Preview and Backlinks apply to an open note; hidden, not disabled, without one. Backlinks stays while its
+        // inspector is open, so it can always be closed the way it was opened.
+        if vaultAvailable, noteOpen {
             Toggle(isOn: $preferences.showNotePreview) { Label("Preview", systemImage: "eye") }
-                .help("Show a live Markdown preview")
-            Toggle(isOn: navigation.inspectorToggle(.backlinks)) { Label("Backlinks", systemImage: "link") }
-                .help("Show notes that link to this one")
+                .help("Show or hide a live Markdown preview beside the note")
         }
+        if vaultAvailable, noteOpen || navigation.screenInspector == .backlinks {
+            Toggle(isOn: navigation.inspectorToggle(.backlinks)) { Label("Backlinks", systemImage: "link") }
+                .help("Show or hide the notes that link to this one")
+        }
+    }
+
+    private var noteOpen: Bool { document.url != nil }
+
+    private var openTodayHelp: String {
+        let title = "Open today's note, creating it if it doesn't exist yet"
+        let keys = AppCommand.openTodayNote.configuredLabel(using: preferences)
+        return keys.isEmpty ? title : "\(title) (\(keys))"
     }
 
     /// Hiding the list while searching ends the search: its results live in the list.
@@ -117,13 +130,15 @@ struct NotesPage: View {
     /// No note is open: the reason a note did not open, if any, then the way to today's note.
     private var noNoteOpen: some View {
         VStack(alignment: .leading, spacing: Space.s4) {
-            if let message = document.message { Callout(message) }
+            if let message = document.message { ReasonNote(message, tone: .neutral) }
             EmptyState(
                 "No note open", description: "Open today's note, or choose a note from the list.",
                 systemImage: "doc.text"
             ) {
-                Button(AppCommand.openTodayNote.title) { model.openToday() }
+                // An explicit, labelled control: it creates today's note when it is missing.
+                Button("Open today's note") { model.openToday() }
                     .buttonStyle(.primary)
+                    .help(openTodayHelp)
             }
         }
         .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)

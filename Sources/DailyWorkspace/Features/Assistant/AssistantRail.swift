@@ -159,7 +159,7 @@ struct AssistantNativeRuns: View {
                         .foregroundStyle(Theme.inkMuted)
                         .textSelection(.enabled)
                 } else {
-                    Text("Select a project bound to this runtime to inspect its runs.")
+                    Text("Choose a project linked to Luuna in Projects to see its runs.")
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -181,19 +181,9 @@ struct AssistantNativeRuns: View {
                     }
                     .padding(.horizontal, -Space.s1Half)
                 }
-                if let runID = work.selectedRunID {
-                    LuunaObservedNote(name: "Run \(runID)", observation: work.selectedRun, origin: luuna.origin)
-                    if let detail = work.selectedRun.value {
-                        Text("Run \(detail.id) · state \(detail.state.rawValue)")
-                            .textRole(.bodySmall, lineBox: false)
-                            .textSelection(.enabled)
-                        if let ticketID = detail.ticketID {
-                            Text("Related ticket \(ticketID) · run state does not close a ticket")
-                                .textRole(.caption, lineBox: false)
-                                .foregroundStyle(Theme.inkMuted)
-                                .textSelection(.enabled)
-                        }
-                    }
+                if work.selectedRunID != nil {
+                    LuunaObservedNote(name: "The selected run", observation: work.selectedRun, origin: luuna.origin)
+                    if let detail = work.selectedRun.value { SelectedRunFacts(run: detail) }
                     AssistantRunEvents(follower: work.follower, origin: luuna.origin)
                 }
             }
@@ -201,37 +191,55 @@ struct AssistantNativeRuns: View {
     }
 }
 
-/// One run: its whole ID and its native state. Choosing it follows its events.
+/// One run, as the Projects board shows it: its id (`ShortId`, the whole id in its tooltip, accessibility value
+/// and copy) and its native state, verbatim with its tone. Follow selects it and follows its events.
 private struct RunRow: View {
     let run: LuunaRunRecord
     let selected: Bool
     let action: () -> Void
 
-    @State private var hovered = false
+    var body: some View {
+        HStack(alignment: .center, spacing: Space.s2) {
+            ShortId(run.id, kind: "agent run id")
+            StatusBadge(run.state.rawValue, tone: LuunaStatusWords.tone(forNative: run.state))
+            Spacer(minLength: Space.s2)
+            Button(selected ? "Following" : "Follow", action: action)
+                .buttonStyle(.workspace(.quiet, size: .small))
+                .help(selected ? "Read this run's events again" : "Follow this run's events")
+                .accessibilityLabel(selected ? "Follow this run again" : "Follow this run")
+        }
+        .padding(Space.s1Half)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.sm + 2, style: .continuous)
+                .fill(selected ? Theme.fill : .clear)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// The selected run's facts: its id and native state, and the ticket it relates to, which its state never closes.
+private struct SelectedRunFacts: View {
+    let run: LuunaRunRecord
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: Space.sHalf) {
-                Text(verbatim: run.id)
-                    .font(TextRole.mono.font)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("Run state: \(run.state.rawValue)")
+        VStack(alignment: .leading, spacing: Space.s1) {
+            HStack(spacing: Space.s1Half) {
+                Text("Selected run").textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
+                ShortId(run.id, kind: "agent run id")
+                StatusBadge(run.state.rawValue, tone: LuunaStatusWords.tone(forNative: run.state))
+            }
+            if let ticketID = run.ticketID {
+                HStack(spacing: Space.s1Half) {
+                    Text("Related ticket").textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
+                    ShortId(ticketID, kind: "ticket id")
+                }
+                Text("A run's state does not close its ticket.")
                     .textRole(.caption, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             }
-            .padding(Space.s1Half)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.sm + 2, style: .continuous)
-                    .fill(selected ? Theme.fillStrong : hovered ? Theme.fill : .clear)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .help("Follow the events of run \(run.id)")
     }
 }
 

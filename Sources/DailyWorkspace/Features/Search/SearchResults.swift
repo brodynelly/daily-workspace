@@ -8,26 +8,27 @@ struct SearchResultsSection: View {
     @ObservedObject var search: VaultSearchModel
     let query: String
     let results: [IndexedNote]
+    /// Opens a result (VoiceOver's default action on its row).
+    let open: (NoteBrowserItem) -> Void
     let rescan: () -> Void
 
     var body: some View {
         Section {
             if let index = search.index {
-                if index.notes.isEmpty {
-                    BrowserStatusRow(tone: .neutral, text: "The vault has no Markdown notes to search.")
-                } else if results.isEmpty {
-                    BrowserStatusRow(tone: .neutral, text: "No notes match “\(query)”.")
-                }
+                let status = Self.status(
+                    notes: index.notes.count, results: results.count, query: query,
+                    skipped: index.skippedUnreadable)
+                if let status, results.isEmpty { BrowserStatusRow(tone: status.tone, text: status.text) }
                 ForEach(results) { note in
+                    let item = NoteBrowserItem(section: .result, path: note.path)
                     NoteBrowserRow(
                         title: note.title, detail: NotePath.folder(note.path) ?? "Vault root",
-                        excerpt: SearchExcerpt.make(text: note.text, query: query), path: note.path
+                        excerpt: SearchExcerpt.make(text: note.text, query: query), path: note.path,
+                        open: { open(item) }
                     )
-                    .tag(NoteBrowserItem(section: .result, path: note.path).id)
+                    .tag(item.id)
                 }
-                if !index.isComplete {
-                    BrowserStatusRow(tone: .attention, text: Self.incompleteText(index.skippedUnreadable))
-                }
+                if let status, !results.isEmpty { BrowserStatusRow(tone: status.tone, text: status.text) }
             } else {
                 BrowserStatusRow(tone: .active, text: "Reading the vault…", working: true)
             }
@@ -63,7 +64,30 @@ struct SearchResultsSection: View {
     }
 
     static func incompleteText(_ count: Int) -> String {
-        let things = count == 1 ? "1 folder or note" : "\(count) folders or notes"
-        return "\(things) could not be read, so results may be missing notes."
+        "\(things(count)) could not be read, so results may be missing notes."
+    }
+
+    /// The one status line beside the results, or nil when the read was complete and found something. An
+    /// incomplete read never reads as "no notes" or "no match": it says how much could not be read.
+    /// - Parameter skipped: folders and notes that could not be read (0 for a complete read).
+    static func status(notes: Int, results: Int, query: String, skipped: Int) -> (tone: Tone, text: String)? {
+        switch (skipped > 0, notes > 0, results > 0) {
+        case (false, false, _):
+            return (.neutral, "The vault has no Markdown notes to search.")
+        case (false, true, false):
+            return (.neutral, "No notes match “\(query)”.")
+        case (false, true, true):
+            return nil
+        case (true, false, _):
+            return (.attention, "\(things(skipped)) could not be read, so no notes could be searched.")
+        case (true, true, false):
+            return (.attention, "Nothing found, but \(things(skipped)) could not be read, so matches may be missing.")
+        case (true, true, true):
+            return (.attention, incompleteText(skipped))
+        }
+    }
+
+    private static func things(_ count: Int) -> String {
+        count == 1 ? "1 folder or note" : "\(count) folders or notes"
     }
 }

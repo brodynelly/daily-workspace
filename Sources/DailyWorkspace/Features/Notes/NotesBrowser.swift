@@ -4,8 +4,10 @@ import SwiftUI
 
 /// The note browser beside the editor: the native search field, then a sidebar-style list. Browsing lists Today
 /// (today's daily note), Recent notes and Projects (the project notes in `01-projects`); searching (typing, or
-/// ⇧⌘F) lists the vault search results instead. Choosing a row opens the note through the model, as every other
-/// way of opening a note does. Rows show a note's name; the whole vault-relative path is the row's tooltip and
+/// ⇧⌘F) lists the vault search results instead. Clicking a row opens its note through the model, as every other
+/// way of opening a note does; the arrow keys only move the highlight, and Return or a double-click opens the
+/// highlighted note (`NoteBrowserItem.action`). Today's note is created only by its Create button or Return,
+/// never by a selection. Rows show a note's name; the whole vault-relative path is the row's tooltip and
 /// accessibility value, and "Copy path" copies it.
 struct NotesBrowser: View {
     @EnvironmentObject private var model: AppModel
@@ -18,6 +20,8 @@ struct NotesBrowser: View {
     @State private var query = ""
     /// The row the person chose last, so a note listed twice keeps the highlight where they clicked.
     @State private var chosen: String?
+    /// The row the arrow keys moved to without opening it; cleared when a note opens.
+    @State private var highlighted: String?
     @State private var focusRequest = 0
     @State private var recentExpanded = true
     @State private var projectsExpanded = true
@@ -32,7 +36,9 @@ struct NotesBrowser: View {
             searchBar
             List(selection: selection) {
                 if searching {
-                    SearchResultsSection(search: search, query: query, results: results) {
+                    SearchResultsSection(
+                        search: search, query: query, results: results, open: { perform($0, .primary) }
+                    ) {
                         Task { await search.refresh(root: vaultRoot) }
                     }
                 } else {
@@ -43,6 +49,11 @@ struct NotesBrowser: View {
             }
             .listStyle(.sidebar)
             .scrollContentBackground(.hidden)
+            .contextMenu(forSelectionType: String.self) { ids in
+                if let item = item(for: ids) { menu(for: item) }
+            } primaryAction: { ids in
+                if let item = item(for: ids) { perform(item, .primary) }
+            }
             .accessibilityLabel(searching ? "Search results" : "Notes")
         }
         .background(Theme.surface)
@@ -54,8 +65,10 @@ struct NotesBrowser: View {
         .task(id: TodayKey(day: model.today, root: vaultRoot, openNote: document.url)) { today = resolveToday() }
         .onAppear { if searching { focusRequest += 1 } }
         .onChange(of: navigation.notesMode) { _, mode in
+            highlighted = nil
             if mode == .search { focusRequest += 1 } else { query = "" }
         }
+        .onChange(of: document.url) { _, _ in highlighted = nil }
         .onChange(of: query) { _, text in
             if !text.isEmpty, !searching { navigation.notesMode = .search }
         }
@@ -65,8 +78,8 @@ struct NotesBrowser: View {
 
     private var searchBar: some View {
         HStack(spacing: Space.s2) {
-            NoteSearchField(
-                prompt: "Search notes", text: $query, focusRequest: focusRequest, onEscape: endSearch,
+            SearchField(
+                "Search notes", text: $query, focusRequest: focusRequest, onEscape: endSearch,
                 onSubmit: openFirstResult
             )
             .accessibilityHint("Searches note names and contents")
@@ -93,7 +106,7 @@ struct NotesBrowser: View {
 
     private func openFirstResult() {
         guard let first = results.first else { return }
-        open(NoteBrowserItem(section: .result, path: first.path))
+        perform(NoteBrowserItem(section: .result, path: first.path), .primary)
     }
 
     // MARK: Browse
@@ -103,11 +116,20 @@ struct NotesBrowser: View {
             Section("Today") {
                 switch today {
                 case .note(let path, let exists):
-                    NoteBrowserRow(
-                        title: NotePath.title(path), detail: exists ? NotePath.folder(path) : "Not created yet",
-                        path: path, systemImage: "sun.max"
-                    )
-                    .tag(NoteBrowserItem(section: .today, path: path).id)
+                    let item = NoteBrowserItem(section: .today, path: path)
+                    HStack(spacing: Space.s2) {
+                        NoteBrowserRow(
+                            title: NotePath.title(path), detail: exists ? NotePath.folder(path) : "Not created yet",
+                            path: path, systemImage: "sun.max", open: { perform(item, .primary) }
+                        )
+                        if !exists {
+                            Button("Create") { perform(item, .primary) }
+                                .controlSize(.small)
+                                .help("Create today's note at \(path)")
+                                .accessibilityLabel("Create today's note")
+                        }
+                    }
+                    .tag(item.id)
                 case .unavailable(let reason):
                     BrowserStatusRow(tone: .attention, text: "Today's note can't be found: \(reason)")
                 }
@@ -119,10 +141,12 @@ struct NotesBrowser: View {
         if !recentPaths.isEmpty {
             Section("Recent", isExpanded: $recentExpanded) {
                 ForEach(recentPaths, id: \.self) { path in
+                    let item = NoteBrowserItem(section: .recent, path: path)
                     NoteBrowserRow(
-                        title: NotePath.title(path), detail: NotePath.folder(path) ?? "Vault root", path: path
+                        title: NotePath.title(path), detail: NotePath.folder(path) ?? "Vault root", path: path,
+                        open: { perform(item, .primary) }
                     )
-                    .tag(NoteBrowserItem(section: .recent, path: path).id)
+                    .tag(item.id)
                 }
             }
         }
@@ -131,8 +155,11 @@ struct NotesBrowser: View {
     @ViewBuilder private var projectsSection: some View {
         Section("Projects", isExpanded: $projectsExpanded) {
             ForEach(projectHubs) { hub in
-                NoteBrowserRow(title: hub.title, path: hub.path, systemImage: "folder")
-                    .tag(NoteBrowserItem(section: .project, path: hub.path).id)
+                let item = NoteBrowserItem(section: .project, path: hub.path)
+                NoteBrowserRow(
+                    title: hub.title, path: hub.path, systemImage: "folder", open: { perform(item, .primary) }
+                )
+                .tag(item.id)
             }
             if let status = ProjectNotesStatus(projects.hubs) {
                 BrowserStatusRow(tone: status.tone, text: status.text, working: status.working)
@@ -183,22 +210,45 @@ struct NotesBrowser: View {
         return items
     }
 
-    /// The highlighted row follows the open note; choosing a row opens its note.
+    /// The highlighted row: where the arrow keys moved it, else the row of the open note. A click opens the row's
+    /// note; a key press (the arrow keys, type-select) only moves the highlight.
     private var selection: Binding<String?> {
         Binding {
-            NoteBrowserItem.selection(chosen: chosen, openPath: document.relativePath, in: items)
+            if let highlighted, items.contains(where: { $0.id == highlighted }) { return highlighted }
+            return NoteBrowserItem.selection(chosen: chosen, openPath: document.relativePath, in: items)
         } set: { id in
             guard let id, let item = items.first(where: { $0.id == id }) else { return }
-            open(item)
+            perform(item, NSApp.currentEvent?.type == .keyDown ? .browse : .select)
         }
     }
 
-    private func open(_ item: NoteBrowserItem) {
-        chosen = item.id
-        if item.section == .today {
-            model.openToday()
+    private var todayExists: Bool {
+        if case .note(_, let exists)? = today { return exists }
+        return false
+    }
+
+    private func item(for ids: Set<String>) -> NoteBrowserItem? {
+        guard ids.count == 1, let id = ids.first else { return nil }
+        return items.first { $0.id == id }
+    }
+
+    private func perform(_ item: NoteBrowserItem, _ gesture: NoteBrowserItem.Gesture) {
+        let action = item.action(gesture, todayExists: todayExists)
+        if action == .highlight {
+            highlighted = item.id
         } else {
-            model.openNote(item.path)
+            highlighted = nil
+            chosen = item.id
+            action.perform(on: model)
+        }
+    }
+
+    /// A row's context menu: open it (creating today's note when it is missing), and copy its whole path.
+    @ViewBuilder private func menu(for item: NoteBrowserItem) -> some View {
+        Button(item.section == .today && !todayExists ? "Create today's note" : "Open") { perform(item, .primary) }
+        Button("Copy path") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(item.path, forType: .string)
         }
     }
 
@@ -261,6 +311,8 @@ struct NoteBrowserRow: View {
     var excerpt: String?
     let path: String
     var systemImage = "doc.text"
+    /// VoiceOver's default action on the row: open its note.
+    var open: () -> Void = {}
 
     var body: some View {
         Label {
@@ -270,7 +322,7 @@ struct NoteBrowserRow: View {
                 if let detail {
                     Text(detail)
                         .font(TextRole.caption.font)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.inkMuted)
                         .lineLimit(nil)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -292,12 +344,7 @@ struct NoteBrowserRow: View {
         .accessibilityLabel([title, excerpt].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(path)
         .accessibilityHint("Opens the note")
-        .contextMenu {
-            Button("Copy path") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(path, forType: .string)
-            }
-        }
+        .accessibilityAction(.default) { open() }
     }
 }
 
@@ -316,7 +363,7 @@ struct BrowserStatusRow: View {
             }
             Text(text)
                 .font(TextRole.caption.font)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 2)

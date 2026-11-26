@@ -76,8 +76,9 @@ enum LuunaStatusWords {
     }
 }
 
-/// The last-observed line for one Luuna resource: when it was last read, and a stale note when the latest read
-/// failed and an older value is still on screen.
+/// The last-observed line for one Luuna resource: when it was last read, a stale note when the latest read failed
+/// and an older value is still on screen, a quiet "not read yet" when nothing has been asked for (no project is
+/// linked, for example), and otherwise why the read failed.
 struct LuunaObservedNote<Value>: View {
     let name: String
     let observation: LuunaObservation<Value>
@@ -93,9 +94,24 @@ struct LuunaObservedNote<Value>: View {
             Text("\(name) last observed \(ObservedSource.time(observed))")
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
+        } else if observation.observedAt != nil,
+            let line = LuunaStatusWords.unreadLine(name: name, state: observation.state)
+        {
+            // Nothing failed: the read was not made (no project is linked). Not a failure, and not "nothing there".
+            Text(line)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
         } else if !observation.state.isSuccess, observation.observedAt != nil {
             let words = LuunaStatusWords.describe(observation.state, origin: origin)
             ReasonNote("\(name) could not be read: \(words.text).", tone: words.tone)
         }
+    }
+}
+
+extension LuunaStatusWords {
+    /// The quiet line for a resource that was never read (`.unavailable(.notChecked)`), or nil for any other
+    /// state, which reports as read, stale or failed.
+    static func unreadLine(name: String, state: LuunaReadState) -> String? {
+        state == .unavailable(.notChecked) ? "\(name) not read yet." : nil
     }
 }

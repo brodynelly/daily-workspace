@@ -195,18 +195,18 @@ struct ShellTrailingItems: ToolbarContent {
     @ToolbarContentBuilder private var items: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             if navigation.askAIAvailable {
+                // The visible name is the VoiceOver and Voice Control name; the toggle itself reports on or off.
                 Toggle(isOn: inspectorShown) {
                     Label("Ask AI", systemImage: "sparkles")
                 }
-                .help(help("Show or hide the AI sidebar", id: "assistant.panel"))
-                .accessibilityLabel(navigation.assistantInspectorShown ? "Hide AI Sidebar" : "Show AI Sidebar")
+                .help(help("Show or hide Ask AI", id: "assistant.panel"))
             }
             Button {
                 navigation.showQuickCapture = true
             } label: {
                 Label("Capture", systemImage: AppCommand.quickCapture.symbol)
             }
-            .help(help("Quick Capture", id: AppCommand.quickCapture.id))
+            .help(help("Capture a thought", id: AppCommand.quickCapture.id))
         }
     }
 

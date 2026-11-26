@@ -128,6 +128,48 @@ final class DesignSystemTests: XCTestCase {
         }
     }
 
+    /// Increase Contrast: hairlines and edges reach 3:1 and muted text 4.5:1 on the surfaces and the grouped fill,
+    /// disabled text 3:1 (WCAG exempts it; Increase Contrast should still make it legible). The values come from
+    /// other Luuna roles, and every other role keeps its own.
+    func testIncreaseContrastStrengthensLinesAndMutedText() {
+        for dark in [false, true] {
+            for ground in [ColorToken.surface, .surfaceRaised, .fill] {
+                for line in [ColorToken.separator, .border] {
+                    assertContrast(line, on: ground, dark: dark, increased: true, atLeast: 3)
+                }
+                for ink in [ColorToken.inkMuted, .inkSubdued] {
+                    assertContrast(ink, on: ground, dark: dark, increased: true, atLeast: 4.5)
+                }
+                assertContrast(.inkDisabled, on: ground, dark: dark, increased: true, atLeast: 3)
+            }
+        }
+        // Values from other Luuna roles, not new colours.
+        XCTAssertEqual(ColorToken.separator.increasedContrast?.light, ColorToken.inkMuted.light)
+        XCTAssertEqual(ColorToken.separator.increasedContrast?.dark, ColorToken.borderStrong.dark)
+        XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.light, ColorToken.inkBody.light)
+        XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.dark, ColorToken.inkBody.dark)
+        for token in ColorToken.all where token.increasedContrast == nil {
+            XCTAssertEqual(token.value(dark: false, increasedContrast: true), token.light, token.name)
+            XCTAssertEqual(token.value(dark: true, increasedContrast: true), token.dark, token.name)
+        }
+    }
+
+    /// The dynamic colour picks the Increase Contrast values when the appearance is a high-contrast one. macOS only
+    /// hands out those appearances while the setting is on, so this checks what it can here.
+    func testDynamicColourFollowsIncreaseContrast() throws {
+        XCTAssertFalse(ColorToken.isIncreasedContrast(try XCTUnwrap(NSAppearance(named: .aqua))))
+        XCTAssertFalse(ColorToken.isIncreasedContrast(try XCTUnwrap(NSAppearance(named: .darkAqua))))
+        guard let contrast = NSAppearance(named: .accessibilityHighContrastAqua),
+            ColorToken.isIncreasedContrast(contrast)
+        else { throw XCTSkip("macOS gives a high-contrast appearance only while Increase Contrast is on.") }
+        XCTAssertFalse(ColorToken.isDark(contrast))
+        var red: CGFloat = -1
+        contrast.performAsCurrentDrawingAppearance {
+            red = ColorToken.separator.nsColor.usingColorSpace(.sRGB)?.redComponent ?? -1
+        }
+        XCTAssertEqual(red, 0x49 / 255, accuracy: 0.001, "the separator takes its Increase Contrast value")
+    }
+
     func testContrastFormula() {
         XCTAssertEqual(RGBA(hex: "#000000").contrast(with: RGBA(hex: "#ffffff")), 21, accuracy: 0.001)
         XCTAssertEqual(RGBA(hex: "#777777").contrast(with: RGBA(hex: "#777777")), 1, accuracy: 0.001)
@@ -187,13 +229,14 @@ final class DesignSystemTests: XCTestCase {
     }
 
     private func assertContrast(
-        _ text: ColorToken, on ground: ColorToken, dark: Bool, atLeast minimum: Double,
+        _ text: ColorToken, on ground: ColorToken, dark: Bool, increased: Bool = false, atLeast minimum: Double,
         file: StaticString = #filePath, line: UInt = #line
     ) {
-        let ratio = text.value(dark: dark).contrast(with: ground.value(dark: dark))
+        let ratio = text.value(dark: dark, increasedContrast: increased)
+            .contrast(with: ground.value(dark: dark, increasedContrast: increased))
+        let scheme = (dark ? "dark" : "light") + (increased ? ", increased contrast" : "")
         XCTAssertGreaterThanOrEqual(
-            ratio, minimum,
-            "\(text.name) on \(ground.name) (\(dark ? "dark" : "light")): \(String(format: "%.2f", ratio)):1",
+            ratio, minimum, "\(text.name) on \(ground.name) (\(scheme)): \(String(format: "%.2f", ratio)):1",
             file: file, line: line)
     }
 }

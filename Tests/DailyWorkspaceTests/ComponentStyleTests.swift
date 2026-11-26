@@ -265,22 +265,10 @@ private struct ComponentGallery: View {
                         Button("Add") {}.buttonStyle(.primary)
                     }
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    SettingsRow("Enable the Assistant", description: "Questions are sent to Anthropic.") {
-                        Toggle("", isOn: $showDone).toggleStyle(.switch).labelsHidden()
-                    }
-                    SettingsRow("Model", description: "The model ID.", stacked: true, divider: false) {
-                        StatusBadge("Saved", tone: nil)
-                    } control: {
-                        BoxedTextField("claude-opus-5-5", text: $text, monospaced: true)
-                    }
-                }
-                InfoBanner(text: "Mail returned a limited read; 100 of more messages are shown.")
                 PermissionPrompt(kind: .reminders, status: .notRequested) {}
                 PermissionPrompt(kind: .calendar, status: .denied) {}
                 VaultStatusView(state: .needsReauthorization, style: .inline)
                 VaultStatusView(state: .notConfigured)
-                NoteLabel(path: path, icon: "doc.text")
                 RecordList {
                     RecordRow(title: "A record in the cards variant", meta: "01-projects/atlas", action: {})
                     RecordRow(title: "Another record", meta: "01-projects/reading-list")

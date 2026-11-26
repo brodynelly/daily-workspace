@@ -1,4 +1,3 @@
-import AppKit
 import DailyCore
 import SwiftUI
 
@@ -70,7 +69,7 @@ struct ProjectsView: View {
                         "Projects are read from the 01-projects folder of your vault. Choose the vault to see them.",
                     systemImage: AppSection.projects.symbol
                 ) {
-                    Button("Choose Vault…") { model.chooseVault() }.buttonStyle(.primary)
+                    Button("Choose vault…") { model.chooseVault() }.buttonStyle(.primary)
                 }
             }
         } else if let hubs = projects.hubs, hubs.value.isEmpty {
@@ -139,7 +138,7 @@ struct ProjectList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ProjectFilterField(prompt: "Filter projects", text: $query)
+            SearchField("Filter projects", text: $query)
                 .padding(.horizontal, Space.s3)
                 .padding(.top, Space.s3)
                 .padding(.bottom, Space.s1)
@@ -202,40 +201,6 @@ struct ProjectList: View {
         return hubs.filter { hub in
             [hub.title, hub.slug, hub.folder, hub.projectKey].contains { $0.localizedCaseInsensitiveContains(text) }
                 || hub.tags.contains { $0.localizedCaseInsensitiveContains(text) }
-        }
-    }
-}
-
-/// The system search field (`NSSearchField`): magnifying glass, placeholder and clear button as in Finder and Mail.
-struct ProjectFilterField: NSViewRepresentable {
-    let prompt: String
-    @Binding var text: String
-
-    func makeNSView(context: Context) -> NSSearchField {
-        let field = NSSearchField()
-        field.placeholderString = prompt
-        field.sendsSearchStringImmediately = true
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.changed(_:))
-        field.setAccessibilityLabel(prompt)
-        field.stringValue = text
-        return field
-    }
-
-    func updateNSView(_ field: NSSearchField, context: Context) {
-        context.coordinator.text = $text
-        if field.stringValue != text { field.stringValue = text }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
-
-    final class Coordinator: NSObject {
-        var text: Binding<String>
-
-        init(text: Binding<String>) { self.text = text }
-
-        @objc func changed(_ sender: NSSearchField) {
-            if text.wrappedValue != sender.stringValue { text.wrappedValue = sender.stringValue }
         }
     }
 }

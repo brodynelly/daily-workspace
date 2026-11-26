@@ -206,15 +206,15 @@ struct RootView: View {
             return false
         }
         guard !event.isARepeat, !navigation.showCommandPalette, !navigation.showQuickCapture,
-            !(event.window?.firstResponder is NSTextView),
-            !(event.window?.firstResponder is NSTextField),
             let stroke = ShortcutStroke(event: event)
         else {
             keyRouter.reset()
             return false
         }
+        // While text has focus only a few ⌘/⌃ shortcuts are routed (Stop); typing is never taken.
+        let typing = event.window?.firstResponder is NSTextView || event.window?.firstResponder is NSTextField
         // Esc leaves Settings (outside text fields, so it never discards what is being typed).
-        if navigation.showingSettings, event.keyCode == Self.escapeKeyCode, stroke.modifiers.isEmpty,
+        if !typing, navigation.showingSettings, event.keyCode == Self.escapeKeyCode, stroke.modifiers.isEmpty,
             keyRouter.pendingHint == nil
         {
             navigation.closeSettings()
@@ -222,7 +222,7 @@ struct RootView: View {
         }
         switch keyRouter.accept(
             stroke, preferences: preferences, activeSection: navigation.showingSettings ? nil : navigation.section,
-            assistantPanelVisible: navigation.assistantInspectorShown
+            assistantPanelVisible: navigation.assistantInspectorShown, textInputFocused: typing
         ) {
         case .unhandled: return false
         case .waiting: return true
@@ -289,6 +289,7 @@ extension RootView {
             // Reached only for a two-key binding; a one-key binding is the View menu item's shortcut.
             toggleSidebar()
         case "calendar.previousWeek", "calendar.nextWeek":
+            // The same move as the toolbar's week buttons, which a narrow window folds into More.
             guard navigation.section == .calendar, !navigation.showingSettings,
                 let date = Calendar.current.date(
                     byAdding: .day, value: id == "calendar.previousWeek" ? -7 : 7,
@@ -296,7 +297,9 @@ extension RootView {
             else { return false }
             model.calendar.show(day: date)
         case "assistant.stop":
-            guard navigation.section == .assistant || navigation.assistantInspectorShown, !navigation.showingSettings
+            // Only while an answer runs (as the Stop buttons, which exist only then); otherwise the key goes on.
+            guard navigation.section == .assistant || navigation.assistantInspectorShown, !navigation.showingSettings,
+                model.assistant.isStreaming
             else {
                 return false
             }
