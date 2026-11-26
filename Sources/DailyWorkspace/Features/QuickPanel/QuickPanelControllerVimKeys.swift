@@ -9,7 +9,7 @@ extension QuickPanelController {
         let alert = NSAlert()
         alert.messageText = "Daily Workspace quick panel"
         alert.informativeText =
-            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–0 jump to panels, [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Music: h/l switch panes, Space plays, n/p next/previous, -/+ volume, s shuffles, S plays one at random, x stops. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
+            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–0 jump to panels, n opens the Daily note screen, [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Music: h/l switch panes, Space plays, n/p next/previous, -/+ volume, s shuffles, S plays one at random, x stops. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
         alert.runModal()
     }
 
@@ -19,11 +19,15 @@ extension QuickPanelController {
         "6": .workspaces, "7": .ssh, "8": .tmux, "9": .shortcuts, "0": .music,
     ]
 
+    /// Letter routes, checked after Music's own keys (where `n` is next track).
+    static let vimLetterRoutes: [Character: QuickPanelRoute] = ["n": .daily]
+
     /// Footer hints; the panel advertises no function keys.
     var vimHints: [(String, String)] {
+        if !aiPopup.isVisible, let hints = workspaceTabHints ?? dailyHints { return hints }
         if aiPopup.isVisible {
             return [
-                ("↵", "Ask"), ("/", "Commands"), ("⌘K", "Actions"), ("⇧⌘M", "Model"), ("⌘[ ⌘]", "Questions"),
+                ("↵", "Ask"), ("/", "Commands"), ("⌘K", "Actions"), ("⇧⌘M", "Model"), ("⌘[ ⌘]", "Chats"),
                 ("⌃h ⌃l", "Sections"),
                 ("⌘N", "New"), ("⌘+ ⌘-", "Zoom"), ("esc", "Close"),
             ]
@@ -77,11 +81,11 @@ extension QuickPanelController {
             // An unfinished sequence is dropped; the second key acts on its own.
         }
         if handleVimMotionKey(key) || handleVimCommandKey(key) { return true }
-        if let route = Self.vimNumberRoutes[key] {
+        if currentRoute == .music, handleVimMusicKey(key) { return true }
+        if let route = Self.vimNumberRoutes[key] ?? Self.vimLetterRoutes[key] {
             navigate(to: route)
             return true
         }
-        if currentRoute == .music, handleVimMusicKey(key) { return true }
         if currentRoute == .monitor, ["<", ">", "i"].contains(key) {
             if key == "i" { monitor.reverseSort() } else { monitor.cycleSort(by: key == ">" ? 1 : -1) }
             updateRows()

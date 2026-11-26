@@ -69,7 +69,7 @@ struct QuickPanelDataSnapshot: Sendable {
         case .tmux: tmux + rex
         case .workspaces: workspaces
         case .shortcuts: shortcutTool.map { shortcutEntries[$0] ?? [] } ?? shortcutTools
-        case .attention, .system, .music, .calendar, .monitor: []  // Those routes have their own source owners.
+        case .attention, .system, .music, .calendar, .monitor, .daily: []  // Those routes have their own source owners.
         }
     }
 

@@ -8,7 +8,7 @@ import SwiftUI
 /// Routes shared by the reusable Pascal panel and its workspace actions.
 enum QuickPanelRoute: String, CaseIterable, Identifiable {
     case home, agents, sessions, files, projects, workspaces, ssh, tmux, shortcuts, attention, system, monitor, music
-    case calendar
+    case calendar, daily
 
     var id: Self { self }
 
@@ -28,6 +28,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "Monitor"
         case .music: "Turbo Music"
         case .calendar: "Calendar"
+        case .daily: "Daily note"
         }
     }
 
@@ -47,6 +48,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "gauge.with.dots.needle.67percent"
         case .music: "music.note"
         case .calendar: "calendar"
+        case .daily: "note.text"
         }
     }
 
@@ -54,7 +56,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         switch self {
         case .home, .system, .shortcuts: .today
         case .agents, .sessions, .tmux, .ssh: .assistant
-        case .files: .notes
+        case .files, .daily: .notes
         case .projects, .workspaces: .projects
         case .attention: .openLoops
         case .calendar: .calendar
@@ -71,7 +73,9 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var selectedIndex = 0
     @Published var query = "" { didSet { updateRows() } }
     @Published var shortcutTool: String?
-    @Published var workspacePath: String?
+    @Published var workspacePath: String? { didSet { if workspacePath != oldValue { workspacePathChanged() } } }
+    /// The workspace page's tab: Overview (dashboard and actions), Git, or Harness.
+    @Published var workspaceTab: QuickPanelWorkspaceTab = .overview
     @Published var attentionPreview: String?
     @Published var focusedPane = "document"
     @Published var searchRequest = 0
@@ -100,7 +104,8 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     var openWorkspace: ((AppSection) -> Void)?
     let palette = QuickPanelCommandPalette()
     let insights = QuickPanelWorkspaceInsights(), monitor = QuickPanelMonitor()
-    let aiPopup = QuickPanelAIPopup()
+    let aiPopup = QuickPanelAIPopup(), gitHub = QuickPanelGitHub(), harness = QuickPanelHarness()
+    let daily = QuickPanelDaily()
 
     var isVisible: Bool { panel.isVisible }
     /// The search pane stays hidden until `?`, Find or typing asks for it; a live query keeps it on screen.
@@ -384,4 +389,9 @@ extension QuickPanelController {
             panel.contentView = background
         }
     }
+}
+
+extension QuickPanelController {
+    /// The configured dotfiles checkout, for helpers that run its Kitty scripts.
+    var dotfilesDirectory: URL { URL(fileURLWithPath: configuration.dotfiles, isDirectory: true) }
 }

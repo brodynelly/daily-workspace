@@ -7,7 +7,7 @@ private enum ControlFailure: Error, LocalizedError {
 
     static let help = """
         Usage: daily [--config path] show|toggle <view> | hide | status | inspect | login status|enable|disable | attention-refresh | palette-reload | clipboard | mouse center|corner
-        Views: home agents sessions files projects workspaces ssh tmux shortcuts attention system music calendar
+        Views: home agents sessions files projects workspaces ssh tmux shortcuts attention system music calendar daily
         """
 
     var errorDescription: String? {
@@ -66,7 +66,7 @@ private func commandRequest(_ args: [String]) throws -> [String: String] {
         guard args.count == 2,
             [
                 "home", "agents", "sessions", "files", "projects", "workspaces", "ssh", "tmux", "shortcuts",
-                "attention", "system", "music", "calendar",
+                "attention", "system", "music", "calendar", "daily",
             ].contains(args[1])
         else { throw ControlFailure.usage }
         return ["action": command, "view": args[1]]
