@@ -305,6 +305,12 @@ extension QuickPanelController {
         if route == .music && isVisible { reloadMusic() }
         if route == .calendar { loadCalendar() }
         if route == .daily { loadDaily() }
+        if route == .usage {
+            Task {
+                await agentSessions.refreshUsage()
+                updateRows()
+            }
+        }
         updateRows()
     }
 
@@ -315,6 +321,13 @@ extension QuickPanelController {
         Task { [weak self] in
             guard let self else { return }
             await self.dataProvider.refresh()
+            guard generation == self.refreshGeneration else { return }
+            self.updateRows()
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            await self.agentSessions.refresh()
+            if self.currentRoute == .usage { await self.agentSessions.refreshUsage() }
             guard generation == self.refreshGeneration else { return }
             self.updateRows()
         }

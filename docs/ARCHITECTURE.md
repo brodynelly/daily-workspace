@@ -2,14 +2,17 @@
 
 > Implementation inventory, 2026-11-13: Luuna/Missions owns project issues and plans; project Markdown owns context. Org remains external and its app reader has been removed by owner request. Luuna readers use read-only, fixed-argv CLI JSON. T00 B/E approve only path-scoped, reviewed Markdown saves; the owner declined Luuna and automation writes.
 
-Daily Workspace is a Swift package with three code targets and two test targets:
+Daily Workspace is a Swift package with five code targets and four test targets:
 
 | Target | Kind | Contents |
 | --- | --- | --- |
 | `DailyCore` | library target (not a product) | Foundation-only caret physics, vault safety and search, project hubs, source observations, native Luuna JSON projections, local tasks, dates and QuickPanel search. |
+| `AgentSessionsCore` | library target (not a product) | Agent session tracking ([AGENT-SESSIONS.md](AGENT-SESSIONS.md)): store schema, agent log parsers, Claude registry, process identity, merge, prices. Foundation plus system SQLite3/notify; shared by `agentctl` (writer) and the app (read-only). |
 | `DailyWorkspace` | executable | SwiftUI + AppKit app, feature stores and adapters, QuickPanel and same-user socket service. `Resources/Info.plist` is embedded with a linker flag for EventKit. |
 | `DailyControl` (`daily`) | executable | Local control CLI; sends allowlisted JSON panel commands to the app's Unix socket. |
+| `AgentControl` (`agentctl`) | executable | The only writer of `~/.local/state/agent-sessions/`: agent hooks and adapters call it; `scan`, `list`, `usage`, `doctor`. Installed standalone by `scripts/install_agentctl.sh`, never run by the app. |
 | `DailyCoreTests` | tests | Core logic. |
+| `AgentSessionsCoreTests`, `AgentControlTests` | tests | Parsers, store, merge and privacy against synthetic logs; `agentctl` as a subprocess. |
 | `DailyWorkspaceTests` | tests | Stores, adapters and Assistant against fakes and synthetic fixtures. |
 
 ## Source tree

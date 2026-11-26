@@ -16,6 +16,7 @@ extension QuickPanelRoute {
         case .monitor: "CPU, memory, network and processes, read live while this view is open."
         case .calendar: "Today's agenda and next event from Apple Calendar."
         case .daily: "Today's note, the past week, Quick Notes and the inbox; add to them after a preview."
+        case .usage: "Tokens and cost by agent and model, from each agent's own logs via agentctl."
         }
     }
 }

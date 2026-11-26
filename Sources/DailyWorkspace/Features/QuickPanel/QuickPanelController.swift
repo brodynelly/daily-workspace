@@ -8,7 +8,7 @@ import SwiftUI
 /// Routes shared by the reusable Pascal panel and its workspace actions.
 enum QuickPanelRoute: String, CaseIterable, Identifiable {
     case home, agents, sessions, files, projects, workspaces, ssh, tmux, shortcuts, attention, system, monitor, music
-    case calendar, daily
+    case calendar, daily, usage
 
     var id: Self { self }
 
@@ -29,6 +29,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .music: "Turbo Music"
         case .calendar: "Calendar"
         case .daily: "Daily note"
+        case .usage: "Usage"
         }
     }
 
@@ -49,6 +50,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .music: "music.note"
         case .calendar: "calendar"
         case .daily: "note.text"
+        case .usage: "chart.bar"
         }
     }
 
@@ -60,7 +62,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .projects, .workspaces: .projects
         case .attention: .openLoops
         case .calendar: .calendar
-        case .music, .monitor: nil
+        case .music, .monitor, .usage: nil
         }
     }
 }
@@ -105,7 +107,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     let palette = QuickPanelCommandPalette()
     let insights = QuickPanelWorkspaceInsights(), monitor = QuickPanelMonitor()
     let aiPopup = QuickPanelAIPopup(), gitHub = QuickPanelGitHub(), harness = QuickPanelHarness()
-    let daily = QuickPanelDaily()
+    let daily = QuickPanelDaily(), agentSessions = QuickPanelAgentSessions()
 
     var isVisible: Bool { panel.isVisible }
     /// The search pane stays hidden until `?`, Find or typing asks for it; a live query keeps it on screen.
@@ -202,13 +204,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
             }
         }
         if !isVisible {
-            dataProvider.startWatching { [weak self] change in
-                guard let self else { return }
-                switch change {
-                case .shortcuts: self.updateRows()
-                case .palette: self.installBackground()
-                }
-            }
+            startWatchingSources()
             music.setVisible(route == .music)
             refresh()
         } else {
@@ -231,8 +227,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     func hide(restoreFocus: Bool) {
         guard isVisible else { return }
         palette.close()
-        dataProvider.stopWatching()
-        dataProvider.cancelRefresh()
+        stopWatchingSources()
         refreshGeneration += 1
         music.setVisible(false)
         panel.orderOut(nil)

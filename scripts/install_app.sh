@@ -3,7 +3,8 @@
 #   scripts/install_app.sh [--skip-checks] [--no-launch]
 # Runs the baseline recipes, quits the running app gracefully, backs up any
 # installed copy to ~/.config/daily-workspace/backups/, installs, verifies the
-# signature, links ~/.local/bin/daily, launches, and enables Start at Login.
+# signature, links ~/.local/bin/daily, installs ~/.local/bin/agentctl, launches, and enables Start
+# at Login.
 # Never touches the vault, dotfiles, skhd, Luuna or tasks.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -61,6 +62,9 @@ if [[ "$(readlink "$CLI" 2>/dev/null)" != "$DEST/Contents/MacOS/daily" ]]; then
 else
   echo "already linked"
 fi
+
+step "Install agentctl (standalone, versioned; hooks never call into the app bundle)"
+scripts/install_agentctl.sh --no-scan
 
 if (( LAUNCH )); then
   step "Launch and verify"

@@ -27,13 +27,8 @@ extension QuickPanelController {
         }
     }
     private func sourceRows() -> [QuickPanelDataRow] {
+        if let rows = agentRouteRows() { return rows }
         switch currentRoute {
-        case .agents:
-            let existing =
-                query.isEmpty
-                ? dataProvider.snapshot.rows(for: .agents)
-                : dataProvider.snapshot.searchRows(for: .agents)
-            return existing + nativeRunRows()
 
         case .attention:
             return attentionRows()
@@ -65,6 +60,29 @@ extension QuickPanelController {
                 ? dataProvider.snapshot.rows(for: currentRoute, shortcutTool: shortcutTool)
                 : dataProvider.snapshot.searchRows(for: currentRoute, shortcutTool: shortcutTool)
         }
+    }
+
+    /// Routes that show agent sessions; nil for every other route.
+    private func agentRouteRows() -> [QuickPanelDataRow]? {
+        switch currentRoute {
+        case .agents:
+            return agentRows() + nativeRunRows()
+        case .home where workspacePath == nil:
+            let snapshot = dataProvider.snapshot
+            if query.isEmpty { return agentRows() + snapshot.sessions + snapshot.desktop }
+            return agentRows() + snapshot.searchRows(for: .home).filter { $0.group != "Agents" }
+        case .usage:
+            return QuickPanelAgentSessionRows.usageRows(agentSessions.usage)
+        default:
+            return nil
+        }
+    }
+
+    /// Every agent session (store, Claude registry) plus Kitty agent tabs no session claims.
+    func agentRows() -> [QuickPanelDataRow] {
+        QuickPanelAgentSessionRows.rows(
+            snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents,
+            home: dataProvider.home.path)
     }
 
     private func nativeRunRows() -> [QuickPanelDataRow] {

@@ -34,6 +34,7 @@ Daily Workspace is a **unified interface, not a task store**. Every item keeps i
 | Reminders | Apple Reminders (EventKit) | Existing read, add, complete | EventKit. |
 | Mail metadata | Apple Mail (Apple Events) | Read-only flagged/unread message subject, ID, native state **only after explicit opt-in** | No message body/headers, no Assistant exposure; revoke and clear on opt-out/failed recheck. |
 | App-local tasks | `tasks.json` (`~/.config/daily-workspace/`) | Preserved existing edit/persist | Local; no migration approved. |
+| Agent sessions and usage | Each agent (Claude Code, Codex, OpenCode, Pi, omp): its live registry, hooks/adapters and its own logs; indexed by `agentctl` into `~/.local/state/agent-sessions/` | Read-only store and Claude registry in-process; QuickPanel Agents, Home and Usage | Native state kept beside the normalized one; unknown stays unknown, log-only sessions show "no live status"; costs labelled reported vs estimated ([AGENT-SESSIONS.md](AGENT-SESSIONS.md)). |
 
 T00 B and E were separately approved on 2026-11-13 for user-reviewed Markdown capture and cited Assistant note drafts. Org was removed from app scope; Luuna writes, scheduled external actions and `tasks.json` migration remain unapproved. Vault ownership rules are unchanged.
 
