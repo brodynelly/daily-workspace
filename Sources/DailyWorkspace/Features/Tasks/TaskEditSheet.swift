@@ -1,6 +1,7 @@
 import DailyCore
 import SwiftUI
 
+/// Edits one local task in `tasks.json`: its title, due date and linked note. Saves only on Save.
 struct TaskEditSheet: View {
     @EnvironmentObject private var tasks: TaskStore
     @Environment(\.dismiss) private var dismiss
@@ -11,16 +12,23 @@ struct TaskEditSheet: View {
     @State private var link = ""
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Edit Task").font(.headline)
-            TextField("Title", text: $title).textFieldStyle(.roundedBorder)
-            Toggle("Due date", isOn: $hasDue)
-            if hasDue {
-                DatePicker("Due", selection: $dueDate, displayedComponents: .date)
+        VStack(spacing: 0) {
+            Form {
+                Section {
+                    TextField("Title", text: $title)
+                    Toggle("Due date", isOn: $hasDue)
+                    if hasDue {
+                        DatePicker("Due", selection: $dueDate, displayedComponents: .date)
+                    }
+                    TextField("Linked note", text: $link, prompt: Text("Vault-relative path, optional"))
+                        .help(link.isEmpty ? "A note in the vault, by its vault-relative path" : link)
+                } header: {
+                    Text("Edit task")
+                }
             }
-            TextField("Linked note (vault-relative path, optional)", text: $link)
-                .textFieldStyle(.roundedBorder)
-            HStack {
+            .formStyle(.grouped)
+            .scrollDisabled(true)
+            HStack(spacing: Space.s2) {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") {
@@ -33,9 +41,10 @@ struct TaskEditSheet: View {
                 .keyboardShortcut(.defaultAction)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
             }
+            .padding([.horizontal, .bottom], Space.s5)
         }
-        .padding(20)
-        .frame(width: 420)
+        .frame(width: 440)
+        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             title = task.title
             link = task.noteLink ?? ""

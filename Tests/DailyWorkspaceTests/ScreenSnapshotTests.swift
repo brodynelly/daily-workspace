@@ -141,6 +141,16 @@ final class ScreenSnapshotTests: XCTestCase {
             workspace.go(.assistant)
             for question in SnapshotConversation.questions { workspace.ask(question) }
         },
+        // Reminders allowed: reminders join "Needs you" with their checkbox, and New reminder is in the toolbar.
+        SnapshotScene(
+            screen: "openLoops", state: "remindersAllowed",
+            options: SnapshotOptions(
+                remindersAuthorized: true, mailRows: SnapshotMail.couple, reminderEntries: SnapshotReminders.some)
+        ) { $0.go(.openLoops) },
+        SnapshotScene(
+            screen: "openLoops", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
+            sizes: [SnapshotRenderer.minimumSize]
+        ) { $0.go(.openLoops) },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
