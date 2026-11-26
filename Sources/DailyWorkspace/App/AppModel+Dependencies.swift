@@ -26,6 +26,9 @@ extension AppModel {
         var openRouterTransport: AgentTransport = OpenRouterClient()
         var openRouterKeyStore: APIKeyStore = KeychainAPIKeyStore(
             service: AssistantSession.openRouterKeyService)
+        /// Builds the opted-in Mail reader. Tests and the snapshot harness pass a fake response source, so Apple
+        /// Mail is never automated outside the app.
+        var makeMail: MailOpenLoopFactory = { MailOpenLoopReader(enabled: $0) }
         var autosaveDelay: Duration
         /// System notifications and the external-change poll. Off in tests.
         var observesSystem: Bool

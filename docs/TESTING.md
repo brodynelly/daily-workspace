@@ -15,6 +15,8 @@ swift test
   - `CalendarService`
   - `RemindersService`
 
+Screen snapshots are opt-in: `DW_SNAPSHOT_DIR=<dir> swift test --filter ScreenSnapshotTests` renders every main-window screen and key state (`ScreenSnapshotTests.scenes`) in light and dark at 1440×900 and 860×620 as `<screen>-<state>-<light|dark>-<width>.png`; `DW_SNAPSHOT_FILTER=<text>` limits it to matching scenes and `DW_SNAPSHOT_SCALE=1` writes 1x images. Without the variable the test is skipped, so plain `swift test` writes nothing. Every source is a fake over a disposable copy of `Tests/Fixtures/vault`; no EventKit, Keychain, network, Mail, `lu` or real vault is touched, and the global capture shortcut is unbound. The window is ordered in 30,000 pt off-screen and never activated, and the image is the window server's composite of the test's own window (no Screen Recording permission), so the title bar, toolbar and native sidebar appear; the title bar and traffic lights draw in the inactive-app state. Look at the images in both appearances after every UI change.
+
 CI is intended to run both linters, bundle the app, and check that Calendar, Reminders and Mail Automation usage strings are embedded in its `Info.plist`. This document does not certify the current build, tests or linters as passing.
 
 ## Manual checks

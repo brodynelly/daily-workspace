@@ -69,7 +69,7 @@ final class AppModel: ObservableObject {
         luunaWork.connect(origin: saved.origin, token: saved.token, projectID: nil)
         luunaSettingsNotice = saved.notice
         luunaCredentialLoading = dependencies.observesSystem
-        openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders)
+        openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders, makeMail: dependencies.makeMail)
         projects = ProjectsStore(registry: AssociationRegistry(directory: dependencies.directory), luuna: luuna)
         let session = vaultSession
         let vaultRoot = { session.vault?.root }

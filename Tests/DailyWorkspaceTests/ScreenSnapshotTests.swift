@@ -1,0 +1,121 @@
+import AppKit
+import DailyCore
+import SwiftUI
+import XCTest
+
+@testable import DailyWorkspace
+
+/// One screen in one state. `screen` and `state` are lowerCamelCase, so a file name splits cleanly on hyphens.
+struct SnapshotScene {
+    let screen: String
+    let state: String
+    var options = SnapshotOptions()
+    /// Puts the workspace into this state before each window is drawn (navigation, selection, conversation).
+    var prepare: @MainActor (SnapshotWorkspace) -> Void = { _ in }
+
+    var name: String { "\(screen)-\(state)" }
+}
+
+/// Opt-in screen snapshots for design review. Skipped unless `DW_SNAPSHOT_DIR` is set, so plain `swift test`
+/// stays hermetic and writes nothing:
+///
+///     DW_SNAPSHOT_DIR=/tmp/snapshots swift test --filter ScreenSnapshotTests
+///
+/// Writes `<screen>-<state>-<light|dark>-<width>.png` for every scene below at 1440×900 and 860×620.
+/// `DW_SNAPSHOT_FILTER=notes` renders only scenes whose name contains the text; `DW_SNAPSHOT_SCALE=2` draws
+/// at Retina density. To add a state, append a `SnapshotScene` to `scenes`.
+@MainActor
+final class ScreenSnapshotTests: XCTestCase {
+    static let scenes: [SnapshotScene] = [
+        SnapshotScene(screen: "today", state: "populated"),
+        SnapshotScene(screen: "today", state: "noVault", options: SnapshotOptions(vault: false, tasks: false)),
+        SnapshotScene(screen: "today", state: "inspector", options: connected) { workspace in
+            workspace.ask(SnapshotConversation.questions[0])
+            workspace.model.navigation.showingAssistantPanel = true
+        },
+        SnapshotScene(screen: "projects", state: "browsing") { $0.go(.projects) },
+        SnapshotScene(screen: "projects", state: "selected") { workspace in
+            workspace.go(.projects)
+            workspace.selectProject("daily-workspace", bindLuuna: true)
+        },
+        SnapshotScene(screen: "openLoops", state: "populated", options: mail(SnapshotMail.couple)) {
+            $0.go(.openLoops)
+        },
+        SnapshotScene(screen: "openLoops", state: "mailHeavy", options: mail(SnapshotMail.heavy, incomplete: true)) {
+            $0.go(.openLoops)
+        },
+        SnapshotScene(screen: "notes", state: "editor") { $0.openNote(SnapshotVault.longNotePath) },
+        SnapshotScene(screen: "notes", state: "search") { workspace in
+            workspace.go(.notes)
+            workspace.model.navigation.notesMode = .search
+        },
+        SnapshotScene(screen: "calendar", state: "notAuthorized", options: SnapshotOptions(calendarAuthorized: false)) {
+            $0.go(.calendar)
+        },
+        SnapshotScene(screen: "calendar", state: "week") { $0.go(.calendar) },
+        SnapshotScene(screen: "assistant", state: "conversation", options: connected) { workspace in
+            workspace.go(.assistant)
+            for question in SnapshotConversation.questions { workspace.ask(question) }
+        },
+        SnapshotScene(screen: "assistant", state: "notConnected") { $0.go(.assistant) },
+        SnapshotScene(screen: "settings", state: "vault") { $0.model.navigation.showSettings(tab: .vault) },
+        SnapshotScene(screen: "settings", state: "ai", options: connected) {
+            $0.model.navigation.showSettings(tab: .ai)
+        },
+        SnapshotScene(screen: "settings", state: "permissions") {
+            $0.model.navigation.showSettings(tab: .permissions)
+        },
+        SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
+        SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+    ]
+
+    private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
+
+    private static func mail(_ rows: [[String]], incomplete: Bool = false) -> SnapshotOptions {
+        SnapshotOptions(mailRows: rows, mailIncomplete: incomplete)
+    }
+
+    func testRenderEveryScreenInBothAppearances() throws {
+        let environment = ProcessInfo.processInfo.environment
+        guard let path = environment["DW_SNAPSHOT_DIR"], !path.isEmpty else {
+            throw XCTSkip("Set DW_SNAPSHOT_DIR to render screen snapshots.")
+        }
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        _ = NSApplication.shared
+        SnapshotFonts.registerRepositoryFonts()
+        let filter = environment["DW_SNAPSHOT_FILTER"].flatMap { $0.isEmpty ? nil : $0 }
+        let scale = environment["DW_SNAPSHOT_SCALE"].flatMap(Double.init).map { CGFloat($0) }
+        let renderer = SnapshotRenderer(directory: directory, scale: scale)
+
+        let selected = Self.scenes.filter { scene in filter.map { scene.name.contains($0) } ?? true }
+        XCTAssertFalse(selected.isEmpty, "No scene matches DW_SNAPSHOT_FILTER")
+        var written: [String] = []
+        for scene in selected {
+            let workspace = try SnapshotWorkspace(options: scene.options, testCase: self)
+            scene.prepare(workspace)
+            for appearance in SnapshotAppearance.allCases {
+                for size in SnapshotRenderer.sizes {
+                    let name = "\(scene.name)-\(appearance.rawValue)-\(Int(size.width))"
+                    try renderer.render(workspace.mainWindow, name: name, appearance: appearance, size: size)
+                    written.append(name)
+                }
+            }
+        }
+        print("Wrote \(written.count) snapshots to \(directory.path)")
+    }
+}
+
+/// Registers the repository's bundled display fonts for this process, as the .app does at launch, so headings
+/// render in Outfit as they do in the installed app. Nothing is installed system-wide.
+enum SnapshotFonts {
+    static func registerRepositoryFonts() {
+        let folder = SnapshotVault.fixtureRoot
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/Fonts", isDirectory: true)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for url in files where ["woff2", "woff", "ttf", "otf"].contains(url.pathExtension.lowercased()) {
+            _ = CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+}
