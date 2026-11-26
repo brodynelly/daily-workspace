@@ -84,6 +84,18 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
         SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+        SnapshotScene(screen: "settings", state: "editor") { $0.model.navigation.showSettings(tab: .editor) },
+        SnapshotScene(screen: "settings", state: "keyboard") { $0.model.navigation.showSettings(tab: .keyboard) },
+        SnapshotScene(screen: "settings", state: "luuna") { $0.model.navigation.showSettings(tab: .luuna) },
+        SnapshotScene(screen: "settings", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.model.navigation.showSettings(tab: .ai)
+        },
+        SnapshotScene(screen: "capture", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.model.navigation.showQuickCapture = true
+        },
+        SnapshotScene(screen: "settings", state: "noVault", options: SnapshotOptions(vault: false, tasks: false)) {
+            $0.model.navigation.showSettings(tab: .vault)
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
