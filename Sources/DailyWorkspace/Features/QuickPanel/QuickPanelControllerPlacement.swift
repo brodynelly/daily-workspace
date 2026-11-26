@@ -15,6 +15,8 @@ struct QuickPanelNavigationEntry {
     let route: QuickPanelRoute
     let shortcutTool: String?
     let workspacePath: String?
+    /// The agent session board that was open (`MergedSession.id`), if any.
+    var sessionPage: String?
 }
 
 extension QuickPanelController {

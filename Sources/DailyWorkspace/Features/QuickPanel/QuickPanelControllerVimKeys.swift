@@ -24,7 +24,7 @@ extension QuickPanelController {
 
     /// Footer hints; the panel advertises no function keys.
     var vimHints: [(String, String)] {
-        if !aiPopup.isVisible, let hints = workspaceTabHints ?? dailyHints { return hints }
+        if !aiPopup.isVisible, let hints = workspaceTabHints ?? sessionBoardHints ?? dailyHints { return hints }
         if aiPopup.isVisible {
             return [
                 ("↵", "Ask"), ("/", "Commands"), ("⌘K", "Actions"), ("⇧⌘M", "Model"), ("⌘[ ⌘]", "Chats"),

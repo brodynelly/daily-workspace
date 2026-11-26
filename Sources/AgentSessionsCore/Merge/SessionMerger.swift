@@ -18,11 +18,14 @@ public struct TerminalWindow: Equatable, Sendable {
     public var surface: Surface
     public var windowID: UInt64
     public var foregroundPIDs: [Int32]
+    /// The window has keyboard focus inside its terminal (its OS window and tab are focused too).
+    public var focused: Bool
 
-    public init(surface: Surface, windowID: UInt64, foregroundPIDs: [Int32]) {
+    public init(surface: Surface, windowID: UInt64, foregroundPIDs: [Int32], focused: Bool = false) {
         self.surface = surface
         self.windowID = windowID
         self.foregroundPIDs = foregroundPIDs
+        self.focused = focused
     }
 }
 
@@ -34,6 +37,8 @@ public struct SessionLocation: Equatable, Codable, Sendable {
     public var tmuxPane: String?
     public var bundleID: String?
     public var ambiguous = false
+    /// The matched Kitty window has keyboard focus inside Kitty.
+    public var kittyFocused = false
 
     public init() {}
 }
@@ -161,6 +166,7 @@ public struct SessionMerger {
         var surface = entry.surface != .unknown ? entry.surface : (stored?.surface ?? .unknown)
         if let window = terminals.first(where: { $0.foregroundPIDs.contains(entry.pid) }) {
             location.kittyWindowID = window.windowID
+            location.kittyFocused = window.focused
             surface = window.surface
         } else if surface == .unknown {
             // A CLI session outside Kitty runs in some other terminal (Rex, Terminal, tmux).
@@ -197,6 +203,7 @@ public struct SessionMerger {
             let window = terminals.first(where: { $0.foregroundPIDs.contains(pid) })
         {
             location.kittyWindowID = window.windowID
+            location.kittyFocused = window.focused
             surface = window.surface
         } else if surface == .unknown {
             surface = Self.surface(from: location, fallback: nil)

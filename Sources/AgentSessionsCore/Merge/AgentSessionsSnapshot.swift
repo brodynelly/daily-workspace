@@ -47,9 +47,11 @@ public struct AgentSessionsSnapshot: Equatable, Sendable {
         self.takenMs = takenMs
     }
 
+    /// - Parameter includeUsage: false skips per-session usage (the background attention check needs
+    ///   only states, and stays a few milliseconds).
     public static func load(
         paths: AgentPaths, processes: ProcessLiveness = SystemProcesses(), terminals: [TerminalWindow]?,
-        now: Int64 = Clock.nowMilliseconds(), lookbackMs: Int64 = 24 * 3_600_000
+        now: Int64 = Clock.nowMilliseconds(), lookbackMs: Int64 = 24 * 3_600_000, includeUsage: Bool = true
     ) -> AgentSessionsSnapshot {
         let registry = ClaudeRegistry.read(directory: paths.claudeRegistry)
         var stored: [StoredSession] = []
@@ -65,7 +67,7 @@ public struct AgentSessionsSnapshot: Equatable, Sendable {
         let merged = SessionMerger(now: now).merge(
             stored: stored, registry: registry, terminals: terminals ?? [], processes: processes)
         var usage: [String: SessionUsage] = [:]
-        if let reader {
+        if let reader, includeUsage {
             for session in merged {
                 guard let records = try? reader.usage(fromMs: 0, agent: session.agent, sessionID: session.sessionID),
                     !records.isEmpty

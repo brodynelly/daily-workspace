@@ -28,13 +28,18 @@ public enum KittyInventory {
         guard let osWindows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return nil }
         var windows: [TerminalWindow] = []
         for osWindow in osWindows {
+            let osFocused = JSONValues.bool(osWindow["is_focused"])
             for tab in osWindow["tabs"] as? [[String: Any]] ?? [] {
+                let tabFocused = osFocused && JSONValues.bool(tab["is_focused"])
                 for window in tab["windows"] as? [[String: Any]] ?? [] {
                     guard let id = JSONValues.optionalInt(window["id"]), id > 0 else { continue }
                     let pids = (window["foreground_processes"] as? [[String: Any]] ?? []).compactMap {
                         JSONValues.optionalInt($0["pid"]).map { Int32(truncatingIfNeeded: $0) }
                     }
-                    windows.append(TerminalWindow(surface: .kitty, windowID: UInt64(id), foregroundPIDs: pids))
+                    windows.append(
+                        TerminalWindow(
+                            surface: .kitty, windowID: UInt64(id), foregroundPIDs: pids,
+                            focused: tabFocused && JSONValues.bool(window["is_focused"])))
                 }
             }
         }

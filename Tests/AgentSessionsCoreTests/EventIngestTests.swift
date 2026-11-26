@@ -171,6 +171,10 @@ final class EventIngestTests: XCTestCase {
             Case(agent: "pi", event: "agent_end"),
             Case(agent: "omp", event: "agent_end", state: .idle),
             Case(agent: "omp", event: "ui_prompt_start", state: .attention, reason: "question"),
+            Case(agent: "omp", event: "plan_review_requested", state: .attention, reason: "question"),
+            Case(agent: "omp", event: "plan_review_resolved", state: .running),
+            Case(agent: "omp", event: "tool_approval_resolved", state: .running),
+            Case(agent: "opencode", event: "form.created", state: .attention, reason: "question"),
             Case(agent: "omp", event: "session_shutdown", state: .ended),
         ]
         for item in cases {

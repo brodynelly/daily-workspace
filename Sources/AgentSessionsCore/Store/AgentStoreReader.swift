@@ -26,6 +26,7 @@ public struct StoredSession: Equatable, Sendable {
     public var cwd: String?
     public var transcriptPath: String?
     public var model: String?
+    public var contextWindow: Int64?
     public var state: SessionState
     public var nativeState: String?
     public var reason: String?
@@ -89,17 +90,30 @@ public final class AgentStoreReader {
 
     /// Sessions updated at or after `sinceMs`, plus every session not yet ended.
     public func sessions(updatedSince sinceMs: Int64) throws -> [StoredSession] {
+        try sessions(
+            where: "s.updated_ms >= ? OR (s.state NOT IN ('ended', 'unknown') AND s.updated_ms >= ?)",
+            [.int(sinceMs), .int(sinceMs - 7 * 86_400_000)])
+    }
+
+    /// One session, whatever its age.
+    public func session(agent: AgentKind, sessionID: String) throws -> StoredSession? {
+        try sessions(where: "s.agent = ? AND s.session_id = ?", [.text(agent.rawValue), .text(sessionID)]).first
+    }
+
+    private func sessions(where condition: String, _ values: [SQLiteValue]) throws -> [StoredSession] {
+        // Schema 1 has no context_window column; a version-1 store stays readable.
+        let contextColumn = database.userVersion >= 2 ? "s.context_window" : "NULL"
         let statement = try database.prepare(
             """
             SELECT s.agent, s.session_id, s.host_key, h.pid, h.start_us, h.cardinality, h.exited_ms,
                 s.parent_session_id, s.surface, s.origin, s.cwd, s.transcript_path, s.model, s.state,
                 s.native_state, s.reason, s.state_source, s.state_at_us, s.started_ms, s.ended_ms, s.end_reason,
-                s.location_json, s.updated_ms
+                s.location_json, s.updated_ms, \(contextColumn)
             FROM session s LEFT JOIN host h ON h.host_key = s.host_key
-            WHERE s.updated_ms >= ? OR (s.state NOT IN ('ended', 'unknown') AND s.updated_ms >= ?)
+            WHERE \(condition)
             ORDER BY s.updated_ms DESC
             """)
-        try statement.bind([.int(sinceMs), .int(sinceMs - 7 * 86_400_000)])
+        try statement.bind(values)
         var sessions: [StoredSession] = []
         while try statement.step() {
             guard let agent = AgentKind(rawValue: statement.text(0) ?? ""), let id = statement.text(1) else {
@@ -108,6 +122,7 @@ public final class AgentStoreReader {
             var session = StoredSession(
                 agent: agent, sessionID: id, state: SessionState(rawValue: statement.text(13) ?? "") ?? .unknown,
                 updatedMs: statement.int(22))
+            session.contextWindow = statement.optionalInt(23)
             session.hostKey = statement.text(2)
             session.hostPID = statement.optionalInt(3).map { Int32(truncatingIfNeeded: $0) }
             session.hostStartMicros = statement.optionalInt(4)

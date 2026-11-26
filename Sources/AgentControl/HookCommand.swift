@@ -32,6 +32,7 @@ enum HookCommand {
 
     static func record(_ outcome: IngestOutcome, paths: AgentPaths) {
         let now = Clock.nowMilliseconds()
+        if outcome.resolvesAttentionOnly == true, !awaitsUser(outcome.patch, paths: paths) { return }
         do {
             let store = try AgentStore(paths: paths, busyTimeoutMilliseconds: 250)
             Spool.drain(paths.spool, into: store, nowMs: now)
@@ -48,6 +49,14 @@ enum HookCommand {
         } catch {
             Spool.write(outcome, to: paths.spool)
         }
+    }
+
+    /// A read-only check, so the common case (a tool call in a running session) never takes the write lock.
+    static func awaitsUser(_ patch: SessionPatch, paths: AgentPaths) -> Bool {
+        guard let reader = try? AgentStoreReader(paths: paths),
+            let stored = try? reader.session(agent: patch.agent, sessionID: patch.sessionID)
+        else { return false }
+        return stored.state == .attention
     }
 
     private static func readInput() -> Data {

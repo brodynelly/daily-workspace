@@ -136,7 +136,8 @@ final class HookLatencyTests: XCTestCase {
         XCTAssertLessThanOrEqual(slowest, 50)
 
         let reader = try AgentStoreReader(paths: AgentPaths(home: home, stateDirectory: state))
-        XCTAssertEqual(try reader.heartbeats().first?.eventsTotal, 200, "every event was recorded")
+        // PostToolUse outside attention is a read-only no-op, so 40 of the 200 write nothing.
+        XCTAssertEqual(try reader.heartbeats().first?.eventsTotal, 160, "every state-changing event was recorded")
         XCTAssertEqual(Spool.count(state.appendingPathComponent("spool")), 0)
         XCTAssertEqual(try reader.usage(fromMs: 0).count, 20, "Stop caught up the transcript")
     }
@@ -152,6 +153,25 @@ final class HookLatencyTests: XCTestCase {
         let database = state.appendingPathComponent("agents.sqlite").path
         let attributes = try FileManager.default.attributesOfItem(atPath: database)
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+    }
+
+    func testPostToolUseOnlyEndsAttention() throws {
+        let reader = { try AgentStoreReader(paths: AgentPaths(home: self.home, stateDirectory: self.state)) }
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse")), "PostToolUse with no store")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: state.path), "nothing to end opens no store")
+
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("SessionStart")), "SessionStart")
+        let started = try XCTUnwrap(try reader().session(agent: .claude, sessionID: "bench-session"))
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse")), "PostToolUse while idle")
+        XCTAssertEqual(try reader().session(agent: .claude, sessionID: "bench-session"), started, "no write")
+        XCTAssertEqual(try reader().heartbeats().first?.eventsTotal, 1)
+
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PermissionRequest")), "PermissionRequest")
+        XCTAssertEqual(try reader().session(agent: .claude, sessionID: "bench-session")?.state, .attention)
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse")), "PostToolUse after approval")
+        let resumed = try reader().session(agent: .claude, sessionID: "bench-session")
+        XCTAssertEqual(resumed?.state, .running)
+        XCTAssertEqual(resumed?.nativeState, "PostToolUse:Bash")
     }
 
     func testGarbageStdinExitsZeroSilently() throws {

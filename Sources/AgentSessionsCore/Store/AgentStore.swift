@@ -94,6 +94,7 @@ public final class AgentStore {
             UPDATE session SET host_key = COALESCE(?, host_key), parent_session_id = COALESCE(?, parent_session_id),
                 surface = COALESCE(?, surface), origin = COALESCE(?, origin), cwd = COALESCE(?, cwd),
                 transcript_path = COALESCE(?, transcript_path), model = COALESCE(?, model),
+                context_window = COALESCE(?, context_window),
                 location_json = COALESCE(?, location_json), started_ms = COALESCE(started_ms, ?),
                 updated_ms = MAX(updated_ms, COALESCE(?, updated_ms))
             WHERE agent = ? AND session_id = ?
@@ -102,7 +103,8 @@ public final class AgentStore {
             [
                 .optional(patch.host?.key), .optional(patch.parentSessionID), .optional(patch.surface?.rawValue),
                 .optional(patch.origin), .optional(patch.cwd), .optional(patch.transcriptPath),
-                .optional(patch.model), .optional(location), .optional(patch.startedMs), .optional(activity),
+                .optional(patch.model), .optional(patch.contextWindow), .optional(location),
+                .optional(patch.startedMs), .optional(activity),
             ] + key)
         guard let state = patch.state else { return }
         let ended = state == .ended

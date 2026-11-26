@@ -64,6 +64,7 @@ extension QuickPanelController {
 
     /// Routes that show agent sessions; nil for every other route.
     private func agentRouteRows() -> [QuickPanelDataRow]? {
+        if sessionPage != nil, workspacePath == nil { return sessionBoardRows() }
         switch currentRoute {
         case .agents:
             return agentRows() + nativeRunRows()
@@ -127,20 +128,27 @@ extension QuickPanelController {
                 group: "Attention · \(item.agent.kindLabel)", badge: item.agent.reason,
                 status: item.agent.status)
         }
-        guard source.isEmpty else { return source }
+        // Agent sessions asking for you, minus any Kitty window SketchyBar already lists (it has a preview).
+        let sketchyWindows = Set(attention.rows.map(\.agent.id))
+        let sessions = QuickPanelAgentSessionRows.attentionRows(
+            sessionAttention.sessions, live: agentSessions.snapshot, excludingKittyWindows: sketchyWindows,
+            home: dataProvider.home.path)
+        let coverage = QuickPanelAgentSessionRows.attentionCoverage(
+            snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents)
+        guard source.isEmpty, sessions.isEmpty else { return source + sessions + coverage }
         let message: String
         switch attention.sourceState {
         case .notRead: message = "Loading attention inventory"
-        case .missing: message = "Attention inventory missing"
-        case .unavailable: message = "Attention inventory unreadable"
-        case .invalid: message = "Attention inventory invalid"
-        case .empty, .populated: message = "No agents asking for attention"
+        case .missing, .unavailable, .invalid, .empty, .populated: message = "No agents asking for attention"
         }
+        let sketchyBar =
+            attention.sourceState == .missing || attention.sourceState == .unavailable
+                || attention.sourceState == .invalid ? "OpenCode via SketchyBar unreadable" : "OpenCode via SketchyBar"
         return [
             .init(
-                id: "attention-status", title: message, detail: "SketchyBar agent inventory",
-                group: "Attention")
-        ]
+                id: "attention-status", title: message,
+                detail: "Watching Claude sessions (live) and \(sketchyBar)", group: "Attention")
+        ] + coverage
     }
 
 }

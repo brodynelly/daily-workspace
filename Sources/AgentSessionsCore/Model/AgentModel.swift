@@ -196,6 +196,8 @@ public struct SessionPatch: Equatable, Codable, Sendable {
     public var cwd: String?
     public var transcriptPath: String?
     public var model: String?
+    /// Context window in tokens, when the agent records it.
+    public var contextWindow: Int64?
     public var state: SessionState?
     public var nativeState: String?
     public var reason: String?

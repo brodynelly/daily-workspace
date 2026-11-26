@@ -97,6 +97,10 @@ struct QuickPanelPascalSkin: View {
                         VStack(spacing: 12) {
                             if controller.workspacePath != nil {
                                 QuickPanelWorkspacePageView(controller: controller) { documentTable }
+                            } else if controller.sessionPage != nil {
+                                QuickPanelSessionBoardView(controller: controller, sessions: controller.agentSessions) {
+                                    documentTable
+                                }
                             } else if route == .daily {
                                 QuickPanelDailyView(controller: controller, daily: controller.daily)
                                     .padding(.top, 6)
@@ -161,6 +165,7 @@ struct QuickPanelPascalSkin: View {
     private var documentTitle: String {
         let name =
             controller.shortcutTool ?? controller.workspacePath.map { ($0 as NSString).lastPathComponent }
+            ?? controller.sessionPage.map { _ in "SESSION" }
             ?? (route == .home
                 ? "WORKSPACE" : route == .music ? "LIBRARY" : route == .monitor ? "MONITOR" : route.rawValue)
         return "\(name.uppercased()).PAS"

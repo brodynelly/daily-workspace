@@ -25,23 +25,26 @@ final class StoreSchemaTests: XCTestCase {
         try database.execute("PRAGMA user_version = \(version)")
     }
 
-    func testMigrationCreatesSchemaOneAndIsIdempotent() throws {
+    func testMigrationCreatesTheCurrentSchemaAndIsIdempotent() throws {
+        let current = AgentStore.schemaVersion
         let store = try workspace.store()
-        XCTAssertEqual(store.database.userVersion, 1)
-        XCTAssertEqual(AgentStore.schemaVersion, 1)
+        XCTAssertEqual(store.database.userVersion, current)
+        XCTAssertEqual(current, 2)
         let tables = try strings(store.database, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
         XCTAssertEqual(
             tables, ["db_cursor", "heartbeat", "host", "log_file", "meta", "rate_limit", "session", "usage_event"])
         XCTAssertEqual(
             try strings(store.database, "SELECT key || '=' || value FROM meta ORDER BY key"),
-            ["min_reader=1", "schema_version=1"])
+            ["min_reader=1", "schema_version=\(current)"])
+        XCTAssertTrue(
+            try strings(store.database, "SELECT name FROM pragma_table_info('session')").contains("context_window"))
 
         try AgentStoreSchema.migrate(store.database)
         let reopened = try workspace.store()
-        XCTAssertEqual(reopened.database.userVersion, 1)
+        XCTAssertEqual(reopened.database.userVersion, current)
         XCTAssertEqual(
             try strings(reopened.database, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"), tables)
-        XCTAssertEqual(try workspace.reader().schemaVersion, 1)
+        XCTAssertEqual(try workspace.reader().schemaVersion, current)
     }
 
     func testNewDatabaseAndStateDirectoryArePrivate() throws {
@@ -53,12 +56,14 @@ final class StoreSchemaTests: XCTestCase {
     }
 
     func testDatabaseFromANewerAgentctlIsRefusedAndKept() throws {
-        try stampDatabase(userVersion: 2)
+        let newer = AgentStore.schemaVersion + 1
+        try stampDatabase(userVersion: newer)
         XCTAssertThrowsError(try AgentStore(paths: workspace.paths)) { error in
-            XCTAssertEqual(error as? AgentStoreSchemaError, .newerSchema(found: 2, supported: 1))
+            XCTAssertEqual(
+                error as? AgentStoreSchemaError, .newerSchema(found: newer, supported: AgentStore.schemaVersion))
         }
         let database = try SQLiteConnection(path: workspace.paths.database.path, readOnly: true)
-        XCTAssertEqual(database.userVersion, 2)
+        XCTAssertEqual(database.userVersion, newer)
         XCTAssertEqual(try strings(database, "SELECT name FROM sqlite_master WHERE type = 'table'"), [])
     }
 
@@ -89,10 +94,11 @@ final class StoreSchemaTests: XCTestCase {
     }
 
     func testReaderAcceptsANewerSchemaOnlyWhileItsMinimumReaderAllows() throws {
+        let newer = AgentStore.schemaVersion + 1
         let store = try workspace.store()
-        try store.database.execute("PRAGMA user_version = 2")
-        XCTAssertEqual(try workspace.reader().schemaVersion, 2)
-        try store.database.execute("UPDATE meta SET value = '2' WHERE key = 'min_reader'")
+        try store.database.execute("PRAGMA user_version = \(newer)")
+        XCTAssertEqual(try workspace.reader().schemaVersion, newer)
+        try store.database.execute("UPDATE meta SET value = '\(newer)' WHERE key = 'min_reader'")
         XCTAssertThrowsError(try workspace.reader()) { error in
             guard case .unsupported = error as? AgentStoreReadError else {
                 return XCTFail("expected unsupported, got \(error)")

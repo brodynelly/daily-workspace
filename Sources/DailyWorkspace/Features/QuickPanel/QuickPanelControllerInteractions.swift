@@ -29,6 +29,7 @@ extension QuickPanelController {
     func activateSelected(alternate: Bool = false, remove: Bool = false) {
         guard rows.indices.contains(selectedIndex) else { return }
         let row = rows[selectedIndex]
+        if openSessionBoardIfSession(row, alternate: alternate, remove: remove) { return }
         if currentRoute == .home, workspacePath == nil, !alternate, !remove, let path = workspaceDetailPath(for: row) {
             openWorkspaceDetail(for: row, path: path)
             return
@@ -66,14 +67,18 @@ extension QuickPanelController {
             case .shortcut(let id):
                 if shortcutTool != id {
                     navigationHistory.append(
-                        .init(route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath))
+                        .init(
+                            route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath,
+                            sessionPage: sessionPage))
                     shortcutTool = id
                     query = ""
                 }
                 updateRows()
             case .workspace(let path):
                 navigationHistory.append(
-                    .init(route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath))
+                    .init(
+                        route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath,
+                        sessionPage: sessionPage))
                 workspacePath = path
                 workspaceRows = []
                 loadWorkspaceInsights(path)
@@ -187,6 +192,7 @@ extension QuickPanelController {
             currentRoute = previous.route
             shortcutTool = previous.shortcutTool
             workspacePath = previous.workspacePath
+            restoreSessionPage(previous.sessionPage)
             music.setVisible(isVisible && currentRoute == .music)
             if isVisible && currentRoute == .music { reloadMusic() }
             if previous.route == .calendar { loadCalendar() } else { updateRows() }
@@ -290,14 +296,17 @@ extension QuickPanelController {
     }
 
     func navigate(to route: QuickPanelRoute) {
-        if currentRoute != route || shortcutTool != nil || workspacePath != nil {
+        if currentRoute != route || shortcutTool != nil || workspacePath != nil || sessionPage != nil {
             navigationHistory.append(
-                .init(route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath))
+                .init(
+                    route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath,
+                    sessionPage: sessionPage))
         }
         reportError(nil)
         currentRoute = route
         shortcutTool = nil
         workspacePath = nil
+        restoreSessionPage(nil)
         attentionPreview = nil
         focusedPane = "document"
         query = ""

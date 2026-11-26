@@ -10,8 +10,9 @@ public enum AgentStoreSchemaError: Error, Equatable, Sendable {
 /// Schema versions. Migrations only ever add to or alter tables in place: `usage_event` is the lasting
 /// record (agents delete or archive their own logs), so it is never dropped and rebuilt.
 enum AgentStoreSchema {
-    static let version = 1
-    /// Readers at or above this version can read a database at `version`.
+    static let version = 2
+    /// Readers at or above this version can read a database at `version`. Version 2 only adds a
+    /// column, so version-1 readers still read it.
     static let minimumReader = 1
 
     static let migrations: [Int: [String]] = [
@@ -68,7 +69,9 @@ enum AgentStoreSchema {
                 last_event_ms INTEGER, events_total INTEGER NOT NULL DEFAULT 0, last_error TEXT,
                 PRIMARY KEY(agent, channel)) STRICT
             """,
-        ]
+        ],
+        // The model's context window as the agent reports it (Codex `model_context_window`).
+        2: ["ALTER TABLE session ADD COLUMN context_window INTEGER"],
     ]
 
     static func migrate(_ database: SQLiteConnection) throws {

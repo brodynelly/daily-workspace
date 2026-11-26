@@ -10,6 +10,10 @@ public struct IngestOutcome: Equatable, Codable, Sendable {
     public var adapterVersion: String?
     /// A transcript to catch up after a turn ends (validated again before reading).
     public var catchUpTranscript: String?
+    /// `PostToolUse`: fires on every tool call, and only matters as the end of a permission prompt
+    /// or question. The writer applies it only while the session is in `attention`, so an ordinary
+    /// tool call writes nothing and wakes no reader. Optional so older spool files still decode.
+    public var resolvesAttentionOnly: Bool?
 }
 
 /// Process facts the ingest needs, injected so tests run without real processes.
@@ -59,7 +63,8 @@ public enum EventIngest {
         attachHost(&patch, agent: agent, environment: environment)
         let catchUp = ["Stop", "StopFailure", "SessionEnd", "Interrupt"].contains(event) ? patch.transcriptPath : nil
         return IngestOutcome(
-            patch: patch, event: event, channel: "hook", adapterVersion: nil, catchUpTranscript: catchUp)
+            patch: patch, event: event, channel: "hook", adapterVersion: nil, catchUpTranscript: catchUp,
+            resolvesAttentionOnly: event == "PostToolUse" ? true : nil)
     }
 
     struct Transition: Equatable {
@@ -153,7 +158,7 @@ public enum EventIngest {
         "session_start": idle, "session.created": idle,
         "agent_start": running, "session.execution.started": running, "ui_prompt_end": running,
         "tool_approval_resolved": running, "permission.replied": running, "form.replied": running,
-        "form.cancelled": running,
+        "form.cancelled": running, "plan_review_resolved": running,
         "agent_settled": idle, "session.execution.succeeded": idle,
         "session.execution.failed": Transition(state: .idle, reason: "error"),
         "session.execution.interrupted": Transition(state: .idle, reason: "interrupted"),

@@ -14,7 +14,32 @@ The agents covered are:
 
 Daily Workspace shows the result in the Quick Panel:
 - **Agents** and **Home**: live sessions.
+- **Session board**: Return (or `l`, or a click) on a session opens its board; ⌘↵ still goes straight to the session, and Esc or `h` goes back. It shows:
+  - live state and where the session runs;
+  - tokens, cost, context fill against the model's window, cache hit rate, active versus wall time, and pace;
+  - an activity graph;
+  - the token mix with cost per class;
+  - a per-model and per-thread breakdown (main conversation versus each sub-agent);
+  - details: ids, process, how its state is known, transcript and size, and rate limits;
+  - actions: Go to, open the workspace page, copy the session id, reveal the transcript.
+- **Attention**: sessions waiting on you (a permission prompt or a question) from every agent that reports, alongside SketchyBar's OpenCode list. Agents seen in Kitty that report nothing are listed as "can't ask for attention yet".
 - **Usage** (`daily show usage`): tokens and cost by agent and model, plus rate-limit windows.
+
+## Attention notification
+
+`QuickPanelSessionAttention` opens the panel on Attention when a session starts needing you.
+- **When it runs:** from app launch, without polling. It wakes on `agentctl`'s Darwin notification and on FSEvents file events in `~/.claude/sessions`. Claude rewrites its registry files in place, so a folder watcher would miss those writes.
+- **At launch:** attention that already exists never opens the panel.
+- **Confirmation:** a new attention episode (session plus reason) must still be there after 2 s.
+- **Already in front:** a session whose app (or exact Kitty window) is in front is checked again after 30 s, and opens the panel then if it's still waiting. You may be in that app but looking at another session.
+- **Logs:** the `agents` log category records counts and decisions only.
+
+The Claude Code registry does **not** list every session. Only some sessions write `<pid>.json`; every entry seen carries a Remote Control bridge id. A CLI session started without one wrote only its `.key` file. So the registry gives live state for the Claude sessions it lists, and **Claude hooks are what make attention cover every Claude session**. Verified:
+
+1. With hooks loaded through `--settings` from a temporary file, a real permission prompt reached the store as `attention/permission`. The installed app logged it, confirmed it after 2 s, and opened the panel on Attention by itself.
+2. After `agentctl install claude --apply`, a Claude desktop session that was already running reloaded `settings.json`: its permission prompt came in as attention, and `PostToolUse` set it back to running once the prompt was approved.
+
+**Ending attention.** A permission prompt or question ends when the tool it guards runs, which is when `PostToolUse` fires (Claude and Codex). That hook fires on every tool call, so `agentctl` applies it only while the session is in `attention`: it checks the store read-only and otherwise writes nothing and wakes no reader. A denied prompt ends at the next `Stop`. For Claude sessions in the registry, the registry's own update ends it sooner.
 
 ## Principles
 
@@ -54,6 +79,9 @@ Daily Workspace shows the result in the Quick Panel:
 | `agentctl event` | Called by the OpenCode, Pi and omp adapters. Reads contract v1 on stdin. |
 | `agentctl scan` | Reconciles every log. Safe to repeat: a second run with no new bytes inserts nothing. |
 | `agentctl list` / `usage` / `doctor` | Read-only reports; each has `--json`. |
+| `agentctl stats <agent>:<session-id>` | The same statistics the session board shows; `--json`. |
+| `agentctl install <agent\|all> [--apply]` | Adds this system's hooks or adapter. Prints the diff; writes only with `--apply`. |
+| `agentctl uninstall <agent\|all> [--apply]` | Removes them, restoring the pre-install bytes when nothing else changed the file. |
 
 `agentctl` installs as a versioned copy:
 - The binary lives at `~/.local/libexec/agentctl/<version>-<commit>/agentctl`.
@@ -85,7 +113,9 @@ Token classes are normalized because agents count them differently:
 - **Unknown models** (for example the alias `sonnet`) show `—`, never $0.
 - Subscription plans aren't billed per token, so estimates aren't charges.
 
-## Store schema (v1)
+## Store schema (v2)
+
+Version 2 adds `session.context_window`, the window the agent records (Codex `model_context_window`). It's an in-place `ALTER TABLE`, and version-1 readers still read the store (`min_reader` 1). Claude's windows come from `ContextWindows`, a published table.
 
 Tables:
 - `session`: one row per agent session.
@@ -102,6 +132,33 @@ Rules:
 - A log chunk and its new offset commit together, and only if the stored offset hasn't moved since it was read.
 - A busy or broken store makes a hook write its sanitized event to `spool/`; the next writer applies it.
 
+## Hooks and adapters
+
+`agentctl install` writes them. It is the only thing that edits agent configs, and the app never does.
+
+| Agent | File | What is added |
+|---|---|---|
+| Claude Code | `~/.claude/settings.json` | Async command hooks on SessionStart, PermissionRequest, PostToolUse, Notification (`permission_prompt\|elicitation_dialog`), Stop, StopFailure and SessionEnd |
+| Codex | `~/.codex/hooks.json` | Command hooks (timeout 5 s) on SessionStart, UserPromptSubmit, PermissionRequest, PostToolUse, Stop, Interrupt and SessionEnd. Codex runs them only after you approve them in Codex's `/hooks`; `agentctl` never writes the trust hash. |
+| Pi | `~/.pi/agent/extensions/agent-sessions.ts` | Extension, auto-discovered |
+| omp | `~/.omp/agent/extensions/agent-sessions.ts` | Extension, auto-discovered |
+| OpenCode | `~/.config/opencode/plugins/agent-sessions.ts` | Server plugin, loaded when the background service starts. `~/.config/opencode` links into the dotfiles-mac repo, so the file appears there untracked. |
+
+How the files are changed:
+- **Splicing, not rewriting.** JSON hooks are inserted as text after the existing groups, and every other byte stays, so Rex's hooks keep their index. Codex keys each hook's trust by `<file>:<event>:<group>:<hook>`.
+- **Idempotent.** An event that already has an `agentctl hook` entry is left alone, and running install twice changes nothing.
+- **Backed up.** Before the first write, the old bytes go to `~/.local/state/agent-sessions/install/<agent>-<ms>.bak` (`0600`), and `manifest.json` records the hash of the written file.
+- **Exact undo.** If the file still has that hash, uninstall restores the backup byte for byte, or deletes a file that didn't exist before. If something else edited it since, only `agentctl`'s entries are removed (or its own adapter file).
+- **Refusals.** A symlinked settings file, a file that isn't a JSON object, or an adapter path holding a file `agentctl` didn't write.
+- **Atomic.** A temporary file in the same folder is renamed into place, and the file's permissions are kept.
+
+The adapters are generated with the `agentctl` build, so they always match it. Each event `spawn`s `agentctl event` detached, wrapped so nothing can throw into the agent. Each sends ids, cwd, model, the session file and reason codes; never prompts, titles or tool input. A test runs every generated adapter under bun against fake agent APIs, with a recorder in place of `agentctl`.
+
+Known agent behaviour:
+- **omp** emits `tool_approval_*` events only when an extension listens. While one listens, omp turns off its speculative launch of local file reads ("active extension lifecycle handler"). That is the cost of omp approval attention.
+- **omp RPC mode** exits on stdin EOF without `session_shutdown`. The session still shows as ended, because its host process is gone.
+- **Pi** sends `agent_settled` (with `aborted` as reason `interrupted`) as the final idle event. `agent_end` may be followed by a retry.
+
 ## Adapter event contract v1
 
 Adapters spawn `agentctl event` without blocking, on state transitions only, never per token. They write one JSON object to its stdin (64 KiB max):
@@ -113,7 +170,7 @@ Adapters spawn `agentctl event` without blocking, on state transitions only, nev
 
 - Events with a mapped state:
   - OpenCode: `session.created`, `session.execution.started|succeeded|failed|interrupted`, `permission.asked|replied`, `form.created|replied|cancelled`, `session.deleted`.
-  - Pi / omp: `session_start`, `agent_start`, `agent_settled`, `agent_end` (final on omp only), `ui_prompt_start|end`, `tool_approval_requested|resolved`, `plan_review_requested`, `session_shutdown`.
+  - Pi / omp: `session_start`, `agent_start`, `agent_settled`, `agent_end` (final on omp only), `ui_prompt_start|end`, `tool_approval_requested|resolved`, `plan_review_requested|resolved`, `session_shutdown`.
 - Other events are kept as the native state with no state change.
 - Unknown fields are ignored.
 
@@ -122,9 +179,9 @@ Adapters spawn `agentctl event` without blocking, on state transitions only, nev
 | Phase | Status |
 |---|---|
 | P0 spikes, P1 core and `agentctl`, P2 read-only app views | Built and verified |
-| P3 Claude hooks | Pending owner approval of the config diff |
-| P4 Codex hooks | Pending owner approval; the owner then approves them in Codex `/hooks`. `agentctl` never writes Codex's trust hash. |
-| P5 OpenCode, Pi and omp adapters | Pending owner approval |
+| P3 Claude hooks | Installed 2026-11-26 with owner approval; verified live in a running desktop session |
+| P4 Codex hooks | Installed 2026-11-26 with owner approval; waiting for the owner to approve them in Codex `/hooks` |
+| P5 OpenCode, Pi and omp adapters | Installed 2026-11-26 with owner approval. Pi and omp verified by RPC-mode runs (no model call) against a temporary store; OpenCode loads at its next service start |
 | P6 Attention and SketchyBar move from `/tmp/sketchybar-opencode-agents.json` to the store | Pending; old and new run side by side first |
 | P7, optional | Claude status-line rate limits; mirroring state into Rex OSC 7501 and Kitty user vars |
 

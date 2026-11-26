@@ -11,7 +11,8 @@ import Foundation
 ///   `output_tokens`; both are split out here.
 public struct CodexRolloutParser: LogParser {
     public static let format = "codex-rollout"
-    public static let parserVersion = 1
+    /// 2: records `model_context_window`.
+    public static let parserVersion = 2
     private static let markers: [[UInt8]] = [
         "\"session_meta\"", "\"turn_context\"", "\"token_usage_record\"", "\"token_count\"",
     ].map { Array($0.utf8) }
@@ -23,6 +24,7 @@ public struct CodexRolloutParser: LogParser {
         var turnModels: [String: String] = [:]
         var sawRecord = false
         var lastTotals: TokenUsage?
+        var contextWindow: Int64?
     }
 
     private let path: String
@@ -59,6 +61,7 @@ public struct CodexRolloutParser: LogParser {
         else { return }
         var patch = SessionPatch(agent: .codex, sessionID: sessionID, stateSource: "log", stateAtMicros: 0)
         patch.model = model
+        patch.contextWindow = state.contextWindow
         chunk.patches.append(patch)
     }
 
@@ -106,8 +109,11 @@ public struct CodexRolloutParser: LogParser {
         if let limits = JSONValues.dictionary(payload["rate_limits"]) {
             chunk.rateLimits += Self.rateLimits(limits, observedMs: timestamp)
         }
-        guard !state.sawRecord, let sessionID = state.sessionID,
-            let info = JSONValues.dictionary(payload["info"]),
+        let info = JSONValues.dictionary(payload["info"])
+        if let window = JSONValues.optionalInt(info?["model_context_window"]), window > 0 {
+            state.contextWindow = window
+        }
+        guard !state.sawRecord, let sessionID = state.sessionID, let info,
             let totals = JSONValues.dictionary(info["total_token_usage"])
         else { return }
         let current = Self.tokens(totals)
