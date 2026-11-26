@@ -84,6 +84,16 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
         SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+        // The Assistant before the first question: the empty state where the turns would start, the composer
+        // pinned at the bottom.
+        SnapshotScene(screen: "assistant", state: "empty", options: connected) { $0.go(.assistant) },
+        // The narrowest window: the Assistant's toolbar actions fold into More, the chat keeps its column.
+        SnapshotScene(
+            screen: "assistant", state: "minimumWidth", options: connected, sizes: [SnapshotRenderer.minimumSize]
+        ) { workspace in
+            workspace.go(.assistant)
+            for question in SnapshotConversation.questions { workspace.ask(question) }
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

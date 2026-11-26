@@ -1,40 +1,46 @@
 import SwiftUI
 
 /// An answer's lookups behind a quiet disclosure: the count of lookups and of things cited, then each lookup.
-struct ToolCallsDisclosure: View {
+/// `accessory` sits at the trailing end of the disclosure's row (an answer's More menu).
+struct ToolCallsDisclosure<Accessory: View>: View {
     let calls: [AssistantToolCall]
+    @ViewBuilder var accessory: Accessory
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded: Bool
 
-    init(calls: [AssistantToolCall], expanded: Bool = false) {
+    init(calls: [AssistantToolCall], expanded: Bool = false, @ViewBuilder accessory: () -> Accessory) {
         self.calls = calls
+        self.accessory = accessory()
         _expanded = State(initialValue: expanded)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
-            Button {
-                withAnimation(Motion.stateChange(reduceMotion: reduceMotion)) { expanded.toggle() }
-            } label: {
-                HStack(spacing: Space.s1Half) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 10, weight: .semibold))
-                        .rotationEffect(.degrees(expanded ? 90 : 0))
-                        .accessibilityHidden(true)
-                    Text(summary).textRole(.bodySmall, lineBox: false)
+        VStack(alignment: .leading, spacing: Space.s2) {
+            HStack(alignment: .center, spacing: Space.s2) {
+                Button {
+                    withAnimation(Motion.stateChange(reduceMotion: reduceMotion)) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: Space.s1Half) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .semibold))
+                            .rotationEffect(.degrees(expanded ? 90 : 0))
+                            .accessibilityHidden(true)
+                        Text(summary).textRole(.caption, lineBox: false)
+                    }
+                    .foregroundStyle(Theme.inkMuted)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(Theme.inkMuted)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .help(expanded ? "Hide the lookups behind this answer" : "Show the lookups behind this answer")
+                .accessibilityLabel(Text(summary))
+                .accessibilityValue(Text(expanded ? "Expanded" : "Collapsed"))
+                Spacer(minLength: 0)
+                accessory
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(summary))
-            .accessibilityValue(Text(expanded ? "Expanded" : "Collapsed"))
             if expanded { ToolCallList(calls: calls, live: false) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, Space.s3)
-        .overlay(alignment: .top) { Hairline() }
     }
 
     private var summary: String {
@@ -47,6 +53,12 @@ struct ToolCallsDisclosure: View {
     }
 }
 
+extension ToolCallsDisclosure where Accessory == EmptyView {
+    init(calls: [AssistantToolCall], expanded: Bool = false) {
+        self.init(calls: calls, expanded: expanded) { EmptyView() }
+    }
+}
+
 /// Each lookup: the tool, its arguments verbatim, why it failed, and the record IDs and paths it returned.
 /// `live` (while the turn runs) is compact: a lookup with no result yet shows as running, and finished ones
 /// show how much they returned; the full list follows in the finished answer.
@@ -55,10 +67,15 @@ struct ToolCallList: View {
     var live = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: live ? Space.s2 : Space.s3) {
-            ForEach(calls) { call in
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(calls.enumerated()), id: \.element.id) { index, call in
+                if index > 0 { Divider() }
                 ToolCallRow(call: call, live: live)
             }
+        }
+        .padding(.leading, Space.s3)
+        .overlay(alignment: .leading) {
+            Rectangle().fill(Theme.separator).frame(width: Metrics.borderWidth).accessibilityHidden(true)
         }
     }
 }
@@ -107,13 +124,10 @@ private struct ToolCallRow: View {
                 VStack(alignment: .leading, spacing: Space.s1) {
                     ForEach(citations, id: \.self) { CitationRow(citation: $0) }
                 }
-                .padding(.leading, Space.s3)
             }
         }
-        .padding(.horizontal, Space.s3)
-        .padding(.vertical, live ? Space.s2 : Space.s3)
+        .padding(.vertical, live ? Space.s1Half : Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.surfaceMuted))
     }
 }
 
