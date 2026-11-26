@@ -19,6 +19,9 @@ struct SnapshotOptions {
     var tasks = true
     /// Incomplete Apple reminders the fake store returns once Reminders is allowed (`SnapshotReminders`).
     var reminderEntries: [ReminderEntry] = []
+    /// First-launch setup was finished, as on every install after its first launch. False with `vault: false`
+    /// opens the setup sheet over the main window (`firstLaunchOnboarding`).
+    var onboardingCompleted = true
 }
 
 /// An `AppModel` built from fakes over a disposable copy of the fixture vault, with helpers that put it into a
@@ -60,6 +63,7 @@ final class SnapshotWorkspace {
             $0.shortcutOverrides["globalCapture"] = ShortcutOverride(nil)
             $0.assistantEnabled = options.assistantConnected
             $0.mailEnabled = options.mailRows != nil
+            $0.onboardingCompleted = options.onboardingCompleted
         }
         dependencies.openRouterTransport = FakeAgentTransport()
         dependencies.openRouterKeyStore = FakeKeyStore()
@@ -82,6 +86,16 @@ final class SnapshotWorkspace {
             .workspaceEnvironment(model)
             .environmentObject(shortcut)
             .frame(minWidth: 760, minHeight: 540)
+    }
+
+    /// The main window with first-launch setup open at `step`, presented as `firstLaunchOnboarding` presents it
+    /// (which always starts at the welcome page). Choosing a vault is inert here: no `NSOpenPanel` opens.
+    func onboardingWindow(at step: OnboardingFlow.Step) -> AnyView {
+        let flow = OnboardingFlow(actions: .workspace(model, chooseVault: {}), step: step)
+        return AnyView(
+            mainWindow.sheet(isPresented: .constant(true)) {
+                OnboardingSheet(flow: flow).workspaceEnvironment(self.model)
+            })
     }
 
     // MARK: Steps

@@ -12,6 +12,8 @@ struct SnapshotScene {
     var options = SnapshotOptions()
     /// Window sizes for this scene; nil draws `SnapshotRenderer.sizes` (1440 and 860 wide).
     var sizes: [CGSize]?
+    /// Draws first-launch setup open at this page over the main window (`SnapshotWorkspace.onboardingWindow`).
+    var onboarding: OnboardingFlow.Step?
     /// Puts the workspace into this state before each window is drawn (navigation, selection, conversation).
     var prepare: @MainActor (SnapshotWorkspace) -> Void = { _ in }
 
@@ -174,9 +176,39 @@ final class ScreenSnapshotTests: XCTestCase {
         SnapshotScene(
             screen: "today", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
             sizes: [SnapshotRenderer.minimumSize]),
+        // First launch: the setup sheet over the main window, through the real hook (no vault, setup not done),
+        // down to the smallest window the app allows.
+        SnapshotScene(
+            screen: "onboarding", state: "welcome", options: firstLaunch,
+            sizes: SnapshotRenderer.sizes + [SnapshotRenderer.smallestSize]),
+        SnapshotScene(
+            screen: "onboarding", state: "vault", options: settingUp(vault: false), onboarding: .vault),
+        // The chosen folder shown whole (the fixture vault's long temporary path).
+        SnapshotScene(
+            screen: "onboarding", state: "vaultChosen", options: settingUp(vault: true), onboarding: .vault),
+        SnapshotScene(
+            screen: "onboarding", state: "calendar", options: settingUp(vault: true), onboarding: .calendar),
+        SnapshotScene(
+            screen: "onboarding", state: "calendarAllowed", options: settingUp(vault: true, calendarAuthorized: true),
+            onboarding: .calendar),
+        SnapshotScene(
+            screen: "onboarding", state: "ai", options: settingUp(vault: true), onboarding: .assistant),
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
+
+    /// A first launch: no vault, no tasks, Calendar never asked, no Luuna token, setup not done (the real sheet
+    /// opens).
+    private static var firstLaunch: SnapshotOptions {
+        SnapshotOptions(
+            vault: false, calendarAuthorized: false, luunaConnected: false, tasks: false, onboardingCompleted: false)
+    }
+
+    /// Mid-setup, for a page drawn by `SnapshotWorkspace.onboardingWindow(at:)`: setup counts as done so the real
+    /// sheet stays closed and only the drawn page shows.
+    private static func settingUp(vault: Bool, calendarAuthorized: Bool = false) -> SnapshotOptions {
+        SnapshotOptions(vault: vault, calendarAuthorized: calendarAuthorized, luunaConnected: false, tasks: false)
+    }
 
     private static func mail(_ rows: [[String]], incomplete: Bool = false) -> SnapshotOptions {
         SnapshotOptions(mailRows: rows, mailIncomplete: incomplete)
@@ -204,7 +236,8 @@ final class ScreenSnapshotTests: XCTestCase {
             for appearance in SnapshotAppearance.allCases {
                 for size in scene.sizes ?? SnapshotRenderer.sizes {
                     let name = "\(scene.name)-\(appearance.rawValue)-\(Int(size.width))"
-                    try renderer.render(workspace.mainWindow, name: name, appearance: appearance, size: size)
+                    let window = scene.onboarding.map(workspace.onboardingWindow(at:)) ?? AnyView(workspace.mainWindow)
+                    try renderer.render(window, name: name, appearance: appearance, size: size)
                     written.append(name)
                 }
             }

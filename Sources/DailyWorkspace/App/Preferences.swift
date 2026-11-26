@@ -44,6 +44,9 @@ final class Preferences: ObservableObject {
     @Published var quickPanelTerminalBorderEnabled: Bool { didSet { persist() } }
     @Published var quickPanelZoom: [String: Double] { didSet { persist() } }
     @Published var shortcutOverrides: [String: ShortcutOverride] { didSet { persist() } }
+    /// First-launch setup was finished or skipped. An install that already has a vault counts as set up
+    /// (saved with the next change), so it never sees setup.
+    @Published var onboardingCompleted: Bool { didSet { persist() } }
     /// Transient: suspends the registered global hotkey while Settings records a replacement.
     @Published var isRecordingShortcut = false
     @Published private(set) var recentNotes: [String]
@@ -88,6 +91,7 @@ final class Preferences: ObservableObject {
         quickPanelTerminalBorderEnabled = settings.quickPanelTerminalBorderEnabled
         quickPanelZoom = settings.quickPanelZoom
         shortcutOverrides = KeyboardShortcutCatalog.sanitized(settings.shortcutOverrides)
+        onboardingCompleted = settings.onboardingCompleted || settings.vaultBookmark != nil
         recentNotes = settings.recentNotes
         vaultBookmark = settings.vaultBookmark
         vaultPath = settings.vaultPath
@@ -145,7 +149,8 @@ final class Preferences: ObservableObject {
             quickPanelClipboardEnabled: quickPanelClipboardEnabled,
             quickPanelTerminalBorderEnabled: quickPanelTerminalBorderEnabled,
             quickPanelZoom: quickPanelZoom,
-            shortcutOverrides: shortcutOverrides
+            shortcutOverrides: shortcutOverrides,
+            onboardingCompleted: onboardingCompleted
         )
     }
 
