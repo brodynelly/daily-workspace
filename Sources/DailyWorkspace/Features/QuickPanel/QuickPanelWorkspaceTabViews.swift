@@ -97,13 +97,21 @@ struct QuickPanelDiffLines: View {
         return Ink.primary
     }
 
+    /// Markdown and config text: headings stand out, front matter, quotes and done items recede.
+    static func plainColor(_ line: String) -> Color {
+        let trimmed = line.trimmingCharacters(in: .whitespaces)
+        if trimmed.hasPrefix("#") { return Ink.title }
+        if trimmed == "---" || trimmed.hasPrefix("> ") || trimmed.hasPrefix("- [x]") { return Ink.meta }
+        return Ink.primary
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView([.vertical]) {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(lines) { line in
                         Text(line.text.isEmpty ? " " : line.text)
-                            .foregroundStyle(plain ? Ink.primary : Self.color(line.text))
+                            .foregroundStyle(plain ? Self.plainColor(line.text) : Self.color(line.text))
                             .lineLimit(plain ? nil : 1)
                             .truncationMode(.tail)
                             .frame(maxWidth: .infinity, alignment: .leading)

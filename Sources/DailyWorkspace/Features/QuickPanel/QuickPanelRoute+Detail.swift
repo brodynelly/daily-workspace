@@ -15,6 +15,7 @@ extension QuickPanelRoute {
         case .music: "Return to Home or open another view from the navigation list."
         case .monitor: "CPU, memory, network and processes, read live while this view is open."
         case .calendar: "Today's agenda and next event from Apple Calendar."
+        case .daily: "Today's note, the past week, Quick Notes and the inbox; add to them after a preview."
         }
     }
 }

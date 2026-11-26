@@ -39,6 +39,8 @@ extension QuickPanelController {
             return attentionRows()
         case .monitor:
             return monitor.processRows
+        case .daily:
+            return daily.rows
         case .system:
             return QuickPanelSystemAction.allCases.map { action in
                 .init(id: "system:\(action.rawValue)", title: action.title, detail: action.detail, group: "System")
