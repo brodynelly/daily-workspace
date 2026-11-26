@@ -88,6 +88,7 @@ struct RootView: View {
         .onDisappear { document.saveNow() }
         .sheet(isPresented: $navigation.showCommandPalette) { CommandPaletteView() }
         .sheet(isPresented: $navigation.showQuickCapture) { CaptureForm(style: .sheet) }
+        .firstLaunchOnboarding()
     }
 
     /// The current screen, or Settings in its place (choosing a screen in the sidebar returns to it).
