@@ -41,6 +41,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. In short:
 - Every change to core logic or a store comes with a test that would catch a regression users could notice.
 - Store tests use the fakes and `AppModel.Dependencies.test(_:)`. File-safety tests use real temporary directories.
 - EventKit, the Keychain, the global hotkey, IME and caret rendering are checked by hand. Follow [docs/TESTING.md](docs/TESTING.md) and say in the PR which checks you ran.
+- After a main-window UI change, render the snapshots of the screens you touched and look at them in light and dark: `DW_SNAPSHOT_DIR=<absolute dir> swift test --filter ScreenSnapshotTests` (add `DW_SNAPSHOT_FILTER=<screen>`). It is opt-in; plain `swift test` writes nothing. See [docs/TESTING.md](docs/TESTING.md#screen-snapshots).
 
 ## Vault safety invariants
 

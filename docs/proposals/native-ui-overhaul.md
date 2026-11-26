@@ -1,6 +1,6 @@
 # Native UI overhaul
 
-Date: 2026-11-26. Status: approved by the owner ("keep Luuna's meaning rules, replace its shell with native macOS"; execute every phase). Branch: `ui-overhaul`.
+Date: 2026-11-26. Status: implemented on branch `ui-overhaul`, pending the owner's merge. Approved by the owner ("keep Luuna's meaning rules, replace its shell with native macOS"; execute every phase). What shipped differently from this document is listed under [What shipped and deviations](#what-shipped-and-deviations).
 
 The main window was a port of Luuna's web design system (Mantine tokens, a Tauri webview layout). It reads as a web page inside a Mac window: a hidden native toolbar with a custom 56 pt top bar under the title bar, a hand-drawn sidebar the same colour as the content, a 16 pt web type scale, content pinned left at 1200 pt, a description sentence on every page, and raw internals in the UI. This overhaul replaces the shell and the visual language with native macOS idioms while keeping every meaning rule.
 
@@ -53,6 +53,25 @@ Out of scope, never edit:
 - Light mode and accessibility: every screen checked in light and dark; VoiceOver labels and traits; full keyboard reachability and visible focus; Reduce Motion and Increase Contrast respected; minimum window size works.
 - Copy: plain words. "hubs" → projects, "Restart record" → "Where you left off" (the ledger keeps its name in code and docs), "Sources reporting 2 of 3" → "2 of 3 sources connected", "Luuna runs" → "Agent runs", "read status: false" → "Unread". Sentence case, no "please", errors say what happened then what to do.
 - Snapshot harness: `DW_SNAPSHOT_DIR=<dir> swift test --filter ScreenSnapshotTests` renders every screen and key state in light and dark to PNG for review. It is opt-in; plain `swift test` writes nothing.
+
+## What shipped and deviations
+
+The shell (Phase 1 and its review fixes), the seven Phase 2 branches (the six screens, Settings, Capture and the palette, and the shared components), signing, notarization and versioning ([RELEASING.md](../RELEASING.md)) and the snapshot harness are merged on `ui-overhaul`. How it is built is in [ARCHITECTURE.md](../ARCHITECTURE.md#main-window), and what to check by hand is in [TESTING.md](../TESTING.md#main-window). These are the deliberate deviations from the text above, with the reason for each:
+
+- **Assistant, draft action.** `AssistantTurn` carries no signal that an answer is a draft proposal, and the prompt and tool logic were frozen, so "Review draft in Notes" could not be limited to draft proposals. It became "Draft a note from this answer…" in a quiet per-answer More (…) menu, shown when the answer read a Markdown note: the same gate, `AssistantNoteDraft` and Notes review as before.
+- **Assistant, Ask AI.** Ask AI is hidden, and `?` does nothing, on the Assistant screen as well as over Settings: the screen is the conversation, and the inspector would show a second copy beside it. The conversation details use the `conversationDetails` screen inspector through a toolbar Details toggle, never inline or in a popover. The window subtitle is the question count; the model is shown in the composer.
+- **Assistant, Markdown.** Answers still render inline Markdown only, so list markers show literally.
+- **Open Loops, source filter.** Luuna is no longer offered in the source filter (All, Local, Reminders, Mail): `OpenLoopsStore` never lists Luuna items, so the choice could only show a misleading "not read yet". Luuna work stays in Projects, and the sidebar badge counts only this store's sources.
+- **Open Loops, grouping.** Unread mail is grouped by subject only, not by sender. The Mail read is disclosed as message IDs, subjects and flagged/unread status, so reading senders needs an owner decision first.
+- **Open Loops, layout.** At 860 and 760 pt the source strip stacks one source per line instead of wrapping. Mail-off and Automation-denied states now offer navigation fixes (Open Settings, Open System Settings) where they were plain text.
+- **Notes, search exclusions (safety fix).** Notes search and Backlinks used the unscoped `VaultIndex.scan(root:)`, so they listed and excerpted excluded paths (`_private/`, generated automation and ingest, generated boards, archive, templates, nested repositories). Both now read through `VaultIndex.scan(root:scope: .standard)`, the scope every other vault read uses; `SearchScopeTests` guards it.
+- **Notes, layout.** Search moved from a separate page into the note list's search field (⇧⌘F). The editor and preview split evenly in an `HStack` that cannot be dragged, because an `HSplitView` at the page's top edge extended under the unified toolbar. The note list starts hidden below a 640 pt page, and that choice lasts one visit (it is not saved). Preview now renders block structure.
+- **Projects.** The free-text checkout path field was removed; checkouts are added only through the folder panel. "Show more" re-reads the hub file (read-only, scope-checked) only when the reader's 600-character bound cut the goal. The list folds away while a project is selected once list and detail no longer fit, with a toolbar Project list toggle. Native Luuna values gained a tone and mark that is never success.
+- **Calendar and Today.** The week grid opens at 7 AM. The current-time line and today's marker use the accent, not red, so red stays the danger tone's. Today's one accent action is Capture, so its vault and Calendar connect states use secondary buttons.
+- **Settings, Capture and the palette.** The Settings tab picker becomes a pop-up menu where the six segments do not fit. ⌘↩ in Capture works through `onKeyPress` on the text field (Return still commits if it does not reach it). Settings › Keyboard search is a plain text field, unlike the `NSSearchField` in Projects and Notes.
+- **Components.** Secondary text uses the contrast-tested `Theme.inkMuted`, not SwiftUI `.secondary`, which fails AA on white.
+
+Left as they were when Phase 2 merged (cleanups and copy, not behaviour): the unused shared `SettingsRow`, `SearchField` and `Metrics.assistantInspectorWidth`; `CalendarAccessBanner` kept in Calendar rather than shared; doc comments in frozen files that still say "restart record" or describe the old Notes modes; the Projects `AppSection.description` (palette, Help and VoiceOver), which still says "latest restart record"; and cross-screen wording ("Allow Calendar Access…" on Today against "Allow access…" elsewhere, different due-date formats in Today and Open Loops, title case in "Open Today's Note"). Phase 3 onboarding and the final light/dark, accessibility and copy pass are not described here; their own commits say what they changed.
 
 ## Verification for every change
 
