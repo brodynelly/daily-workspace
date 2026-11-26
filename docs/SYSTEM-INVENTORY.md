@@ -17,6 +17,7 @@ Remove-the-AI test: navigation, open loops, calendar, notes and capture keep wor
 - Capture: the Assistant may draft from notes opened, cited native project tickets and today's agenda. Brody edits and accepts; the app ledger is not written until acceptance.
 - Store (built): app-owned `RestartLedger` in `~/.config/daily-workspace/`. Publishing an accepted record to project `notes/` is a separate proposal, not a live write adapter.
 - Return arrow (built): Projects shows the latest accepted record first; Assistant project context loads it and checks for changed source hashes.
+- Name in the UI: the screens call the record **Where you left off** (the Projects detail and the Assistant's conversation details). The ledger, its file and its code keep the name restart record.
 - Return arrow traced? Code exists; test/live-model qualification must be reported separately.
 
 ## 2. Sources of truth (owner decisions, 2026-11-12–13)
@@ -32,7 +33,7 @@ Daily Workspace is a **unified interface, not a task store**. Every item keeps i
 | Readable context, decisions, restart notes | Project Markdown in `01-projects/<project>/` | Read/open in editor, app-owned accepted restart ledger | n/a; historical checkboxes are **not** tasks. |
 | Calendar events | Apple Calendar (EventKit) | Existing read + user-initiated edit; QuickPanel read-only today/next-event snapshot | EventKit, with distinct denied/unavailable states. |
 | Reminders | Apple Reminders (EventKit) | Existing read, add, complete | EventKit. |
-| Mail metadata | Apple Mail (Apple Events) | Read-only flagged/unread message subject, ID, native state **only after explicit opt-in** | No message body/headers, no Assistant exposure; revoke and clear on opt-out/failed recheck. |
+| Mail metadata | Apple Mail (Apple Events) | Read-only flagged/unread message subject, ID, native state **only after explicit opt-in** | Native state shown in Mail's own words, "Flagged" or "Unread". A read stopped at 100 messages is partial: the UI says "100+" and that it was capped, never a bare count. No message body/headers, no Assistant exposure; revoke and clear on opt-out/failed recheck. |
 | App-local tasks | `tasks.json` (`~/.config/daily-workspace/`) | Preserved existing edit/persist | Local; no migration approved. |
 
 T00 B and E were separately approved on 2026-11-13 for user-reviewed Markdown capture and cited Assistant note drafts. Org was removed from app scope; Luuna writes, scheduled external actions and `tasks.json` migration remain unapproved. Vault ownership rules are unchanged.
@@ -41,18 +42,20 @@ T00 B and E were separately approved on 2026-11-13 for user-reviewed Markdown ca
 
 | Screen | Built contents and owner | Replaces |
 | --- | --- | --- |
-| **Today** | Apple Calendar agenda · local tasks and Reminders due today · today's daily note · capture with an explicit destination. Undated Luuna/Mail work is not assigned a fabricated due date. | Today |
-| **Projects** | Project hubs, decisions and accepted restart record; bound Luuna native board, tickets, detail and Home shown read-only with source state and observed time. | — |
-| **Open Loops** | Local tasks, Reminders and opted-in Mail with source badge, native status, observed time and owner action. Native Luuna tickets appear in Projects. | Tasks, Reminders |
-| **Notes** | Editor, recent notes, backlinks, vault search (also in ⌘K) | Notes, Search |
-| **Calendar** | EventKit day agenda and user-initiated event editing | Calendar |
-| **Assistant** | Read-only grounded model tools over permitted sources; app-owned restart drafts; cited, explicitly reviewed Markdown note drafts. Mail and Org excluded. | AI Chat |
+| **Today** | The date with a count strip · Apple Calendar agenda · local tasks and Reminders due today · today's daily note · capture with an explicit destination · project blockers. Undated Luuna/Mail work is not assigned a fabricated due date. | Today |
+| **Projects** | Project list beside the detail: project hubs, decisions and the accepted restart record (shown as "Where you left off"); bound Luuna native board, tickets, detail and Home shown read-only with source state and observed time. | — |
+| **Open Loops** | A source strip (each source's state and its one fix), then "Needs you" (local tasks, Reminders, flagged Mail), then unread Mail grouped by subject (presentation only, never a status). Each row keeps its source, native status, observed time and owner action. Native Luuna tickets appear in Projects. | Tasks, Reminders |
+| **Notes** | Note list (Today, Recent, Projects, search results) beside the editor, preview, backlinks in the window inspector, vault search in the list (⇧⌘F, also ⌘K) under the exclusion policy | Notes, Search |
+| **Calendar** | EventKit week grid and day agenda, user-initiated event editing; without access the grid stays laid out under a bar that names the fix | Calendar |
+| **Assistant** | A chat with read-only grounded model tools over permitted sources; app-owned restart drafts; cited, explicitly reviewed Markdown note drafts; conversation details in the window inspector. Mail and Org excluded. | AI Chat |
+
+The main window is a native macOS shell ([proposals/native-ui-overhaul.md](proposals/native-ui-overhaul.md)): a sidebar of the six screens with Settings and the vault line at the bottom, the unified window toolbar and one inspector column. It changes no owner, status or write gate. The sidebar badge on Open Loops appears only when its count is exact; a source that is not read yet, failed, refused or capped hides it rather than showing a wrong number.
 
 **QuickPanel** is a separate reusable app panel, not a seventh workspace screen: routes for sessions, files, projects, workspaces, attention, system, music and a read-only Calendar snapshot (today's events and next upcoming event). File → Quick AI Chat opens the shared contextual Assistant. The `daily` control executable sends allowlisted JSON commands over a same-user Unix socket in `~/Library/Caches/DailyWorkspace/`; it cannot send arbitrary tools, paths or commands. Clipboard-count feedback and Kitty border are opt-in. The generated app bundles a decoded, SHA-256-verified VGA font via `scripts/bundle.sh`; `BundledFonts.vgaName` registers it once, with a fallback when unavailable. Visual parity requires a separate smoke pass.
 
 Settings is an in-window destination, not a seventh screen or second window. The searchable Keyboard tab stores per-action shortcut overrides in app-owned `settings.json`; system/typing keys and conflicting bindings are rejected. Only the scoped main-window and focused QuickPanel receive local shortcuts, with Carbon registration reserved for explicit global capture.
 
-The `?` shortcut or Ask AI top-bar button opens a contextual right-side Assistant on every screen; F1 opens the keyboard reference. Its shared conversation stays in memory across navigation. Only an explicit Ask sends the current page focus (selected Calendar day or an eligible selected project/note identifier) along with the question. Focus is not evidence; read-only tools verify the source, and excluded notes and Mail remain outside the Assistant.
+The `?` shortcut or the Ask AI toolbar toggle opens a contextual right-side Assistant on every screen except the Assistant screen itself (and never over Settings); F1 opens the keyboard reference. Its shared conversation stays in memory across navigation. Only an explicit Ask sends the current page focus (selected Calendar day or an eligible selected project/note identifier) along with the question. Focus is not evidence; read-only tools verify the source, and excluded notes and Mail remain outside the Assistant.
 
 ## 4. The Brain (reasoning)
 
@@ -122,7 +125,7 @@ T15 read-only boundary: bound-project `lu runs --project <p> --json` and selecte
 2. **Status and ownership.** Luuna ticket native status/board placement and local/Reminders states come from their owning observations, not model prose. A run's `completed` state is not ticket closure. Org remains external. Markdown checkboxes are not current tasks.
 3. **Source state.** `unsupported`, `unauthorized`, `unavailable`, `uninitialized`, `refused`, `partial/stale`, `empty` and `populated` are distinct UI states. An inaccessible folder is never shown as "nothing to do". Results from an old vault, project or connection are discarded.
 4. **Capture.** The destination is always explicit. "Captured" appears only after a durable local save. An external handoff that isn't confirmed shows as *Draft — not submitted*.
-5. **Exclusions before reads.** Hidden and `_`-prefixed paths, `04-archive/`, `templates/`, `00-inbox/automation/`, raw ingest, nested repositories, and generated boards (for example `01-projects/nas/operations/*-board.md`, which alone holds about 1,600 alert checkboxes) are skipped before any content is read. Incomplete traversal is reported.
+5. **Exclusions before reads.** Hidden and `_`-prefixed paths, `04-archive/`, `templates/`, `00-inbox/automation/`, raw ingest, nested repositories, and generated boards (for example `01-projects/nas/operations/*-board.md`, which alone holds about 1,600 alert checkboxes) are skipped before any content is read. Incomplete traversal is reported. Notes search and Backlinks read only through this scope (`VaultIndex.scan(root:scope: .standard)`, guarded by `SearchScopeTests`); before the native UI overhaul they used an unscoped scan.
 6. **Assistant claims.** Tool results carry owner IDs and paths for citation; scripted fixture answers are pinned separately. Live-model answer quality has not been qualified.
 7. **Vault safety.** The invariants in `CONTRIBUTING.md` hold for every write, including future adapters.
 

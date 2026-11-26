@@ -3,7 +3,9 @@ import DailyCore
 import Foundation
 
 /// The only data crossing the Apple Events boundary: Mail message metadata, never bodies or headers.
-/// Rows are [message ID, subject, native status]. Source failures carry no Mail account or subject text.
+/// Rows are [message ID, subject, status marker]: the marker names the AppleScript property that matched
+/// (`MailOpenLoopReader.appleScriptFlagged` or `appleScriptUnread`); the reader turns it into Mail's own word.
+/// Source failures carry no Mail account or subject text.
 enum MailReadResult: Sendable {
     case unsupported
     case unauthorized
@@ -57,37 +59,64 @@ struct MailOpenLoopReader: OpenLoopSource {
         case .data(let rows, let incomplete):
             var loops: [OpenLoop] = []
             var seen = Set<String>()
-            var issues: [SourceIssue] = []
-            if incomplete || rows.count > Self.maximumRows {
-                issues.append(SourceIssue(message: "Mail returned a limited or incomplete read."))
-            }
+            var issues = Self.readIssues(rowCount: rows.count, incomplete: incomplete)
             for row in rows.prefix(Self.maximumRows) {
-                guard row.count == 3,
-                    !row[0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    row[0].utf8.count <= Self.maximumFieldBytes,
-                    !row[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                    row[1].utf8.count <= Self.maximumFieldBytes,
-                    Self.nativeStatuses.contains(row[2])
-                else {
-                    if !issues.contains(SourceIssue(message: "Mail returned invalid message metadata.")) {
-                        issues.append(SourceIssue(message: "Mail returned invalid message metadata."))
-                    }
+                guard let loop = Self.loop(from: row, observedAt: now) else {
+                    if !issues.contains(Self.invalidRowIssue) { issues.append(Self.invalidRowIssue) }
                     continue
                 }
-                guard seen.insert(row[0]).inserted else { continue }
-                loops.append(
-                    OpenLoop(
-                        authority: .mail, nativeID: row[0], title: row[1], kind: "message",
-                        nativeStatus: row[2], isDoneInSource: false, observedAt: now))
+                guard seen.insert(loop.id).inserted else { continue }
+                loops.append(loop)
             }
             return SourceObservation(
                 state: .readable(count: loops.count, issues: issues), value: loops, observedAt: now)
         }
     }
 
+    /// How complete a read was. The script stops at `maximumRows`, so a read that reached it may have left messages
+    /// behind (capped); any other incomplete read is limited.
+    private static func readIssues(rowCount: Int, incomplete: Bool) -> [SourceIssue] {
+        if rowCount > maximumRows || (incomplete && rowCount >= maximumRows) { return [cappedIssue] }
+        return incomplete ? [SourceIssue(message: "Mail returned a limited or incomplete read.")] : []
+    }
+
+    /// One row as an open loop with Mail's own word for its status, or nil when the row is not valid metadata (a
+    /// missing or oversized field, or a marker the script never writes).
+    private static func loop(from row: [String], observedAt now: Date) -> OpenLoop? {
+        guard row.count == 3,
+            !row[0].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            row[0].utf8.count <= maximumFieldBytes,
+            !row[1].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            row[1].utf8.count <= maximumFieldBytes,
+            let status = nativeStatuses[row[2]]
+        else { return nil }
+        return OpenLoop(
+            authority: .mail, nativeID: row[0], title: row[1], kind: "message", nativeStatus: status,
+            isDoneInSource: false, observedAt: now)
+    }
+
+    private static let invalidRowIssue = SourceIssue(message: "Mail returned invalid message metadata.")
+
     static let maximumRows = 100
     static let maximumFieldBytes = 512
-    static let nativeStatuses: Set<String> = ["flagged status: true", "read status: false"]
+    /// Mail's own status for a flagged message, in the word Mail uses. Open loops carry this.
+    static let flaggedStatus = "Flagged"
+    /// Mail's own status for an unread message (read only from Important mailboxes), in Mail's word.
+    static let unreadStatus = "Unread"
+    /// The script's row marker for a message matched by `flagged status is true`.
+    static let appleScriptFlagged = "flagged status: true"
+    /// The script's row marker for a message matched by `read status is false`.
+    static let appleScriptUnread = "read status: false"
+    /// Each marker the script writes and the status it means. A row with any other marker is invalid metadata;
+    /// the words themselves are never accepted in place of a marker.
+    static let nativeStatuses: [String: String] = [appleScriptFlagged: flaggedStatus, appleScriptUnread: unreadStatus]
+    /// The issue of a read that stopped at `maximumRows`: its counts are lower bounds ("100+"), never exact.
+    static let cappedIssue = SourceIssue(message: "Mail stopped at \(maximumRows) messages, so more may be waiting.")
+
+    /// Whether this Mail observation stopped at `maximumRows`, so its counts are lower bounds.
+    static func isCapped(_ observation: SourceObservation<[OpenLoop]>?) -> Bool {
+        observation?.state.issues.contains(cappedIssue) == true
+    }
 }
 
 /// A fixed AppleScript, executed only after opt-in. Never interpolates user input, reads message bodies,
@@ -161,7 +190,7 @@ private struct AppleEventsMailResponseSource: MailResponseSource {
                             set messageID to message id of mailMessage as text
                             set messageSubject to subject of mailMessage as text
                             if (length of messageID) <= 512 and (length of messageSubject) <= 512 then
-                                set end of resultRows to {messageID, messageSubject, "flagged status: true"}
+                                set end of resultRows to {messageID, messageSubject, "\(MailOpenLoopReader.appleScriptFlagged)"}
                             else
                                 set incomplete to true
                             end if
@@ -180,7 +209,7 @@ private struct AppleEventsMailResponseSource: MailResponseSource {
                                 set messageID to message id of mailMessage as text
                                 set messageSubject to subject of mailMessage as text
                                 if (length of messageID) <= 512 and (length of messageSubject) <= 512 then
-                                    set end of resultRows to {messageID, messageSubject, "read status: false"}
+                                    set end of resultRows to {messageID, messageSubject, "\(MailOpenLoopReader.appleScriptUnread)"}
                                 else
                                     set incomplete to true
                                 end if

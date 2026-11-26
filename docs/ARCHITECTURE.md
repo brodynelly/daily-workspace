@@ -34,60 +34,360 @@ Sources/DailyCore/
 Sources/DailyWorkspace/
   App/            DailyWorkspaceApp, AppModel (+Dependencies, +Sources, +Assistant): composition root,
                   cross-feature actions and observers; AppSection (six screens), AppNavigation, WindowID,
-                  AppCommand, CommandRunner, WorkspaceCommands, Preferences, RootView, WorkspaceAppDelegate,
+                  AppCommand, CommandRunner, WorkspaceCommands, Preferences, RootView (+ ScreenInspectorView,
+                  InspectorColumn), SidebarToggle (SidebarToggleAction, SidebarFitting), WorkspaceAppDelegate,
                   KeyboardShortcutCatalog, ShortcutBinding+AppKit, MainWindowShortcutRouter/KeyboardMonitor
   Features/
-    Today/          TodayView, TodayDue (+Section), TodayAgendaSection, TodayNotePanel, TodayCapture
-    Projects/       ProjectsStore, ProjectsView, ProjectDetailCard, ProjectRepositoriesPanel,
-                    ProjectRestartSection, ChipFlow (hub context, associations, restart records)
-    OpenLoops/      OpenLoopsStore (local, Reminders, opted-in Mail), MailOpenLoopReader,
-                    OpenLoopsView, OpenLoopRow, OpenLoopsFilter, LoopTone, ObservedSource,
-                    LoopComposer, OpenLoop+SourceLink
-    Notes/          NoteDocument (autosave, external changes, conflicts), RecoveryStore,
-                    NotesView, NoteEditorPane, ConflictBanner, SaveStatusLabel, NotePreviewView, BacklinksView
-    Notes/Editor/   MarkdownEditor, CaretTextView, CaretPreset+Display
-    Search/         SearchView (inside Notes)
+    Today/          TodayView, TodaySummary (TodayHeader: the date and the count strip), TodayLayout (TodaySection,
+                    TodayRows, TodayColumns), TodayAgendaSection (+ CalendarConnect), TodayDue (+Section),
+                    TodayNotePanel (+ TodayVaultConnect; the preview is the shared MarkdownBlocksView),
+                    TodayCapture, TodayBlockersSection
+    Projects/       ProjectsStore, ProjectsView (ProjectList, ProjectsLayout),
+                    ProjectDetailCard (ProjectFact), ProjectGoalText, ProjectRepositoriesPanel (PathRow, PathText,
+                    PathActions), ProjectRestartSection, ChipFlow (hub context, associations, restart records)
+    OpenLoops/      OpenLoopsStore (+Badge; local, Reminders, opted-in Mail), MailOpenLoopReader, OpenLoopsView,
+                    OpenLoopsSourceStrip + LoopSourceSummary, OpenLoopsSections (+ MailSubjectGroup),
+                    OpenLoopsList, OpenLoopRow, LoopMetaLine (the date line shared with Today), OpenLoopsFilter,
+                    LoopTone (+ LoopTiming), ObservedSource, LoopComposer, OpenLoop+SourceLink
+    Notes/          NoteDocument (autosave, external changes, conflicts), RecoveryStore, NotesView (NotesPage),
+                    NotesBrowser, NotesLayout (ReadableColumn, NoteBrowserItem and its action, NoteBrowserAction),
+                    NoteEditorPane (NoteMessageBar,
+                    NoteStatusBar), ConflictBanner, SaveStatusLabel, NotePreviewView, BacklinksView,
+                    VaultNoteReview (+Sheet)
+    Notes/Editor/   MarkdownEditor (15 pt MarkdownStyler), CaretTextView, CaretPreset+Display
+    Search/         VaultSearchModel (+ SearchExcerpt), SearchResultsSection (inside the note list; the field is the
+                    shared SearchField)
     Calendar/       CalendarService (selected-day and week EventKit reads), CalendarStore (+ EventKitCalendarStore),
-                    CalendarView, CalendarWeekView (hour grid), CalendarMonthRail (month and day agenda),
-                    AgendaList (+ EventRow), EventEditorView
+                    CalendarView, CalendarAccessBanner, CalendarWeekView (hour grid), CalendarGrid (grid
+                    arithmetic, CalendarWeekPlacement, openingTarget), CalendarMonthRail (month and
+                    day agenda), AgendaList (AgendaEventRow, shared with Today), EventEditorView
     Assistant/      AssistantSession (+Loop), AnthropicClient and OpenRouterClient (AgentTransport),
                     AgentStream (+Accumulator), AssistantTools, AssistantToolRunner, AssistantPrompt,
-                    WorkspaceAssistantContext, AssistantKey, RestartRecords, RestartPanel,
-                    RestartReviewSheet, AssistantView and subviews; cited draft handoff to Notes
+                    WorkspaceAssistantContext, VaultReadPolicy, AssistantKey, AssistantPageFocus,
+                    AssistantVoiceService, RestartRecords, RestartPanel, RestartReviewSheet; views: AssistantView,
+                    AssistantTranscript, AssistantComposer, AssistantSources (source chips), ToolCallsView,
+                    AssistantInspector (Ask AI), AssistantDetailsInspector (+ AssistantRail); cited draft handoff
+                    to Notes
     Luuna/          LuunaCLIReader (fixed read-only JSON commands), LuunaRuntimeReading (shared protocol,
                     connection/errors), LuunaStore, LuunaWorkStore, LuunaRunFollower,
-                    LuunaProjectPanel, LuunaSettingsView, LuunaStatusWords
+                    LuunaProjectPanel, LuunaProjectWork (board and tickets), LuunaSettingsView, LuunaStatusWords
     QuickPanel/     QuickPanelController (+rows, keyboard, interactions), QuickPanelControlServer,
                     QuickPanelDataProvider (+Parsing, +Actions), QuickPanelCommandRunner, QuickPanelAttention,
                     QuickPanelCalendar, QuickPanelMusic, QuickPanelSystemActions, QuickPanelIntegrations,
                     QuickPanelPascalSkin (+Details), KittyQuickAccessBorder
-    Tasks/          TaskStore, TaskRow, TaskEditSheet (local tasks)
+    Onboarding/     OnboardingFlow (OnboardingGate, OnboardingActions, OnboardingFlow), OnboardingSheet (the
+                    firstLaunchOnboarding() modifier on RootView, the sheet chrome), OnboardingSteps (OnboardingCopy,
+                    the four pages)
+    Tasks/          TaskStore, TaskEditSheet (local tasks), DueDateText (the one due-date formatter)
     Reminders/      RemindersService, ReminderStore (+ EventKitReminderStore)
-    Capture/        CaptureForm, CaptureMenu, GlobalCaptureShortcut
-    CommandPalette/ CommandPaletteView
-    Settings/       SettingsView → Vault, Editor, Keyboard, AI, Luuna, Permissions tabs;
-                    KeyboardShortcutsSettingsView (searchable bindings and focused key recorder)
+    Capture/        CaptureForm (sheet and window; CaptureDestinationPicker, shared with Today), CaptureMenu,
+                    GlobalCaptureShortcut
+    CommandPalette/ CommandPaletteView (PaletteSection: filtering and grouping; PaletteRow)
+    Settings/       SettingsView (SettingsTab, SettingsForm, SettingsPathRow, SettingsNote) → Vault (SectionFooter,
+                    IdentityValueRow), Editor, Keyboard, AI, Luuna, Permissions tabs;
+                    KeyboardShortcutsSettingsView (searchable bindings; ShortcutRecordingView, the key recorder)
   Shared/
-    Theme/          ColorTokens, Theme, Typography, BundledFonts, WorkspaceTheme
-    Components/     Shared Luuna-style panels, rows, badges, fields and permission states
-    Shell/          ShellParts (sidebar and top bar)
+    Theme/          ColorTokens, Theme (Theme, Radius, Space, Metrics, Motion), Typography (TextRole),
+                    BundledFonts (Quick Panel fonts), WorkspaceTheme
+    Components/     Page and PageHeader, Feedback (EmptyState, Callout, ReasonNote, NextStepNote), Panel (Panel,
+                    Tray, SectionHeading, Hairline), Records, Stats (StatGrid, Facts), StatusBadge (+ Tag, Kbd), Tone,
+                    ShortId, fields (SearchField), native buttons, MarkdownBlocks, NotePath, PermissionPrompt
+                    (+ PermissionFixButton), PermissionEmptyState, VaultStatusView (see Shared components)
+    Shell/          WorkspaceSidebar (native source list, Settings, vault line, badge), WorkspaceToolbar
+                    (screenToolbar/screenTitle, ToolbarFit, Go to… field, Ask AI and Capture)
     Vault/          VaultSession (security-scoped bookmark), VaultSession+Status
     Logging/        Log (os.Logger channels)
     APIKeyStore.swift Keychain API keys for Assistant and Luuna
 
 Sources/DailyControl/main.swift    same-user panel control client
-Resources/                     Info.plist; Fonts/ (Outfit + licenses/provenance), VGA.ttf.base64 (decoded and SHA-256 verified into the generated app as VGA.ttf by scripts/bundle.sh).
+Resources/                     Info.plist; DailyWorkspace.entitlements (see RELEASING.md); Fonts/ (Outfit, a choosable Quick Panel font, + licenses/provenance), VGA.ttf.base64 (decoded and SHA-256 verified into the generated app as VGA.ttf by scripts/bundle.sh).
 ```
 
-The visual system follows Luuna's desktop design system (`docs/DESIGN-SYSTEM.md` in the Luuna repository): Mantine's
-default-theme colours in light and dark, the system font for text and Outfit for headings, six tones that each pair a
-colour with a shape (success, active, danger, attention, neutral, interrupted; green only for verified or authorised
-states), hover by background only, and tokens instead of literals.
+## Main window
+
+The main window is a native macOS shell. The contract, and what shipped differently, is
+[proposals/native-ui-overhaul.md](proposals/native-ui-overhaul.md). It replaced the Luuna web-port shell: the custom
+56 pt top bar under a hidden window toolbar, the hand-drawn sidebar, the manually overlaid AI sidebar and the Outfit
+headings are gone from the main window. The Quick Panel keeps its own Pascal style and fonts (`Space` tokens,
+`BundledFonts`); nothing in the shell changes it.
+
+**Meaning rules.** The look is native; Luuna's meaning rules stay:
+- Green is earned: the success tone only for verified, authorised or live-authenticated states, never for "done".
+- Every state is a tone colour, a shape mark and words (`Tone`, `ToneMark`, `StatusBadge`). Colour is never the
+  only signal.
+- A failure or blocked source says what happened, then the one action that fixes it.
+- The accent means the person acts: at most one `.primary` button per view.
+- Every item shows its native source and status from its adapter, never from model text. Every source keeps its
+  distinct states; an inaccessible source is never shown as "nothing to do".
+- Identities (paths, ids, hashes) are never retyped or silently cut. Lists show a human name; the whole identity is
+  in the detail view, the inspector, the tooltip (`.help`) and the accessibility value, selectable and copyable.
+- Colours keep their Luuna `ColorToken` values in light and dark with their contrast tests (`DesignSystemTests`,
+  `ComponentStyleTests`); a new token needs both schemes and a contrast test. Views use tokens, never literals.
+  With Increase Contrast on, the tokens that carry `ColorToken.increasedContrast` (hairlines, borders, muted and
+  disabled text) take stronger values borrowed from other Luuna tokens; `DesignSystemTests` checks them at 3:1 for
+  lines and 4.5:1 for text.
+
+**Split view.** `RootView` is a `NavigationSplitView`. The sidebar column is `WorkspaceSidebar`: a
+`List(selection:)` in `.listStyle(.sidebar)` (system material, selection highlight, keyboard navigation, the system
+sidebar toggle) with the six `AppSection` screens, then Settings and the vault status line pinned at the bottom as a
+second source list (`safeAreaInset(edge: .bottom)`, as tall as two rows at the person's sidebar icon size:
+`WorkspaceSidebar.footerHeight`). The detail column shows the current screen, or Settings in its place, on
+`Theme.surface`, given exactly the column's size and clipped to it. The sidebar is 180–280 pt (ideal 210), the detail
+column at least 360 pt, the window at least 760×540.
+
+**Sidebar badge.** Only Open Loops has a badge, and only when its count is exact: `OpenLoopsStore.needsYouCount`
+counts the not-done local tasks and reminders and the flagged Mail rows of `OpenLoopsStore.authorities` (Local,
+Reminders, Mail); unread mail never counts. It is nil, so no badge, when any of those sources is not read yet,
+partial (a capped Mail read), unavailable, refused or uninitialized; a source that is not connected (unauthorized,
+unsupported) adds nothing. No badge is better than a wrong one. Luuna items are not in this store and are not
+counted; `WorkspaceShellTests.testBadgeCountsOnlyThisStoresSources` pins the list.
+
+**Unified toolbar.** The scene uses `.windowToolbarStyle(.unified)`. Left to right: the system sidebar toggle, Back
+(only over Settings), the window title and subtitle, the Go to… field (principal: opens the command palette, shows
+⌘K, and shows "Go to: T P O N C A" with a keyboard mark while a Go chord waits for its second key), the screen's own
+actions, then Ask AI (`sparkles`, toggles the AI inspector) and Capture.
+- Every screen calls `screenTitle(_:subtitle:)`, never `.navigationTitle` directly. The title is the screen's name
+  or the thing it shows (the open note, the selected project); a subtitle only where it carries information (Open
+  Loops' due and overdue counts, the Assistant's question count), never a description.
+- Every screen, and Settings, calls `screenToolbar { … }` exactly once on its outermost view, `screenToolbar()`
+  when it has no actions. The modifier declares the screen's items and then Ask AI and Capture in one toolbar,
+  because SwiftUI lists items declared on an outer view before inner ones: a bare `.toolbar` for screen actions
+  would land after Capture. `ScreenDeclaresShellItemsKey` lets `RootView` add the trailing items itself only for a
+  screen that forgot. `screenToolbarContent { }` is the escape hatch for other placements; it does not fold.
+- Toolbar items are plain `Button`, `Toggle`, `Menu`, `ControlGroup` or `SegmentedControl` views with a
+  `Label(title, systemImage:)` and a `.help` naming the action and its shortcut. No button styles or accent, and
+  never a `Spacer` inside an item (macOS silently drops the item). An action that cannot apply, such as one for a
+  source that is not connected, is hidden rather than disabled.
+- `ToolbarFit` (`@Environment(\.toolbarFit)`) is computed from the window width less the sidebar, or less 150 pt
+  of traffic lights while the sidebar is hidden. `.wide` (room ≥ 900 pt) shows a 240 pt Go to… field, `.regular`
+  (≥ 760) a 170 pt one, `.compact` (≥ 560) a Go to… icon button, and `.narrow` also folds the screen's items into
+  one More menu (`\.inToolbarOverflow` makes a `SegmentedControl` an inline picker and a `Toggle` a checkmark
+  item). Ask AI and Capture always stay; on macOS 26.1 and later they also have the highest overflow priority.
+
+**One inspector.** The detail column carries the window's only `.inspector`, laid out by `InspectorColumn` at
+exactly the column's size (280–460 pt, ideal 340). It shows the AI conversation (`AssistantInspector`) or the
+current screen's own content (`ScreenInspector`, drawn by `ScreenInspectorView`): `.backlinks` (Notes,
+`BacklinksView`) and `.conversationDetails` (Assistant, `AssistantDetailsInspector`). A screen never adds its own
+`.inspector`, because a nested one mislays the detail column; it binds a toolbar `Toggle` to
+`AppNavigation.inspectorToggle(_:)`. A new case goes in `ScreenInspector` (App/AppSection.swift) and
+`ScreenInspectorView` (App/RootView.swift). The rules:
+- The AI conversation and a screen inspector are mutually exclusive.
+- A screen inspector closes only when the section changes; same-screen navigation (a note opened from Backlinks)
+  keeps it. Nothing is shown in the inspector over Settings.
+- Ask AI is hidden, and `?` does nothing, over Settings and on the Assistant screen, which is the conversation
+  itself (`AppNavigation.askAIAvailable`). `showingAssistantPanel` stays set, so the AI inspector comes back on the
+  next screen; `assistantInspectorShown` says whether it is visible now.
+- Below `Metrics.threeColumnWidth` (1100 pt) the open inspector hides the sidebar and brings it back when it closes
+  or the window widens; a sidebar the person shows while the inspector is open stays until the inspector closes
+  (`SidebarFitting`).
+
+**Pages.** A screen lays itself out in `Page(width:scrolls:)` (Shared/Components/PageHeader.swift): `.regular` is a
+centred column up to 1080 pt (Today, Open Loops), `.fill` the whole width (Projects, Notes, Calendar), `.reading` a
+centred 720 pt measure (the Assistant transcript, prose). The padding is 20 pt at the top and 24 pt at the sides and
+bottom, with 20 pt between blocks. `scrolls: false` gives exactly the offered height to content that scrolls itself
+(the editor, the Assistant). Settings forms centre their own 680 pt column (`SettingsForm`). There is no description
+sentence under titles (`AppSection.description` is for the palette, Help and VoiceOver), and `PageHeader` appears
+only where an in-content title adds information the window title lacks (Today's date, a record's name in a detail
+column). Screen-wide actions are toolbar items.
+
+**Empty, permission and error states.** `EmptyState(_:description:systemImage:tone:action:)`
+(Shared/Components/Feedback.swift) is the one compact state: an icon, a title, one sentence (what happened, then
+the fix) and at most one action, leading- and top-aligned where the content would start, never in a centring
+frame. `tone:` adds the state's `ToneMark` for permission and failure states. `PermissionEmptyState` and
+`VaultStatusView(.fullScreen)` wrap it. Calendar is the exception by design: its grid stays laid out under
+`CalendarAccessBanner`.
+
+**Type.** The system font (SF Pro, and SF Mono for identities) on the macOS scale, through `TextRole` (the case names
+are Luuna's, so call sites kept compiling): body 13/16, bodyStrong 13/16 semibold, bodySmall 12/15, label 13/16
+medium, caption 11/14, overline 11/14 semibold, mono 12/16, sectionTitle 15/20 semibold, metric and pageTitle 22/26
+semibold (`DesignSystemTests.testTypeRolesFollowTheMacOSScale`,
+`WorkspaceShellTests.testTypeRolesUseTheSystemFontOnly`). The Notes editor body is 15 pt. Secondary text is
+`Theme.inkMuted`, which is contrast-tested, not SwiftUI `.secondary`, which fails AA on white.
+
+**Keyboard.** `MainWindowKeyboardMonitor` and `MainWindowShortcutRouter` resolve single keys and Go chords outside
+text fields; two-key rebindings reach `RootView.performShortcut`. ⌃⌘S (`sidebar.toggle`) is View › Hide/Show
+Sidebar, published through `focusedSceneValue`. Esc leaves Settings when focus is outside a text field.
+`MainWindowShortcutRouter.routedSingleKeyIDs` (Previous and Next week, Stop, among others) are handled by the router
+before the toolbar buttons, so they still work while a narrow toolbar folds those buttons into More; `whileTypingIDs`
+(Stop) also work while a text field has focus, when bound to one ⌘ or ⌃ key, and only while an answer streams.
 
 **Where new code goes:**
 - A feature's views, store and service live together under `Features/<Feature>/`.
 - Anything used by two or more features goes in `Shared/`.
 - Logic that needs no UI or system framework goes in `DailyCore`, with tests.
+
+## Screens
+
+How each screen is built. Its views, store and service are under `Features/<Feature>/`.
+
+**Today** (`Page(.regular)`). `TodayHeader` shows the date as the in-content title with the `TodaySummary` count
+strip beside it (under it when narrow). `TodayColumns` puts Agenda beside Due today, then Today's note beside
+Capture, stacked when narrow, and `TodayBlockersSection` (from Luuna) follows; all are built from `TodaySection`
+and `TodayRows` (TodayLayout.swift). Capture is the view's one accent action, so the vault and Calendar connect
+states use secondary buttons; the no-vault state sits in the Today's note section, where the note would be. The note
+preview renders the first 12 lines with the shared `MarkdownBlocksView` (as Notes does, so code fences and rules read
+the same), draws checkbox lines as static glyphs, never as tasks, and makes only http and https links clickable
+(`webLinksOnly`). Due rows use Open Loops' date line (`LoopMetaLine`) with the owner as a trailing
+caption; agenda rows (`AgendaEventRow`) are read-only. The fourth count is Needs you: the Open Loops sidebar badge's
+number (`OpenLoopsStore.needsYouCount`), or "—" with the reason from `needsYouGap` whenever the badge is hidden.
+Project blockers carry their Luuna tone and mark.
+
+**Projects** (`Page(.fill)`). `ProjectList` shows project names only (the path is in the tooltip and accessibility
+value) with the shared `SearchField` beside `ProjectDetailCard`: the facts in one term column
+(`ProjectFact`, `FactRow`; the project note path whole), the goal (`ProjectGoalText`, the first paragraph with Show
+more and Show less), `ProjectRepositoriesPanel` (checkouts added only through the folders-only `NSOpenPanel` sheet,
+paths with Show in Finder and Copy path), `ProjectRestartSection` ("Where you left off") and, for a bound project,
+`LuunaProjectPanel` with `LuunaProjectWork` (board lanes and tickets; a ticket opens in place). `ProjectsLayout`
+folds the list away while a project is selected once a 240 pt list and a 440 pt detail no longer fit; the toolbar's
+Project list toggle brings it back. Toolbar: Project list, Open in Notes and Refresh (hidden without a vault).
+Native Luuna values (ticket status, agent run state, component status) show verbatim beside a presentation tone from
+`LuunaStatusWords.tone(forNative:)`, which is never success and neutral for unknown values.
+`ProjectsStore.wholeGoal` is the screen's one extra vault read: when Show more needs a goal that the reader's
+600-character bound cut, it reads that hub file again, read-only, through `VaultReadPolicy` (in scope, inside the
+vault, never through a symlink or into a nested repository), off the main actor, and drops the result if the vault
+changed. `ProjectsStore.hubs` keeps the bounded goals, because the
+Assistant's project tool reads them.
+
+**Open Loops** (`Page(.regular)`).
+- `OpenLoopsView`: the page, the toolbar (Filter menu, Refresh, and New task; while Reminders is allowed, a New
+  pull-down whose primary action is New task and whose menu adds New reminder), empty states, the edit sheet and the
+  delete confirmation. The window subtitle carries the due-today and overdue counts.
+- `OpenLoopsSourceStrip` with `LoopSourceSummary`: a pure model of each source's state words, tone, detail and one
+  `Fix` (`allowReminders`, `openRemindersPrivacy`, `openMailSettings`, `openAutomationPrivacy`). The fixes request
+  access or navigate; they never enable a source.
+- `OpenLoopsSections` with `MailSubjectGroup`: pure presentation sections (Needs you: local tasks, reminders, then
+  flagged mail; Unread mail; Other; Done) and unread mail grouped by subject (words with digits masked, Re:/Fwd:
+  dropped, case ignored). Grouping never decides a status or a section. Subject groups are plain rows with a
+  chevron, their messages indented under them, so every row keeps the same leading edge.
+- `OpenLoopsList`: a native `List` with keyboard triage. Space completes or reopens a local task or toggles a mail
+  group, and asks before completing a reminder in Apple Reminders; Return or a double-click edits a local task or
+  toggles a group; Delete asks to delete a local task. Checkboxes appear only on rows that can complete; Mail rows
+  have no actions.
+- `OpenLoopRow`: closure actions; edit and delete appear on hover and stay in the context menu, on the keyboard and
+  as VoiceOver actions. Ordinary open statuses (local `open`, Reminders `incomplete`, Mail `Flagged`/`Unread`) are
+  neutral; urgency is in the date line (`LoopMetaLine`, `DueDateText`: "Due Nov 24", then "overdue" in the danger
+  tone or "today" in the attention tone, from `LoopTiming`), and the source's raw date text is its tooltip.
+- The Filter menu offers All, Local, Reminders and Mail (`LoopSourceFilter.offered`), the sources this store reads.
+- `MailOpenLoopReader` turns the AppleScript row markers (`appleScriptFlagged`, `appleScriptUnread`, which stay the
+  `MailResponseSource` row contract) into Mail's own words, "Flagged" and "Unread" (`flaggedStatus`,
+  `unreadStatus`), at its output; the words are never accepted as input. A read that reached `maximumRows` (100)
+  carries `cappedIssue` (`isCapped`) and stays `.partial`: the strip says "100+ messages, capped", Mail-dependent
+  counts gain a "+", and the sidebar badge is hidden.
+
+**Notes** (`Page(.fill, scrolls: false)`).
+- `NotesView`/`NotesPage`: the layout, the toolbar and the review sheet. The toolbar has Note list, Preview and
+  Backlinks (all three hidden without a usable vault), plus Review Assistant draft and Discard draft while an
+  Assistant draft is waiting.
+- `NotesBrowser`: a native `List` with Today, Recent and Projects sections, and the search results section while
+  searching (`NoteBrowserRow`, `BrowserStatusRow`, `ProjectNotesStatus`; the context menu has Open and Copy path).
+  A click opens a note; the arrow keys only move the highlight, and Return or a double-click opens it
+  (`NoteBrowserItem.action` and `NoteBrowserAction`), so browsing never reorders Recent or rewrites `settings.json`.
+  A missing today's note is created only by its Create button, Return, a double-click or "Create today's note",
+  never by selecting the row.
+- `NotesLayout`: the list starts hidden when the page is narrower than 640 pt, or 960 pt while the preview shows
+  (the Note list toggle shows it, and search always does); `ReadableColumn` centres the 680 pt text column;
+  `NoteBrowserItem` is the row identity. Preview and Backlinks appear only while a note is open.
+- `NoteEditorPane`: `MarkdownEditor`, `NoteMessageBar` and `NoteStatusBar` (path, character count and save
+  status). `MarkdownStyler` sets the 15 pt body and draws heading marks muted (attributes only; the text is
+  unchanged). `CaretTextView` shows a newly opened note from its start.
+- `NotePreviewView`: read-only `MarkdownBlocksView` with the editor's heading sizes and the note's front matter.
+  Editor and preview split evenly in an `HStack`: an `HSplitView` at the page's top edge extends under the unified
+  toolbar and hides the note's first lines.
+- `BacklinksView` (scoped `BacklinkResult`) in the window inspector, and `ConflictBanner` (Reload from disk, Keep
+  my version, Show recovery folder).
+- Search lives in the list's shared `SearchField`: ⇧⌘F focuses it, Esc clears it and then leaves search, Return
+  opens the first result. A partly read vault says how many folders or notes could not be read, never "no notes" or
+  "No notes match"; Backlinks does the same. `VaultSearchModel` reads with `VaultIndex.scan(root:scope: .standard)` off
+  the main actor, drops stale reads by generation and forgets the index on a vault change; `SearchExcerpt` makes the
+  one-line excerpt. The separate Search page (`SearchView`) is removed. Notes search and Backlinks never read
+  excluded vault paths (`SearchScopeTests` checks the fixture canaries).
+
+**Calendar** (`Page(.fill)`). The month is the page's leading title (a popover chevron when narrow); the week's
+actions are toolbar items (Previous week, Today, Next week, New event; ⌘← and ⌘→). `CalendarWeekView` is always laid
+out. While the shown week holds today it opens where the clock can be seen (`CalendarGrid.openingTarget`, read once
+layout is done: the hour before now early in the day, now's hour centred when it is below the visible hours,
+otherwise 7 AM) and scrolls there again when you return to that week; another week opens at 7 AM. The current-time
+line and today's marker use the accent, not red, so red stays the danger tone's. Editable event blocks and rail rows
+take keyboard focus (`.focusable(interactions: .activate)`), draw a focus ring and open the editor on Return or
+Space. Without access, `CalendarAccessBanner` (one sentence and Allow access… or Open System Settings, as
+`PermissionEmptyState` offers per status) sits over an empty grid that VoiceOver skips: the day header stays legible
+static text and only the hours and the all-day row are dimmed (0.45, or 0.7 with Increase Contrast). New event is
+hidden until access is allowed. `CalendarMonthRail` is inline when wide and a popover when narrow; without
+access it says "Calendar isn't connected yet" (`PermissionPrompt.Kind.notConnectedTitle`, also the Today events
+tile's reason). `AgendaEventRow` (AgendaList.swift) is the event row shared with Today.
+
+**Assistant** (`Page(.reading, scrolls: false)`). A centred chat: `AssistantTranscript` draws user and assistant
+turns, source chips under each answer (`AnswerSources`: every path the turn read plus the record IDs the answer
+mentions; a note chip opens the note, a record chip copies its ID), the lookups disclosure (`ToolCallsView`, which
+still lists every citation whole) and a quiet per-answer More menu (`AnswerMoreMenu`) whose "Draft a note from this
+answer…" appears only when the answer read a Markdown note and starts the Notes review. Answers render block
+Markdown through `MarkdownBlocksView` (headings, lists, task glyphs, quotes, fenced code, rules), in the transcript and
+the AI inspector; a streaming answer draws its finished lines as blocks and the line still being written inline, with
+the caret. Presentation only: the text sent, kept and drafted is unchanged. `AssistantComposer` is pinned at the bottom: a field that grows from 1 to 6 lines, dictation, spoken
+replies, the model name, a round Ask button and the provider disclosure as one quiet line. Toolbar: New
+conversation, Stop (while streaming, ⌘.) and Details, bound to `inspectorToggle(.conversationDetails)`:
+`AssistantDetailsInspector` shows `AssistantRail` (This conversation, Read in this conversation, Agent runs, Where
+you left off; agent runs have a Follow button, `ShortId` run ids and toned run-state badges, as on the Projects
+board) and shares `navigation.assistantReveal` with the transcript. When the Assistant is not connected the
+screen has no toolbar items, and Agent runs stay below the `EmptyState`.
+
+**Settings.** Every tab is a native grouped `Form` built with `SettingsForm` (hidden scroll background,
+`.contentMargins` centring a 680 pt column so the scroller stays at the window edge), `SettingsPathRow`,
+`IdentityValueRow`, `SettingsNote` and `SectionFooter`. The tab picker is a centred segmented `Picker` that becomes a
+pop-up menu where the six segments do not fit. `ShortcutRecordingView`, the name `RootView` forwards key events to
+while recording, sits in the Keyboard form's background; the Keyboard tab's search is the shared `SearchField`.
+The shared `SettingsRow` is removed.
+
+**Capture and the command palette.** `CaptureForm(style: .sheet)` is a native sheet titled Quick Capture;
+`.window` has no in-content title because its title bar says Capture. `CaptureDestinationPicker` (Save to, a
+menu `Picker` over the four destinations with sentence-case names and icons; same default, same save and review
+paths) is shared with Today's inline capture, which uses the destination's own prompt; Return or ⌘↩ commits, Esc cancels, and Quick Notes and
+Inbox show Review… . `CommandPaletteView` is a plain `List` with plain-text shortcuts and an accent-filled selection;
+`PaletteSection` holds its filtering and grouping.
+
+**First-launch onboarding** (Features/Onboarding). `RootView` carries `.firstLaunchOnboarding()`, which presents
+`OnboardingSheet` (560 pt wide, at least 440 pt tall) over the main window when `Preferences.needsOnboarding`:
+`OnboardingGate` shows it only while no vault bookmark exists and `onboardingCompleted` is not true, and never while
+`settings.json` exists but cannot be read (`Preferences.settingsReadable` is false: an existing install whose
+settings would not be saved, so setup would return on every launch). It is decided once
+when the window appears, so choosing a vault mid-setup keeps the sheet open. Four pages: welcome; vault, through
+`AppModel.chooseVault` (the existing bookmark chooser), with the chosen path whole; Calendar, optional, through
+`CalendarService.requestAccess`, or System Settings when access was denied or restricted; AI assistant, off, saying
+what would be sent to whom, with Open AI settings and no key entry. A page indicator, Skip (Esc), Back and
+Continue/Finish, the sheet's one accent action. `OnboardingActions` has no Reminders or Mail member, so setup can
+never ask for them. Finish, Skip and Open AI settings record completion; closing the window mid-setup does not. An
+install that already has a vault counts as set up in memory and never sees it.
+
+## Shared components
+
+`Shared/Components/` is native macOS styling over the same APIs the screens used before the overhaul:
+- Buttons: `.buttonStyle(.secondary)` (the default bordered push button), `.primary` (bordered prominent in the
+  accent, at most one per view), `.quiet` (borderless), `.danger` (prominent in the danger role) and `.text`
+  (borderless accent link). They take the environment's control size, so `.controlSize(.small)` on a row, form or
+  panel works; `.workspace(_, size:)` fixes one button. `SegmentedControl` is a native segmented `Picker`. Toolbar
+  items take no style.
+- `Panel(.card)` and `Tray` are grouped-form sections on `Theme.fill` with a separator hairline and no shadow; they
+  set `\.componentGround = .grouped`, so the quiet fills of row hover, `ShortId` and `Kbd` step up. `.subpanel`
+  and `.plain` are hairline-only. Prefer them over `.cardSurface()`, which still draws the raised Luuna card.
+- `RecordList(.rows)` and `RecordRow` are native list rows (8 pt text inset, 6 pt vertical, inset hairlines, hover
+  highlight); in a grouped section they outdent through `\.recordRowOutdent`. `RecordRowLayout` moves trailing
+  badges and actions under the title when the row is narrow.
+- `StatGrid` is a compact flowing strip; `StatTile(tone:)` only for a stat that reports a state. `Facts` and
+  `FactRow` use right-aligned muted terms (up to 140 pt) and stack below 240 pt.
+- `StatusBadge` and `Tag` are 16 pt capsules with 11 pt text. `ShortId` labels itself with its kind and carries the
+  whole id as its accessibility value, with a Copy menu.
+- `SearchField` is the one `NSSearchField` (Projects, Notes, Settings › Keyboard), with `focusOnAppear` (off by
+  default), `focusRequest`, `onEscape` (Esc with nothing typed), `onSubmit` and `accessibilityLabel`; Esc clears the
+  text. `BoxedTextField` and `fieldChrome` use `.roundedBorder`; `QuietToggleStyle` draws a native checkbox.
+- `MarkdownBlocks.swift`: the `MarkdownBlock` parser and `MarkdownBlocksView`, read-only block Markdown for the Notes
+  preview, Today's note preview (`webLinksOnly`) and Assistant answers. `NotePath.swift` holds `NotePath`.
+- `PermissionPrompt.Kind` holds the shared permission words (`requestTitle` "Allow access…",
+  `requestAccessibilityLabel`, `openSettingsTitle`, `notConnectedTitle`), and `PermissionFixButton(kind:status:request:)`
+  is the one fix button; `PermissionEmptyState` uses it.
+- `SectionHeading` uses the sectionTitle role. `ReasonNote` and `NextStepNote` are a mark and text with no rule, the
+  next step indented under the reason; `Callout`, `Tone` and `ToneMark` are unchanged.
+- Removed: `NoteSearchField` and `ProjectFilterField` (now `SearchField`), `SettingsRow`, `InfoBanner` and
+  `NoteLabel`.
 
 ## Dependencies
 
@@ -117,8 +417,8 @@ Rules:
 
 | Store | Owns |
 | --- | --- |
-| `AppNavigation` | selected section, in-window Settings tab, Quick Capture sheet, Command Palette sheet, transient Assistant inspector visibility and shared unsent question |
-| `Preferences` | daily-note folder/template, caret preset, preview toggle, Assistant enablement/provider and separate model IDs, recent notes, vault bookmark, persisted shortcut overrides and transient recorder state |
+| `AppNavigation` | selected section, in-window Settings and its tab, Quick Capture sheet, Command Palette sheet, the window inspector (the AI conversation or a `ScreenInspector`), Notes mode, the turn the Assistant transcript should reveal, the shared unsent question and the reviewed Assistant note draft |
+| `Preferences` | daily-note folder/template, caret preset, preview toggle, Assistant enablement/provider and separate model IDs, recent notes, vault bookmark, first-launch setup completion, persisted shortcut overrides and transient recorder state |
 | `VaultSession` | resolving the bookmark, security-scoped access, `VaultSession.State` |
 | `NoteDocument` | the open note's URL, text, save state and snapshot; autosave (800 ms debounce); conflict resolution |
 | `TaskStore` | `TaskList`, persistence, undo of deletes |
@@ -130,13 +430,13 @@ Rules:
 | `CalendarService` | permission status, selected day, that day's events |
 | `RemindersService` | permission status, incomplete reminders |
 
-The available content width determines when Projects switches from independently scrolling list and detail columns to one pane, when Calendar moves its month rail into a popover, and when Assistant moves its conversation rail into a popover. Each layout uses the same selection and source stores. Quick Panel pointer and keyboard menus share the command list and dispatch in `QuickPanelControllerMenus.swift`.
+The available content width decides when Projects folds its project list away behind the Project list toggle, when Notes starts with its note list hidden, when Calendar moves its month rail into a popover, when the Open Loops source strip stacks one source per line, and when the Settings tabs become a pop-up menu. The Assistant screen is a centred chat (`Metrics.readingWidth`) with the composer pinned at the bottom; its conversation details are shown only in the window inspector, through the toolbar's Details toggle (`ScreenInspector.conversationDetails`), never inline or in a popover. Each layout uses the same selection and source stores. Quick Panel pointer and keyboard menus share the command list and dispatch in `QuickPanelControllerMenus.swift`.
 
-The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), and **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
+The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor, note list and search), **Calendar** (EventKit), and **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts); see [Screens](#screens). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
 
-`RootView` owns a per-window sidebar visibility flag. Its top-bar control (⌃⌘S by default) hides the 240 pt sidebar without changing `AppNavigation`; the content column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Settings replaces the current content in that same main window; Back returns to its previous section, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
+`RootView` owns the window's split-view column visibility. The system sidebar toggle and View › Hide Sidebar (⌃⌘S by default, rebindable as `sidebar.toggle`, published to the menu through `focusedSceneValue`) hide the sidebar without changing `AppNavigation`; the detail column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Below `Metrics.threeColumnWidth` the open inspector hides the sidebar and brings it back when it closes or the window widens; a sidebar the person shows while the inspector is open stays until the inspector closes (`SidebarFitting`). Settings replaces the current content in that same main window and is selected at the bottom of the sidebar; the toolbar's Back item, Esc outside a text field, or choosing a screen returns to it, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
 
-`?` toggles a right-side `AssistantInspector` on each workspace screen, with a top-bar button and configurable shortcut; F1 retains the searchable Keyboard reference. At wider window sizes the inspector shares space with the screen, while compact windows overlay the current content without shrinking it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
+`?` toggles a right-side `AssistantInspector` in the window's inspector column on each workspace screen except Assistant (which is the conversation itself), with the toolbar's Ask AI toggle and a configurable shortcut; F1 retains the searchable Keyboard reference. The inspector always shares the window with the screen; below `Metrics.threeColumnWidth` the sidebar makes room for it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
 
 `AppModel` also observes:
 - midnight and time-zone changes (to re-evaluate "today")
@@ -176,7 +476,7 @@ Native run reads use a 10-second, 2 MiB combined-output process-group runner; ca
 | --- | --- |
 | Notes | The user's vault, as plain Markdown, opened through a security-scoped bookmark |
 | App folder | `~/.config/daily-workspace/` (`WorkspaceDirectory`), created `0700`. Always under the home folder; `$XDG_CONFIG_HOME` is not honored because Dock-launched apps don't see shell variables. |
-| Settings and recent notes | `settings.json` in the app folder: pretty-printed JSON, safe to edit by hand while the app is closed. Missing keys use defaults, unknown keys are ignored, a corrupt file is moved aside, and an unreadable file is never overwritten. Shortcut overrides live here, are validated on load and never contain credentials; the transient recorder flag is not persisted. On the first launch without it, the earlier UserDefaults values (`Preferences.LegacyKey`) are imported once. |
+| Settings and recent notes | `settings.json` in the app folder: pretty-printed JSON, safe to edit by hand while the app is closed. Missing keys use defaults, unknown keys are ignored, a corrupt file is moved aside, and an unreadable file is never overwritten. Shortcut overrides live here, are validated on load and never contain credentials; the transient recorder flag is not persisted. `onboardingCompleted` (Bool) records that first-launch setup ended; a missing or wrong-type value reads as false, and an install with a vault bookmark counts as set up and saves the flag with its next settings change, so launching writes nothing. On the first launch without it, the earlier UserDefaults values (`Preferences.LegacyKey`) are imported once. |
 | Tasks | `tasks.json` in the app folder. A corrupt file is moved aside, never silently overwritten. On the first launch without it, `~/Library/Application Support/DailyWorkspace/tasks.json` is copied over; the original is left in place. |
 | Discarded conflict versions | `recovery/` in the app folder |
 | Restart records | `restart-ledger.jsonl` in the app folder: append-only; a corrupt line is skipped and reported, never rewritten |
@@ -195,3 +495,26 @@ External Mail subjects/IDs are ephemeral, read only after Settings opt-in, disca
 `Log` (in `Shared/Logging/Log.swift`) has one `os.Logger` channel per category: `app`, `vault`, `notes`, `tasks`, `capture`, `calendar`, `reminders`, `chat`, `luuna`. All use the subsystem `app.dailyworkspace.mac`. Stream them with `./scripts/build_and_run.sh --app-logs`.
 
 Logs never contain note text, chat content or credentials. Paths are logged `.private`. Errors are logged as a public, path-free `Log.code(error)` (domain#code) plus a `.private(mask: .hash)` description, because Cocoa error messages embed file names.
+
+## Snapshot harness
+
+`Tests/DailyWorkspaceTests/ScreenSnapshot*.swift` renders the main window to PNG for design review. It is opt-in
+(`DW_SNAPSHOT_DIR`); [TESTING.md](TESTING.md#screen-snapshots) has the commands, the scene list and what it cannot
+show.
+- `ScreenSnapshotTests.scenes`: one `SnapshotScene(screen:state:options:sizes:onboarding:prepare:)` per screen
+  state. `prepare` puts the workspace into the state; set `navigation.screenInspector` after `go(_:)`, because a
+  section change clears it. `onboarding:` draws the setup sheet open at that page over the main window
+  (`SnapshotWorkspace.onboardingWindow(at:)`); only the welcome page goes through the real `RootView` hook, with
+  `SnapshotOptions(onboardingCompleted: false)` (the default is true, so no other scene shows the sheet).
+- `SnapshotWorkspace` (ScreenSnapshotWorkspace.swift): an `AppModel` built from fakes (`SnapshotOptions` chooses
+  vault, tasks, Calendar and Reminders access, reminders, Mail rows, a connected Assistant or Luuna) over `SnapshotVault`, a disposable
+  copy of `Tests/Fixtures/vault` plus realistic hubs and daily notes. `SnapshotLuuna` and `SnapshotConversation`
+  (ScreenSnapshotSources.swift) supply real-shaped `lu` JSON and a scripted two-question conversation.
+  `SnapshotWorkspace.mainWindow` mirrors the app's scene.
+- `SnapshotRenderer` (ScreenSnapshotRenderer.swift): hosts the view in a real `NSWindow` 30,000 pt off every display
+  that never becomes key or activates the app, lets it settle, and writes the window server's composite of that one
+  window, with any attached sheet. Its toolbar style matches the scene (`.unified`); change both together. Frame
+  sizes: `sizes` (1440×900, 860×620), `minimumSize` (760×620) and `smallestSize` (760×592, the 760×540 content
+  minimum plus the unified toolbar).
+- `ComponentStyleTests.testRenderComponentGallery` draws every shared component, including ones no screen state
+  shows, under the same switch.

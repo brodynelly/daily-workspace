@@ -1,7 +1,8 @@
 import DailyCore
 import SwiftUI
 
-/// The same read-only conversation as the Assistant screen, kept beside the current page.
+/// The same read-only conversation as the Assistant screen, kept beside the current page in the window's
+/// inspector column, with the same turns and composer at the inspector's width.
 /// Page focus is disclosed here and sent only when the user presses Ask.
 struct AssistantInspector: View {
     @EnvironmentObject private var model: AppModel
@@ -14,79 +15,93 @@ struct AssistantInspector: View {
     private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
-            HStack(alignment: .top, spacing: Space.s2) {
-                Image(systemName: "sparkles")
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.s1) {
-                    Text("Ask AI").textRole(.sectionTitle, lineBox: false)
-                    Text("On \(navigation.section.title)\(detail)")
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                        .textSelection(.enabled)
-                }
-                Spacer(minLength: Space.s1)
-                Button {
-                    navigation.showingAssistantPanel = false
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(.quiet)
-                .accessibilityLabel("Close AI Sidebar")
-                .help("Close AI Sidebar")
-            }
-            Text("The page focus is sent only when you Ask. Read-only lookups verify sources before answering.")
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 0) {
+            header
+                .padding(.horizontal, Space.s4)
+                .padding(.top, Space.s3)
+                .padding(.bottom, Space.s2)
+            Divider()
             if isConnected {
-                HStack(spacing: Space.s2) {
-                    Text("\(preferences.assistantProvider.title) · \(preferences.selectedAssistantModel)")
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                        .lineLimit(1)
-                        .help("Selected provider and model; change them in Settings → AI")
-                    Spacer(minLength: 0)
-                    if assistant.isStreaming {
-                        Button("Stop", systemImage: "stop.circle") { assistant.stop() }
-                            .buttonStyle(.quiet)
-                            .keyboardShortcut(
-                                KeyboardShortcutCatalog.binding(for: "assistant.stop", preferences: preferences)?
-                                    .menuShortcut)
-                    }
-                    Button {
-                        assistant.clear()
-                        navigation.assistantDraft = ""
-                    } label: {
-                        Image(systemName: "plus.bubble")
-                    }
-                    .buttonStyle(.quiet)
-                    .accessibilityLabel("New conversation")
-                    .disabled(assistant.turns.isEmpty && !assistant.isStreaming && assistant.error == nil)
-                }
-                Hairline()
-                AssistantTranscript(reveal: $reveal)
+                AssistantTranscript(reveal: $reveal, compact: true)
+                    .padding(.horizontal, Space.s4)
                     .frame(maxHeight: .infinity)
-                if assistant.turns.isEmpty && !assistant.isStreaming && navigation.assistantDraft.isEmpty {
-                    Button(suggestedQuestion) { navigation.assistantDraft = suggestedQuestion }
-                        .buttonStyle(.text)
-                        .help("Fill the question without sending it")
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    if assistant.turns.isEmpty && !assistant.isStreaming && navigation.assistantDraft.isEmpty {
+                        Button(suggestedQuestion) { navigation.assistantDraft = suggestedQuestion }
+                            .buttonStyle(.text)
+                            .help("Fill the question without sending it")
+                    }
+                    if let error = assistant.error { AssistantErrorNote(message: error) }
+                    AssistantComposer(text: $navigation.assistantDraft, autoFocus: true)
                 }
-                if let error = assistant.error { AssistantErrorNote(message: error) }
-                AssistantComposer(text: $navigation.assistantDraft, autoFocus: true)
+                .padding(.horizontal, Space.s3)
+                .padding(.top, Space.s2)
+                .padding(.bottom, Space.s3)
             } else {
-                ScrollView { AssistantConnect() }
-                    .frame(maxHeight: .infinity)
+                ScrollView {
+                    AssistantConnect()
+                        .padding(Space.s4)
+                }
+                .frame(maxHeight: .infinity)
             }
         }
-        .padding(Space.s4)
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.surface)
         .onAppear {
             key.refresh()
             model.syncAssistantVaultAgents()
         }
+    }
+
+    /// What the conversation is about (the page it is beside) and its two actions. No close button: the
+    /// inspector is the window's, closed by the toolbar's Ask AI toggle or its shortcut.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Space.s1) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+                Text("Ask AI")
+                    .textRole(.bodyStrong, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text("On \(navigation.section.title)\(detail)")
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(1)
+                    .textSelection(.enabled)
+                Spacer(minLength: 0)
+                if isConnected { actions }
+            }
+            Text("The page focus is sent only when you ask.")
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(
+                    "The page focus is sent only when you Ask. Read-only lookups verify sources before answering.")
+        }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if assistant.isStreaming {
+            Button("Stop", systemImage: "stop.circle") { assistant.stop() }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.quiet)
+                .tint(Theme.inkMuted)
+                .keyboardShortcut(
+                    KeyboardShortcutCatalog.binding(for: "assistant.stop", preferences: preferences)?.menuShortcut
+                )
+                .help("Stop the answer. The conversation so far is kept as it was.")
+                .accessibilityLabel("Stop")
+        }
+        Button {
+            assistant.clear()
+            navigation.assistantDraft = ""
+        } label: {
+            Image(systemName: "plus.bubble")
+        }
+        .buttonStyle(.quiet)
+        .tint(Theme.inkMuted)
+        .accessibilityLabel("New conversation")
+        .help("Start over with an empty conversation")
+        .disabled(assistant.turns.isEmpty && !assistant.isStreaming && assistant.error == nil)
     }
 
     private var detail: String {

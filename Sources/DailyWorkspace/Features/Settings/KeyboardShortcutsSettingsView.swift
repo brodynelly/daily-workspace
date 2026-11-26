@@ -10,40 +10,41 @@ struct KeyboardShortcutsSettingsView: View {
     @State private var firstStroke: ShortcutStroke?
     @State private var message: String?
 
-    private let groups = ["Navigation", "Actions", "Calendar", "Assistant", "Global", "Quick Panel"]
-
     var body: some View {
-        SettingsPage {
-            HStack {
-                TextField("Search shortcuts", text: $query)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityLabel("Search keyboard shortcuts")
-                Button("Reset All", action: resetAll)
-                    .disabled(preferences.shortcutOverrides.isEmpty)
-                    .accessibilityLabel("Reset all keyboard shortcuts to defaults")
-            }
-            SettingsNote(
-                "Click Rebind, then press a key. Press a second key for a sequence, or Save one key. "
-                    + "Escape cancels. Single-letter shortcuts work only outside text editing.")
-            if let message {
-                Text(message).foregroundStyle(Theme.inkBody)
-                    .accessibilityAddTraits(.updatesFrequently)
-            }
-            ForEach(groups, id: \.self) { group in
-                let rows = KeyboardShortcutCatalog.definitions.filter {
-                    $0.group == group
-                        && (query.isEmpty
-                            || "\($0.title) \($0.group) \($0.id) \(KeyboardShortcutCatalog.label(for: $0.id, preferences: preferences))"
-                                .localizedCaseInsensitiveContains(query))
+        let groups = Self.groups.map { (title: $0, rows: Self.rows(in: $0, matching: query, preferences: preferences)) }
+        SettingsForm {
+            Section {
+                HStack(spacing: Space.s2) {
+                    SearchField("Search shortcuts", text: $query, accessibilityLabel: "Search keyboard shortcuts")
+                    Button("Reset all", action: resetAll)
+                        .disabled(preferences.shortcutOverrides.isEmpty)
+                        .accessibilityLabel("Reset all keyboard shortcuts to defaults")
                 }
-                if !rows.isEmpty {
-                    SettingsGroup(group) {
-                        ForEach(rows) { definition in
-                            row(definition)
-                        }
+                if let message {
+                    Text(message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityAddTraits(.updatesFrequently)
+                }
+            } footer: {
+                SectionFooter(
+                    "Click Rebind, then press a key. Press a second key for a sequence, or Save one key. "
+                        + "Escape cancels. Single-letter shortcuts work only outside text editing.")
+            }
+            ForEach(groups.filter { !$0.rows.isEmpty }, id: \.title) { group in
+                Section(group.title) {
+                    ForEach(group.rows) { definition in
+                        row(definition)
+                        if capturingID == definition.id { recordingRow(definition) }
                     }
                 }
             }
+            if groups.allSatisfy(\.rows.isEmpty) {
+                Section {
+                    SettingsNote("No shortcut matches \u{201C}\(query)\u{201D}.", systemImage: "magnifyingglass")
+                }
+            }
+        }
+        .background {
             if capturingID != nil {
                 ShortcutEventCapture(active: true, onEvent: receive)
                     .frame(width: 1, height: 1)
@@ -53,27 +54,43 @@ struct KeyboardShortcutsSettingsView: View {
         .onDisappear { cancel() }
     }
 
+    /// The shortcut groups, in the order Settings lists them.
+    static let groups = ["Navigation", "Actions", "Calendar", "Assistant", "Global", "Quick Panel"]
+
+    /// The shortcuts in `group` whose title, group, id or current keys contain `query` (all of them when it is
+    /// empty).
+    static func rows(in group: String, matching query: String, preferences: Preferences)
+        -> [KeyboardShortcutDefinition]
+    {
+        KeyboardShortcutCatalog.definitions.filter {
+            $0.group == group
+                && (query.isEmpty
+                    || "\($0.title) \($0.group) \($0.id) \(KeyboardShortcutCatalog.label(for: $0.id, preferences: preferences))"
+                        .localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    /// A binding's keys as menus write them, the strokes of a sequence joined by "then".
+    static func keysText(_ binding: ShortcutBinding) -> String {
+        binding.strokes.map { KeyboardShortcutCatalog.label(for: ShortcutBinding($0)) }.joined(separator: " then ")
+    }
+
     private func row(_ definition: KeyboardShortcutDefinition) -> some View {
         let current = KeyboardShortcutCatalog.binding(for: definition.id, preferences: preferences)
         let recording = capturingID == definition.id
-        return VStack(alignment: .leading, spacing: Space.s2) {
-            HStack(spacing: Space.s3) {
-                Text(definition.title)
-                    .textRole(.bodyStrong, lineBox: false)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if let current {
-                    HStack(spacing: Space.s2) {
-                        ForEach(current.strokes.indices, id: \.self) { index in
-                            if index > 0 { Text("then").foregroundStyle(Theme.inkMuted) }
-                            Kbd(KeyboardShortcutCatalog.label(for: ShortcutBinding(current.strokes[index])))
-                        }
+        return LabeledContent {
+            HStack(spacing: Space.s2) {
+                Group {
+                    if let current {
+                        Text(verbatim: Self.keysText(current))
+                            .accessibilityLabel(
+                                "Shortcut \(KeyboardShortcutCatalog.label(for: definition.id, preferences: preferences))"
+                            )
+                    } else {
+                        Text("Not set").foregroundStyle(.secondary)
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(
-                        "Shortcut \(KeyboardShortcutCatalog.label(for: definition.id, preferences: preferences))")
-                } else {
-                    Text("Not set").foregroundStyle(Theme.inkMuted)
                 }
+                .padding(.trailing, Space.s2)
                 Button(recording ? "Cancel" : "Rebind") {
                     if recording {
                         cancel()
@@ -92,24 +109,30 @@ struct KeyboardShortcutsSettingsView: View {
                     .disabled(preferences.shortcutOverrides[definition.id] == nil)
                     .accessibilityLabel("Reset \(definition.title) shortcut to default")
             }
-            if recording {
-                HStack {
-                    Text(
-                        firstStroke.map {
-                            "First key: \(KeyboardShortcutCatalog.label(for: ShortcutBinding($0))). "
-                                + "Press a second key or save one key."
-                        } ?? "Press the first key for \(definition.title). Escape cancels."
-                    )
-                    .foregroundStyle(Theme.inkBody)
-                    if let firstStroke {
-                        Button("Save One Key") { apply(ShortcutBinding(firstStroke), to: definition.id) }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-            }
-            Hairline()
+            .controlSize(.small)
+            .fixedSize()
+        } label: {
+            Text(definition.title)
         }
-        .padding(.vertical, Space.s2)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// While a shortcut records: what to press next, and "Save one key" once the first key is in.
+    private func recordingRow(_ definition: KeyboardShortcutDefinition) -> some View {
+        HStack(spacing: Space.s2) {
+            Image(systemName: "record.circle").foregroundStyle(Theme.danger).accessibilityHidden(true)
+            Text(
+                firstStroke.map {
+                    "First key: \(KeyboardShortcutCatalog.label(for: ShortcutBinding($0))). "
+                        + "Press a second key or save one key."
+                } ?? "Press the first key for \(definition.title). Escape cancels."
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let firstStroke {
+                Button("Save one key") { apply(ShortcutBinding(firstStroke), to: definition.id) }
+                    .controlSize(.small)
+            }
+        }
         .accessibilityElement(children: .contain)
     }
 

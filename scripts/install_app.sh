@@ -70,4 +70,9 @@ if (( LAUNCH )); then
   "$CLI" login enable
   "$CLI" login status
 fi
-step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked."
+SIGNATURE="$(codesign -dvv "$DEST" 2>&1 || true)"
+if grep -q '^Signature=adhoc' <<<"$SIGNATURE"; then
+  step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked (docs/RELEASING.md)."
+else
+  step "Done. Signed by $(sed -n 's/^Authority=//p' <<<"$SIGNATURE" | head -n 1)."
+fi

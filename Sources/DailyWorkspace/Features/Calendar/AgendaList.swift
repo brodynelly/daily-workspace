@@ -1,79 +1,179 @@
 import SwiftUI
 
-/// Events of the calendar service's selected day as record rows, or the connect-style permission state.
-struct AgendaList: View {
-    @EnvironmentObject private var calendar: CalendarService
-    var compact = false
+/// How an event's time reads in lists, tooltips and VoiceOver. Pure, so it can be tested without a view.
+enum AgendaTime {
+    /// "All day", or the start in the system's short time style ("9:30 AM").
+    static func start(of event: AgendaEvent) -> String {
+        event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened)
+    }
 
-    var body: some View {
-        if calendar.status == .authorized {
-            VStack(alignment: .leading, spacing: compact ? Space.s2 : Space.s3) {
-                if calendar.events.isEmpty {
-                    EmptyState(
-                        "No events", description: "Nothing is on your calendars for this day.", boxed: !compact)
-                } else {
-                    RecordList(variant: .rows) {
-                        ForEach(calendar.events) { EventRow(event: $0) }
-                    }
-                }
-                if let refreshed = calendar.lastRefreshed {
-                    Text("Updated \(refreshed, format: .dateTime.hour().minute())")
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                        .monospacedDigit()
-                }
-            }
-        } else {
-            PermissionEmptyState(kind: .calendar, status: calendar.status) { await calendar.requestAccess() }
-        }
+    /// The end in the short time style; nil for an all-day event.
+    static func end(of event: AgendaEvent) -> String? {
+        event.isAllDay ? nil : event.end.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// "9:30 AM – 9:45 AM", or "All day".
+    static func range(of event: AgendaEvent) -> String {
+        guard let end = end(of: event) else { return start(of: event) }
+        return "\(start(of: event)) – \(end)"
+    }
+
+    /// What VoiceOver reads for one event: "Standup, 9:30 AM to 9:45 AM, Zoom, Work calendar".
+    static func spoken(_ event: AgendaEvent) -> String {
+        let time = end(of: event).map { "\(start(of: event)) to \($0)" } ?? start(of: event)
+        let location = event.location.flatMap { $0.isEmpty ? nil : $0 }
+        return [event.title, time, location, "\(event.calendarTitle) calendar"].compactMap { $0 }
+            .joined(separator: ", ")
+    }
+
+    /// The tooltip of an event block or row: the whole title, the time and the calendar.
+    static func tooltip(_ event: AgendaEvent, editable: Bool) -> String {
+        let lines = [event.title, "\(range(of: event)) · \(event.calendarTitle)"]
+        return (lines + (editable ? ["Double-click or press Return to edit"] : [])).joined(separator: "\n")
     }
 }
 
-/// One event: its time in tabular numerals, the title with the location under it, and the calendar as an
-/// untoned tag. Double-click, the context menu or the accessibility action edits it.
-struct EventRow: View {
+/// One event in a day's list: the start and end in a column of tabular numerals, the calendar's colour as a bar,
+/// the title with its location, and the calendar's name. `rail` is the narrow form for the Calendar month rail:
+/// the title over its time. With `editable`, it takes keyboard focus, and double-click, Return, the context menu or
+/// the accessibility action edits it.
+struct AgendaEventRow: View {
+    enum Style { case list, rail }
+
     let event: AgendaEvent
-    @State private var editing = false
+    var style = Style.list
+    var editable = true
+
+    /// Wide enough for "12:00 PM" in the small body size.
+    private static let timeColumn: CGFloat = 60
 
     var body: some View {
-        RecordRow {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s4) {
-                Text(timeText)
-                    .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .monospacedDigit()
-                    .frame(width: Self.timeColumn, alignment: .leading)
-                VStack(alignment: .leading, spacing: Space.sHalf) {
-                    Text(event.title)
-                        .textRole(.body, lineBox: false)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let location = event.location, !location.isEmpty {
-                        Text(location)
-                            .textRole(.bodySmall, lineBox: false)
-                            .foregroundStyle(Theme.inkMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                Tag(event.calendarTitle)
+        Group {
+            switch style {
+            case .list: listRow
+            case .rail: railRow
             }
         }
-        .accessibilityElement(children: .combine)
-        .contextMenu { Button("Edit Event…") { editing = true } }
-        .accessibilityAction(named: "Edit Event") { editing = true }
-        .onTapGesture(count: 2) { editing = true }
-        .help("Double-click to edit")
-        .sheet(isPresented: $editing) { EventEditorView(event: event) }
+        .padding(.vertical, style == .list ? Space.s2 : Space.s1Half)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .help(AgendaTime.tooltip(event, editable: editable))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AgendaTime.spoken(event))
+        .editsEvent(event, enabled: editable)
     }
 
-    /// Wide enough for "12:00 PM – 12:00 PM" at the small body size.
-    private static let timeColumn: CGFloat = 148
+    private var listRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+            VStack(alignment: .trailing, spacing: Space.sHalf) {
+                Text(verbatim: AgendaTime.start(of: event))
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                if let end = AgendaTime.end(of: event) {
+                    Text(verbatim: end)
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+            }
+            .monospacedDigit()
+            .frame(width: Self.timeColumn, alignment: .trailing)
+            titleBlock(title: .body, detail: AgendaTime.location(of: event))
+            Text(verbatim: event.calendarTitle)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
 
-    private var timeText: String {
-        if event.isAllDay { return "All day" }
-        let start = event.start.formatted(date: .omitted, time: .shortened)
-        let end = event.end.formatted(date: .omitted, time: .shortened)
-        return "\(start) – \(end)"
+    private var railRow: some View {
+        titleBlock(title: .bodySmall, detail: AgendaTime.range(of: event), monospacedDetail: true)
+    }
+
+    /// The title and one detail line, inset from the calendar's colour bar.
+    private func titleBlock(title role: TextRole, detail: String?, monospacedDetail: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: Space.sHalf) {
+            Text(verbatim: event.title)
+                .textRole(role, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail {
+                Text(verbatim: detail)
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .monospacedDigit()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.leading, Metrics.ruleWidth + Space.s2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) { CalendarColorBar(color: event.color) }
+    }
+}
+
+extension AgendaTime {
+    /// The event's location when it has one.
+    static func location(of event: AgendaEvent) -> String? {
+        guard let location = event.location, !location.isEmpty else { return nil }
+        return location
+    }
+}
+
+/// The calendar's own colour as a 3 pt rounded bar: the calendar's identity, never a status.
+struct CalendarColorBar: View {
+    let color: Color
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: Metrics.ruleWidth / 2, style: .continuous)
+            .fill(color)
+            .frame(width: Metrics.ruleWidth)
+            .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// Double-click, Return or Space while it has keyboard focus, the context menu's "Edit event…" or the
+    /// accessibility action opens the event editor sheet. The event takes keyboard focus as a control does (Tab
+    /// with keyboard navigation or Full Keyboard Access on) and then shows the focus ring. Does nothing when
+    /// `enabled` is false.
+    func editsEvent(_ event: AgendaEvent, enabled: Bool = true) -> some View {
+        modifier(EventEditing(event: event, enabled: enabled))
+    }
+}
+
+private struct EventEditing: ViewModifier {
+    let event: AgendaEvent
+    let enabled: Bool
+    @State private var editing = false
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content
+                // Focusable as a control is (Tab with keyboard navigation on), so it never takes the window's
+                // first focus on its own.
+                .focusable(interactions: .activate)
+                .focused($focused)
+                .focusEffectDisabled()
+                .overlay {
+                    // The system focus ring follows the view's frame; this one follows the block's corners.
+                    if focused {
+                        RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.focusRing, lineWidth: Metrics.markStroke)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onKeyPress(keys: [.return, .space]) { _ in
+                    editing = true
+                    return .handled
+                }
+                .onTapGesture(count: 2) { editing = true }
+                .contextMenu { Button("Edit event…") { editing = true } }
+                .accessibilityAction(named: "Edit event") { editing = true }
+                .sheet(isPresented: $editing) { EventEditorView(event: event) }
+        } else {
+            content
+        }
     }
 }

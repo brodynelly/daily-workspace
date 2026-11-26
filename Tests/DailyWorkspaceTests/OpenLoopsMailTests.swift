@@ -94,7 +94,7 @@ extension OpenLoopsStoreTests {
         await store.refreshMail()
         let observed = try XCTUnwrap(store.observations[.mail])
         XCTAssertEqual(observed.state, .populated)
-        XCTAssertEqual(observed.value.map(\.nativeStatus), ["read status: false"])
+        XCTAssertEqual(observed.value.map(\.nativeStatus), [MailOpenLoopReader.unreadStatus])
         XCTAssertEqual(observed.value.map(\.title), ["Private subject"])
         XCTAssertEqual(observed.value.map(\.authority), [.mail])
         XCTAssertGreaterThan(observed.observedAt, scheduledAt, "Mail is timestamped at the read, not scheduling")

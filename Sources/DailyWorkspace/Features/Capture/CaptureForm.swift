@@ -28,59 +28,50 @@ extension AppModel.CaptureDestination {
         case .inbox: return "A substantial idea with its own note"
         }
     }
+
+    /// A vault note destination opens the exact-path review before anything is written.
+    var needsReview: Bool { self == .quickNotes || self == .inbox }
+
+    /// The sheet's default button: Capture saves at once; a vault note destination opens its review first.
+    var commitTitle: String { needsReview ? "Review…" : "Capture" }
+
+    /// What the text field asks for.
+    var fieldLabel: String { self == .task ? "Task" : "Note" }
+    var fieldPrompt: String { self == .task ? "What needs doing?" : "What would you like to remember?" }
+
+    /// The destination as the "Save to" menu lists it, in sentence case (Quick Notes is the note's name).
+    var menuTitle: String {
+        switch self {
+        case .task: return "Task for today"
+        case .note: return "Today's note"
+        case .quickNotes: return "Quick Notes"
+        case .inbox: return "Inbox note"
+        }
+    }
+
+    /// The one label of the destination picker, in the Capture sheet and on Today.
+    static let pickerLabel = "Save to"
 }
 
-/// A destination is a full-width choice, not a cramped segment beside the editor.
-private struct CaptureDestinationOption: View {
-    let destination: AppModel.CaptureDestination
-    let selected: Bool
-    let select: () -> Void
-    @State private var hovered = false
+/// The destination picker the Capture sheet and Today's inline capture share: the same label, items and icons.
+struct CaptureDestinationPicker: View {
+    @Binding var destination: AppModel.CaptureDestination
 
     var body: some View {
-        Button(action: select) {
-            HStack(alignment: .top, spacing: Space.s3) {
-                Image(systemName: destination.captureSymbol)
-                    .font(.system(size: Metrics.iconSize))
-                    .frame(width: Space.s6, height: Space.s6)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.sHalf) {
-                    Text(destination.title)
-                        .textRole(.label, lineBox: false)
-                        .foregroundStyle(Theme.ink)
-                    Text(destination.captureSummary)
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                }
-                Spacer(minLength: 0)
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: Metrics.iconSize))
-                        .foregroundStyle(Theme.ink)
-                        .accessibilityHidden(true)
-                }
+        Picker(AppModel.CaptureDestination.pickerLabel, selection: $destination) {
+            ForEach(AppModel.CaptureDestination.allCases) { option in
+                Label(option.menuTitle, systemImage: option.captureSymbol).tag(option)
             }
-            .frame(maxWidth: .infinity, minHeight: Space.s12, alignment: .leading)
-            .padding(Space.s3)
-            .background(
-                selected ? Theme.controlSelected : hovered ? Theme.fill : Theme.surfaceRaised,
-                in: RoundedRectangle(cornerRadius: Radius.md)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: Radius.md)
-                    .strokeBorder(selected ? Theme.borderStrong : Theme.border, lineWidth: Metrics.borderWidth)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: Radius.md))
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .accessibilityLabel(destination.title)
-        .accessibilityValue(selected ? "Selected" : "Not selected")
+        .pickerStyle(.menu)
+        .fixedSize()
         .accessibilityHint(destination.hint)
     }
 }
 
-/// The ⌘N sheet and floating Capture window share the same save action and destination choices.
+/// The ⌘N sheet and floating Capture window share the same save action and destination choices: a native sheet
+/// layout with the text first, the destination as an explicit picker under it, then Cancel and the default
+/// action at the bottom trailing edge. Return (or ⌘↩) commits; Escape cancels.
 struct CaptureForm: View {
     enum Style { case sheet, window }
 
@@ -95,55 +86,52 @@ struct CaptureForm: View {
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    /// The sheet's width; the Capture window takes the same.
+    static let width: CGFloat = 480
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s5) {
-            heading
-            VStack(alignment: .leading, spacing: Space.s2) {
-                Text("Save to")
-                    .textRole(.label, lineBox: false)
+        VStack(alignment: .leading, spacing: Space.s4) {
+            // A sheet has no title bar; the Capture window shows "Capture" in its own.
+            if style == .sheet {
+                Text("Quick Capture")
+                    .font(.headline)
                     .foregroundStyle(Theme.ink)
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s3) {
-                    ForEach(AppModel.CaptureDestination.allCases) { option in
-                        CaptureDestinationOption(destination: option, selected: destination == option) {
-                            destination = option
-                        }
-                    }
-                }
+                    .accessibilityAddTraits(.isHeader)
             }
-            VStack(alignment: .leading, spacing: Space.s2) {
-                Text(destination == .task ? "Task" : "Note")
-                    .textRole(.label, lineBox: false)
-                    .foregroundStyle(Theme.ink)
-                TextField(
-                    "", text: $text,
-                    prompt: Text(destination == .task ? "What needs doing?" : "What would you like to remember?")
-                        .foregroundStyle(Theme.inkMuted),
-                    axis: .vertical
-                )
+            TextField(destination.fieldLabel, text: $text, prompt: Text(destination.fieldPrompt), axis: .vertical)
+                .textFieldStyle(.roundedBorder)
+                .labelsHidden()
                 .lineLimit(4...8)
                 .focused($focused)
                 .onSubmit(commit)
-                .fieldChrome(focused: focused)
-                .accessibilityLabel(destination == .task ? "Task" : "Note")
+                .onKeyPress(keys: [.return], phases: .down) { press in
+                    guard press.modifiers.contains(.command) else { return .ignored }
+                    commit()
+                    return .handled
+                }
+                .accessibilityLabel(destination.fieldLabel)
+            VStack(alignment: .leading, spacing: Space.s1Half) {
+                CaptureDestinationPicker(destination: $destination)
                 Text(destination.hint)
-                    .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let captureError { ReasonNote(captureError, tone: .danger) }
-            Hairline()
             HStack(spacing: Space.s2) {
                 Spacer(minLength: 0)
                 Button("Cancel", role: .cancel) { dismiss() }
-                    .buttonStyle(.secondary)
                     .keyboardShortcut(.cancelAction)
-                Button(destination == .quickNotes || destination == .inbox ? "Review…" : "Capture", action: commit)
+                Button(destination.commitTitle, action: commit)
                     .buttonStyle(.primary)
                     .keyboardShortcut(.defaultAction)
                     .disabled(isEmpty)
+                    .help(destination.needsReview ? "Review the note before it is saved (Return)" : "Capture (Return)")
             }
+            .padding(.top, Space.s2)
         }
-        .padding(style == .sheet ? Space.s6 : Space.s5)
-        .frame(width: 600)
+        .padding(Space.s5)
+        .frame(width: Self.width)
         .background(Theme.surfaceOverlay)
         .onAppear { focused = true }
         .sheet(isPresented: $showVaultReview) {
@@ -158,28 +146,8 @@ struct CaptureForm: View {
         }
     }
 
-    private var heading: some View {
-        HStack(alignment: .top, spacing: Space.s3) {
-            Image(systemName: "square.and.pencil")
-                .font(.system(size: Metrics.iconSize))
-                .foregroundStyle(Theme.ink)
-                .frame(width: Metrics.controlLg, height: Metrics.controlLg)
-                .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.md))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Space.s1) {
-                Text("Quick Capture")
-                    .textRole(.sectionTitle, lineBox: false)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text("Capture a local task, today's note, Quick Notes, or a named Inbox note.")
-                    .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-            }
-        }
-    }
-
     private func commit() {
-        if destination == .quickNotes || destination == .inbox {
+        if destination.needsReview {
             showVaultReview = true
             return
         }

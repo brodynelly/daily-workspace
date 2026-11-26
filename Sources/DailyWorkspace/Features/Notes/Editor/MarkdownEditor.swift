@@ -20,8 +20,20 @@ enum MarkdownStyler {
     private static let doneTask = regex(#"^[ \t]*[-*] \[[xX]\].*$"#)
     private static let frontmatter = regex(#"\A---\n[\s\S]*?\n---(?=\n|\z)"#)
 
-    static let baseFont = NSFont.systemFont(ofSize: 18)
-    static let monoFont = NSFont.monospacedSystemFont(ofSize: 16, weight: .regular)
+    /// The editor's body text size. Headings, bold and code scale from it.
+    static let baseSize: CGFloat = 15
+    static let baseFont = NSFont.systemFont(ofSize: baseSize)
+    static let monoFont = NSFont.monospacedSystemFont(ofSize: (baseSize * 0.88).rounded(), weight: .regular)
+    /// Extra space between wrapped lines and after a paragraph.
+    static let lineSpacing: CGFloat = 5
+    static let paragraphSpacing: CGFloat = 7
+
+    /// A heading's size for its level (1 = `#`): 1.6×, 1.33×, 1.2× and 1.07× the body; levels 5 and 6 are body sized.
+    static func headingSize(level: Int) -> CGFloat {
+        let scale: [CGFloat] = [1.6, 1.33, 1.2, 1.07]
+        let index = min(max(level, 1), 6) - 1
+        return (baseSize * (index < scale.count ? scale[index] : 1)).rounded()
+    }
 
     /// Luuna roles, resolved per appearance at draw time: body text in ink-body, code at full ink, links
     /// and list marks in the accent text, front matter and done tasks muted.
@@ -32,8 +44,8 @@ enum MarkdownStyler {
 
     static var paragraph: NSParagraphStyle {
         let p = NSMutableParagraphStyle()
-        p.lineSpacing = 7
-        p.paragraphSpacing = 8
+        p.lineSpacing = lineSpacing
+        p.paragraphSpacing = paragraphSpacing
         return p
     }
 
@@ -53,12 +65,14 @@ enum MarkdownStyler {
         heading.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
             let level = m.range(at: 1).length
-            let size = max(18, 30 - CGFloat(level) * 2.5)
-            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: size, weight: .bold), range: m.range)
+            storage.addAttribute(
+                .font, value: NSFont.systemFont(ofSize: headingSize(level: level), weight: .bold), range: m.range)
+            // The `#` marks stay in the text; they are drawn muted so the heading's words lead.
+            storage.addAttribute(.foregroundColor, value: inkMuted, range: m.range(at: 1))
         }
         bold.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
-            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 18, weight: .semibold), range: m.range)
+            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: baseSize, weight: .semibold), range: m.range)
         }
         code.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
@@ -130,7 +144,8 @@ struct MarkdownEditor: NSViewRepresentable {
         tv.isHorizontallyResizable = false
         tv.autoresizingMask = [.width]
         tv.textContainer?.widthTracksTextView = true
-        tv.textContainerInset = NSSize(width: 34, height: 30)
+        // Lines at most a reading column long, centred; the text view and its scroller still fill the page.
+        tv.readableLineWidth = ReadableColumn.lineWidth
 
         // Notes must be preserved byte for byte: no smart substitutions, no rich text.
         tv.isRichText = false
@@ -175,6 +190,7 @@ struct MarkdownEditor: NSViewRepresentable {
             if switchedDocument {
                 tv.undoManager?.removeAllActions()
                 tv.setSelectedRange(NSRange(location: (text as NSString).length, length: 0))
+                tv.revealStartWhenShown()
             } else {
                 let length = (text as NSString).length
                 tv.setSelectedRange(NSRange(location: min(selection.location, length), length: 0))

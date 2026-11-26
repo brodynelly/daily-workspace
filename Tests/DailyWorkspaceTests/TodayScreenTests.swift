@@ -51,33 +51,58 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertTrue(TodayDue.items(dueToday: [run, mail, undated], overdue: [run, mail], on: today).isEmpty)
     }
 
-    func testRowsUseAttentionWhileOpenAndNeutralWhenDoneNeverSuccess() async throws {
+    func testOpenAndDoneStatusesAreQuietAndTimingCarriesOverdueNeverSuccess() async throws {
         let store = try await makeStore()
-        let tones = Dictionary(
-            uniqueKeysWithValues: TodayDue.items(from: store, on: today).map {
-                ($0.loop.title, TodayDue.tone(for: $0.loop))
-            })
+        let items = TodayDue.items(from: store, on: today)
+        let tones = Dictionary(uniqueKeysWithValues: items.map { ($0.loop.title, TodayDue.tone(for: $0.loop)) })
 
-        XCTAssertEqual(tones["Pay rent"], .attention)
+        XCTAssertEqual(tones["Pay rent"], .neutral, "An ordinary open task does not shout")
         XCTAssertEqual(tones["Filed taxes"], .neutral)
         XCTAssertFalse(tones.values.contains(.success))
+        let overdue = try XCTUnwrap(items.first { $0.isOverdue })
+        XCTAssertEqual(TodayDue.meta(overdue, on: today).timing, LoopTiming.overdue)
+        XCTAssertEqual(LoopTiming.tone(LoopTiming.overdue), .danger)
     }
 
-    func testStatTilesComeFromOpenLoopCounts() async throws {
+    func testStatTilesComeFromOpenLoopCountsAndTheBadgeCount() async throws {
         let store = try await makeStore()
         let counts = store.counts(on: today)
         let items = TodayDue.items(from: store, on: today)
 
-        let stats = TodayDue.stats(counts: counts, events: 3)
+        let stats = TodayDue.stats(from: store, on: today, events: 3)
 
-        XCTAssertEqual(stats.map(\.term), ["Events today", "Due today", "Overdue", "Open loops"])
+        XCTAssertEqual(stats.map(\.term), ["Events today", "Due today", "Overdue", "Needs you"])
+        let needsYou = try XCTUnwrap(store.needsYouCount, "Local tasks read, Reminders not allowed, Mail off")
         XCTAssertEqual(
-            stats.map(\.value), ["3", counts.dueToday.formatted(), counts.overdue.formatted(), counts.open.formatted()])
+            stats.map(\.value), ["3", counts.dueToday.formatted(), counts.overdue.formatted(), needsYou.formatted()])
         XCTAssertEqual(counts.dueToday, items.filter { !$0.isOverdue && !$0.loop.isDoneInSource }.count)
         XCTAssertEqual(counts.overdue, items.filter(\.isOverdue).count)
-        let unreadable = TodayDue.stats(counts: counts, events: nil)[0]
+        let unreadable = TodayDue.stats(from: store, on: today, events: nil)[0]
         XCTAssertEqual(unreadable.value, "—", "No calendar access is not an empty day")
         XCTAssertNotNil(unreadable.comparison)
+    }
+
+    /// Today's "Needs you" is the sidebar badge's number (`WorkspaceSidebar` shows `needsYouCount`), and "—" with
+    /// the reason whenever the badge is hidden because the count cannot be exact.
+    func testNeedsYouMatchesTheSidebarBadgeInTheSnapshotFixtures() throws {
+        let fixtures: [(String, SnapshotOptions)] = [
+            ("populated", SnapshotOptions()),
+            ("mailHeavy", SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true)),
+            ("mailCouple", SnapshotOptions(mailRows: SnapshotMail.couple)),
+        ]
+        for (name, options) in fixtures {
+            let workspace = try SnapshotWorkspace(options: options, testCase: self)
+            let store = workspace.model.openLoops
+            let tile = try XCTUnwrap(
+                TodayDue.stats(from: store, on: workspace.today, events: nil).last, name)
+            XCTAssertEqual(tile.term, "Needs you", name)
+            XCTAssertEqual(tile.value, store.needsYouCount.map { $0.formatted() } ?? "—", name)
+            XCTAssertEqual(tile.comparison, store.needsYouGap, name)
+        }
+        let heavy = try SnapshotWorkspace(
+            options: SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true), testCase: self)
+        XCTAssertNil(heavy.model.openLoops.needsYouCount, "A capped read hides the badge")
+        XCTAssertEqual(heavy.model.openLoops.needsYouGap, "Mail read capped at 100")
     }
 
     func testTodayNoteLocationRefusesWithoutAFolderAndReportsExistence() throws {
@@ -136,6 +161,44 @@ final class TodayScreenTests: XCTestCase {
         state.draft = "Next"
         state.edited()
         XCTAssertNil(state.status)
+    }
+
+    func testDueRowsReadAsOpenLoopsRowsDateThenTiming() async throws {
+        let store = try await makeStore()
+        let items = TodayDue.items(from: store, on: today)
+        let overdue = try XCTUnwrap(items.first { $0.isOverdue })
+        let current = try XCTUnwrap(items.first { !$0.isOverdue && !$0.loop.isDoneInSource })
+
+        let overdueMeta = TodayDue.meta(overdue, on: today)
+        XCTAssertEqual(overdueMeta.dates, overdue.loop.dateWords(today: today), "The same date line as Open Loops")
+        XCTAssertTrue(overdueMeta.dates.first?.hasPrefix("Due ") == true, "\(overdueMeta.dates)")
+        XCTAssertEqual(overdueMeta.timing, LoopTiming.overdue)
+        XCTAssertEqual(TodayDue.meta(current, on: today).timing, LoopTiming.today)
+        XCTAssertEqual(TodayDue.sourceName(overdue.loop.authority), "Local")
+    }
+
+    func testSummaryCountsSayWhyACountIsMissing() {
+        let counts = TodayDue.stats(
+            counts: OpenLoopCounts(open: 5, dueToday: 2, overdue: 1, bySource: [:]), needsYou: nil,
+            needsYouGap: "Mail read capped at 100", events: nil)
+        XCTAssertEqual(TodaySummary.spoken(counts[1]), "Due today, 2")
+        XCTAssertEqual(TodaySummary.spoken(counts[0]), "Events today, not available: Calendar isn't connected yet")
+        XCTAssertEqual(TodaySummary.spoken(counts[3]), "Needs you, not available: Mail read capped at 100")
+    }
+
+    func testAgendaAndDueSitSideBySideOnlyWhenBothFit() throws {
+        XCTAssertNil(TodayColumns.widths(TodayColumns.minimumSideBySide - 1))
+        let (left, right) = try XCTUnwrap(TodayColumns.widths(1080))
+        XCTAssertEqual(left + right + TodayColumns.gap, 1080)
+        XCTAssertEqual(left, right)
+    }
+
+    func testCaptureOffersOneDestinationPickerWithSentenceCaseItems() {
+        XCTAssertEqual(AppModel.CaptureDestination.pickerLabel, "Save to")
+        XCTAssertEqual(
+            AppModel.CaptureDestination.allCases.map(\.menuTitle),
+            ["Task for today", "Today's note", "Quick Notes", "Inbox note"])
+        XCTAssertEqual(AppModel.CaptureDestination.task.fieldPrompt, "What needs doing?")
     }
 
     func testVaultDestinationsRequireReviewWithoutClearingDraft() {

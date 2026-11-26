@@ -2,7 +2,7 @@
 
 > Owner update, 2026-11-13: Luuna/Missions owns project issues and plans; project Markdown holds context. Org remains external and is not routed through this app. T00 B and E approve only reviewed vault Markdown saves; the owner declined Luuna and Org app writes and scheduled jobs.
 
-One calm Mac window over Apple Calendar and Reminders, your Obsidian vault and daily note, native Luuna/Missions project boards and tickets, the app's own tasks, and optional read-only Mail metadata. Each item keeps its owner and status. Assistant tools cite their sources but never receive Mail data. The look follows Luuna's desktop design system, and the editor has a spring-animated caret.
+One calm Mac window over Apple Calendar and Reminders, your Obsidian vault and daily note, native Luuna/Missions project boards and tickets, the app's own tasks, and optional read-only Mail metadata. Each item keeps its owner and status. Assistant tools cite their sources but never receive Mail data. The main window is built from native macOS controls (a sidebar, the window toolbar and an inspector) and keeps Luuna's meaning rules: every state is shown as a colour, a mark and words, and green means verified, never just "done". The Quick Panel keeps its Turbo Pascal look, and the editor has a spring-animated caret.
 
 Native macOS · Swift · SwiftUI + AppKit · local-first · read-only views of external systems · optional AI Assistant · no telemetry.
 
@@ -21,6 +21,8 @@ scripts/bundle.sh release               # standalone build/DailyWorkspace.app
 To install or update the release app in `/Applications` (with Start at Login and the `daily` CLI link), run `just run`; `just quick` skips the checks and `just` lists every recipe.
 
 `scripts/build_and_run.sh` also supports `--debug` (runs under lldb), `--logs` (all process output) and `--app-logs` (only the app's own log channels).
+
+Without a signing identity, builds are ad-hoc signed and macOS asks for Calendar access again after each install; to sign with a stable identity, notarize and stamp versions, see [docs/RELEASING.md](docs/RELEASING.md).
 
 ### Optional `daily` control CLI for skhd
 
@@ -47,7 +49,7 @@ other than that exact symlink.
 
 ### Quick Access Pascal panel
 
-In the Quick Panel, use **Window** to switch panels or the number row for direct navigation. Press **/** to search the current panel. The footer shows the keys for the focused pane. In the main workspace, narrow Projects windows show the selected hub with a **Projects** link back to the list. In Calendar, click the month to open the month picker when the side rail is hidden.
+In the Quick Panel, use **Window** to switch panels or the number row for direct navigation. Press **/** to search the current panel. The footer shows the keys for the focused pane. In the main workspace, a narrow Projects window folds the project list away while a project is selected; the toolbar's **Project list** toggle brings it back. In Calendar, click the month to open the month picker when the side rail is hidden.
 
 The bundled Quick Panel offers Home, Agents, Sessions, Files, Projects, Workspaces, SSH, tmux, Shortcuts, Attention, System, Turbo Music and Calendar routes; it is distinct from the six main workspace screens below. From a focused panel use ⌘0 for Music, ⌘1…⌘9 for Home through Shortcuts, ⇧⌘A for Attention and ⇧⌘S for System by default. ⌘F focuses search, ⌘R refreshes, Tab/⇧Tab cycles panes, arrows and Page Up/Down select rows, Return opens a selection, and Escape backs out or dismisses. ⌘W or ⌥X closes the panel. Panel routes, search, refresh, zoom and help can be rebound in Settings → Keyboard; contextual F2/F4–F8, music controls, pane navigation and ⌘W remain fixed. Panel controls are not global hotkeys: bind the absolute `daily` path in your own skhd configuration if desired.
 In Music, Space toggles playback from a non-command pane; click a result or playlist to focus it first.
@@ -74,27 +76,27 @@ On Attention, **All agents** remains available without a selected alert. Music A
 
 | Screen | What it does |
 | --- | --- |
-| **Today** ⌘1 | Stat tiles, what's due today and overdue (only items with their own date), the agenda, today's note and capture with an explicit destination |
-| **Projects** ⌘2 | Project hubs from `01-projects/`: context, decisions, repositories, native Luuna board/ticket status and the latest restart record |
-| **Open Loops** ⌘3 | Local tasks, Apple Reminders and opted-in Mail metadata with source and native status; native Luuna project work remains in Projects |
-| **Notes** ⌘4 | Markdown editor on the vault's real files, recent notes, preview, backlinks, save status, conflict handling, and vault search (⇧⌘F) |
-| **Calendar** ⌘5 | Seven-day hourly grid with all-day events, week controls and a month picker; select a day for its agenda, create events, edit or delete one occurrence |
-| **Assistant** ⌘6 | Read-only Luuna run list and cited questions about notes, local/Reminders loops, projects and calendar; reviewed restart drafts and separately confirmed Markdown note drafts |
+| **Today** ⌘1 | The date and a count strip, the agenda, what's due today and overdue (only items with their own date), today's note, capture with an explicit destination, then project blockers |
+| **Projects** ⌘2 | A list of projects from `01-projects/` beside the selected one: goal, context, decisions, repositories (add a checkout with the folder picker), native Luuna board/ticket status and where you left off (the latest accepted restart record) |
+| **Open Loops** ⌘3 | One strip with each source's state and its fix, then what needs you (local tasks, Apple Reminders and flagged Mail), then unread Mail grouped by subject; every row keeps its source and native status. Native Luuna project work remains in Projects |
+| **Notes** ⌘4 | A note list (Today, Recent, Projects and search results) beside the Markdown editor on the vault's real files, with preview, backlinks, save status, conflict handling and vault search (⇧⌘F) |
+| **Calendar** ⌘5 | Seven-day hourly grid with all-day events, week controls in the toolbar and a month picker; select a day for its agenda, create events, edit or delete one occurrence |
+| **Assistant** ⌘6 | A chat with cited answers about notes, local/Reminders loops, projects and calendar; the conversation's details, the read-only Luuna run list and where you left off in the Details inspector; reviewed restart drafts and separately confirmed Markdown note drafts |
 | **Settings** ⌘, | Opens **inside the main window**, with Back returning to the prior screen: **Vault** (folder, daily note, app data, syncing) · **Editor** (caret) · **Keyboard** (search and rebind shortcuts) · **AI** (Assistant) · **Luuna** (native CLI connection) · **Permissions** (Calendar, Reminders, Mail, optional panel integrations) |
 
-**Command Palette** (⌘K by default) lists every screen and command with its current shortcut. Settings → Keyboard provides a searchable, grouped reference: select Rebind, press a key (and optionally a second key), or choose Save One Key. Clear disables a binding; Reset or Reset All restores defaults. Conflicts, system-reserved keys and unsupported global hotkeys are refused. Shortcuts persist in `~/.config/daily-workspace/settings.json`; credentials remain in the Keychain.
+**Command Palette** (⌘K by default) lists every screen and command with its current shortcut. Settings → Keyboard provides a searchable, grouped reference: select Rebind, press a key (and optionally a second key), or choose Save one key. Clear disables a binding; Reset or Reset all restores defaults. Conflicts, system-reserved keys and unsupported global hotkeys are refused. Shortcuts persist in `~/.config/daily-workspace/settings.json`; credentials remain in the Keychain.
 
-On any workspace screen, press `?` (outside a text field) or use **Ask AI** in the top bar to open a right-side Assistant. It shares the Assistant screen's in-memory conversation and draft, follows the current screen, and supplies the selected Calendar day or an eligible selected project/note path as navigation context **only after Ask**. Context is not source evidence: answers still use cited read-only tools, and excluded notes and Mail remain unavailable. Close the panel with its close button (`?` also toggles it while not editing text); F1 opens the Keyboard reference. Both keys can be rebound in Settings → Keyboard.
+On any workspace screen except Assistant, press `?` (outside a text field) or use **Ask AI** in the window toolbar to open a right-side Assistant. It shares the Assistant screen's in-memory conversation and draft, follows the current screen, and supplies the selected Calendar day or an eligible selected project/note path as navigation context **only after Ask**. Context is not source evidence: answers still use cited read-only tools, and excluded notes and Mail remain unavailable. Close it with the Ask AI toggle (`?` also toggles it while not editing text); F1 opens the Keyboard reference. Both keys can be rebound in Settings → Keyboard. Settings opens in the main window; its toolbar Back item or Esc (outside a text field) returns to the screen you came from.
 
 The main-window sidebar can be hidden or shown with the leading toolbar button or ⌃⌘S by default. The choice is local to that window; navigation remains available through Go, ⌘1…⌘6 or the configurable `G` then screen-letter sequences while it is hidden. Bare shortcuts work only outside text editors, search fields and modal sheets.
 
 
 ### Notes on specific screens
 
-- **Search** scans visible Markdown files in the vault. It skips symlinks and files over 2 MB, and matches every term you type against both file names and contents. Click Refresh after changing files outside the app.
-- **Backlinks** finds wikilinks and Markdown file links that point to the open note. A wikilink that uses only a basename can match more than one note. Embeds, images and full Obsidian rendering are not supported, and Preview is a text-oriented Markdown preview, not Obsidian's renderer.
-- **Calendar:** double-click an event, or use its context menu, to edit it. Deleting asks for confirmation. For a repeating event, changes apply to that occurrence only.
-- **Open Loops:** Local tasks and Apple Reminders use their own stores; Mail metadata is read-only and off by default. Org remains entirely outside the app; Luuna project work appears in Projects with native status. Markdown checkboxes are not tasks. Archived, template and generated files are skipped before reading.
+- **Search** lives in the Notes list's search field (⇧⌘F; Esc clears it, then leaves search). It scans the vault's Markdown files under the same exclusion policy as every other read, so archive, templates, generated automation and ingest, `_`-prefixed and hidden folders, nested repositories and generated boards never appear. It skips symlinks and files over 2 MB, and matches every term you type against both file names and contents. Use the refresh button beside the results after changing files outside the app.
+- **Backlinks** (the toolbar's Backlinks toggle, shown in the window's inspector) finds wikilinks and Markdown file links that point to the open note, under the same exclusions. A wikilink that uses only a basename can match more than one note. Embeds, images and full Obsidian rendering are not supported; Preview renders headings, lists, tasks and code read-only, not with Obsidian's renderer.
+- **Calendar:** double-click an event, or use its context menu, to edit it. Deleting asks for confirmation. For a repeating event, changes apply to that occurrence only. Without Calendar access the week stays laid out under a bar that offers *Allow access…* or *Open System Settings*; New event appears once access is allowed.
+- **Open Loops:** Local tasks and Apple Reminders use their own stores; Mail metadata is read-only and off by default. Mail rows show Mail's own status, Flagged or Unread; a read that stopped at 100 messages says "100+ messages, capped" rather than a count. Select a row: Space completes (or reopens) a local task; on a reminder it asks first, then completes it in Apple Reminders. Return edits a local task, and Delete deletes one after confirmation. Org remains entirely outside the app; Luuna project work appears in Projects with native status. Markdown checkboxes are not tasks. Archived, template and generated files are skipped before reading.
 
 ## Capture
 
@@ -104,7 +106,7 @@ The main-window sidebar can be hidden or shown with the leading toolbar button o
 | Capture window | ⌥⌘N, the menu-bar sun icon → *Capture Window…*, or ⌘⇧Space from any app | A separate small window |
 | Today screen | The Capture row | Inline |
 
-The Quick Capture sheet, floating window and inline Today capture offer four explicit destinations: **Task for Today** saves to local tasks, **Today's Note** appends to the configured daily note, **Quick Notes** adds an entry under Capture in the existing `02-areas/personal-development/quick-notes.md`, and **Inbox Note** creates a named new Markdown note directly under `00-inbox/`. The latter two require editing the draft, previewing the exact before/after text and path, then separately confirming a conflict-checked save. Cancelling the review retains the edited draft in its capture form. No new folders, implicit vault-root files, automation/ingest writes or Org items are created.
+The Quick Capture sheet, floating window and inline Today capture offer four explicit destinations in one **Save to** menu (Return or ⌘↩ captures in the sheet and window): **Task for today** saves to local tasks, **Today's note** appends to the configured daily note, **Quick Notes** adds an entry under Capture in the existing `02-areas/personal-development/quick-notes.md`, and **Inbox note** creates a named new Markdown note directly under `00-inbox/`. The latter two require editing the draft, previewing the exact before/after text and path, then separately confirming a conflict-checked save. Cancelling the review retains the edited draft in its capture form. No new folders, implicit vault-root files, automation/ingest writes or Org items are created.
 
 If the target changes or the bookmark is unavailable, the draft remains for a fresh preview; the form reports why nothing was saved. The local task and daily-note destinations retain their existing durability checks.
 
@@ -123,11 +125,13 @@ If ⌘⇧Space is taken by another app, the global shortcut falls back to ⌃⌥
 | ⌘K | Command Palette… |
 | ⌘1 … ⌘6, or G then T/P/O/N/C/A | Today, Projects, Open Loops, Notes, Calendar, Assistant |
 | / | Search notes (outside text editing) |
-| ? | Open searchable Keyboard settings (outside text editing) |
+| ? | Show or hide the AI inspector (outside text editing; not on Assistant or over Settings) |
+| F1 | Keyboard shortcuts in Settings |
 | ⌃⌘S | Hide / show the main-window sidebar |
 | ⇧⌘F | Search notes |
 | ⌘← / ⌘→ | Previous / next week in Calendar |
 | ⌘↩ | Ask the Assistant |
+| ⌘. | Stop the Assistant's answer |
 | ⌘, | Settings inside the main window |
 
 ## Typing caret
@@ -152,7 +156,7 @@ The app switches back to the system caret in these cases:
 ## Safety rules for your vault
 
 - A note is saved exactly as the text you loaded plus your edits. Frontmatter, wikilinks, embeds, CRLF line endings and Unicode survive byte for byte, and there are no smart quotes or automatic replacements.
-- Saves are atomic. If the file changed on disk after it was loaded (by Obsidian or a sync client), saving pauses and you choose *Reload From Disk* or *Keep My Version*. The version you discard is written to `~/.config/daily-workspace/recovery/`, never into the vault. If that copy cannot be written, nothing is discarded.
+- Saves are atomic. If the file changed on disk after it was loaded (by Obsidian or a sync client), saving pauses and you choose *Reload from disk* or *Keep my version*. The version you discard is written to `~/.config/daily-workspace/recovery/`, never into the vault. If that copy cannot be written, nothing is discarded.
 - The app never deletes, renames or moves vault files. A file that is not valid UTF-8 is refused, not rewritten. Paths, including symlinks inside the vault, can never lead outside the vault.
 - A vault that has moved or whose access was revoked shows as its own state, with a button to choose it again.
 
@@ -161,7 +165,7 @@ The app switches back to the system caret in these cases:
 - Notes, tasks and settings stay on this Mac. The app's own files live in `~/.config/daily-workspace/`: `settings.json`, `tasks.json`, `recovery/`, `restart-ledger.jsonl`, `associations.json`, `luuna-host.json` and optional `quick-panel.json` (Settings → Vault → App data shows the folder). API keys and the Luuna token stay in the macOS Keychain.
 - The app invokes the native `lu` CLI with fixed read-only JSON arguments, a validated loopback Luuna address and `LUUNA_NO_AUTO_START=1`. The installed launcher must honor that flag by refusing reads when the runtime is stopped; a launcher that ignores it may start Luuna. Daily Workspace does not request runtime changes, shutdown or cancellation.
 - There is no telemetry. Diagnostic logs go only to the local macOS unified log (subsystem `app.dailyworkspace.mac`) and never contain note text, chat content or keys.
-- **The Assistant** is off until you enable it. When on, questions and the selected vault Markdown notes, non-Mail open loops, project details and events its tools read are sent to Anthropic or OpenRouter and its routed provider; charges may apply. `list_projects` finds vault hubs; `get_project` reads selected hub/native records, and `search_notes`/`read_note` navigate eligible Markdown only. Unavailable sources are not reported as empty. Model tools remain read-only: AI cannot write a vault note or Luuna ticket. For an answer with source paths, **Review draft in Notes** transfers editable cited text into the Notes screen without selecting a destination; choose **Review Assistant draft**, enter an eligible Markdown path, preview the full before/after and confirm a conflict-checked save. Cancel retains edits in memory. An accepted restart record is app-owned; conversation remains in memory. Opt-in voice dictation requires microphone and Apple Speech Recognition permission and on-device recognition; it fills a draft, never auto-sends. Spoken final replies require a separate explicit toggle; disabling it stops speech.
+- **The Assistant** is off until you enable it. When on, questions and the selected vault Markdown notes, non-Mail open loops, project details and events its tools read are sent to Anthropic or OpenRouter and its routed provider; charges may apply. `list_projects` finds vault hubs; `get_project` reads selected hub/native records, and `search_notes`/`read_note` navigate eligible Markdown only. Unavailable sources are not reported as empty. Model tools remain read-only: AI cannot write a vault note or Luuna ticket. An answer that read a Markdown note offers **Draft a note from this answer…** in its More (…) menu, which transfers editable cited text into the Notes screen without selecting a destination; choose **Review Assistant draft** in the Notes toolbar, enter an eligible Markdown path, preview the full before/after and confirm a conflict-checked save. Cancel retains edits in memory. An accepted restart record is app-owned; conversation remains in memory. Opt-in voice dictation requires microphone and Apple Speech Recognition permission and on-device recognition; it fills a draft, never auto-sends. Spoken final replies require a separate explicit toggle; disabling it stops speech.
 - Calendar and Reminders access is requested when you ask for it. Mail is separately opt-in, reads only message identifiers, subjects and flagged/unread status, and requests macOS Automation permission on a read. Clipboard change count and Kitty border integrations are separately opt-in; the clipboard integration does not read contents and the border integration does not read terminal contents.
 
 ## Syncing

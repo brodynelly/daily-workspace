@@ -27,23 +27,40 @@ struct LoopComposer: View {
     @State private var title = ""
     @State private var dueToday = true
     @State private var saving = false
+    @FocusState private var focused: Bool
 
     var body: some View {
-        Panel(owner.title, description: owner.destination) {
-            Button("Cancel", action: close).buttonStyle(.workspace(.quiet, size: .small))
-        } content: {
+        VStack(alignment: .leading, spacing: Space.s2) {
             if owner == .reminder, reminders.status != .authorized {
                 RemindersAccessState()
+                Button("Cancel", action: close).buttonStyle(.secondary)
             } else {
-                HStack(spacing: Space.s3) {
-                    BoxedTextField(owner == .task ? "Task title" : "Reminder title", text: $title, onSubmit: add)
-                    Toggle(isOn: $dueToday) { Text("Due today") }.toggleStyle(.quiet)
+                HStack(spacing: Space.s2) {
+                    TextField(owner.title, text: $title, prompt: Text(owner == .task ? "Task title" : "Reminder title"))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                        .focused($focused)
+                        .onSubmit(add)
+                        .accessibilityLabel(owner == .task ? "Task title" : "Reminder title")
+                    Toggle("Due today", isOn: $dueToday).toggleStyle(.checkbox).fixedSize()
                     Button("Add", action: add)
                         .buttonStyle(.primary)
                         .disabled(saving || trimmed.isEmpty)
+                    Button("Cancel", action: close)
+                        .buttonStyle(.secondary)
+                        .keyboardShortcut(.cancelAction)
                 }
+                Text(owner.destination)
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(.bottom, Space.s3)
+        .overlay(alignment: .bottom) { Divider() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(owner.title)
+        .onAppear { focused = true }
     }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -70,8 +87,9 @@ struct LoopComposer: View {
     }
 }
 
-/// Apple Reminders before it can be read, as a connect page: what access gives, then the one control that
-/// grants it (the permission request, or System Settings once denied). Reuses `PermissionPrompt`'s wording.
+/// Apple Reminders before it can be read, where the reminders would be listed: what access gives, then the one
+/// control that grants it (the permission request, or System Settings once denied). Reuses `PermissionPrompt`'s
+/// wording.
 struct RemindersAccessState: View {
     @EnvironmentObject private var reminders: RemindersService
     @EnvironmentObject private var loops: OpenLoopsStore
@@ -79,10 +97,13 @@ struct RemindersAccessState: View {
     private let kind = PermissionPrompt.Kind.reminders
 
     var body: some View {
-        EmptyState(title, description: description, systemImage: "list.bullet.circle", boxed: true) {
+        EmptyState(
+            title, description: description, systemImage: "list.bullet.circle",
+            tone: reminders.status == .unavailable ? .interrupted : .attention
+        ) {
             switch reminders.status {
             case .notRequested:
-                Button("Allow Reminders Access…") {
+                Button(LoopSourceSummary.Fix.allowReminders.title) {
                     Task {
                         await reminders.requestAccess()
                         await loops.refresh()
@@ -111,7 +132,7 @@ struct RemindersAccessState: View {
         case .notRequested, .authorized: return kind.purpose
         case .denied:
             return
-                "Turn it on in System Settings › Privacy & Security › Reminders. Local tasks and Luuna/Missions still work."
+                "Turn it on in System Settings → Privacy & Security → Reminders. Local tasks and Luuna/Missions still work."
         case .restricted:
             return "Access to Reminders is restricted on this Mac. Local tasks and Luuna/Missions still work."
         case .unavailable: return "Reminders is unavailable right now. Local tasks and Luuna/Missions still work."

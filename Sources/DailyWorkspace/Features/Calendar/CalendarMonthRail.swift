@@ -1,99 +1,76 @@
 import SwiftUI
 
-/// Month picker and selected-day agenda; no duplicate calendar ownership or unimplemented controls.
+/// The month to pick a day from, then the selected day's agenda. Beside the week at wide widths, in a popover
+/// from the month title at narrow ones. It owns no calendar data and offers no control it cannot honour.
 struct CalendarMonthRail: View {
     @EnvironmentObject private var calendar: CalendarService
     @State private var displayedMonth = Date()
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: Space.sHalf), count: 7)
-
-    private var days: [Date] {
-        let system = Calendar.current
-        guard let month = system.dateInterval(of: .month, for: displayedMonth),
-            let week = system.dateInterval(of: .weekOfYear, for: month.start),
-            let last = system.date(byAdding: .day, value: -1, to: month.end),
-            let finalWeek = system.dateInterval(of: .weekOfYear, for: last)
-        else { return [] }
-        let count = system.dateComponents([.day], from: week.start, to: finalWeek.end).day ?? 0
-        return (0..<count).compactMap { system.date(byAdding: .day, value: $0, to: week.start) }
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s4) {
-            HStack {
-                Text(displayedMonth, format: .dateTime.month(.wide).year())
-                    .textRole(.label, lineBox: false)
-                    .foregroundStyle(Theme.ink)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button {
-                    moveMonth(-1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                }
-                .accessibilityLabel("Previous month")
-                Button {
-                    moveMonth(1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                }
-                .accessibilityLabel("Next month")
+        VStack(alignment: .leading, spacing: Space.s3) {
+            header
+            CalendarMonthGrid(month: displayedMonth, selectedDay: calendar.selectedDay, today: Date()) {
+                calendar.show(day: $0)
             }
-            .buttonStyle(.quiet)
-            LazyVGrid(columns: columns, spacing: Space.s1) {
-                ForEach(0..<7, id: \.self) { index in
-                    let first = Calendar.current.firstWeekday
-                    let weekday = ((first + index - 1) % 7) + 1
-                    Text(Calendar.current.veryShortStandaloneWeekdaySymbols[weekday - 1])
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                }
-                ForEach(days, id: \.self) { day in
-                    let selected = Calendar.current.isDate(day, inSameDayAs: calendar.selectedDay)
-                    Button {
-                        calendar.show(day: day)
-                    } label: {
-                        Text(day, format: .dateTime.day())
-                            .textRole(.caption, lineBox: false)
-                            .foregroundStyle(
-                                selected
-                                    ? Theme.accentText
-                                    : Calendar.current.isDate(day, equalTo: displayedMonth, toGranularity: .month)
-                                        ? Theme.ink : Theme.inkMuted
-                            )
-                            .frame(maxWidth: .infinity, minHeight: Metrics.controlSm)
-                            .background(
-                                selected ? Theme.accentSoft : Theme.surface,
-                                in: RoundedRectangle(cornerRadius: Radius.sm))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-                }
-            }
-            Hairline()
-            Text(calendar.selectedDay, format: .dateTime.weekday(.wide).month(.abbreviated).day())
-                .textRole(.label, lineBox: false)
+            Divider().padding(.vertical, Space.s1)
+            Text(calendar.selectedDay, format: .dateTime.weekday(.wide).month(.wide).day())
+                .textRole(.bodyStrong, lineBox: false)
                 .foregroundStyle(Theme.ink)
-            if calendar.status == .authorized {
-                if calendar.events.isEmpty {
-                    Text("No events this day")
-                        .textRole(.bodySmall, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                } else {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: Space.s2) {
-                            ForEach(calendar.events) { event in
-                                CalendarRailEventRow(event: event)
-                            }
-                        }
-                    }
-                }
-            }
+                .accessibilityAddTraits(.isHeader)
+            dayAgenda
         }
         .padding(Space.s4)
-        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.surface)
         .onAppear { displayedMonth = calendar.selectedDay }
         .onChange(of: calendar.selectedDay) { _, newDay in displayedMonth = newDay }
+    }
+
+    private var header: some View {
+        HStack(spacing: Space.s1) {
+            Text(displayedMonth, format: .dateTime.month(.wide).year())
+                .textRole(.bodyStrong, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                moveMonth(-1)
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .accessibilityLabel("Previous month")
+            .help("Previous month")
+            Button {
+                moveMonth(1)
+            } label: {
+                Image(systemName: "chevron.right")
+            }
+            .accessibilityLabel("Next month")
+            .help("Next month")
+        }
+        .buttonStyle(.quiet)
+        .controlSize(.small)
+    }
+
+    /// The selected day's events; a source that cannot be read says so instead of reading as a free day.
+    @ViewBuilder private var dayAgenda: some View {
+        if calendar.status != .authorized {
+            Text(PermissionPrompt.Kind.calendar.notConnectedTitle)
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+        } else if calendar.events.isEmpty {
+            Text("No events")
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(calendar.events) { event in
+                        AgendaEventRow(event: event, style: .rail)
+                    }
+                }
+            }
+            .accessibilityLabel("Events on \(calendar.selectedDay.formatted(date: .complete, time: .omitted))")
+        }
     }
 
     private func moveMonth(_ offset: Int) {
@@ -103,28 +80,79 @@ struct CalendarMonthRail: View {
     }
 }
 
-private struct CalendarRailEventRow: View {
-    let event: AgendaEvent
-    @State private var editing = false
+/// A month as macOS draws its small calendars: very short weekday letters, then the weeks. Today's date sits in
+/// an accent circle, the selected day in a grey one, days of the neighbouring months in the muted ink.
+struct CalendarMonthGrid: View {
+    let month: Date
+    let selectedDay: Date
+    let today: Date
+    let select: (Date) -> Void
+
+    private static let cell: CGFloat = 24
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sHalf) {
-            Text(event.isAllDay ? "All day" : event.start.formatted(date: .omitted, time: .shortened))
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-            Text(event.title)
-                .textRole(.bodySmall, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
+        LazyVGrid(columns: columns, spacing: Space.sHalf) {
+            ForEach(CalendarMonthLayout.weekdaySymbols(), id: \.offset) { symbol in
+                Text(verbatim: symbol.element)
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            ForEach(CalendarMonthLayout.days(showing: month), id: \.self) { day in
+                dayCell(day)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.s2)
-        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Radius.sm))
-        .overlay(alignment: .leading) { event.color.frame(width: Metrics.ruleWidth) }
-        .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Edit Event") { editing = true }
-        .onTapGesture(count: 2) { editing = true }
-        .contextMenu { Button("Edit Event…") { editing = true } }
-        .sheet(isPresented: $editing) { EventEditorView(event: event) }
+    }
+
+    private func dayCell(_ day: Date) -> some View {
+        let system = Calendar.current
+        let isToday = system.isDate(day, inSameDayAs: today)
+        let isSelected = system.isDate(day, inSameDayAs: selectedDay)
+        let inMonth = system.isDate(day, equalTo: month, toGranularity: .month)
+        return Button {
+            select(day)
+        } label: {
+            Text(day, format: .dateTime.day())
+                .textRole(.bodySmall, lineBox: false)
+                .fontWeight(isToday || isSelected ? .semibold : .regular)
+                .monospacedDigit()
+                .foregroundStyle(isToday ? Theme.inkOnAccent : inMonth ? Theme.ink : Theme.inkMuted)
+                .frame(width: Self.cell, height: Self.cell)
+                .background {
+                    if isToday {
+                        Circle().fill(Theme.accent)
+                    } else if isSelected {
+                        Circle().fill(Theme.fillStrong)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+        .accessibilityValue(isToday ? "Today" : "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// The days a month grid shows: whole weeks from the one holding the 1st to the one holding the last day.
+enum CalendarMonthLayout {
+    static func days(showing month: Date, calendar: Calendar = .current) -> [Date] {
+        guard let interval = calendar.dateInterval(of: .month, for: month),
+            let firstWeek = calendar.dateInterval(of: .weekOfYear, for: interval.start),
+            let last = calendar.date(byAdding: .day, value: -1, to: interval.end),
+            let finalWeek = calendar.dateInterval(of: .weekOfYear, for: last)
+        else { return [] }
+        let count = calendar.dateComponents([.day], from: firstWeek.start, to: finalWeek.end).day ?? 0
+        return (0..<count).compactMap { calendar.date(byAdding: .day, value: $0, to: firstWeek.start) }
+    }
+
+    /// "S M T W T F S", starting on the calendar's first weekday.
+    static func weekdaySymbols(calendar: Calendar = .current) -> [(offset: Int, element: String)] {
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        return (0..<7).map { index in
+            (index, symbols[(calendar.firstWeekday - 1 + index) % 7])
+        }
     }
 }

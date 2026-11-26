@@ -11,64 +11,34 @@ struct AISettingsView: View {
     @State private var keyFailed = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                SectionHeading("Assistant")
-                    .padding(.bottom, Space.s1)
-                SettingsRow(
-                    "Enable the Assistant",
-                    description:
-                        "Questions and the notes, tasks and events the Assistant reads are sent to "
-                        + (preferences.assistantProvider == .openRouter
-                            ? "OpenRouter and its selected model provider." : "Anthropic.")
-                ) {
-                    Toggle("Enable the Assistant", isOn: $preferences.assistantEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
+        SettingsForm {
+            Section("Assistant") {
+                Toggle(isOn: $preferences.assistantEnabled) {
+                    Text("Enable the Assistant")
+                    Text(Self.enableDescription(for: preferences.assistantProvider)).settingsSubtitle()
                 }
-                SettingsRow(
-                    "Provider",
-                    description: "Changing provider starts a new conversation; keys and model choices remain separate."
-                ) {
-                    Picker("Provider", selection: $preferences.assistantProvider) {
-                        ForEach(AssistantProvider.allCases, id: \.self) { provider in
-                            Text(provider.title).tag(provider)
-                        }
+                .toggleStyle(.switch)
+                Picker(selection: $preferences.assistantProvider) {
+                    ForEach(AssistantProvider.allCases, id: \.self) { provider in
+                        Text(provider.title).tag(provider)
                     }
-                    .labelsHidden()
-                    .frame(width: 240)
+                } label: {
+                    Text("Provider")
+                    Text("Changing provider starts a new conversation; keys and model choices remain separate.")
+                        .settingsSubtitle()
                 }
-                keyRow
-                SettingsRow(
-                    "Model",
-                    description:
-                        "The \(preferences.assistantProvider.title) model ID. Changing it starts a new conversation.",
-                    stacked: true,
-                    divider: false
-                ) {
-                    if preferences.assistantProvider == .anthropic {
-                        TextField(
-                            "Model ID", text: $preferences.assistantModel,
-                            prompt: Text(AssistantSession.defaultModel)
-                        )
-                        .textFieldStyle(.roundedBorder)
-                        .font(TextRole.mono.font)
-                        .frame(width: 320)
-                    } else {
-                        TextField(
-                            "Model ID", text: $preferences.openRouterModel,
-                            prompt: Text(WorkspaceSettings.defaultOpenRouterModel)
-                        )
-                        .textFieldStyle(.roundedBorder)
-                        .font(TextRole.mono.font)
-                        .frame(width: 320)
-                    }
-                }
+                .pickerStyle(.menu)
             }
-            .padding(Space.s6)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            keySection
+            Section {
+                modelField
+            } header: {
+                Text("Model")
+            } footer: {
+                SectionFooter(
+                    "The \(preferences.assistantProvider.title) model ID. Changing it starts a new conversation.")
+            }
         }
-        .background(Theme.surface)
         .onAppear { key.refresh() }
         .onChange(of: preferences.assistantProvider) { _, _ in
             newKey = ""
@@ -77,39 +47,61 @@ struct AISettingsView: View {
         }
     }
 
-    private var keyRow: some View {
-        SettingsRow(
-            "\(preferences.assistantProvider.title) API key",
-            description: preferences.assistantProvider == .anthropic
-                ? "Stored only in the macOS Keychain. Claude subscription OAuth cannot authenticate this app."
-                : "Stored only in the macOS Keychain, never in a file or the vault.",
-            stacked: true
-        ) {
-            StatusBadge(keyStatus, tone: key.readError == nil ? nil : .danger)
-        } control: {
-            VStack(alignment: .leading, spacing: Space.s2) {
-                HStack(spacing: Space.s2) {
-                    SecureField(key.isSaved ? "Replace the saved key" : "API key", text: $newKey)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(width: 320)
-                        .onSubmit(saveKey)
-                    Button(key.isSaved ? "Replace" : "Save", action: saveKey)
-                        .buttonStyle(.primary)
-                        .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("Remove", action: removeKey)
-                        .buttonStyle(.secondary)
-                        .disabled(!key.isSaved)
-                }
+    /// Who receives the Assistant's questions and what it reads, for the provider in use.
+    static func enableDescription(for provider: AssistantProvider) -> String {
+        "Questions and the notes, tasks and events the Assistant reads are sent to "
+            + (provider == .openRouter ? "OpenRouter and its selected model provider." : "Anthropic.")
+    }
+
+    /// Where the key is kept, for the provider in use.
+    static func keyFooter(for provider: AssistantProvider) -> String {
+        provider == .anthropic
+            ? "Stored only in the macOS Keychain. Claude subscription OAuth cannot authenticate this app."
+            : "Stored only in the macOS Keychain, never in a file or the vault."
+    }
+
+    @ViewBuilder private var modelField: some View {
+        if preferences.assistantProvider == .anthropic {
+            TextField(text: $preferences.assistantModel, prompt: Text(AssistantSession.defaultModel)) {
+                Text("Model ID").settingsFieldTitle()
+            }
+            .font(TextRole.mono.font)
+        } else {
+            TextField(text: $preferences.openRouterModel, prompt: Text(WorkspaceSettings.defaultOpenRouterModel)) {
+                Text("Model ID").settingsFieldTitle()
+            }
+            .font(TextRole.mono.font)
+        }
+    }
+
+    private var keySection: some View {
+        Section {
+            LabeledContent("Status") {
+                StatusBadge(keyStatus, tone: key.readError == nil ? .neutral : .danger)
+            }
+            SecureField("Key", text: $newKey, prompt: Text(key.isSaved ? "Replace the saved key" : "API key"))
+                .onSubmit(saveKey)
+            HStack(spacing: Space.s2) {
                 if let readError = key.readError {
                     ReasonNote(readError, tone: .danger, next: "Unlock the login keychain, then reopen Settings.")
                 } else if let keyMessage {
                     if keyFailed {
-                        ReasonNote(keyMessage, tone: .danger)
+                        ReasonNote(keyMessage, tone: .danger, next: "Unlock the login keychain, then try again.")
                     } else {
-                        Text(keyMessage).textRole(.bodySmall, lineBox: false).foregroundStyle(Theme.inkMuted)
+                        Text(keyMessage).foregroundStyle(.secondary)
                     }
                 }
+                Spacer(minLength: Space.s4)
+                Button("Remove", action: removeKey)
+                    .disabled(!key.isSaved)
+                Button(key.isSaved ? "Replace" : "Save", action: saveKey)
+                    .buttonStyle(.primary)
+                    .disabled(newKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+        } header: {
+            Text("\(preferences.assistantProvider.title) API key")
+        } footer: {
+            SectionFooter(Self.keyFooter(for: preferences.assistantProvider))
         }
     }
 

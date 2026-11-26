@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Sidebar screens. Order defines the sidebar, the Go menu and the ⌘1…⌘6 shortcuts.
-/// Each screen opens with its title and one sentence that says what it is for (`description`).
+/// The window title is the screen's `title`; `description` says what it is for in the palette, Help and VoiceOver,
+/// never as a sentence under the title.
 enum AppSection: String, CaseIterable, Identifiable {
     case today, projects, openLoops, notes, calendar, assistant
 
@@ -18,13 +19,13 @@ enum AppSection: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The one sentence under the screen's title.
+    /// What the screen is for, in one sentence (palette, Help, the sidebar row's accessibility hint).
     var description: String {
         switch self {
         case .today:
             return "Today's agenda, what is due today and today's note, with capture close at hand."
         case .projects:
-            return "Each project's purpose, decisions and latest restart record, read from the vault."
+            return "Each project's purpose, decisions and where you left off, read from the vault."
         case .openLoops:
             return "Review tasks, reminders and mail from your connected sources."
         case .notes:
@@ -55,16 +56,10 @@ enum WindowID {
     static let capture = "capture"
 }
 
-/// What the Notes screen shows: the open note, or vault search.
+/// What the Notes screen's note list shows beside the editor: Today, Recent and Projects (`editor`), or vault search
+/// results (`search`: typing in the list's search field, ⇧⌘F or the palette). The editor shows in both.
 enum NotesMode: String, CaseIterable {
     case editor, search
-
-    var title: String {
-        switch self {
-        case .editor: return "Editor"
-        case .search: return "Search"
-        }
-    }
 }
 
 /// Transient, source-cited text awaiting an explicit Notes review. No destination is model-selected.
@@ -73,16 +68,45 @@ struct AssistantNoteDraft {
     let paths: [String]
 }
 
-/// The active screen stays selected while Settings is open so Back returns to it.
+/// Screen-owned content the window's one inspector column can show instead of the AI conversation. A screen
+/// never adds its own `.inspector` (a second inspector inside the detail column breaks its layout); it binds a
+/// toolbar toggle to `AppNavigation.inspectorToggle(_:)`, and `ScreenInspectorView` shows the case's view. The
+/// expected cases are declared here so screens need not edit the shell; each case's view lives in its feature.
+enum ScreenInspector: String, CaseIterable {
+    /// Notes that link to the open note (Notes: `BacklinksView`).
+    case backlinks
+    /// The conversation's details: its questions, what it read, agent runs and where you left off (Assistant:
+    /// `AssistantDetailsInspector`).
+    case conversationDetails
+}
+
+/// The window's navigation state. The active screen stays selected while Settings is open, so Back (the toolbar
+/// item, or Esc) returns to it.
 @MainActor
 final class AppNavigation: ObservableObject {
     @Published var section: AppSection = .today {
-        didSet { showingSettings = false }
+        didSet {
+            showingSettings = false
+            // A screen's inspector content belongs to that screen. Navigating within the same screen (a note
+            // opened from Backlinks or the Recent menu) keeps it open.
+            if oldValue != section, screenInspector != nil { screenInspector = nil }
+        }
     }
     @Published var showingSettings = false
     @Published var settingsTab: SettingsTab = .vault
-    @Published var showingAssistantPanel = false
+    /// The person asked for the AI conversation in the window inspector (Ask AI, ⇧/). It shows only where Ask AI
+    /// applies (`assistantInspectorShown`), and comes back on the next screen where it does. Mutually exclusive
+    /// with `screenInspector`.
+    @Published var showingAssistantPanel = false {
+        didSet { if showingAssistantPanel, screenInspector != nil { screenInspector = nil } }
+    }
+    /// The window inspector shows this screen's own content. Mutually exclusive with the AI conversation.
+    @Published var screenInspector: ScreenInspector? {
+        didSet { if screenInspector != nil, showingAssistantPanel { showingAssistantPanel = false } }
+    }
     @Published var assistantDraft = ""
+    /// A turn the conversation details asked the Assistant transcript to scroll to.
+    @Published var assistantReveal: UUID?
     @Published var notesMode: NotesMode = .editor
     @Published var reviewedAssistantNote: AssistantNoteDraft?
     @Published var showQuickCapture = false
@@ -93,5 +117,36 @@ final class AppNavigation: ObservableObject {
         showingSettings = true
     }
 
+    /// Leaves Settings for the screen that was current when it opened (the toolbar's Back item, or Esc).
     func closeSettings() { showingSettings = false }
+
+    /// Whether Ask AI applies here: never over Settings, and not on the Assistant screen, which is the
+    /// conversation itself (the inspector would show a second copy of it beside the page).
+    var askAIAvailable: Bool { !showingSettings && section != .assistant }
+
+    /// Whether the window inspector shows the AI conversation now.
+    var assistantInspectorShown: Bool { showingAssistantPanel && askAIAvailable }
+
+    /// Whether the window's inspector column is open (AI or a screen's content). Never over Settings.
+    var inspectorShown: Bool { assistantInspectorShown || (screenInspector != nil && !showingSettings) }
+
+    /// Closes the inspector column, whatever it shows.
+    func closeInspector() {
+        showingAssistantPanel = false
+        screenInspector = nil
+    }
+
+    /// A toolbar toggle for one screen inspector: on shows it in the window's inspector column (replacing the AI
+    /// conversation), off closes it.
+    func inspectorToggle(_ inspector: ScreenInspector) -> Binding<Bool> {
+        Binding {
+            self.screenInspector == inspector && !self.showingSettings
+        } set: { shown in
+            if shown {
+                self.screenInspector = inspector
+            } else if self.screenInspector == inspector {
+                self.screenInspector = nil
+            }
+        }
+    }
 }

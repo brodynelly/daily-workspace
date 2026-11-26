@@ -1,141 +1,153 @@
 import DailyCore
 import SwiftUI
 
-/// One open loop with its native status, source and dates. Only local tasks and reminders accept writes.
+/// What a row may ask the screen to do. Only local tasks and reminders accept writes, and only through their own
+/// stores; the screen owns the edit sheet and the delete confirmation so the keyboard reaches them too.
+struct OpenLoopRowActions {
+    /// Complete or reopen a local task; complete a reminder in Apple Reminders.
+    var toggle: (OpenLoop) -> Void
+    /// Ask before completing a reminder from the keyboard: the write goes to Apple Reminders and cannot be undone
+    /// here.
+    var confirmCompleteReminder: (OpenLoop) -> Void
+    var edit: (OpenLoop) -> Void
+    var delete: (OpenLoop) -> Void
+    /// Open a local task's linked note by its vault-relative path.
+    var openNote: (String) -> Void
+}
+
+/// One open loop as a list row: a checkbox only when its owner accepts completion here (read-only Mail rows show
+/// the envelope instead, never a checkbox), the title, the owner's own dates (and a reminder's list or a task's
+/// linked note), then the native source and the owner's status, verbatim and quiet. Only a date that is today or
+/// past is toned, in the date line (`LoopMetaLine`).
 struct OpenLoopRow: View {
     let loop: OpenLoop
+    /// The day the owner's dates are read against ("Due Nov 24 · overdue").
+    let today: LocalDay
+    let actions: OpenLoopRowActions
 
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var loops: OpenLoopsStore
-    @EnvironmentObject private var tasks: TaskStore
-    @EnvironmentObject private var reminders: RemindersService
-    @State private var editing: TaskItem?
-    @State private var deleting: TaskItem?
+    @State private var hovered = false
+
+    /// The column for the checkbox, the envelope or a mail group's chevron, so every row's title lines up.
+    static let leadingColumn = Metrics.iconSize + Space.s1
 
     var body: some View {
-        RecordRow {
-            HStack(alignment: .top, spacing: Space.s3) {
-                // Reserved for every row, so titles line up whether or not the owner accepts completion here.
-                ZStack { leading }.frame(width: Metrics.controlSm, height: Metrics.controlSm)
-                VStack(alignment: .leading, spacing: Space.s1Half) {
-                    Text(verbatim: loop.title)
-                        .textRole(.body, lineBox: false)
-                        .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    chips
-                    if !meta.isEmpty {
-                        Text(verbatim: meta.joined(separator: " · "))
-                            .foregroundStyle(Theme.inkMuted)
-                            .textSelection(.enabled)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                trailing
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            leading
+                .frame(width: Self.leadingColumn)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            VStack(alignment: .leading, spacing: Space.sHalf) {
+                Text(verbatim: loop.title)
+                    .textRole(.body, lineBox: false)
+                    .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !meta.isEmpty || linkedNote != nil { metaLine }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if hovered, !rowActions.isEmpty { hoverActions }
+            Text(loop.authority.ownerName)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize()
+            if !loop.nativeStatus.isEmpty {
+                StatusBadge(loop.nativeStatus, tone: LoopTone.tone(for: loop))
             }
         }
-        .contextMenu { menu }
-        .sheet(item: $editing) { TaskEditSheet(task: $0) }
-        .confirmationDialog(
-            "Delete “\(deleting?.title ?? "")” from tasks.json?",
-            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
-        ) {
-            Button("Delete", role: .destructive) {
-                if let deleting { tasks.delete(deleting) }
-            }
-        } message: {
-            Text("You can undo right after.")
+        .padding(.vertical, Space.s1)
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityActions {
+            if rowActions.contains(.edit) { Button("Edit") { actions.edit(loop) } }
+            if rowActions.contains(.delete) { Button("Delete") { actions.delete(loop) } }
         }
     }
 
-    private var actions: [LoopAction] { loop.ownerActions }
+    private var rowActions: [LoopAction] { loop.ownerActions }
 
     // MARK: Parts
 
     @ViewBuilder private var leading: some View {
-        if actions.contains(.complete) || actions.contains(.reopen) {
-            RowIconButton(
-                symbol: loop.isDoneInSource ? "checkmark.circle.fill" : "circle",
-                label: loop.isDoneInSource ? "Reopen \(loop.title)" : "Complete \(loop.title)"
-            ) {
-                if let task = loops.task(for: loop) { tasks.toggle(task) }
+        if let label = completionLabel {
+            Button {
+                actions.toggle(loop)
+            } label: {
+                Image(systemName: loop.isDoneInSource ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.inkBody)
+                    .contentShape(Rectangle())
             }
-        } else if actions.contains(.completeReminder) {
-            RowIconButton(symbol: "circle", label: "Complete \(loop.title) in Apple Reminders") {
-                guard let item = loops.reminder(for: loop) else { return }
-                Task { await reminders.complete(item) }
-            }
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+        } else if loop.authority == .mail {
+            Image(systemName: "envelope")
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(Theme.inkMuted)
+                .accessibilityHidden(true)
         }
     }
 
-    private var chips: some View {
-        HStack(spacing: Space.s2) {
-            if !loop.nativeStatus.isEmpty {
-                StatusBadge(loop.nativeStatus, tone: LoopTone.tone(for: loop))
+    /// The checkbox's words, or nil when the owner does not accept completion from this app.
+    private var completionLabel: String? {
+        if rowActions.contains(.complete) { return "Complete \(loop.title)" }
+        if rowActions.contains(.reopen) { return "Reopen \(loop.title)" }
+        if rowActions.contains(.completeReminder) { return "Complete \(loop.title) in Apple Reminders" }
+        return nil
+    }
+
+    /// The owner's dates and timing (today or overdue, from those dates), a reminder's list, and a stated project.
+    private var meta: LoopMetaLine {
+        var extras: [String] = []
+        if loop.authority == .reminders { extras += loop.labels.prefix(1).map { "\($0) list" } }
+        if let project = loop.project { extras.append("project:\(project)") }
+        return LoopMetaLine(
+            dates: loop.dateWords(today: today), timing: loop.timing(today: today), extras: extras,
+            sourceDates: loop.dateLines)
+    }
+
+    private var linkedNote: String? { loop.authority == .local ? loop.sourcePath : nil }
+
+    private var metaLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            if !meta.isEmpty { meta }
+            if let note = linkedNote {
+                Button {
+                    actions.openNote(note)
+                } label: {
+                    Label(NotePath.title(note), systemImage: "doc.text")
+                        .lineLimit(1)
+                }
+                .buttonStyle(.text)
+                .help("Open linked note \(note)")
+                .accessibilityLabel("Open linked note \(NotePath.title(note))")
+                .accessibilityValue(note)
             }
-            Tag(loop.authority.ownerName)
-            if let project = loop.project { Tag("project:\(project)") }
         }
+        .textRole(.bodySmall, lineBox: false)
+        .controlSize(.small)
     }
 
-    /// The owner's dates, a local task's linked note, or a reminder's list.
-    private var meta: [String] {
-        var parts = loop.dateLines
-        switch loop.authority {
-        case .reminders: parts += loop.labels.prefix(1).map { "\($0) list" }
-        case .local: parts += loop.sourcePath.map { ["Linked to \($0)"] } ?? []
-        case .luuna, .mail: break
-        }
-        return parts
-    }
-
-    @ViewBuilder private var trailing: some View {
+    private var hoverActions: some View {
         HStack(spacing: Space.s1) {
-            if let note = loop.authority == .local ? loop.sourcePath : nil {
-                RowIconButton(symbol: "doc.text", label: "Open linked note \(note)") { model.openNote(note) }
+            if rowActions.contains(.edit) {
+                Button {
+                    actions.edit(loop)
+                } label: {
+                    Label("Edit", systemImage: "pencil")
+                }
+                .help("Edit \(loop.title)")
             }
-            if actions.contains(.edit) {
-                RowIconButton(symbol: "pencil", label: "Edit \(loop.title)") { editing = loops.task(for: loop) }
-            }
-            if actions.contains(.delete) {
-                RowIconButton(symbol: "trash", label: "Delete \(loop.title)") { deleting = loops.task(for: loop) }
+            if rowActions.contains(.delete) {
+                Button {
+                    actions.delete(loop)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+                .help("Delete \(loop.title) from tasks.json")
             }
         }
-    }
-
-    @ViewBuilder private var menu: some View {
-        if actions.contains(.edit) { Button("Edit…") { editing = loops.task(for: loop) } }
-        if actions.contains(.delete) {
-            Divider()
-            Button("Delete…", role: .destructive) { deleting = loops.task(for: loop) }
-        }
-    }
-}
-
-/// A 28 pt icon button for a row: no chrome until hovered, then the fill. Nothing lifts or scales.
-struct RowIconButton: View {
-    let symbol: String
-    let label: String
-    let action: () -> Void
-
-    @Environment(\.isEnabled) private var isEnabled
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(isEnabled ? Theme.inkBody : Theme.inkDisabled)
-                .frame(width: Metrics.controlSm, height: Metrics.controlSm)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                        .fill(hovered && isEnabled ? Theme.fill : .clear)
-                )
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .help(label)
-        .accessibilityLabel(label)
+        .labelStyle(.iconOnly)
+        .buttonStyle(.borderless)
+        .controlSize(.small)
     }
 }

@@ -10,12 +10,20 @@ final class LoopToneTests: XCTestCase {
     }
 
     func testNativeOwnerStatusesNeverTurnARunIntoATicket() {
-        XCTAssertEqual(tone(.local, "open"), .attention)
-        XCTAssertEqual(tone(.reminders, "incomplete"), .attention)
+        XCTAssertEqual(tone(.local, "open"), .neutral, "An ordinary open task does not shout")
+        XCTAssertEqual(tone(.reminders, "incomplete"), .neutral, "An ordinary reminder does not shout")
         XCTAssertEqual(tone(.mail, "unread"), .neutral, "Mail does not infer task status")
+        XCTAssertEqual(tone(.mail, MailOpenLoopReader.flaggedStatus), .neutral)
         XCTAssertEqual(tone(.local, "completed"), .neutral)
         XCTAssertEqual(tone(.reminders, "completed"), .neutral)
         XCTAssertEqual(tone(.luuna, "completed"), .neutral, "A completed run is not a closed ticket")
+    }
+
+    func testOnlyOverdueAndTodayAreTonedEachWithItsOwnMark() {
+        XCTAssertEqual(LoopTiming.tone(LoopTiming.overdue), .danger)
+        XCTAssertEqual(LoopTiming.tone(LoopTiming.today), .attention)
+        XCTAssertNotEqual(LoopTiming.tone(LoopTiming.overdue).mark, LoopTiming.tone(LoopTiming.today).mark)
+        XCTAssertNotEqual(LoopTiming.tone(LoopTiming.today), .success)
     }
 
     func testGreenIsNeverGivenToAnyStatus() {
@@ -97,6 +105,91 @@ final class OpenLoopsFilterTests: XCTestCase {
             observedAt: now)
         XCTAssertEqual(other.dateLines, ["Due \(source)"])
         XCTAssertEqual(other.deadline?.raw, source)
+    }
+
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
+        calendar.locale = Locale(identifier: "en_US")
+        return calendar
+    }
+
+    func testADueDateReadsTheSameOnEveryRowWithTheYearOnlyWhenItIsAnotherYear() throws {
+        let today = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 26)))
+        let thisYear = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 11, day: 24)))
+        let nextYear = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 11, day: 24)))
+        XCTAssertEqual(DueDateText.label(due: thisYear, today: today, calendar: calendar), "Due Nov 24")
+        XCTAssertEqual(DueDateText.label(due: nextYear, today: today, calendar: calendar), "Due Nov 24, 2027")
+    }
+
+    func testDateWordsUseTheOwnersOwnDatesInTheSharedFormat() {
+        let today = LocalDay(year: 2026, month: 11, day: 26)
+        let task = OpenLoop(
+            authority: .local, nativeID: "local-1", title: "Pay rent", kind: "task", nativeStatus: "open",
+            isDoneInSource: false, deadline: LoopDate(year: 2026, month: 11, day: 24, raw: "2026-11-24"),
+            observedAt: now)
+        XCTAssertEqual(task.dateWords(today: today, calendar: calendar), ["Due Nov 24"])
+        XCTAssertEqual(task.dateLines, ["Due 2026-11-24"], "The source's own text stays for the tooltip")
+
+        let instant = calendar.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 10)) ?? now
+        let timed = OpenLoop(
+            authority: .reminders, nativeID: "r1", title: "Call", kind: "reminder", nativeStatus: "incomplete",
+            isDoneInSource: false, deadline: LoopDate(instant: instant, raw: "2026-11-26 10:00", calendar: calendar),
+            observedAt: now)
+        let words = timed.dateWords(today: today, calendar: calendar)
+        let due = words.first ?? ""
+        XCTAssertEqual(words.count, 1)
+        XCTAssertTrue(due.hasPrefix("Due Nov 26, 10:00"), due)
+        XCTAssertTrue(due.hasSuffix("AM"), due)
+
+        let midnight = calendar.date(from: DateComponents(year: 2027, month: 1, day: 3)) ?? now
+        let allDay = OpenLoop(
+            authority: .reminders, nativeID: "r2", title: "Renew", kind: "reminder", nativeStatus: "incomplete",
+            isDoneInSource: false, deadline: LoopDate(instant: midnight, raw: "2027-01-03", calendar: calendar),
+            observedAt: now)
+        XCTAssertEqual(
+            allDay.dateWords(today: today, calendar: calendar), ["Due Jan 3, 2027"],
+            "A reminder due at midnight has no time, as its source text says")
+
+        let mail = OpenLoop(
+            authority: .mail, nativeID: "m1", title: "Invoice", kind: "message", nativeStatus: "Flagged",
+            isDoneInSource: false, deadline: LoopDate(year: 2026, month: 11, day: 24, raw: "2026-11-24"),
+            observedAt: now)
+        XCTAssertEqual(mail.dateWords(today: today, calendar: calendar), [], "Mail has no owner dates here")
+    }
+
+    @MainActor func testTheMetaLineSaysTheDateThenItsTimingThenOtherFacts() {
+        let line = LoopMetaLine(dates: ["Due Nov 24"], timing: LoopTiming.overdue, extras: ["Personal list"])
+        XCTAssertEqual(line.spoken, "Due Nov 24, overdue, Personal list")
+        XCTAssertFalse(line.isEmpty)
+        XCTAssertTrue(LoopMetaLine(dates: []).isEmpty)
+    }
+}
+
+/// Space on the Open Loops list toggles only what toggles back.
+final class OpenLoopsKeyboardTests: XCTestCase {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func loop(_ authority: LoopAuthority, status: String, done: Bool = false) -> OpenLoop {
+        OpenLoop(
+            authority: authority, nativeID: "\(authority)-1", title: "t", kind: "task", nativeStatus: status,
+            isDoneInSource: done, observedAt: now)
+    }
+
+    @MainActor func testSpaceTogglesLocalTasksAndMailGroupsButOnlyAsksAboutAReminder() {
+        let task = loop(.local, status: "open")
+        XCTAssertEqual(OpenLoopsList.spaceAction(for: task, id: task.id), .toggleTask)
+        let done = loop(.local, status: "completed", done: true)
+        XCTAssertEqual(OpenLoopsList.spaceAction(for: done, id: done.id), .toggleTask, "Reopen toggles back")
+        let reminder = loop(.reminders, status: "incomplete")
+        XCTAssertEqual(reminder.ownerActions, [.completeReminder], "The checkbox and menu still complete it")
+        XCTAssertEqual(
+            OpenLoopsList.spaceAction(for: reminder, id: reminder.id), .confirmReminder,
+            "Completing a reminder writes to Apple Reminders and cannot be undone here, so Space asks first")
+        let mail = loop(.mail, status: MailOpenLoopReader.flaggedStatus)
+        XCTAssertNil(OpenLoopsList.spaceAction(for: mail, id: mail.id))
+        XCTAssertEqual(OpenLoopsList.spaceAction(for: nil, id: "subject:[dw] issue …"), .toggleGroup)
+        XCTAssertNil(OpenLoopsList.spaceAction(for: nil, id: "mail:unknown"))
     }
 }
 

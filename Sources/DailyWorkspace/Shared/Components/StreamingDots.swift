@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Three dots that signal work in progress (Luuna `StreamingDots`): decorative motion, never evidence. Each dot
-/// steps its opacity in turn; under Reduce Motion they are still. Hidden from VoiceOver unless `label` is given.
+/// Three dots that signal work in progress, like a typing indicator: decorative motion, never evidence. Each dot
+/// steps its opacity in turn in the muted ink; under Reduce Motion they are still. Hidden from VoiceOver unless
+/// `label` is given.
 struct StreamingDots: View {
     var label: String?
 
@@ -11,13 +12,16 @@ struct StreamingDots: View {
         self.label = label
     }
 
+    static let dotSize: CGFloat = 5
+    static let step: TimeInterval = 0.3
+
     var body: some View {
         Group {
             if reduceMotion {
                 dots(phase: nil)
             } else {
-                TimelineView(.periodic(from: .now, by: 0.2)) { context in
-                    dots(phase: Int(context.date.timeIntervalSinceReferenceDate / 0.2) % 3)
+                TimelineView(.periodic(from: .now, by: Self.step)) { context in
+                    dots(phase: Int(context.date.timeIntervalSinceReferenceDate / Self.step) % 3)
                 }
             }
         }
@@ -27,13 +31,14 @@ struct StreamingDots: View {
     }
 
     private func dots(phase: Int?) -> some View {
-        HStack(spacing: Space.s1) {
+        HStack(spacing: Space.s1 - 1) {
             ForEach(0..<3, id: \.self) { index in
                 Circle()
-                    .fill(Theme.info)
-                    .frame(width: 5, height: 5)
-                    .opacity(phase.map { $0 == index ? 1 : 0.35 } ?? 0.7)
+                    .fill(Theme.inkMuted)
+                    .frame(width: Self.dotSize, height: Self.dotSize)
+                    .opacity(phase.map { $0 == index ? 1 : 0.35 } ?? 0.6)
             }
         }
+        .frame(minHeight: TextRole.body.lineHeightPoints)
     }
 }

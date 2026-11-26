@@ -9,64 +9,71 @@ struct PermissionsSettingsView: View {
     @EnvironmentObject private var openLoops: OpenLoopsStore
 
     var body: some View {
-        SettingsPage {
-            SettingsGroup("Access", description: "What macOS lets the app read. Change it here or in System Settings.")
-            {
+        SettingsForm {
+            Section {
                 PermissionRow(kind: .calendar, status: calendar.status) { await calendar.requestAccess() }
-                PermissionRow(kind: .reminders, status: reminders.status, divider: false) {
-                    await reminders.requestAccess()
-                }
-                SettingsNote("Denying either permission never blocks notes or tasks.")
+                PermissionRow(kind: .reminders, status: reminders.status) { await reminders.requestAccess() }
+            } header: {
+                Text("Access")
+            } footer: {
+                SectionFooter(
+                    "What macOS lets the app read. Change it here or in System Settings. Denying either permission never blocks notes or tasks."
+                )
             }
-            SettingsGroup(
-                "Mail.app",
-                description: "Optional read-only access to flagged messages and unread messages in Important mailboxes."
-            ) {
-                SettingsRow(
-                    "Enable Mail metadata",
-                    description: "Mail Automation lets the app read message subjects, IDs and flagged/unread status. "
-                        + "It never reads message bodies or gives Mail data to the Assistant."
-                ) {
-                    Toggle("Enable Mail metadata", isOn: $preferences.mailEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
+            Section {
+                Toggle(isOn: $preferences.mailEnabled) {
+                    Text("Enable Mail metadata")
+                    Text(
+                        "Mail Automation lets the app read message subjects, IDs and flagged/unread status. "
+                            + "It never reads message bodies or gives Mail data to the Assistant."
+                    )
+                    .settingsSubtitle()
                 }
-                SettingsRow(
-                    "Apple Mail Automation",
-                    description: mailPermissionDescription
-                ) {
-                    StatusBadge(mailPermission.label, tone: mailPermission.tone)
+                .toggleStyle(.switch)
+                let permission = Self.mailPermission(enabled: preferences.mailEnabled, state: mailState)
+                LabeledContent {
+                    StatusBadge(permission.label, tone: permission.tone)
+                } label: {
+                    Text("Apple Mail Automation")
+                    Text(Self.mailPermissionDescription(enabled: preferences.mailEnabled, state: mailState))
+                        .settingsSubtitle()
                 }
-                SettingsRow(
-                    "Mail source",
-                    description: "A permitted read with no matching messages is different from blocked access.",
-                    divider: false
-                ) {
-                    StatusBadge(mailSource.label, tone: mailSource.tone)
+                let source = Self.mailSource(
+                    enabled: preferences.mailEnabled, state: mailState,
+                    count: openLoops.observations[.mail]?.value.count ?? 0)
+                LabeledContent {
+                    StatusBadge(source.label, tone: source.tone)
+                } label: {
+                    Text("Mail source")
+                    Text("A permitted read with no matching messages is different from blocked access.")
+                        .settingsSubtitle()
                 }
-                SettingsNote(
-                    "macOS asks for Apple Mail Automation only after you enable Mail and a Mail read is requested. "
+            } header: {
+                Text("Mail")
+            } footer: {
+                SectionFooter(
+                    "Optional read-only access to flagged messages and unread messages in Important mailboxes. "
+                        + "macOS asks for Apple Mail Automation only after you enable Mail and a Mail read is requested. "
                         + "If access was denied, change it in System Settings → Privacy & Security → Automation."
                 )
             }
-            SettingsGroup("Quick Panel integrations", description: "Off until you turn each one on.") {
-                SettingsRow(
-                    "Clipboard change count",
-                    description: "Use the clipboard change count for panel activity; do not read clipboard contents."
-                ) {
-                    Toggle("Enable clipboard change count", isOn: $preferences.quickPanelClipboardEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
+            Section {
+                Toggle(isOn: $preferences.quickPanelClipboardEnabled) {
+                    Text("Clipboard change count")
+                    Text("Use the clipboard change count for panel activity; do not read clipboard contents.")
+                        .settingsSubtitle()
                 }
-                SettingsRow(
-                    "Kitty window border",
-                    description: "Allow the panel to change Kitty's window border; never read terminal content.",
-                    divider: false
-                ) {
-                    Toggle("Enable Kitty window border", isOn: $preferences.quickPanelTerminalBorderEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
+                .toggleStyle(.switch)
+                Toggle(isOn: $preferences.quickPanelTerminalBorderEnabled) {
+                    Text("Kitty window border")
+                    Text("Allow the panel to change Kitty's window border; never read terminal content.")
+                        .settingsSubtitle()
                 }
+                .toggleStyle(.switch)
+            } header: {
+                Text("Quick Panel integrations")
+            } footer: {
+                SectionFooter("Off until you turn each one on.")
             }
         }
         .onAppear {
@@ -75,23 +82,25 @@ struct PermissionsSettingsView: View {
         }
     }
 
-    private var mailPermission: (label: String, tone: Tone?) {
-        guard preferences.mailEnabled, let observation = openLoops.observations[.mail] else {
-            return ("Not checked", .neutral)
-        }
-        switch observation.state {
+    /// The Mail source's last observed state, or nil before any Mail read.
+    private var mailState: SourceState? { openLoops.observations[.mail]?.state }
+
+    /// Whether macOS let the app read Mail, as far as the last read shows.
+    static func mailPermission(enabled: Bool, state: SourceState?) -> (label: String, tone: Tone?) {
+        guard enabled, let state else { return ("Not checked", .neutral) }
+        switch state {
         case .empty, .populated, .partial: return ("Allowed", .success)
         case .unauthorized: return ("Not allowed", .attention)
         case .unsupported, .unavailable, .uninitialized, .refused: return ("Unknown", .neutral)
         }
     }
 
-    private var mailPermissionDescription: String {
-        guard preferences.mailEnabled else { return "Mail is off; no Automation permission is requested." }
-        guard let observation = openLoops.observations[.mail] else {
+    static func mailPermissionDescription(enabled: Bool, state: SourceState?) -> String {
+        guard enabled else { return "Mail is off; no Automation permission is requested." }
+        guard let state else {
             return "No Mail read has been requested yet; Automation access has not been checked."
         }
-        switch observation.state {
+        switch state {
         case .empty, .populated, .partial: return "macOS allowed this app to read Mail metadata."
         case .unauthorized: return "macOS has not allowed this app to read Mail."
         case .unsupported, .unavailable, .uninitialized, .refused:
@@ -99,12 +108,13 @@ struct PermissionsSettingsView: View {
         }
     }
 
-    private var mailSource: (label: String, tone: Tone?) {
-        guard preferences.mailEnabled else { return ("Off", .neutral) }
-        guard let observation = openLoops.observations[.mail] else { return ("Not read", .neutral) }
-        switch observation.state {
+    /// What the last Mail read produced; `count` is the rows it returned.
+    static func mailSource(enabled: Bool, state: SourceState?, count: Int) -> (label: String, tone: Tone?) {
+        guard enabled else { return ("Off", .neutral) }
+        guard let state else { return ("Not read", .neutral) }
+        switch state {
         case .empty: return ("No matching messages", .neutral)
-        case .populated: return ("\(observation.value.count) messages", .neutral)
+        case .populated: return ("\(count) messages", .neutral)
         case .partial: return ("Partial read", .attention)
         case .unauthorized: return ("Access not allowed", .attention)
         case .unsupported: return ("Unsupported", .neutral)
@@ -115,25 +125,35 @@ struct PermissionsSettingsView: View {
     }
 }
 
+/// Calendar or Reminders: what access gives, the action that changes it (only ever on the person's click), and
+/// macOS's answer as a status.
 private struct PermissionRow: View {
     let kind: PermissionPrompt.Kind
     let status: PermissionStatus
-    var divider = true
     let request: () async -> Void
 
     var body: some View {
-        SettingsRow(kind.name, description: description, divider: divider) {
-            switch status {
-            case .notRequested:
-                Button("Allow \(kind.name) Access…") { Task { await request() } }
-                    .buttonStyle(.secondary)
-            case .denied, .restricted:
-                Button("Open System Settings") { kind.pane.open() }
-                    .buttonStyle(.secondary)
-            case .authorized, .unavailable:
-                EmptyView()
+        LabeledContent {
+            HStack(spacing: Space.s2) {
+                switch status {
+                case .notRequested:
+                    // The source is named beside the button, so the button says only what it does.
+                    Button("Allow access…") { Task { await request() } }
+                        .help("Ask macOS for access to \(kind.name)")
+                        .accessibilityLabel("Allow \(kind.name) access")
+                case .denied, .restricted:
+                    Button("Open System Settings") { kind.pane.open() }
+                        .help("Open Privacy & Security → \(kind.name) in System Settings")
+                        .accessibilityLabel("Open System Settings for \(kind.name)")
+                case .authorized, .unavailable:
+                    EmptyView()
+                }
+                StatusBadge(status.label, tone: status.tone)
             }
-            StatusBadge(status.label, tone: status.tone)
+            .fixedSize()
+        } label: {
+            Text(kind.name)
+            Text(description).settingsSubtitle()
         }
     }
 
