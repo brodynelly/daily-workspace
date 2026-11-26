@@ -38,6 +38,35 @@ extension AppModel.CaptureDestination {
     /// What the text field asks for.
     var fieldLabel: String { self == .task ? "Task" : "Note" }
     var fieldPrompt: String { self == .task ? "What needs doing?" : "What would you like to remember?" }
+
+    /// The destination as the "Save to" menu lists it, in sentence case (Quick Notes is the note's name).
+    var menuTitle: String {
+        switch self {
+        case .task: return "Task for today"
+        case .note: return "Today's note"
+        case .quickNotes: return "Quick Notes"
+        case .inbox: return "Inbox note"
+        }
+    }
+
+    /// The one label of the destination picker, in the Capture sheet and on Today.
+    static let pickerLabel = "Save to"
+}
+
+/// The destination picker the Capture sheet and Today's inline capture share: the same label, items and icons.
+struct CaptureDestinationPicker: View {
+    @Binding var destination: AppModel.CaptureDestination
+
+    var body: some View {
+        Picker(AppModel.CaptureDestination.pickerLabel, selection: $destination) {
+            ForEach(AppModel.CaptureDestination.allCases) { option in
+                Label(option.menuTitle, systemImage: option.captureSymbol).tag(option)
+            }
+        }
+        .pickerStyle(.menu)
+        .fixedSize()
+        .accessibilityHint(destination.hint)
+    }
 }
 
 /// The ⌘N sheet and floating Capture window share the same save action and destination choices: a native sheet
@@ -82,14 +111,7 @@ struct CaptureForm: View {
                 }
                 .accessibilityLabel(destination.fieldLabel)
             VStack(alignment: .leading, spacing: Space.s1Half) {
-                Picker("Save to:", selection: $destination) {
-                    ForEach(AppModel.CaptureDestination.allCases) { option in
-                        Label(option.title, systemImage: option.captureSymbol).tag(option)
-                    }
-                }
-                .pickerStyle(.menu)
-                .fixedSize()
-                .accessibilityHint(destination.hint)
+                CaptureDestinationPicker(destination: $destination)
                 Text(destination.hint)
                     .font(.callout)
                     .foregroundStyle(.secondary)

@@ -52,13 +52,7 @@ struct TodayCaptureSection: View {
             VStack(alignment: .leading, spacing: Space.s3) {
                 field
                 HStack(alignment: .center, spacing: Space.s3) {
-                    Picker("Save to", selection: $state.destination) {
-                        ForEach(AppModel.CaptureDestination.allCases) { destination in
-                            Text(destination.title).tag(destination)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .fixedSize()
+                    CaptureDestinationPicker(destination: $state.destination)
                     Spacer(minLength: 0)
                     Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
                         .buttonStyle(.primary)
@@ -82,12 +76,14 @@ struct TodayCaptureSection: View {
     }
 
     private var field: some View {
-        TextField("Capture text", text: $state.draft, prompt: Text("Capture a thought…"))
-            .textFieldStyle(.roundedBorder)
-            .controlSize(.large)
-            .focused($focused)
-            .onSubmit(commit)
-            .accessibilityLabel("Capture text")
+        TextField(
+            state.destination.fieldLabel, text: $state.draft, prompt: Text(state.destination.fieldPrompt)
+        )
+        .textFieldStyle(.roundedBorder)
+        .controlSize(.large)
+        .focused($focused)
+        .onSubmit(commit)
+        .accessibilityLabel(state.destination.fieldLabel)
     }
 
     @ViewBuilder private var statusLine: some View {

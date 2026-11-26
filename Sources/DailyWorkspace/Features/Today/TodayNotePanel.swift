@@ -73,7 +73,7 @@ struct TodayNotePanel: View {
             case nil:
                 TodayVaultConnect(state: vaultState)
             case .refused(let reason):
-                ReasonNote(reason, tone: .attention, next: "Set where daily notes go in Settings › Vault")
+                ReasonNote(reason, tone: .attention, next: "Set where daily notes go in Settings → Vault")
                     .padding(.vertical, Space.s1)
             case .resolved(let path, let exists):
                 Group {

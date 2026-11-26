@@ -27,6 +27,26 @@ extension OpenLoopsStore {
         return total
     }
 
+    /// Why `needsYouCount` cannot be exact, in a few words for Today's count ("Mail read capped at 100",
+    /// "Reminders not read yet"): the first source, in list order, that hides the badge. Nil while the count is
+    /// exact.
+    var needsYouGap: String? {
+        for authority in Self.authorities {
+            let name = LoopSourceSummary.name(of: authority)
+            guard let observation = observations[authority] else { return "\(name) not read yet" }
+            switch observation.state {
+            case .empty, .populated, .unauthorized, .unsupported:
+                continue
+            case .partial:
+                return authority == .mail && MailOpenLoopReader.isCapped(observation)
+                    ? "Mail read capped at \(MailOpenLoopReader.maximumRows)" : "\(name) read in part"
+            case .unavailable, .uninitialized, .refused:
+                return "\(name) not read"
+            }
+        }
+        return nil
+    }
+
     /// Whether an item counts toward "needs you": not done in its owner, and actionable from its owner's own
     /// status (a flagged message, not an unread one).
     nonisolated static func needsYou(_ loop: OpenLoop) -> Bool {

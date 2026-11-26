@@ -46,8 +46,9 @@ struct TodayDueSection: View {
     }
 }
 
-/// One due item: the title with where it lives and when it is due under it, then the owner's native status and
-/// the one action its owner allows here.
+/// One due item, laid out as its row on Open Loops: the title with when it is due under it ("Due Nov 24 ·
+/// overdue", the same date line), then the owner's name, its native status (quiet) and the one action its owner
+/// allows here.
 private struct DueRow: View {
     @EnvironmentObject private var openLoops: OpenLoopsStore
     @EnvironmentObject private var tasks: TaskStore
@@ -67,12 +68,14 @@ private struct DueRow: View {
                     .textRole(.body, lineBox: false)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: TodayDue.meta(item, on: day))
-                    .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .monospacedDigit()
+                let meta = TodayDue.meta(item, on: day)
+                if !meta.isEmpty { meta.textRole(.bodySmall, lineBox: false) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            Text(TodayDue.sourceName(loop.authority))
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize()
             StatusBadge(loop.nativeStatus, tone: TodayDue.tone(for: loop))
             action.frame(width: Self.actionColumn, alignment: .trailing)
         }

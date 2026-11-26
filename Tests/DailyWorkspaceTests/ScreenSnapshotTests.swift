@@ -151,6 +151,11 @@ final class ScreenSnapshotTests: XCTestCase {
             screen: "openLoops", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
             sizes: [SnapshotRenderer.minimumSize]
         ) { $0.go(.openLoops) },
+        // The narrowest window: Today's columns stack, the counts go under the date, and every due row keeps its
+        // date line, owner, status and action.
+        SnapshotScene(
+            screen: "today", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
+            sizes: [SnapshotRenderer.minimumSize]),
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

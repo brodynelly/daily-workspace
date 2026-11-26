@@ -65,7 +65,9 @@ private struct BlockerRow: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let state = blocker.state { StatusBadge(state.rawValue, tone: nil) }
+                if let state = blocker.state {
+                    StatusBadge(state.rawValue, tone: LuunaStatusWords.tone(forNative: state))
+                }
             }
             if let detail = blocker.detail {
                 Text(verbatim: detail)
