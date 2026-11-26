@@ -18,6 +18,27 @@ enum LuunaStatusWords {
         return ObservedSource(tone: words.tone, text: "Not connected: \(words.text)")
     }
 
+    /// The tone shown beside a native workflow value (a ticket status, an agent run state, a component status),
+    /// whose own text is always shown with it unchanged. Presentation only: it never changes, infers or derives a
+    /// status, and it is never success, because a finished run or a closed ticket is not verified evidence.
+    /// Unknown values are neutral.
+    static func tone(forNative value: LuunaNativeValue?) -> Tone {
+        guard let value else { return .neutral }
+        switch value.rawValue.lowercased() {
+        case "running", "in_progress", "in-progress", "active", "started", "executing", "working":
+            return .active
+        case "failed", "failure", "error", "errored", "blocked", "rejected":
+            return .danger
+        case "needs_input", "needs_review", "awaiting_input", "awaiting_review", "awaiting_approval",
+            "waiting_for_user":
+            return .attention
+        case "cancelled", "canceled", "interrupted", "stopped", "paused", "timed_out", "aborted":
+            return .interrupted
+        default:
+            return .neutral
+        }
+    }
+
     /// One read's failure (or success) as a tone and a sentence fragment.
     static func describe(_ state: LuunaReadState, origin: LuunaOrigin) -> ObservedSource {
         switch state {

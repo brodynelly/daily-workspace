@@ -84,6 +84,17 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
         SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+        // The narrowest window: the project list folds away behind the toolbar's Project list toggle (in More).
+        SnapshotScene(screen: "projects", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) { workspace in
+            workspace.go(.projects)
+            workspace.selectProject("daily-workspace", bindLuuna: true)
+        },
+        // A tall window that shows the whole project detail: repositories, where you left off, Luuna board and
+        // tickets.
+        SnapshotScene(screen: "projects", state: "wholeDetail", sizes: [CGSize(width: 1440, height: 1800)]) {
+            $0.go(.projects)
+            $0.selectProject("daily-workspace", bindLuuna: true)
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
