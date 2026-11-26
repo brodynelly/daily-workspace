@@ -15,6 +15,7 @@ final class OnboardingTests: XCTestCase {
         XCTAssertFalse(OnboardingGate.shouldShow(vaultConfigured: false, completed: true))
         XCTAssertFalse(OnboardingGate.shouldShow(vaultConfigured: true, completed: false))
         XCTAssertFalse(OnboardingGate.shouldShow(vaultConfigured: true, completed: true))
+        XCTAssertFalse(OnboardingGate.shouldShow(vaultConfigured: false, completed: false, settingsReadable: false))
     }
 
     func testAFirstLaunchNeedsSetup() {
@@ -49,6 +50,18 @@ final class OnboardingTests: XCTestCase {
 
         XCTAssertEqual(model.vaultSession.state, .needsReauthorization)
         XCTAssertFalse(model.preferences.needsOnboarding)
+    }
+
+    func testUnreadableSettingsAreAnExistingInstallAndNeverShowSetup() {
+        // settings.json exists but cannot be read: defaults are used and nothing is saved, so setup would return on
+        // every launch and nothing chosen in it would stick.
+        let store = InMemorySettings()
+        store.loadError = TestFailure("settings.json is not valid JSON")
+        let preferences = Preferences(store: store)
+
+        XCTAssertFalse(preferences.settingsReadable)
+        XCTAssertFalse(preferences.onboardingCompleted)
+        XCTAssertFalse(preferences.needsOnboarding)
     }
 
     func testFinishedSetupStaysFinishedAcrossLaunches() {

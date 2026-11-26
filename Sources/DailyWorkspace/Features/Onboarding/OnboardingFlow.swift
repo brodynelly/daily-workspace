@@ -1,16 +1,21 @@
 import SwiftUI
 
 /// When first-launch setup appears: only while no vault has ever been chosen and setup was never finished or
-/// skipped. An install with a vault (even one whose folder needs access again) never sees it.
+/// skipped. An install with a vault (even one whose folder needs access again) never sees it, and neither does one
+/// whose settings file exists but cannot be read: that is an existing install, and nothing chosen in setup could be
+/// saved.
 enum OnboardingGate {
-    static func shouldShow(vaultConfigured: Bool, completed: Bool) -> Bool { !vaultConfigured && !completed }
+    static func shouldShow(vaultConfigured: Bool, completed: Bool, settingsReadable: Bool = true) -> Bool {
+        settingsReadable && !vaultConfigured && !completed
+    }
 }
 
 extension Preferences {
     /// Whether this launch should open first-launch setup (`OnboardingGate`). Read once, when the main window
     /// appears: choosing a vault during setup must not close it.
     var needsOnboarding: Bool {
-        OnboardingGate.shouldShow(vaultConfigured: vaultBookmark != nil, completed: onboardingCompleted)
+        OnboardingGate.shouldShow(
+            vaultConfigured: vaultBookmark != nil, completed: onboardingCompleted, settingsReadable: settingsReadable)
     }
 }
 
@@ -21,7 +26,7 @@ struct OnboardingActions {
     var chooseVault: @MainActor () -> Void
     /// The existing Calendar request (`CalendarService.requestAccess`), only in response to the person's click.
     var requestCalendarAccess: @MainActor () async -> Void
-    /// Privacy & Security › Calendars, for access that was denied or restricted.
+    /// Privacy & Security → Calendars, for access that was denied or restricted.
     var openCalendarPrivacySettings: @MainActor () -> Void
     /// Records setup as done and shows the main window on Today, or on Settings › AI.
     var complete: @MainActor (OnboardingFlow.Exit) -> Void

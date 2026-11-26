@@ -55,8 +55,8 @@ final class Preferences: ObservableObject {
     private(set) var vaultPath: String?
 
     private let store: SettingsPersisting
-    /// False when the settings file exists but could not be read: saving would overwrite it.
-    private let canSave: Bool
+    /// False when the settings file exists but could not be read: saving would overwrite it, so nothing is saved.
+    let settingsReadable: Bool
 
     init(store: SettingsPersisting, legacyDefaults: UserDefaults? = nil) {
         self.store = store
@@ -76,7 +76,7 @@ final class Preferences: ObservableObject {
                 "Settings could not be read, so changes will not be saved: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
             )
         }
-        canSave = readable
+        settingsReadable = readable
         dailyNoteSource = settings.dailyNoteSource
         dailyFolder = settings.dailyFolder
         dailyFilename = settings.dailyFilename
@@ -155,7 +155,7 @@ final class Preferences: ObservableObject {
     }
 
     private func persist() {
-        guard canSave else { return }
+        guard settingsReadable else { return }
         do {
             try store.save(snapshot)
         } catch {
