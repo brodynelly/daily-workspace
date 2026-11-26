@@ -120,7 +120,9 @@ struct NotesBrowser: View {
                     HStack(spacing: Space.s2) {
                         NoteBrowserRow(
                             title: NotePath.title(path), detail: exists ? NotePath.folder(path) : "Not created yet",
-                            path: path, systemImage: "sun.max", open: { perform(item, .primary) }
+                            path: path, systemImage: "sun.max",
+                            hint: exists ? NoteBrowserRow.openHint : "Creates today's note",
+                            open: { perform(item, .primary) }
                         )
                         if !exists {
                             Button("Create") { perform(item, .primary) }
@@ -311,8 +313,12 @@ struct NoteBrowserRow: View {
     var excerpt: String?
     let path: String
     var systemImage = "doc.text"
-    /// VoiceOver's default action on the row: open its note.
+    /// What VoiceOver's default action does, said as the row's hint; a row whose action creates the note says so.
+    var hint = Self.openHint
+    /// VoiceOver's default action on the row: open its note (or, for a missing today's note, create it).
     var open: () -> Void = {}
+
+    static let openHint = "Opens the note"
 
     var body: some View {
         Label {
@@ -343,7 +349,7 @@ struct NoteBrowserRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, excerpt].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(path)
-        .accessibilityHint("Opens the note")
+        .accessibilityHint(hint)
         .accessibilityAction(.default) { open() }
     }
 }

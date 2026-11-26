@@ -69,7 +69,7 @@ struct ProjectsView: View {
                         "Projects are read from the 01-projects folder of your vault. Choose the vault to see them.",
                     systemImage: AppSection.projects.symbol
                 ) {
-                    Button("Choose vault…") { model.chooseVault() }.buttonStyle(.primary)
+                    Button(AppCommand.chooseVault.title) { model.chooseVault() }.buttonStyle(.primary)
                 }
             }
         } else if let hubs = projects.hubs, hubs.value.isEmpty {

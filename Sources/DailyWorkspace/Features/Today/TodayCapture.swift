@@ -37,7 +37,8 @@ struct TodayCaptureState: Equatable {
 }
 
 /// Capture without leaving Today: a native text field, an explicit destination and the view's one primary action.
-/// Vault destinations open the exact-path review sheet first; nothing reaches the vault without it.
+/// Quick Notes and Inbox open the exact-path review sheet first. A task goes to tasks.json, and Today's note is
+/// appended directly, as before.
 struct TodayCaptureSection: View {
     @EnvironmentObject private var model: AppModel
     @State private var state = TodayCaptureState()

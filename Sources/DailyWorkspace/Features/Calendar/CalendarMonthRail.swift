@@ -54,7 +54,7 @@ struct CalendarMonthRail: View {
     /// The selected day's events; a source that cannot be read says so instead of reading as a free day.
     @ViewBuilder private var dayAgenda: some View {
         if calendar.status != .authorized {
-            Text("Calendar isn't connected.")
+            Text(PermissionPrompt.Kind.calendar.notConnectedTitle)
                 .textRole(.bodySmall, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
         } else if calendar.events.isEmpty {

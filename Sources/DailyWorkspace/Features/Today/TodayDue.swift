@@ -115,7 +115,8 @@ extension TodayDue {
     static func stats(counts: OpenLoopCounts, needsYou: Int?, needsYouGap: String?, events: Int?) -> [TodayStat] {
         let eventTile =
             events.map { TodayStat(term: "Events today", value: $0.formatted()) }
-            ?? TodayStat(term: "Events today", value: "—", comparison: "Calendar not connected")
+            ?? TodayStat(
+                term: "Events today", value: "—", comparison: PermissionPrompt.Kind.calendar.notConnectedTitle)
         let needsYouTile =
             needsYou.map { TodayStat(term: "Needs you", value: $0.formatted()) }
             ?? TodayStat(term: "Needs you", value: "—", comparison: needsYouGap ?? "Sources not read yet")

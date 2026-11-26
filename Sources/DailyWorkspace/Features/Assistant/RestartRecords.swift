@@ -137,7 +137,7 @@ final class RestartRecords: ObservableObject {
             return .failed(failure.message)
         } catch {
             Log.app.error("Restart record could not be appended: \(Log.code(error), privacy: .public)")
-            return .failed("The restart record could not be saved: \(error.localizedDescription)")
+            return .failed("Where you left off could not be saved: \(error.localizedDescription)")
         }
     }
 

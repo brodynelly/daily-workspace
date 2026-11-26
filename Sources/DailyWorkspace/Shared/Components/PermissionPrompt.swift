@@ -120,7 +120,7 @@ struct PermissionFixButton: View {
                 .help("Ask macOS for \(kind.name) access")
         case .denied, .restricted:
             Button(PermissionPrompt.Kind.openSettingsTitle) { kind.pane.open() }
-                .help("Open Privacy & Security › \(kind.name) in System Settings")
+                .help("Open Privacy & Security → \(kind.name) in System Settings")
         case .authorized, .unavailable:
             EmptyView()
         }

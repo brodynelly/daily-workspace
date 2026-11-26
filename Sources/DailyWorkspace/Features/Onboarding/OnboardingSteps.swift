@@ -9,7 +9,7 @@ enum OnboardingCopy {
         case .notRequested: return "macOS asks once before the app can read your calendars."
         case .authorized: return "Your events appear in Today and Calendar."
         case .denied, .restricted, .unavailable:
-            return CalendarAccess.banner(for: status)?.message ?? "Calendar isn't connected."
+            return CalendarAccess.banner(for: status)?.message ?? "\(PermissionPrompt.Kind.calendar.notConnectedTitle)."
         }
     }
 

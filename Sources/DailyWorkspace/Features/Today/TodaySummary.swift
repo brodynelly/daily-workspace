@@ -69,7 +69,7 @@ struct TodaySummary: View {
         .accessibilityLabel(TodaySummary.spoken(stat))
     }
 
-    /// "Due today, 2", or "Events today, not available: Calendar not connected".
+    /// "Due today, 2", or "Events today, not available: Calendar isn't connected yet".
     static func spoken(_ stat: TodayStat) -> String {
         guard let comparison = stat.comparison else { return "\(stat.term), \(stat.value)" }
         return stat.value == "—"

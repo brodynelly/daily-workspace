@@ -182,7 +182,7 @@ final class TodayScreenTests: XCTestCase {
             counts: OpenLoopCounts(open: 5, dueToday: 2, overdue: 1, bySource: [:]), needsYou: nil,
             needsYouGap: "Mail read capped at 100", events: nil)
         XCTAssertEqual(TodaySummary.spoken(counts[1]), "Due today, 2")
-        XCTAssertEqual(TodaySummary.spoken(counts[0]), "Events today, not available: Calendar not connected")
+        XCTAssertEqual(TodaySummary.spoken(counts[0]), "Events today, not available: Calendar isn't connected yet")
         XCTAssertEqual(TodaySummary.spoken(counts[3]), "Needs you, not available: Mail read capped at 100")
     }
 
