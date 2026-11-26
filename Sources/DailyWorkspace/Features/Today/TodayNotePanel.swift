@@ -141,7 +141,9 @@ struct TodayNotePanel: View {
     }
 }
 
-/// The preview lines rendered as Markdown, with a note when only the first lines are shown.
+/// The preview lines rendered as block Markdown by the shared `MarkdownBlocksView`, as Notes renders the whole note:
+/// checkbox lines are static glyphs, never tasks, and only web links stay clickable. A note when only the first
+/// lines are shown.
 private struct TodayNotePreviewView: View {
     let preview: TodayNotePreview
 
@@ -152,7 +154,7 @@ private struct TodayNotePreviewView: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             } else {
-                TodayNoteRendered(lines: preview.lines)
+                MarkdownBlocksView(preview.lines.joined(separator: "\n"), webLinksOnly: true)
                 if preview.isTruncated {
                     Text("Showing the first \(TodayNotePreview.lineLimit) lines")
                         .textRole(.caption, lineBox: false)

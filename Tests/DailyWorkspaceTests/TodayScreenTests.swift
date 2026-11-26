@@ -193,33 +193,6 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertEqual(left, right)
     }
 
-    func testNotePreviewRendersMarkdownLinesWithoutReadingCheckboxesAsTasks() {
-        let lines = [
-            "# 2026-11-26", "", "", "## Plan", "- Land the harness", "  - Nested step", "- [ ] Old box",
-            "- [x] Done box", "1. First", "> Quoted", "Plain **bold** line",
-        ]
-        XCTAssertEqual(
-            TodayNoteBlock.blocks(lines),
-            [
-                .heading(level: 1, text: "2026-11-26"), .blank, .heading(level: 2, text: "Plan"),
-                .item(depth: 0, marker: .bullet, text: "Land the harness"),
-                .item(depth: 1, marker: .bullet, text: "Nested step"),
-                .item(depth: 0, marker: .checkbox(checked: false), text: "Old box"),
-                .item(depth: 0, marker: .checkbox(checked: true), text: "Done box"),
-                .item(depth: 0, marker: .number("1."), text: "First"), .quote("Quoted"),
-                .paragraph("Plain **bold** line"),
-            ])
-        XCTAssertEqual(TodayNoteBlock.parse("#hashtag"), .paragraph("#hashtag"), "A tag is not a heading")
-    }
-
-    func testNotePreviewKeepsOnlyWebLinksActionableAsProjectsDoes() {
-        let line = "See [plan](https://example.com/plan), [secret](file:///tmp/private) and [app](obsidian://open?x=1)"
-        let rendered = TodayNoteRendered.attributed(line)
-        XCTAssertEqual(String(rendered.characters), "See plan, secret and app")
-        XCTAssertEqual(rendered.runs.compactMap { $0.link?.absoluteString }, ["https://example.com/plan"])
-        XCTAssertEqual(rendered, ProjectDetailCard.renderMarkdown(line), "Note prose reads the same on both screens")
-    }
-
     func testCaptureOffersOneDestinationPickerWithSentenceCaseItems() {
         XCTAssertEqual(AppModel.CaptureDestination.pickerLabel, "Save to")
         XCTAssertEqual(

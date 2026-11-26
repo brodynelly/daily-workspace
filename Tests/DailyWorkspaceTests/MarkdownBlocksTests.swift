@@ -2,8 +2,8 @@ import XCTest
 
 @testable import DailyWorkspace
 
-/// The shared Markdown block parser behind the Notes preview and Assistant answers: each block keeps its text as
-/// written, and nothing is read as a task or a status.
+/// The shared Markdown block parser behind the Notes preview, Today's note preview and Assistant answers: each block
+/// keeps its text as written, and nothing is read as a task or a status.
 final class MarkdownBlocksTests: XCTestCase {
     func testBulletsAndNumbersBecomeItemsWithTheirDepth() {
         XCTAssertEqual(
@@ -62,6 +62,36 @@ final class MarkdownBlocksTests: XCTestCase {
         XCTAssertEqual(MarkdownBlock.parse(text), [.frontMatter("---\ntitle: x\n---"), .paragraph("Body")])
         XCTAssertEqual(
             MarkdownBlock.parse(text, frontMatter: false), [.rule, .paragraph("title: x"), .rule, .paragraph("Body")])
+    }
+
+    func testTodaysNotePreviewLinesBecomeBlocksWithoutReadingCheckboxesAsTasks() {
+        // The first lines of a daily note, front matter already skipped (`TodayNotePreview`), as Today joins them.
+        let lines = [
+            "# 2026-11-26", "", "", "## Plan", "- Land the harness", "  - Nested step", "- [ ] Old box",
+            "- [x] Done box", "1. First", "> Quoted", "Plain **bold** line", "#hashtag",
+        ]
+        XCTAssertEqual(
+            MarkdownBlock.parse(lines.joined(separator: "\n"), frontMatter: false),
+            [
+                .heading(level: 1, text: "2026-11-26"), .heading(level: 2, text: "Plan"),
+                .item(marker: .bullet, text: "Land the harness", depth: 0),
+                .item(marker: .bullet, text: "Nested step", depth: 1),
+                .item(marker: .task(done: false), text: "Old box", depth: 0),
+                .item(marker: .task(done: true), text: "Done box", depth: 0),
+                .item(marker: .number("1."), text: "First", depth: 0), .quote("Quoted"),
+                .paragraph("Plain **bold** line\n#hashtag"),
+            ])
+    }
+
+    func testWebLinksOnlyKeepsOnlyWebLinksActionableAsProjectsDoes() {
+        let line = "See [plan](https://example.com/plan), [secret](file:///tmp/private) and [app](obsidian://open?x=1)"
+        let rendered = MarkdownBlock.inline(line, webLinksOnly: true)
+        XCTAssertEqual(String(rendered.characters), "See plan, secret and app")
+        XCTAssertEqual(rendered.runs.compactMap { $0.link?.absoluteString }, ["https://example.com/plan"])
+        XCTAssertEqual(rendered, ProjectDetailCard.renderMarkdown(line), "Note prose reads the same on both screens")
+        XCTAssertEqual(
+            MarkdownBlock.inline(line).runs.compactMap { $0.link?.absoluteString }.count, 3,
+            "Without the option every link is kept")
     }
 
     func testInlineMarkdownKeepsTheWordsAndFallsBackToPlainText() {

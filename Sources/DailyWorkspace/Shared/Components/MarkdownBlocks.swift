@@ -3,7 +3,8 @@ import SwiftUI
 
 /// One block of Markdown text, parsed from lines so a block never depends on the rest of the text: front matter,
 /// headings, list items (bullets, numbers and task boxes, with their nesting), quotes, paragraphs, fenced code and
-/// rules. Pure, so it can be tested without a view. Shared by the Notes preview and Assistant answers.
+/// rules. Pure, so it can be tested without a view. Shared by the Notes preview, Today's note preview and Assistant
+/// answers.
 ///
 /// Rendering only: a task box is drawn as the text writes it and is never read as a task or a status, and the
 /// text of every block is kept as written (inline Markdown is drawn by `MarkdownBlocksView`).
@@ -128,17 +129,29 @@ enum MarkdownBlock: Equatable {
     }
 
     /// Inline Markdown (bold, italics, code, links) with the line breaks kept; the plain text if it does not parse.
-    static func inline(_ text: String) -> AttributedString {
+    /// With `webLinksOnly`, only http and https links with a host stay links, as Projects renders note prose
+    /// (`ProjectDetailCard.renderMarkdown`): `file:`, `mailto:` and custom-scheme links read as plain text, so the
+    /// text never opens an untrusted location.
+    static func inline(_ text: String, webLinksOnly: Bool = false) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
             interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        var rendered = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        guard webLinksOnly else { return rendered }
+        let untrusted = rendered.runs.compactMap { run -> Range<AttributedString.Index>? in
+            guard let url = run.link else { return nil }
+            let web = ["http", "https"].contains(url.scheme?.lowercased() ?? "") && url.host?.isEmpty == false
+            return web ? nil : run.range
+        }
+        for range in untrusted { rendered[range].link = nil }
+        return rendered
     }
 }
 
 /// Markdown drawn as blocks at a base text size: headings in weight with the header trait, list items with their
 /// marker and nesting, task boxes as static glyphs (never a status), quotes in the muted ink after a separator
 /// rule, fenced code in monospace on the quiet fill, and rules. Inline Markdown (bold, italics, code, links) is kept
-/// inside each block. Read-only and selectable; it never edits or reinterprets the text.
+/// inside each block; with `webLinksOnly`, only web links stay clickable. Read-only and selectable; it never edits or
+/// reinterprets the text.
 struct MarkdownBlocksView: View {
     /// How much larger headings are than the body.
     enum Headings {
@@ -160,15 +173,18 @@ struct MarkdownBlocksView: View {
     var headings: Headings
     /// Extra room between the lines of one block.
     var lineSpacing: CGFloat
+    /// Only http and https links stay clickable (`MarkdownBlock.inline(_:webLinksOnly:)`).
+    var webLinksOnly: Bool
 
     init(
         _ text: String, baseSize: CGFloat = TextRole.body.size, headings: Headings = .compact,
-        frontMatter: Bool = false, lineSpacing: CGFloat = 2
+        frontMatter: Bool = false, lineSpacing: CGFloat = 2, webLinksOnly: Bool = false
     ) {
         self.blocks = MarkdownBlock.parse(text, frontMatter: frontMatter)
         self.baseSize = baseSize
         self.headings = headings
         self.lineSpacing = lineSpacing
+        self.webLinksOnly = webLinksOnly
     }
 
     var body: some View {
@@ -182,7 +198,8 @@ struct MarkdownBlocksView: View {
     }
 
     private var style: MarkdownBlockStyle {
-        MarkdownBlockStyle(baseSize: baseSize, headingScale: headings.scale, lineSpacing: lineSpacing)
+        MarkdownBlockStyle(
+            baseSize: baseSize, headingScale: headings.scale, lineSpacing: lineSpacing, webLinksOnly: webLinksOnly)
     }
 }
 
@@ -191,6 +208,7 @@ private struct MarkdownBlockStyle {
     let baseSize: CGFloat
     let headingScale: [CGFloat]
     let lineSpacing: CGFloat
+    let webLinksOnly: Bool
 
     func headingSize(_ level: Int) -> CGFloat {
         let index = min(max(level, 1), 6) - 1
@@ -251,7 +269,7 @@ private struct MarkdownBlockView: View {
     }
 
     private func inline(_ text: String, font: Font? = nil) -> some View {
-        Text(MarkdownBlock.inline(text))
+        Text(MarkdownBlock.inline(text, webLinksOnly: style.webLinksOnly))
             .font(font ?? .system(size: style.baseSize))
             .lineSpacing(style.lineSpacing)
             .tint(Theme.accentText)
