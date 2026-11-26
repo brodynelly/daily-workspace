@@ -40,8 +40,8 @@ Sources/DailyWorkspace/
   Features/
     Today/          TodayView, TodaySummary (TodayHeader: the date and the count strip), TodayLayout (TodaySection,
                     TodayRows, TodayColumns), TodayAgendaSection (+ CalendarConnect), TodayDue (+Section),
-                    TodayNotePanel (+ TodayVaultConnect), TodayNoteMarkdown (rendered preview), TodayCapture,
-                    TodayBlockersSection
+                    TodayNotePanel (+ TodayVaultConnect; the preview is the shared MarkdownBlocksView),
+                    TodayCapture, TodayBlockersSection
     Projects/       ProjectsStore, ProjectsView (ProjectList, ProjectsLayout),
                     ProjectDetailCard (ProjectFact), ProjectGoalText, ProjectRepositoriesPanel (PathRow, PathText,
                     PathActions), ProjectRestartSection, ChipFlow (hub context, associations, restart records)
@@ -225,8 +225,9 @@ strip beside it (under it when narrow). `TodayColumns` puts Agenda beside Due to
 Capture, stacked when narrow, and `TodayBlockersSection` (from Luuna) follows; all are built from `TodaySection`
 and `TodayRows` (TodayLayout.swift). Capture is the view's one accent action, so the vault and Calendar connect
 states use secondary buttons; the no-vault state sits in the Today's note section, where the note would be. The note
-preview renders Markdown (the first 12 lines), draws checkbox lines as static glyphs, never as tasks, and makes only
-http and https links clickable. Due rows use Open Loops' date line (`LoopMetaLine`) with the owner as a trailing
+preview renders the first 12 lines with the shared `MarkdownBlocksView` (as Notes does, so code fences and rules read
+the same), draws checkbox lines as static glyphs, never as tasks, and makes only http and https links clickable
+(`webLinksOnly`). Due rows use Open Loops' date line (`LoopMetaLine`) with the owner as a trailing
 caption; agenda rows (`AgendaEventRow`) are read-only. The fourth count is Needs you: the Open Loops sidebar badge's
 number (`OpenLoopsStore.needsYouCount`), or "—" with the reason from `needsYouGap` whenever the badge is hidden.
 Project blockers carry their Luuna tone and mark.
@@ -312,7 +313,8 @@ Space. Without access, `CalendarAccessBanner` (one sentence and Allow access… 
 `PermissionEmptyState` offers per status) sits over an empty grid that VoiceOver skips: the day header stays legible
 static text and only the hours and the all-day row are dimmed (0.45, or 0.7 with Increase Contrast). New event is
 hidden until access is allowed. `CalendarMonthRail` is inline when wide and a popover when narrow; without
-access it says "Calendar isn't connected." `AgendaEventRow` (AgendaList.swift) is the event row shared with Today.
+access it says "Calendar isn't connected yet" (`PermissionPrompt.Kind.notConnectedTitle`, also the Today events
+tile's reason). `AgendaEventRow` (AgendaList.swift) is the event row shared with Today.
 
 **Assistant** (`Page(.reading, scrolls: false)`). A centred chat: `AssistantTranscript` draws user and assistant
 turns, source chips under each answer (`AnswerSources`: every path the turn read plus the record IDs the answer
@@ -345,7 +347,9 @@ Inbox show Review… . `CommandPaletteView` is a plain `List` with plain-text sh
 
 **First-launch onboarding** (Features/Onboarding). `RootView` carries `.firstLaunchOnboarding()`, which presents
 `OnboardingSheet` (560 pt wide, at least 440 pt tall) over the main window when `Preferences.needsOnboarding`:
-`OnboardingGate` shows it only while no vault bookmark exists and `onboardingCompleted` is not true. It is decided once
+`OnboardingGate` shows it only while no vault bookmark exists and `onboardingCompleted` is not true, and never while
+`settings.json` exists but cannot be read (`Preferences.settingsReadable` is false: an existing install whose
+settings would not be saved, so setup would return on every launch). It is decided once
 when the window appears, so choosing a vault mid-setup keeps the sheet open. Four pages: welcome; vault, through
 `AppModel.chooseVault` (the existing bookmark chooser), with the chosen path whole; Calendar, optional, through
 `CalendarService.requestAccess`, or System Settings when access was denied or restricted; AI assistant, off, saying
@@ -376,7 +380,7 @@ install that already has a vault counts as set up in memory and never sees it.
   default), `focusRequest`, `onEscape` (Esc with nothing typed), `onSubmit` and `accessibilityLabel`; Esc clears the
   text. `BoxedTextField` and `fieldChrome` use `.roundedBorder`; `QuietToggleStyle` draws a native checkbox.
 - `MarkdownBlocks.swift`: the `MarkdownBlock` parser and `MarkdownBlocksView`, read-only block Markdown for the Notes
-  preview and Assistant answers. `NotePath.swift` holds `NotePath`.
+  preview, Today's note preview (`webLinksOnly`) and Assistant answers. `NotePath.swift` holds `NotePath`.
 - `PermissionPrompt.Kind` holds the shared permission words (`requestTitle` "Allow access…",
   `requestAccessibilityLabel`, `openSettingsTitle`, `notConnectedTitle`), and `PermissionFixButton(kind:status:request:)`
   is the one fix button; `PermissionEmptyState` uses it.
