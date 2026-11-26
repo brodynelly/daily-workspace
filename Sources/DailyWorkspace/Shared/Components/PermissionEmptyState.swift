@@ -43,7 +43,7 @@ struct PermissionEmptyState: View {
         switch status {
         case .notRequested, .authorized: return kind.purpose
         case .denied:
-            return "Turn it on in System Settings › Privacy & Security › \(kind.name). Notes and tasks still work."
+            return "Turn it on in System Settings → Privacy & Security → \(kind.name). Notes and tasks still work."
         case .restricted, .unavailable: return "Notes and tasks still work."
         }
     }

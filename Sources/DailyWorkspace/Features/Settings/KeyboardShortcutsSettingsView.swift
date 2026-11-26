@@ -15,10 +15,7 @@ struct KeyboardShortcutsSettingsView: View {
         SettingsForm {
             Section {
                 HStack(spacing: Space.s2) {
-                    TextField("Search shortcuts", text: $query, prompt: Text("Search shortcuts"))
-                        .textFieldStyle(.roundedBorder)
-                        .labelsHidden()
-                        .accessibilityLabel("Search keyboard shortcuts")
+                    SearchField("Search shortcuts", text: $query, accessibilityLabel: "Search keyboard shortcuts")
                     Button("Reset all", action: resetAll)
                         .disabled(preferences.shortcutOverrides.isEmpty)
                         .accessibilityLabel("Reset all keyboard shortcuts to defaults")

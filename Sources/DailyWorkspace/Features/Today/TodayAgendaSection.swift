@@ -72,7 +72,7 @@ private struct CalendarConnect: View {
 
     private var title: String {
         switch status {
-        case .notRequested: return "Calendar is not connected"
+        case .notRequested: return PermissionPrompt.Kind.calendar.notConnectedTitle
         case .denied: return "Calendar access is off"
         case .restricted: return "Calendar access is restricted"
         case .authorized, .unavailable: return "Calendar is unavailable"

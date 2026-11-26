@@ -25,7 +25,7 @@ On 2026-11-26, `security find-identity -v -p codesigning` reported 0 valid ident
 | Cost | Apple Developer Program membership | Free |
 | Keeps permissions across installs | Yes | Yes |
 | Hardened runtime | Yes | Yes |
-| Secure timestamp | Yes (`--timestamp`) | No (`--timestamp=none`) |
+| Secure timestamp | Yes for a release (`--timestamp`); a debug build uses `--timestamp=none` | No (`--timestamp=none`) |
 | Notarization, Gatekeeper on other Macs | Yes | No: this Mac only |
 
 ### Developer ID Application
@@ -70,7 +70,7 @@ scripts/bundle.sh [debug|release]
      codesign --force --sign <SHA-1> --options runtime <ts> --entitlements Resources/DailyWorkspace.entitlements build/DailyWorkspace.app
      ```
 
-     `<ts>` is `--timestamp` for Developer ID and `--timestamp=none` otherwise. A self-signed identity cannot get a secure timestamp. A **debug** build adds `com.apple.security.get-task-allow` (written to `build/DailyWorkspace-debug.entitlements`) so `build_and_run.sh --debug` can attach lldb to the hardened process. Notarization rejects that entitlement, and `notarize.sh` refuses such a build.
+     `<ts>` is `--timestamp` for a Developer ID release build and `--timestamp=none` otherwise (a debug build is never notarized, so it builds offline). A self-signed identity cannot get a secure timestamp. A **debug** build adds `com.apple.security.get-task-allow` (written to `build/DailyWorkspace-debug.entitlements`) so `build_and_run.sh --debug` can attach lldb to the hardened process. Notarization rejects that entitlement, and `notarize.sh` refuses such a build.
    - **Ad-hoc:** `codesign --force --sign - build/DailyWorkspace.app`, as before, with no hardened runtime. The script prints the permission-reset warning.
 4. Runs `codesign --verify --deep --strict` and prints the version, the signer, whether the hardened runtime is on, the timestamp and the designated requirement.
 
@@ -141,7 +141,7 @@ Notarization needs a Developer ID build. It is for copies that are downloaded or
 There is exactly one source for each number:
 
 - **Marketing version:** `CFBundleShortVersionString` in `Resources/Info.plist`. `Package.swift` embeds the same file into the executable, so `swift run` and `daily status` report it too. `bundle.sh` copies it into the app.
-- **Build number:** `CFBundleVersion`. `bundle.sh` stamps it with PlistBuddy as `git rev-list --count HEAD`, the number of commits reachable from HEAD. Release from `main` so the number only rises. `DW_BUILD_NUMBER=<n>` overrides it, for example when building outside a git checkout. A shallow clone is refused because its count would be wrong; CI checks out with `fetch-depth: 0`. `Resources/Info.plist` must not contain `CFBundleVersion`, and both `bundle.sh` and CI refuse it.
+- **Build number:** `CFBundleVersion`. `bundle.sh` stamps it with PlistBuddy as `git rev-list --count HEAD`, the number of commits reachable from HEAD. Release from `main` so the number only rises. `DW_BUILD_NUMBER=<n>` overrides it, for example when building outside a git checkout. A release from a shallow clone or outside git is refused because its count would be wrong; a debug build there warns and is stamped build 1. CI checks out with `fetch-depth: 0`. Merge the UI overhaul branches into `main` without squashing (they count more commits than `main` today, and builds from them may already be installed), or move to a date-based build number, so `CFBundleVersion` never goes down. `Resources/Info.plist` must not contain `CFBundleVersion`, and both `bundle.sh` and CI refuse it.
 
 To bump the version, edit `CFBundleShortVersionString` (for example `0.2.0`), move the `CHANGELOG.md` **Unreleased** entries under a new `## [0.2.0] - <date>` heading, commit, then bundle. CI checks that the bundled `CFBundleShortVersionString` equals `Resources/Info.plist` and that `CFBundleVersion` equals the commit count.
 

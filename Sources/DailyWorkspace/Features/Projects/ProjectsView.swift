@@ -180,7 +180,7 @@ struct ProjectList: View {
     @ViewBuilder private func menu(_ hub: ProjectHub) -> some View {
         Button("Open in Notes") { model.openNote(hub.path) }
         if let root = projects.vaultRoot {
-            Button("Reveal in Finder") { _ = PathActions.reveal(root.appendingPathComponent(hub.path)) }
+            Button("Show in Finder") { _ = PathActions.reveal(root.appendingPathComponent(hub.path)) }
         }
         Button("Copy path") { PathActions.copy(hub.path) }
     }

@@ -16,14 +16,14 @@ enum OnboardingCopy {
     /// Where Calendar access is changed after setup.
     static func calendarFootnote(_ status: PermissionStatus) -> String {
         status == .authorized
-            ? "You can review this access later in Settings › Permissions."
-            : "Optional. You can allow access later in Settings › Permissions."
+            ? "You can review this access later in Settings → Permissions."
+            : "Optional. You can allow access later in Settings → Permissions."
     }
 
     /// Where the vault is changed after setup.
     static func vaultFootnote(_ state: VaultSession.State) -> String {
-        if case .available = state { return "You can choose a different vault later in Settings › Vault." }
-        return "You can also choose it later in Settings › Vault."
+        if case .available = state { return "You can choose a different vault later in Settings → Vault." }
+        return "You can also choose it later in Settings → Vault."
     }
 
     /// What the Assistant would send, and to whom, once turned on.
@@ -90,7 +90,7 @@ private struct OnboardingPoint: View {
     }
 }
 
-/// Page 2: the vault, through the same security-scoped bookmark chooser as Settings › Vault. The chosen folder is
+/// Page 2: the vault, through the same security-scoped bookmark chooser as Settings → Vault. The chosen folder is
 /// shown whole; a folder that cannot be used says why, as everywhere else.
 struct OnboardingVaultStep: View {
     @EnvironmentObject private var vaultSession: VaultSession
@@ -206,12 +206,12 @@ struct OnboardingAssistantStep: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Open AI Settings") { flow.openAISettings() }
+                Button("Open AI settings") { flow.openAISettings() }
                     .buttonStyle(.secondary)
-                    .help("Finish setup and open Settings › AI")
+                    .help("Finish setup and open Settings → AI")
                     .padding(.top, Space.s1)
             }
-            OnboardingFootnote("You add an API key in Settings › AI. It is kept only in the macOS Keychain.")
+            OnboardingFootnote("You add an API key in Settings → AI. It is kept only in the macOS Keychain.")
         }
     }
 }

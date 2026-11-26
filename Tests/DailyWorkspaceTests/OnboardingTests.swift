@@ -226,14 +226,14 @@ final class OnboardingTests: XCTestCase {
     func testFootnotesPointToWhereEachChoiceChangesLater() {
         XCTAssertEqual(
             OnboardingCopy.calendarFootnote(.notRequested),
-            "Optional. You can allow access later in Settings › Permissions.")
+            "Optional. You can allow access later in Settings → Permissions.")
         XCTAssertEqual(
-            OnboardingCopy.calendarFootnote(.authorized), "You can review this access later in Settings › Permissions.")
+            OnboardingCopy.calendarFootnote(.authorized), "You can review this access later in Settings → Permissions.")
         XCTAssertEqual(
-            OnboardingCopy.vaultFootnote(.notConfigured), "You can also choose it later in Settings › Vault.")
+            OnboardingCopy.vaultFootnote(.notConfigured), "You can also choose it later in Settings → Vault.")
         XCTAssertEqual(
             OnboardingCopy.vaultFootnote(.available(URL(fileURLWithPath: "/Users/me/vault"))),
-            "You can choose a different vault later in Settings › Vault.")
+            "You can choose a different vault later in Settings → Vault.")
     }
 
     func testAssistantCopyNamesWhereQuestionsWouldGoAndIsNeverGreen() {

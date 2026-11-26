@@ -3,7 +3,7 @@ import DailyCore
 import SwiftUI
 
 /// The repositories the project note links to, and the checkouts added on this Mac. Each path is shown whole in
-/// monospace, selectable, with Reveal in Finder and Copy path. "Add checkout…" picks a folder with the system
+/// monospace, selectable, with Show in Finder and Copy path. "Add checkout…" picks a folder with the system
 /// open panel; adding or removing a checkout changes only the app's `associations.json`, through
 /// `ProjectsStore`, and never the project note or the repository.
 struct ProjectRepositoriesPanel: View {
@@ -100,7 +100,7 @@ struct ProjectRepositoriesPanel: View {
     }
 }
 
-/// One repository path: its label when it has one, the path whole in monospace with Reveal in Finder and Copy
+/// One repository path: its label when it has one, the path whole in monospace with Show in Finder and Copy
 /// path, then where it came from. Revealing reads the file system only.
 struct PathRow<Extra: View>: View {
     let path: String
@@ -137,7 +137,7 @@ extension PathRow where Extra == EmptyView {
     }
 }
 
-/// A path whole in monospace, selectable, followed by Reveal in Finder and Copy path. The path is the
+/// A path whole in monospace, selectable, followed by Show in Finder and Copy path. The path is the
 /// accessibility value; a short note says when it was copied or is not on this Mac.
 struct PathText: View {
     let path: String
@@ -163,10 +163,10 @@ struct PathText: View {
                     Button {
                         notice = PathActions.reveal(url) ? nil : "Not found on this Mac."
                     } label: {
-                        Label("Reveal in Finder", systemImage: "folder")
+                        Label("Show in Finder", systemImage: "folder")
                     }
-                    .help("Reveal in Finder")
-                    .accessibilityLabel("Reveal \(name) in Finder")
+                    .help("Show in Finder")
+                    .accessibilityLabel("Show \(name) in Finder")
                 }
                 Button {
                     PathActions.copy(path)
@@ -188,7 +188,7 @@ struct PathText: View {
     }
 }
 
-/// Reveal in Finder and Copy path. Revealing only reads the file system; copying puts the path as shown on the
+/// Show in Finder and Copy path. Revealing only reads the file system; copying puts the path as shown on the
 /// pasteboard, never a retyped one.
 enum PathActions {
     /// Selects the item in a Finder window. False when it is not on this Mac.

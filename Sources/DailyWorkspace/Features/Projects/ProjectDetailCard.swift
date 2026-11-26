@@ -106,7 +106,7 @@ struct ProjectDetailCard: View {
 
 /// One fact: the muted term right-aligned in the facts column, then its value, lined up with `FactRow` (the
 /// restart record's facts in the same detail). The term is the value's accessibility label, so a value that holds
-/// buttons (a path with Reveal in Finder) keeps them as separate controls.
+/// buttons (a path with Show in Finder) keeps them as separate controls.
 struct ProjectFact<Value: View>: View {
     let term: String
     @ViewBuilder var value: Value
