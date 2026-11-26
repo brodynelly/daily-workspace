@@ -48,7 +48,7 @@ struct NoteMessageBar: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             Image(systemName: "info.circle")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.inkMuted)
                 .accessibilityHidden(true)
             Text(message)
                 .foregroundStyle(Theme.inkBody)

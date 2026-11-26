@@ -151,6 +151,24 @@ final class ScreenSnapshotTests: XCTestCase {
             screen: "openLoops", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
             sizes: [SnapshotRenderer.minimumSize]
         ) { $0.go(.openLoops) },
+        // The smallest window the app allows (760×540): the composer stays pinned under the answers, and the
+        // note's editor keeps its status bar.
+        SnapshotScene(
+            screen: "assistant", state: "smallestWindow", options: connected, sizes: [SnapshotRenderer.smallestSize]
+        ) { workspace in
+            workspace.go(.assistant)
+            for question in SnapshotConversation.questions { workspace.ask(question) }
+        },
+        SnapshotScene(screen: "notes", state: "smallestWindow", sizes: [SnapshotRenderer.smallestSize]) {
+            $0.openNote(SnapshotVault.longNotePath)
+            $0.model.preferences.showNotePreview = true
+        },
+        // The AI inspector beside Notes: the answers' block Markdown at the inspector's width.
+        SnapshotScene(screen: "notes", state: "askAI", options: connected) { workspace in
+            workspace.openNote(SnapshotVault.longNotePath)
+            for question in SnapshotConversation.questions { workspace.ask(question) }
+            workspace.model.navigation.showingAssistantPanel = true
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

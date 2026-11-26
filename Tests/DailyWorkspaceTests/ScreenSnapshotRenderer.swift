@@ -23,6 +23,9 @@ struct SnapshotRenderer {
     static let sizes = [CGSize(width: 1440, height: 900), CGSize(width: 860, height: 620)]
     /// The main window's minimum width (`DailyWorkspaceApp`), for scenes that check the narrowest toolbar.
     static let minimumSize = CGSize(width: 760, height: 620)
+    /// The main window's smallest frame: `DailyWorkspaceApp`'s 760×540 content minimum plus the 52 pt unified
+    /// toolbar above it.
+    static let smallestSize = CGSize(width: 760, height: 592)
 
     let directory: URL
     /// Pixels per point. Nil keeps the window's backing scale (2 on a Retina Mac).

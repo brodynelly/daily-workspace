@@ -115,10 +115,9 @@ enum Metrics {
     static let inspectorMinWidth: CGFloat = 280
     static let inspectorIdealWidth: CGFloat = 340
     static let inspectorMaxWidth: CGFloat = 460
-    /// A rail inside a screen (the Calendar month, the Assistant's conversation details).
+    /// A rail or list column inside a screen (the Calendar month rail and its popover, the Projects list). Not the
+    /// window's sidebar (`sidebarMinWidth`…`sidebarMaxWidth`).
     static let sidebarWidth: CGFloat = 240
-    /// The width of popovers that hold an inspector's content (Assistant details at narrow widths).
-    static let assistantInspectorWidth: CGFloat = 380
     /// The centred page column (`Page(width: .regular)`).
     static let contentMaxWidth: CGFloat = 1080
     /// Reading content (`Page(width: .reading)`): an Assistant transcript, a note's text.
@@ -146,7 +145,6 @@ enum Metrics {
     static let markStroke: CGFloat = 2
     static let iconSize: CGFloat = 16
     static let rowHeight: CGFloat = 32
-    static let badgeHeight: CGFloat = 18
     static let kbdSize: CGFloat = 18
     static let factsTerm: CGFloat = 140
     static let emptyDescriptionMax: CGFloat = 480

@@ -16,13 +16,16 @@ struct BacklinksView: View {
             Section {
                 rows
             } header: {
-                HStack(spacing: Space.s2) {
+                // The count follows the title, as Open Loops' section counts do, clear of the window edge.
+                HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
                     Text("Backlinks")
-                    Spacer(minLength: Space.s2)
                     if let result, !result.links.isEmpty {
                         Text("\(result.links.count)").monospacedDigit()
                     }
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(headerLabel)
+                .accessibilityAddTraits(.isHeader)
             }
         }
         .listStyle(.sidebar)
@@ -35,7 +38,7 @@ struct BacklinksView: View {
         if document.relativePath == nil {
             BrowserStatusRow(tone: .neutral, text: "Open a note to see the notes that link to it.")
         } else if let result {
-            if result.links.isEmpty {
+            if result.links.isEmpty, result.skippedUnreadable == 0 {
                 BrowserStatusRow(tone: .neutral, text: "No note links to this one.")
             }
             ForEach(result.links) { note in
@@ -43,15 +46,16 @@ struct BacklinksView: View {
                     model.openNote(note.path)
                 } label: {
                     NoteBrowserRow(
-                        title: note.title, detail: NotePath.folder(note.path) ?? "Vault root", path: note.path
+                        title: note.title, detail: NotePath.folder(note.path) ?? "Vault root", path: note.path,
+                        open: { model.openNote(note.path) }
                     )
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
             if result.skippedUnreadable > 0 {
-                BrowserStatusRow(
-                    tone: .attention, text: SearchResultsSection.incompleteText(result.skippedUnreadable))
+                // An incomplete read never reads as "no links": with nothing found, it says what could not be read.
+                BrowserStatusRow(tone: .attention, text: result.incompleteText)
             }
         } else {
             BrowserStatusRow(tone: .active, text: "Reading the vault…", working: true)
@@ -71,6 +75,11 @@ struct BacklinksView: View {
         result = found
     }
 
+    private var headerLabel: String {
+        guard let result, !result.links.isEmpty else { return "Backlinks" }
+        return result.links.count == 1 ? "Backlinks, 1 note" : "Backlinks, \(result.links.count) notes"
+    }
+
     private struct BacklinkKey: Hashable {
         let root: URL?
         let path: String?
@@ -82,6 +91,14 @@ struct BacklinkResult: Equatable, Sendable {
     let links: [IndexedNote]
     /// Folders and notes that could not be listed or read: non-zero means links may be missing.
     let skippedUnreadable: Int
+
+    /// What an incomplete read says: that links may be missing, or, when it found none, that the notes could not
+    /// all be read (never "no links").
+    var incompleteText: String {
+        guard links.isEmpty else { return SearchResultsSection.incompleteText(skippedUnreadable) }
+        let things = skippedUnreadable == 1 ? "1 folder or note" : "\(skippedUnreadable) folders or notes"
+        return "No links found, but \(things) could not be read, so a note that links here may be missing."
+    }
 
     static func read(to path: String, root: URL, scope: VaultScope) -> BacklinkResult {
         let index = VaultIndex.scan(root: root, scope: scope)

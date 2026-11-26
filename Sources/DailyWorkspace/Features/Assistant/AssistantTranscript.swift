@@ -24,7 +24,7 @@ struct AssistantTranscript: View {
                         EmptyState(
                             "No questions yet",
                             description:
-                                "Ask about a project, what is due or a note. Each answer lists what it read.",
+                                "Ask about a project, what is due, or a note. Each answer lists what it read.",
                             systemImage: "text.bubble")
                     }
                     ForEach(assistant.turns) { turn in
@@ -223,15 +223,26 @@ struct AssistantLiveTurn: View {
                     ToolCallList(calls: assistant.liveToolCalls, live: true)
                 }
                 if !assistant.liveText.isEmpty {
-                    let live = MarkdownText.attributed(assistant.liveText.trimmingCharacters(in: .newlines))
-                    Text("\(Text(live))\(Self.caret)")
-                        .textRole(.body, lineBox: false)
-                        .foregroundStyle(Theme.inkBody)
-                        .fixedSize(horizontal: false, vertical: true)
+                    liveAnswer(LiveAnswerText.split(assistant.liveText))
+                        .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: assistant.liveText))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// The text so far: the finished lines as blocks, then the line still being written, inline, with the caret.
+    private func liveAnswer(_ live: LiveAnswerText) -> some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            if !live.completed.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                MarkdownText(live.completed)
+            }
+            Text("\(Text(MarkdownBlock.inline(live.partial)))\(Self.caret)")
+                .font(.system(size: MarkdownText.baseSize))
+                .lineSpacing(MarkdownText.extraLeading)
+                .foregroundStyle(Theme.inkBody)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -249,29 +260,33 @@ struct AssistantLiveTurn: View {
     }
 }
 
-/// Inline Markdown (bold, italics, code, links) with the line breaks kept. Falls back to the plain text.
+/// An answer's Markdown as blocks (headings, lists, quotes, fenced code, rules) with inline Markdown inside them,
+/// at the body size and selectable (`MarkdownBlocksView`). Presentation only: the text sent, kept and copied is the
+/// answer as written.
 struct MarkdownText: View {
     let text: String
 
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        Text(Self.attributed(text))
-            .textRole(.body, lineBox: false)
-            .lineSpacing(Self.extraLeading)
-            .foregroundStyle(Theme.inkBody)
-            .tint(Theme.accentText)
-            .fixedSize(horizontal: false, vertical: true)
-            .textSelection(.enabled)
+        MarkdownBlocksView(text, baseSize: Self.baseSize, headings: .compact, lineSpacing: Self.extraLeading)
     }
 
+    static let baseSize = TextRole.body.size
     /// A little more room between prose lines than the 13/16 body box, for answers several lines long.
-    private static let extraLeading: CGFloat = 2
+    static let extraLeading: CGFloat = 2
+}
 
-    static func attributed(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+/// A streaming answer split at its last line break: the finished lines (drawn as blocks) and the line still being
+/// written (drawn inline, so a half-typed list mark or fence never reflows the lines above it).
+struct LiveAnswerText: Equatable {
+    let completed: String
+    let partial: String
+
+    static func split(_ text: String) -> LiveAnswerText {
+        guard let lastBreak = text.lastIndex(of: "\n") else { return LiveAnswerText(completed: "", partial: text) }
+        return LiveAnswerText(
+            completed: String(text[..<lastBreak]), partial: String(text[text.index(after: lastBreak)...]))
     }
 }
 

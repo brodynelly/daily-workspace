@@ -52,6 +52,19 @@ final class NotesLayoutTests: XCTestCase {
 
     func testSearchAlwaysShowsTheBrowserItsResultsLiveIn() {
         XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 550, choice: false, searching: true))
+        XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 550, choice: false, searching: true, previewShown: true))
+    }
+
+    func testPreviewNeedsRoomForTwoReadablePanesBeforeTheListShowsItself() {
+        XCTAssertEqual(NotesLayout.browserAutoWidthWithPreview, 960)
+        // 860 pt with the list would leave the editor and the preview about 170 pt each.
+        XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 860, choice: nil, searching: false, previewShown: false))
+        XCTAssertFalse(NotesLayout.showsBrowser(pageWidth: 860, choice: nil, searching: false, previewShown: true))
+        XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 1230, choice: nil, searching: false, previewShown: true))
+        XCTAssertTrue(
+            NotesLayout.showsBrowser(pageWidth: 860, choice: true, searching: false, previewShown: true),
+            "the Note list toggle still wins")
+        XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 0, choice: nil, searching: false, previewShown: true))
     }
 
     func testSelectionFollowsTheOpenNoteAndKeepsTheChosenRow() {
@@ -121,7 +134,7 @@ final class NotesLayoutTests: XCTestCase {
             ---
             """
         XCTAssertEqual(
-            PreviewBlock.parse(text),
+            MarkdownBlock.parse(text),
             [
                 .frontMatter("---\ntype: project\n---"),
                 .heading(level: 1, text: "Title"),
@@ -137,6 +150,6 @@ final class NotesLayoutTests: XCTestCase {
     }
 
     func testPreviewKeepsHashTagsAsText() {
-        XCTAssertEqual(PreviewBlock.parse("#tag and more"), [.paragraph("#tag and more")])
+        XCTAssertEqual(MarkdownBlock.parse("#tag and more"), [.paragraph("#tag and more")])
     }
 }

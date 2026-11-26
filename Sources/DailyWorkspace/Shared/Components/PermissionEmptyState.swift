@@ -22,16 +22,8 @@ struct PermissionEmptyState: View {
 
     var body: some View {
         EmptyState(title, description: description, systemImage: symbol, tone: status.tone) {
-            switch status {
-            case .notRequested:
-                Button("Allow \(kind.name) Access…") { Task { await request() } }
-                    .buttonStyle(.primary)
-            case .denied, .restricted:
-                Button("Open System Settings") { kind.pane.open() }
-                    .buttonStyle(.primary)
-            case .authorized, .unavailable:
-                EmptyView()
-            }
+            PermissionFixButton(kind: kind, status: status, request: request)
+                .buttonStyle(.primary)
         }
     }
 
@@ -39,7 +31,7 @@ struct PermissionEmptyState: View {
 
     private var title: String {
         switch status {
-        case .notRequested: return "\(kind.name) is not connected yet"
+        case .notRequested: return kind.notConnectedTitle
         case .authorized: return "\(kind.name) is connected"
         case .denied: return "\(kind.name) access is off"
         case .restricted: return "\(kind.name) access is restricted on this Mac"
