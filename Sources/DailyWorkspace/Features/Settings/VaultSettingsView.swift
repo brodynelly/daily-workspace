@@ -8,30 +8,32 @@ struct VaultSettingsView: View {
     @EnvironmentObject private var vaultSession: VaultSession
 
     var body: some View {
-        SettingsPage {
-            SettingsGroup(
-                "Vault", description: "The Obsidian vault the app reads and writes. Notes stay plain Markdown."
-            ) {
-                PathSettingsRow("Folder", path: vaultDescription, monospaced: vaultURL != nil, divider: false) {
+        SettingsForm {
+            Section {
+                SettingsPathRow("Folder", value: vaultDescription, monospaced: vaultURL != nil) {
                     if let url = vaultURL {
                         Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-                            .buttonStyle(.secondary)
                     }
                     Button(AppCommand.chooseVault.title) { model.chooseVault() }
-                        .buttonStyle(.secondary)
                 }
+            } header: {
+                Text("Vault")
+            } footer: {
+                SectionFooter("The Obsidian vault the app reads and writes. Notes stay plain Markdown.")
             }
             DailyNoteSettings()
-            SettingsGroup("App data") {
-                PathSettingsRow("Folder", path: model.directory.url.path, divider: false) {
+            Section {
+                SettingsPathRow("Folder", value: model.directory.url.path) {
                     Button("Show in Finder") { NSWorkspace.shared.open(model.directory.url) }
-                        .buttonStyle(.secondary)
                 }
-                SettingsNote(
+            } header: {
+                Text("App data")
+            } footer: {
+                SectionFooter(
                     "settings.json, tasks.json and recovery copies of notes live here. Your API key stays in the macOS Keychain."
                 )
             }
-            SettingsGroup("Syncing") {
+            Section("Syncing") {
                 SettingsNote(
                     "To sync, choose a vault inside iCloud Drive, Dropbox, OneDrive, or another synced folder. That service transfers the Markdown files; keep them downloaded on each Mac. External changes are checked every two seconds and when you return to the app, and conflicting edits pause saving and keep recovery copies."
                 )
@@ -57,74 +59,86 @@ struct VaultSettingsView: View {
     }
 }
 
+/// A section's explanation under its rows: muted, wrapping, the full width of the section.
+struct SectionFooter: View {
+    let text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 /// Where today's note lives: Obsidian's own daily-note settings (read, never changed) or a custom folder and
 /// file name, and the path that resolves to today.
 private struct DailyNoteSettings: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
-    @FocusState private var focus: Field?
-
-    private enum Field { case folder, filename }
 
     var body: some View {
-        SettingsGroup("Daily note") {
-            SettingsRow("Location", description: "Where the app finds and creates today's note.") {
-                Picker("Location", selection: $preferences.dailyNoteSource) {
-                    Text("Obsidian settings (recommended)").tag(DailyNoteSource.obsidian)
-                    Text("Custom").tag(DailyNoteSource.custom)
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
+        Section {
+            Picker(selection: $preferences.dailyNoteSource) {
+                Text("Obsidian settings (recommended)").tag(DailyNoteSource.obsidian)
+                Text("Custom").tag(DailyNoteSource.custom)
+            } label: {
+                Text("Location")
+                Text("Where the app finds and creates today's note.").settingsSubtitle()
             }
+            .pickerStyle(.menu)
             switch preferences.dailyNoteSource {
             case .obsidian: obsidianDetails
             case .custom: customFields
             }
-            PathSettingsRow("Today's note", path: todayNote.text, monospaced: todayNote.isPath, divider: false)
-            SettingsNote(dailyNoteCaption)
+            if todayNote.isPath {
+                SettingsPathRow("Today's note", value: todayNote.text)
+            } else {
+                LabeledContent("Today's note") {
+                    Text(todayNote.text)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } header: {
+            Text("Daily note")
+        } footer: {
+            SectionFooter(dailyNoteCaption)
         }
     }
 
     @ViewBuilder private var obsidianDetails: some View {
         switch model.obsidianDailyNotes {
         case .success(let settings?)?:
-            Tray {
-                Facts([
-                    Fact("Folder", settings.folder.isEmpty ? "Vault root" : settings.folder, monospaced: true),
-                    Fact("Format", settings.format, monospaced: true),
-                    Fact("Template", settings.templatePath ?? "None", monospaced: settings.templatePath != nil),
-                ])
-            }
-            .padding(.vertical, Space.s3)
+            IdentityValueRow("Folder", value: settings.folder.isEmpty ? "Vault root" : settings.folder)
+            IdentityValueRow("Format", value: settings.format)
+            IdentityValueRow(
+                "Template", value: settings.templatePath ?? "None", monospaced: settings.templatePath != nil)
         case .success(nil)?:
             SettingsNote(
-                "This vault has no .obsidian/daily-notes.json, so the Custom folder and file name are used. A note is created in the vault root only if you choose Custom with an empty folder."
+                "This vault has no .obsidian/daily-notes.json, so the Custom folder and file name are used. A note is created in the vault root only if you choose Custom with an empty folder.",
+                systemImage: "info.circle"
             )
-            .padding(.bottom, Space.s3)
         case .failure(let error)?:
-            ReasonNote(error.localizedDescription, tone: .danger).padding(.vertical, Space.s3)
+            ReasonNote(error.localizedDescription, tone: .danger)
         case nil:
-            SettingsNote("Choose a vault to read its Obsidian daily-note settings.").padding(.bottom, Space.s3)
+            SettingsNote("Choose a vault to read its Obsidian daily-note settings.", systemImage: "info.circle")
         }
     }
 
-    private var customFields: some View {
-        HStack(alignment: .top, spacing: Space.s4) {
-            LabeledField("Folder") {
-                TextField("", text: $preferences.dailyFolder, prompt: Text("vault root"))
-                    .focused($focus, equals: .folder)
-                    .fieldChrome(focused: focus == .folder, monospaced: true)
-            }
-            LabeledField("File name") {
-                TextField("", text: $preferences.dailyFilename, prompt: Text("YYYY-MM-DD"))
-                    .focused($focus, equals: .filename)
-                    .fieldChrome(focused: focus == .filename, monospaced: true)
-            }
+    @ViewBuilder private var customFields: some View {
+        TextField(text: $preferences.dailyFolder, prompt: Text("vault root")) {
+            Text("Folder").settingsFieldTitle()
         }
-        .padding(.vertical, Space.s4)
-        .overlay(alignment: .bottom) { Hairline() }
+        .font(TextRole.mono.font)
+        TextField(text: $preferences.dailyFilename, prompt: Text("YYYY-MM-DD")) {
+            Text("File name").settingsFieldTitle()
+        }
+        .font(TextRole.mono.font)
     }
 
     /// Today's vault-relative path, or why it cannot be resolved.
@@ -147,6 +161,30 @@ private struct DailyNoteSettings: View {
         case .custom:
             return
                 "The folder is used as written. File name tokens (Moment format, as in Obsidian): \(MomentFormat.supportedTokens.joined(separator: " ")). Wrap other letters in [brackets]; use / for subfolders. Folders are created on demand. Existing files are never renamed or moved."
+        }
+    }
+}
+
+/// A short identity (a folder, a format, a template path) as a trailing value: whole, selectable, and its tooltip.
+struct IdentityValueRow: View {
+    let title: String
+    let value: String
+    var monospaced = true
+
+    init(_ title: String, value: String, monospaced: Bool = true) {
+        self.title = title
+        self.value = value
+        self.monospaced = monospaced
+    }
+
+    var body: some View {
+        LabeledContent(title) {
+            Text(verbatim: value)
+                .font(monospaced ? TextRole.mono.font : nil)
+                .textSelection(.enabled)
+                .multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(value)
         }
     }
 }

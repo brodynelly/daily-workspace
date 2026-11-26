@@ -12,38 +12,36 @@ struct LuunaSettingsView: View {
     @State private var message: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                VStack(alignment: .leading, spacing: Space.s2) {
-                    ObservedSourceLine(status: LuunaStatusWords.connection(luuna))
-                    Text("Only loopback runtimes are accepted. The token is stored in the macOS Keychain.")
-                        .textRole(.bodySmall, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let notice = model.luunaSettingsNotice { Callout(notice, tone: .attention) }
+        SettingsForm {
+            Section {
+                ObservedSourceLine(status: LuunaStatusWords.connection(luuna))
+                if let notice = model.luunaSettingsNotice {
+                    ReasonNote(notice, tone: .attention)
                 }
-                .padding(.bottom, Space.s2)
-                SettingsRow("Runtime URL", description: "The address of a Luuna runtime already running on this Mac.") {
-                    BoxedTextField(LuunaOrigin.standard.description, text: $origin, monospaced: true, onSubmit: connect)
-                        .frame(width: 240)
+                TextField(text: $origin, prompt: Text(LuunaOrigin.standard.description)) {
+                    Text("Runtime URL").settingsFieldTitle()
+                    Text("The address of a Luuna runtime already running on this Mac.").settingsFieldSubtitle()
                 }
-                SettingsRow(
-                    "Token",
-                    description: luuna.hasToken ? "A token is saved. Leave empty to keep it." : "No token is saved."
-                ) {
-                    BoxedTextField("Bearer token", text: $token, secure: true, onSubmit: connect).frame(width: 240)
+                .font(TextRole.mono.font)
+                .onSubmit(connect)
+                SecureField(text: $token, prompt: Text("Bearer token")) {
+                    Text("Token")
+                    Text(luuna.hasToken ? "A token is saved. Leave empty to keep it." : "No token is saved.")
+                        .settingsSubtitle()
                 }
+                .onSubmit(connect)
                 HStack(spacing: Space.s2) {
-                    Button("Connect", action: connect).buttonStyle(.primary)
+                    if let message { ReasonNote(message, tone: .danger) }
+                    Spacer(minLength: Space.s4)
                     Button("Remove token", action: removeToken)
-                        .buttonStyle(.secondary)
                         .disabled(!luuna.hasToken)
+                    Button("Connect", action: connect).buttonStyle(.primary)
                 }
-                .padding(.top, Space.s4)
-                if let message { ReasonNote(message, tone: .danger).padding(.top, Space.s3) }
+            } header: {
+                Text("Connection")
+            } footer: {
+                SectionFooter("Only loopback runtimes are accepted. The token is stored in the macOS Keychain.")
             }
-            .padding(Space.s5)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .onAppear { origin = luuna.origin.description }
     }
