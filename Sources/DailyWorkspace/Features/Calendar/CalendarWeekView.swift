@@ -79,10 +79,11 @@ struct CalendarWeekView: View {
                 scrollToOpening(proxy, nowMinute: nowMinute)
             }
             .onChange(of: week) { _, shown in
-                // Back on the week that holds today: show the current time again.
+                // Another week opens at the working morning; back on the week that holds today, show the current
+                // time again.
                 let current = Date()
-                guard CalendarGrid.week(shown, holds: current) else { return }
-                scrollToOpening(proxy, nowMinute: CalendarGrid.minute(of: current))
+                let holdsToday = CalendarGrid.week(shown, holds: current)
+                scrollToOpening(proxy, nowMinute: holdsToday ? CalendarGrid.minute(of: current) : nil)
             }
         }
     }
