@@ -24,7 +24,7 @@ struct AssistantTranscript: View {
                         EmptyState(
                             "No questions yet",
                             description:
-                                "Ask about a project, what is due or a note. Each answer lists what it read.",
+                                "Ask about a project, what is due, or a note. Each answer lists what it read.",
                             systemImage: "text.bubble")
                     }
                     ForEach(assistant.turns) { turn in

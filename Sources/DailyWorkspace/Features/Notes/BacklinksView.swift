@@ -20,9 +20,7 @@ struct BacklinksView: View {
                 HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
                     Text("Backlinks")
                     if let result, !result.links.isEmpty {
-                        Text("\(result.links.count)")
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.inkMuted)
+                        Text("\(result.links.count)").monospacedDigit()
                     }
                 }
                 .accessibilityElement(children: .ignore)

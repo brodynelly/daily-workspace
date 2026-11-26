@@ -82,15 +82,18 @@ struct ProjectRepositoriesPanel: View {
     @ViewBuilder private var associationNotice: some View {
         switch projects.associationsStatus {
         case .movedAside(let url):
-            Callout(
+            ReasonNote(
                 "associations.json could not be read and was moved to \(url.path). Associations start empty.",
-                tone: .attention)
+                tone: .attention, next: "Add the checkouts again, or restore them from the moved file.")
         case .readOnly(let version):
-            Callout(
-                "associations.json was written by a newer version of Daily Workspace (format \(version)). "
-                    + "It is read-only here and is never overwritten.", tone: .attention)
+            ReasonNote(
+                "associations.json was written by a newer version of Daily Workspace (format \(version)), so it is "
+                    + "read-only here and never overwritten.",
+                tone: .attention, next: "Update Daily Workspace to add or remove checkouts.")
         case .unreadable(let reason):
-            Callout("associations.json could not be read, so it is not changed: \(reason)", tone: .danger)
+            ReasonNote(
+                "associations.json could not be read, so it is not changed: \(reason)", tone: .danger,
+                next: "Check that the file in ~/.config/daily-workspace can be read, then refresh.")
         case .notLoaded, .loaded:
             EmptyView()
         }

@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// The one place that explains a missing or unusable vault and offers "Choose Vault…".
+/// The one place that explains a missing or unusable vault and offers "Choose vault…".
 /// - `inline`: the vault state's mark and the reason, then the button, inside a section.
 /// - `fullScreen`: the compact `EmptyState` where the screen's content would start (top-aligned, never a box
-///   floating mid-page), with "Choose Vault…" as the view's one primary action.
+///   floating mid-page), with "Choose vault…" as the view's one primary action.
 struct VaultStatusView: View {
     enum Style { case inline, fullScreen }
 
@@ -40,7 +40,8 @@ struct VaultStatusView: View {
     }
 
     private var chooseButton: some View {
-        Button(AppCommand.chooseVault.title) { model.chooseVault() }
+        Button("Choose vault…") { model.chooseVault() }
+            .help("Choose the folder of your Obsidian vault")
     }
 
     private struct Copy {

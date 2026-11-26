@@ -25,7 +25,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .today:
             return "Today's agenda, what is due today and today's note, with capture close at hand."
         case .projects:
-            return "Each project's purpose, decisions and latest restart record, read from the vault."
+            return "Each project's purpose, decisions and where you left off, read from the vault."
         case .openLoops:
             return "Review tasks, reminders and mail from your connected sources."
         case .notes:
@@ -56,16 +56,10 @@ enum WindowID {
     static let capture = "capture"
 }
 
-/// What the Notes screen shows: the open note, or vault search.
+/// What the Notes screen's note list shows beside the editor: Today, Recent and Projects (`editor`), or vault search
+/// results (`search`: typing in the list's search field, ⇧⌘F or the palette). The editor shows in both.
 enum NotesMode: String, CaseIterable {
     case editor, search
-
-    var title: String {
-        switch self {
-        case .editor: return "Editor"
-        case .search: return "Search"
-        }
-    }
 }
 
 /// Transient, source-cited text awaiting an explicit Notes review. No destination is model-selected.
@@ -81,7 +75,7 @@ struct AssistantNoteDraft {
 enum ScreenInspector: String, CaseIterable {
     /// Notes that link to the open note (Notes: `BacklinksView`).
     case backlinks
-    /// The conversation's details: its questions, what it read, agent runs and the restart record (Assistant:
+    /// The conversation's details: its questions, what it read, agent runs and where you left off (Assistant:
     /// `AssistantDetailsInspector`).
     case conversationDetails
 }

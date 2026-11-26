@@ -46,7 +46,7 @@ struct ProjectGoalText: View {
                 }
                 .background(alignment: .topLeading) { measure }
             if expanded, wholeUnreadable {
-                Text("The rest of the goal could not be read from \(hub.path).")
+                Text("The rest of the goal could not be read from \(hub.path). Open the note in Notes to read it.")
                     .textRole(.caption, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             }

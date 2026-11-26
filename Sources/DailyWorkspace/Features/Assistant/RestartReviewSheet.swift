@@ -252,6 +252,6 @@ struct SkippedLinesNote: View {
             lines.count == 1
             ? "Line \(list) of restart-ledger.jsonl could not be read. It is left as it is and skipped."
             : "Lines \(list) of restart-ledger.jsonl could not be read. They are left as they are and skipped."
-        Callout(text, tone: .attention)
+        ReasonNote(text, tone: .attention)
     }
 }
