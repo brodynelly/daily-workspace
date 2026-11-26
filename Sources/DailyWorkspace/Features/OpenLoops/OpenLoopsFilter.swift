@@ -17,6 +17,13 @@ enum LoopSourceFilter: String, CaseIterable, Hashable, Sendable {
     }
 
     var title: String { authority?.ownerName ?? "All" }
+
+    /// The choices the Open Loops filter offers: all, then each source this screen lists
+    /// (`OpenLoopsStore.authorities`). A source the store never reads (Luuna) is not offered, because choosing it
+    /// could only ever show an empty list.
+    @MainActor static var offered: [LoopSourceFilter] {
+        [.all] + allCases.filter { $0.authority.map(OpenLoopsStore.authorities.contains) ?? false }
+    }
 }
 
 /// The Open Loops list's filters: one source (or all), one project slug (or all), and whether finished items show.
@@ -38,6 +45,19 @@ struct OpenLoopsFilter: Equatable, Sendable {
     /// The project slugs the owners state on `loops`, sorted, each once.
     static func projects(in loops: [OpenLoop]) -> [String] {
         Set(loops.compactMap(\.project)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// True when nothing is filtered out except done items.
+    var isDefault: Bool { self == OpenLoopsFilter() }
+
+    /// What a changed filter shows, in words ("Mail, project:alpha, done items included"); nil for the default.
+    var summary: String? {
+        guard !isDefault else { return nil }
+        var parts: [String] = []
+        if source != .all { parts.append(source.title) }
+        if let project { parts.append("project:\(project)") }
+        if showDone { parts.append("done items included") }
+        return parts.joined(separator: ", ")
     }
 }
 

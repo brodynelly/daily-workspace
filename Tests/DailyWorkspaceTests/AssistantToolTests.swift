@@ -67,7 +67,7 @@ final class AssistantToolTests: XCTestCase {
         XCTAssertEqual(mailResponse.reads, 1)
         XCTAssertEqual(store.observations[.mail]?.state, .populated)
         XCTAssertEqual(store.loops(authority: .mail, includeDone: true).map(\.title), ["Private mail subject"])
-        XCTAssertEqual(store.loops(authority: .mail).first?.nativeStatus, "flagged status: true")
+        XCTAssertEqual(store.loops(authority: .mail).first?.nativeStatus, MailOpenLoopReader.flaggedStatus)
 
         let assistantContext = WorkspaceAssistantContext(
             vaultRoot: { root }, openLoops: store, projects: model.projects, luunaWork: model.luunaWork,
@@ -80,6 +80,7 @@ final class AssistantToolTests: XCTestCase {
         XCTAssertFalse(all.call.isError)
         XCTAssertTrue(all.call.citations.isEmpty)
         XCTAssertFalse(allContent.contains("flagged status: true"))
+        XCTAssertFalse(allContent.contains(MailOpenLoopReader.flaggedStatus))
         XCTAssertFalse(allContent.contains("mail:private-mail-7"))
         XCTAssertFalse(allContent.contains("private-mail-7"))
         XCTAssertFalse(allContent.contains(#""mail":"#))
@@ -115,7 +116,11 @@ final class AssistantToolTests: XCTestCase {
         await session.waitForCompletion()
         XCTAssertEqual(transport.requests.count, 2)
         let providerBody = transport.requests[1].body()
-        for secret in ["Private mail subject", "flagged status: true", "mail:private-mail-7", "private-mail-7"] {
+        let secrets = [
+            "Private mail subject", "flagged status: true", MailOpenLoopReader.flaggedStatus, "mail:private-mail-7",
+            "private-mail-7",
+        ]
+        for secret in secrets {
             XCTAssertFalse(providerBody.containsBytes(Data(secret.utf8)), secret)
         }
         let results = try transport.requests[1].messages[2].content.map { try XCTUnwrap(parseJSONObject($0)) }

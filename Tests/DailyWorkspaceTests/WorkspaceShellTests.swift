@@ -187,8 +187,8 @@ final class WorkspaceShellTests: XCTestCase {
 @MainActor
 extension OpenLoopsStoreTests {
     private static let flaggedAndUnread: [[String]] = [
-        ["<flagged@mail.example>", "Invoice", MailOpenLoopReader.flaggedStatus],
-        ["<unread@mail.example>", "Newsletter", MailOpenLoopReader.unreadStatus],
+        ["<flagged@mail.example>", "Invoice", MailOpenLoopReader.appleScriptFlagged],
+        ["<unread@mail.example>", "Newsletter", MailOpenLoopReader.appleScriptUnread],
     ]
 
     func testBadgeCountsOpenLocalTasksRemindersAndFlaggedMailNeverUnread() async throws {

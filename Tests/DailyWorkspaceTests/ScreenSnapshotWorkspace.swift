@@ -11,12 +11,14 @@ struct SnapshotOptions {
     var calendarAuthorized = true
     /// Reminders stays "not allowed" by default, as the owner runs the app (decision 2026-11-15).
     var remindersAuthorized = false
-    /// Opted-in Mail metadata rows `[message id, subject, native status]`; nil leaves Mail off.
+    /// Opted-in Mail metadata rows `[message id, subject, status marker]`; nil leaves Mail off.
     var mailRows: [[String]]?
     var mailIncomplete = false
     var assistantConnected = false
     var luunaConnected = true
     var tasks = true
+    /// Incomplete Apple reminders the fake store returns once Reminders is allowed (`SnapshotReminders`).
+    var reminderEntries: [ReminderEntry] = []
 }
 
 /// An `AppModel` built from fakes over a disposable copy of the fixture vault, with helpers that put it into a
@@ -43,6 +45,7 @@ final class SnapshotWorkspace {
         ]
         let reminders = FakeReminderStore()
         reminders.authorization = options.remindersAuthorized ? .authorized : .notRequested
+        reminders.reminders = options.reminderEntries
         let luunaKeys = FakeKeyStore()
         if options.luunaConnected { luunaKeys.key = "snapshot-fixture-token" }
         let assistantKeys = FakeKeyStore()
@@ -179,11 +182,11 @@ final class SnapshotWorkspace {
     }
 }
 
-/// Mail rows shaped like the AppleScript reader's output.
+/// Mail rows shaped like the AppleScript source's output: [message id, subject, status marker].
 enum SnapshotMail {
     static let couple: [[String]] = [
-        ["<snap-1@mail.example>", "Invoice 2026-118 for the counters", "flagged status: true"],
-        ["<snap-2@mail.example>", "Plumber: confirming Thursday 8:00", "read status: false"],
+        ["<snap-1@mail.example>", "Invoice 2026-118 for the counters", MailOpenLoopReader.appleScriptFlagged],
+        ["<snap-2@mail.example>", "Plumber: confirming Thursday 8:00", MailOpenLoopReader.appleScriptUnread],
     ]
 
     /// More than the reader's 100-row cap, mostly automated tracker mail with repeated subject prefixes.
@@ -192,18 +195,38 @@ enum SnapshotMail {
             let project = ["ATLAS", "DW", "GARDEN"][index % 3]
             return [
                 "<tracker-\(index)@mail.example>", "[\(project)] Issue \(project)-\(100 + index) status updated",
-                "read status: false",
+                MailOpenLoopReader.appleScriptUnread,
             ]
         }
         let digests = (1...30).map { index in
             [
                 "<digest-\(index)@mail.example>", "Weekly digest #\(index): what changed in your workspace",
-                "read status: false",
+                MailOpenLoopReader.appleScriptUnread,
             ]
         }
         let reviews = (1...8).map { index in
-            ["<review-\(index)@mail.example>", "Review requested: harness part \(index)", "flagged status: true"]
+            [
+                "<review-\(index)@mail.example>", "Review requested: harness part \(index)",
+                MailOpenLoopReader.appleScriptFlagged,
+            ]
         }
         return couple + trackers + digests + reviews
+    }
+}
+
+/// Incomplete Apple reminders for the states where Reminders is allowed.
+enum SnapshotReminders {
+    static var some: [ReminderEntry] {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let at = { (days: Int, hour: Int) in
+            calendar.date(byAdding: DateComponents(day: days, hour: hour), to: today) ?? today
+        }
+        return [
+            ReminderEntry(
+                id: "snap-reminder-1", title: "Call the clinic about Friday", list: "Personal", due: at(0, 10)),
+            ReminderEntry(id: "snap-reminder-2", title: "Return the library books", list: "Errands", due: at(-1, 0)),
+            ReminderEntry(id: "snap-reminder-3", title: "Pick up seed potatoes", list: "Garden", due: nil),
+        ]
     }
 }
