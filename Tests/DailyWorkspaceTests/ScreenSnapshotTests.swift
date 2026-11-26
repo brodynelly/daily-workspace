@@ -96,6 +96,12 @@ final class ScreenSnapshotTests: XCTestCase {
         SnapshotScene(screen: "settings", state: "noVault", options: SnapshotOptions(vault: false, tasks: false)) {
             $0.model.navigation.showSettings(tab: .vault)
         },
+        // Calendar not connected on Today: the agenda's permission state and the "—" events count.
+        SnapshotScene(screen: "today", state: "calendarOff", options: SnapshotOptions(calendarAuthorized: false)),
+        // The narrowest window: the week's actions fold into More and the month opens from the title.
+        SnapshotScene(screen: "calendar", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.go(.calendar)
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
