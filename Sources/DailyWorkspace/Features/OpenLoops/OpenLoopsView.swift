@@ -151,7 +151,7 @@ struct OpenLoopsView: View {
         case .openMailSettings:
             navigation.showSettings(tab: .permissions)
         case .openAutomationPrivacy:
-            if let url = LoopSourceSummary.Fix.automationPrivacyURL { NSWorkspace.shared.open(url) }
+            SystemSettingsPane.automation.open()
         }
     }
 

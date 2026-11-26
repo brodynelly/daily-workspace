@@ -59,9 +59,3 @@ private struct SourceStripItem: View {
         }
     }
 }
-
-extension LoopSourceSummary.Fix {
-    /// System Settings › Privacy & Security › Automation, where Mail Automation is allowed.
-    static let automationPrivacyURL = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
-}

@@ -30,12 +30,14 @@ enum PermissionStatus: Equatable {
 
 /// Privacy panes in System Settings.
 enum SystemSettingsPane {
-    case calendars, reminders
+    case calendars, reminders, automation
 
     var url: URL? {
         switch self {
         case .calendars: return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
         case .reminders: return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders")
+        case .automation:
+            return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
         }
     }
 
