@@ -44,7 +44,9 @@ enum SystemSettingsPane {
     }
 }
 
-/// One permission flow for Calendar and Reminders: explain, request, or send the user to System Settings.
+/// One permission flow for Calendar and Reminders, inline: the access state as a badge (tone, mark and words), why
+/// access matters (or why it is off), then the one control that changes it (ask, or open System Settings). Nothing
+/// is offered when no control can help.
 struct PermissionPrompt: View {
     enum Kind {
         case calendar, reminders
@@ -67,17 +69,24 @@ struct PermissionPrompt: View {
     let request: () async -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(explanation).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Space.s2) {
+            StatusBadge(status.label, tone: status.tone)
+            Text(explanation)
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
             switch status {
             case .notRequested:
                 Button("Allow \(kind.name) Access…") { Task { await request() } }
+                    .buttonStyle(.secondary)
             case .denied, .restricted:
                 Button("Open System Settings") { kind.pane.open() }
+                    .buttonStyle(.secondary)
             case .authorized, .unavailable:
                 EmptyView()
             }
         }
+        .accessibilityElement(children: .contain)
     }
 
     private var explanation: String {

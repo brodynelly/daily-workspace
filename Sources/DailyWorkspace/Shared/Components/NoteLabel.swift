@@ -19,26 +19,43 @@ enum NotePath {
     }
 }
 
+/// A note in a list: its title in ink, then its folder muted (shortened from the front when the row is narrow).
+/// The whole path is the tooltip and the accessibility value.
 struct NoteLabel: View {
     let path: String
     var icon: String?
 
     var body: some View {
-        let content = HStack(spacing: 6) {
-            Text(NotePath.title(path)).lineLimit(1)
-            if let folder = NotePath.folder(path) {
-                Text(folder).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+        Group {
+            if let icon {
+                Label {
+                    names
+                } icon: {
+                    Image(systemName: icon).foregroundStyle(Theme.inkMuted)
+                }
+            } else {
+                names
             }
         }
-        if let icon {
-            Label {
-                content
-            } icon: {
-                Image(systemName: icon)
+        .help(path)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: NotePath.title(path)))
+        .accessibilityValue(Text(verbatim: path))
+    }
+
+    private var names: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
+            Text(verbatim: NotePath.title(path))
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+                .layoutPriority(1)
+            if let folder = NotePath.folder(path) {
+                Text(verbatim: folder)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(1)
+                    .truncationMode(.head)
             }
-            .help(path)
-        } else {
-            content.help(path)
         }
     }
 }
