@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// A titled setting (Ledger SettingsRow): the title with an optional badge, a muted description, and a
-/// trailing control. Rows are separated by hairlines; pass `divider: false` on the last one. `stacked` puts
-/// the control under the text. The title is not a heading.
+/// A titled setting, like a row of a macOS grouped form: the title (with an optional badge), a muted description
+/// under it, and the control trailing. Rows are separated by hairlines; pass `divider: false` on the last one, and
+/// on every row inside a native `Form` (the form draws its own separators). `stacked` puts the control under the
+/// text. The title is not a heading.
 struct SettingsRow<Badge: View, Control: View>: View {
     let title: String
     var description: String?
@@ -26,17 +27,17 @@ struct SettingsRow<Badge: View, Control: View>: View {
     var body: some View {
         let layout =
             stacked
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s3))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s6))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s2))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s4))
         layout {
             VStack(alignment: .leading, spacing: Space.sHalf) {
                 HStack(spacing: Space.s2) {
-                    Text(title).textRole(.bodyStrong, lineBox: false).foregroundStyle(Theme.ink)
+                    Text(title).textRole(.body, lineBox: false).foregroundStyle(Theme.ink)
                     badge
                 }
                 if let description {
                     Text(description)
-                        .textRole(.body, lineBox: false)
+                        .textRole(.bodySmall, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -44,7 +45,7 @@ struct SettingsRow<Badge: View, Control: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Space.s2) { control }.fixedSize()
         }
-        .padding(.vertical, Space.s4)
+        .padding(.vertical, Space.s2Half)
         .overlay(alignment: .bottom) { if divider { Hairline() } }
         .accessibilityElement(children: .contain)
     }
