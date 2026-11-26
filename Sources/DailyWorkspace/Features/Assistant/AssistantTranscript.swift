@@ -2,11 +2,15 @@ import SwiftUI
 
 /// The conversation, oldest first, then the live turn. While the reader is at the bottom, new content keeps it
 /// there; scrolling up releases it, and returning to the bottom follows again. Instant under Reduce Motion.
+///
+/// On the Assistant screen the turns sit in a centred reading column (`Metrics.readingWidth`) while the scroll
+/// view spans the whole width; `compact` (the AI inspector) uses the width it is given.
 struct AssistantTranscript: View {
     @EnvironmentObject private var assistant: AssistantSession
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// A turn the rail asked to show.
+    /// A turn the conversation details asked to show.
     @Binding var reveal: UUID?
+    var compact = false
 
     @State private var following = true
 
@@ -15,7 +19,7 @@ struct AssistantTranscript: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.s6) {
+                LazyVStack(alignment: .leading, spacing: compact ? Space.s5 : Space.s6) {
                     if assistant.turns.isEmpty, !assistant.isStreaming {
                         EmptyState(
                             "No questions yet",
@@ -24,17 +28,20 @@ struct AssistantTranscript: View {
                             systemImage: "text.bubble")
                     }
                     ForEach(assistant.turns) { turn in
-                        AssistantTurnView(turn: turn).id(turn.id)
+                        AssistantTurnView(turn: turn, compact: compact).id(turn.id)
                     }
-                    if assistant.isStreaming { AssistantLiveTurn() }
+                    if assistant.isStreaming { AssistantLiveTurn(compact: compact) }
                     Color.clear
                         .frame(height: 1)
                         .id(Self.bottomID)
                         .onAppear { following = true }
                         .onDisappear { following = false }
                 }
-                .padding(.trailing, Space.s3)
-                .padding(.bottom, Space.s2)
+                .frame(maxWidth: compact ? .infinity : Metrics.readingWidth, alignment: .leading)
+                .padding(.horizontal, compact ? 0 : Metrics.pagePadding.leading)
+                .padding(.top, compact ? Space.s3 : Metrics.pagePadding.top)
+                .padding(.bottom, Space.s4)
+                .frame(maxWidth: .infinity)
             }
             // Coming back to the screen shows the latest exchange.
             .onAppear { proxy.scrollTo(Self.bottomID, anchor: .bottom) }
@@ -50,10 +57,11 @@ struct AssistantTranscript: View {
                 withAnimation(Motion.stateChange(reduceMotion: reduceMotion)) { proxy.scrollTo(id, anchor: .top) }
                 reveal = nil
             }
-            .overlay(alignment: .bottomTrailing) {
+            .overlay(alignment: .bottom) {
                 if !following, assistant.isStreaming {
                     Button("Latest", systemImage: "arrow.down") { follow(proxy, force: true) }
                         .buttonStyle(.secondary)
+                        .controlSize(.small)
                         .padding(Space.s3)
                         .help("Follow the answer as it arrives")
                 }
@@ -72,110 +80,144 @@ struct AssistantTranscript: View {
     }
 }
 
-/// One finished exchange: the question, then the answer card.
+/// One finished exchange: the question on the trailing side, then the answer as full-width prose.
 struct AssistantTurnView: View {
     let turn: AssistantTurn
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            AssistantQuestion(text: turn.question, askedAt: turn.askedAt)
-            AssistantAnswerCard(turn: turn)
+            AssistantQuestion(text: turn.question, askedAt: turn.askedAt, compact: compact)
+            AssistantAnswer(turn: turn)
         }
     }
 }
 
-/// The question as asked, on the muted ground.
+/// The question as asked: a quiet bubble on the trailing side, the time under it.
 struct AssistantQuestion: View {
     let text: String
     var askedAt: Date?
+    var compact = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s1) {
-            HStack(spacing: Space.s2) {
-                Text("You").textRole(.label, lineBox: false).foregroundStyle(Theme.inkMuted)
+        HStack(spacing: 0) {
+            Spacer(minLength: compact ? Space.s8 : Space.s12 * 2)
+            VStack(alignment: .trailing, spacing: Space.s1) {
+                Text(verbatim: text)
+                    .textRole(.body, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, Space.s3)
+                    .padding(.vertical, Space.s2)
+                    .background(
+                        RoundedRectangle(cornerRadius: Self.bubbleRadius, style: .continuous).fill(Theme.fill)
+                    )
                 if let askedAt {
                     Text(askedAt, format: .dateTime.hour().minute())
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                         .monospacedDigit()
+                        .padding(.trailing, Space.s1)
                 }
             }
-            Text(verbatim: text)
-                .textRole(.body, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
         }
-        .padding(.horizontal, Space.s4)
-        .padding(.vertical, Space.s3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.surfaceMuted))
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("You asked: \(text)"))
     }
+
+    private static let bubbleRadius: CGFloat = 12
 }
 
-/// A finished answer: Markdown text, the model that served it when it was a fallback, an "unverified" mark for
-/// an uncited status claim, and the lookups behind it.
-struct AssistantAnswerCard: View {
-    @EnvironmentObject private var navigation: AppNavigation
+/// A finished answer as prose: a mark for an uncited status claim and the model that served it when it was a
+/// fallback, the Markdown text, the sources as chips (a note opens in Notes), then the lookups behind it, with
+/// a quiet More menu when the answer read a note it could become a draft of.
+struct AssistantAnswer: View {
     let turn: AssistantTurn
 
-    private var noteSources: [String] {
-        turn.citations.compactMap { citation in
-            citation.kind == .path && citation.value.lowercased().hasSuffix(".md") ? citation.value : nil
-        }
-    }
-
-    private var suggestedDraft: String {
-        turn.finalAnswer + "\n\nSources:\n" + noteSources.map { "- \($0)" }.joined(separator: "\n")
-    }
-
     var body: some View {
+        let unverified = AnswerClaims.isUnverified(answer: turn.answer, citations: turn.citations)
+        let chips = AnswerSources.chips(answer: turn.answer, citations: turn.citations)
         VStack(alignment: .leading, spacing: Space.s3) {
-            HStack(spacing: Space.s2) {
-                Text("Assistant").textRole(.label, lineBox: false).foregroundStyle(Theme.ink)
-                if let fallback = turn.fallbackModel {
-                    Tag("Answered by \(fallback)")
-                        .help("A server-side fallback answered instead of the model chosen in Settings.")
+            if unverified || turn.fallbackModel != nil {
+                HStack(spacing: Space.s2) {
+                    if unverified {
+                        StatusBadge("unverified", tone: .neutral)
+                            .help("This answer mentions a status, but no lookup returned a record ID to back it.")
+                            .accessibilityLabel("Unverified: no lookup returned a record ID for this status")
+                    }
+                    if let fallback = turn.fallbackModel {
+                        Tag("Answered by \(fallback)")
+                            .help("A server-side fallback answered instead of the model chosen in Settings.")
+                    }
                 }
-                if AnswerClaims.isUnverified(answer: turn.answer, citations: turn.citations) {
-                    Tag("unverified")
-                        .help("This answer mentions a status, but no lookup returned a record ID to back it.")
-                        .accessibilityLabel("Unverified: no lookup returned a record ID for this status")
-                }
-                Spacer(minLength: 0)
             }
             MarkdownText(turn.answer)
-            if !noteSources.isEmpty {
-                Button("Review draft in Notes", systemImage: "square.and.pencil") {
-                    navigation.reviewedAssistantNote = AssistantNoteDraft(text: suggestedDraft, paths: noteSources)
-                    navigation.notesMode = .editor
-                    navigation.section = .notes
+            if !chips.isEmpty { AnswerSourceChips(chips: chips) }
+            if !turn.toolCalls.isEmpty {
+                ToolCallsDisclosure(calls: turn.toolCalls) {
+                    if let draft = AssistantNoteDraft.from(turn) { AnswerMoreMenu(draft: draft) }
                 }
-                .buttonStyle(.secondary)
-                .help("Open Notes to review the cited text and choose a Markdown path before confirming a save")
             }
-            if !turn.toolCalls.isEmpty { ToolCallsDisclosure(calls: turn.toolCalls) }
         }
-        .padding(Space.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
+        .accessibilityElement(children: .contain)
     }
 }
 
-/// The answer being written: the question, the lookups so far, the text so far with a steady caret, and the
-/// streaming dots. A restart draft in progress shows only the dots and what it is doing.
+extension AssistantNoteDraft {
+    /// The note draft an answer can become: its final text and the Markdown notes it read, listed as sources.
+    /// Nil when the answer read no note; then it offers no draft.
+    static func from(_ turn: AssistantTurn) -> AssistantNoteDraft? {
+        let paths = turn.citations.compactMap { citation in
+            citation.kind == .path && citation.value.lowercased().hasSuffix(".md") ? citation.value : nil
+        }
+        guard !paths.isEmpty else { return nil }
+        let text = turn.finalAnswer + "\n\nSources:\n" + paths.map { "- \($0)" }.joined(separator: "\n")
+        return AssistantNoteDraft(text: text, paths: paths)
+    }
+}
+
+/// An answer's quiet More menu. "Draft a note from this answer…" opens Notes to review the cited text and choose
+/// a Markdown path; nothing is saved until the person confirms there (`AppNavigation.reviewedAssistantNote`).
+struct AnswerMoreMenu: View {
+    @EnvironmentObject private var navigation: AppNavigation
+    let draft: AssistantNoteDraft
+
+    var body: some View {
+        Menu {
+            Button("Draft a note from this answer…") {
+                navigation.reviewedAssistantNote = draft
+                navigation.notesMode = .editor
+                navigation.section = .notes
+            }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .accessibilityLabel("More actions for this answer")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        // Quiet, not the accent: opening a menu is not yet the action.
+        .tint(Theme.inkMuted)
+        .help("More actions for this answer")
+    }
+}
+
+/// The answer being written: the question, what it is doing, the lookups so far, and the text so far with a
+/// steady caret. A restart draft in progress shows only what it is doing.
 struct AssistantLiveTurn: View {
     @EnvironmentObject private var assistant: AssistantSession
+    var compact = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            if let question = assistant.pendingQuestion { AssistantQuestion(text: question) }
+            if let question = assistant.pendingQuestion { AssistantQuestion(text: question, compact: compact) }
             VStack(alignment: .leading, spacing: Space.s3) {
                 HStack(spacing: Space.s2) {
-                    Text("Assistant").textRole(.label, lineBox: false).foregroundStyle(Theme.ink)
                     StreamingDots()
                     Text(status).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
-                    Spacer(minLength: 0)
                 }
                 if !assistant.liveToolCalls.isEmpty {
                     ToolCallList(calls: assistant.liveToolCalls, live: true)
@@ -189,9 +231,7 @@ struct AssistantLiveTurn: View {
                         .accessibilityLabel(Text(verbatim: assistant.liveText))
                 }
             }
-            .padding(Space.s4)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface()
         }
     }
 
@@ -199,7 +239,7 @@ struct AssistantLiveTurn: View {
     private static var caret: Text { Text(verbatim: " ▍").foregroundStyle(Theme.info) }
 
     private var status: String {
-        if assistant.pendingQuestion == nil { return "Drafting a restart record" }
+        if assistant.pendingQuestion == nil { return "Drafting where you left off" }
         if assistant.liveToolCalls.contains(where: { $0.citations.isEmpty && !$0.isError }),
             assistant.liveText.isEmpty
         {
@@ -218,11 +258,15 @@ struct MarkdownText: View {
     var body: some View {
         Text(Self.attributed(text))
             .textRole(.body, lineBox: false)
+            .lineSpacing(Self.extraLeading)
             .foregroundStyle(Theme.inkBody)
             .tint(Theme.accentText)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
     }
+
+    /// A little more room between prose lines than the 13/16 body box, for answers several lines long.
+    private static let extraLeading: CGFloat = 2
 
     static func attributed(_ text: String) -> AttributedString {
         let options = AttributedString.MarkdownParsingOptions(
