@@ -73,6 +73,10 @@ jobs:
             scripts/bundle.sh release | tee signing-dry-run.txt
           grep -q -- '--identifier app.dailyworkspace.mac.daily --options runtime --timestamp build/DailyWorkspace.app/Contents/MacOS/daily$' signing-dry-run.txt
           grep -q -- '--options runtime --timestamp --entitlements Resources/DailyWorkspace.entitlements build/DailyWorkspace.app$' signing-dry-run.txt
+          # A Developer ID debug build asks for no secure timestamp (it builds offline and is never notarized).
+          DW_SIGN_IDENTITY='Developer ID Application: Example (TEAMID)' DW_SIGN_DRY_RUN=1 \
+            scripts/bundle.sh debug | tee signing-dry-run-debug.txt
+          grep -q -- '--options runtime --timestamp=none --entitlements build/DailyWorkspace-debug.entitlements build/DailyWorkspace.app$' signing-dry-run-debug.txt
           # notarize.sh must refuse a bundle that is not Developer ID signed.
           if DW_NOTARY_PROFILE=ci scripts/notarize.sh --dry-run; then
             echo "notarize.sh accepted a bundle that is not Developer ID signed" >&2

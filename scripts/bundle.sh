@@ -8,12 +8,15 @@
 #   DW_SIGN_DRY_RUN=1                 print the identity, version and exact stamping and codesign
 #                                     commands, then stop: nothing is built, signed or written
 # A real identity signs Contents/MacOS/daily and then the app, without --deep, with the hardened
-# runtime and Resources/DailyWorkspace.entitlements (a secure timestamp only for Developer ID).
+# runtime and Resources/DailyWorkspace.entitlements. Only a Developer ID release build asks Apple's
+# timestamp service for a secure timestamp; debug builds use --timestamp=none, so they build offline
+# and never wait on the service.
 # Ad-hoc signing has no hardened runtime, and macOS then resets Calendar permission on every install.
 #
 # Version: CFBundleShortVersionString lives only in Resources/Info.plist (Package.swift embeds the
 # same file). CFBundleVersion is stamped here: the number of commits reachable from HEAD, or
-# DW_BUILD_NUMBER when set.
+# DW_BUILD_NUMBER when set. A release needs a full git history (or DW_BUILD_NUMBER); a debug build
+# outside one (a shallow clone, an exported tree) warns and uses build number 1.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -66,10 +69,21 @@ build_number() {
         echo "$DW_BUILD_NUMBER"
         return
     fi
-    git rev-parse --git-dir >/dev/null 2>&1 || die "not a git checkout: set DW_BUILD_NUMBER"
-    [[ "$(git rev-parse --is-shallow-repository)" == false ]] ||
-        die "shallow clone: the commit count would be wrong. Run git fetch --unshallow or set DW_BUILD_NUMBER"
-    git rev-list --count HEAD
+    local problem="" fix=""
+    if ! git rev-parse --git-dir >/dev/null 2>&1; then
+        problem="not a git checkout" fix="set DW_BUILD_NUMBER"
+    elif [[ "$(git rev-parse --is-shallow-repository)" != false ]]; then
+        problem="shallow clone, so the commit count would be wrong" fix="run git fetch --unshallow, or set DW_BUILD_NUMBER"
+    fi
+    if [[ -z "$problem" ]]; then
+        git rev-list --count HEAD
+    elif [[ "$CONFIG" == debug ]]; then
+        # A debug build is never notarized or shipped; it only needs some build number.
+        warn "$problem: this debug build is stamped build 1. For a real build number, $fix."
+        echo 1
+    else
+        die "$problem: $fix"
+    fi
 }
 BUILD_NUMBER="$(build_number)"
 plutil -lint -s "$ENTITLEMENTS" || die "$ENTITLEMENTS is not a valid property list"
@@ -141,6 +155,9 @@ if [[ "$SIGN_ARG" == "-" ]]; then
     SIGN_KIND="ad-hoc"
 elif [[ "$SIGN_NAME" == "Developer ID Application:"* ]]; then
     SIGN_KIND="Developer ID" TIMESTAMP="--timestamp"
+    # A debug build is never notarized: no round trip to Apple's timestamp service, so it builds offline and
+    # never waits on it.
+    if [[ "$CONFIG" == debug ]]; then TIMESTAMP="--timestamp=none"; fi
 else
     # Apple's timestamp service is for Developer ID; a self-signed identity cannot get a secure timestamp.
     SIGN_KIND="local (not Developer ID)" TIMESTAMP="--timestamp=none"
