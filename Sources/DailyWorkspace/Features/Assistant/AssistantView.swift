@@ -18,12 +18,7 @@ struct AssistantView: View {
     private static let detailsPopoverHeight: CGFloat = 440
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(
-                title: AppSection.assistant.title, description: AppSection.assistant.description, meta: meta
-            ) {
-                if isConnected { actions }
-            }
+        Page(width: .fill, scrolls: false) {
             if isConnected {
                 GeometryReader { geometry in
                     let inlineDetails = geometry.size.width >= Metrics.sidebarWidth + Space.s5 + Self.minimumChatWidth
@@ -64,7 +59,10 @@ struct AssistantView: View {
                 }
             }
         }
-        .navigationTitle(AppSection.assistant.title)
+        .screenTitle(AppSection.assistant.title, subtitle: meta)
+        .screenToolbar {
+            if isConnected { actions }
+        }
         .onAppear {
             key.refresh()
             model.syncAssistantVaultAgents()
@@ -85,7 +83,6 @@ struct AssistantView: View {
     @ViewBuilder private var actions: some View {
         if assistant.isStreaming {
             Button("Stop", systemImage: "stop.circle") { assistant.stop() }
-                .buttonStyle(.workspace(.secondary, size: .large))
                 .keyboardShortcut(
                     KeyboardShortcutCatalog.binding(for: "assistant.stop", preferences: preferences)?.menuShortcut
                 )
@@ -95,7 +92,6 @@ struct AssistantView: View {
             assistant.clear()
             navigation.assistantDraft = ""
         }
-        .buttonStyle(.workspace(.secondary, size: .large))
         .disabled(assistant.turns.isEmpty && !assistant.isStreaming && assistant.error == nil)
         .help("Start over with an empty conversation")
     }
@@ -110,7 +106,7 @@ struct AssistantConnect: View {
 
     var body: some View {
         VStack(spacing: Space.s4) {
-            EmptyState(title, description: disclosure, systemImage: "lock.shield", boxed: true) {
+            EmptyState(title, description: disclosure, systemImage: "lock.shield") {
                 Button("Open AI settings") { model.navigation.showSettings(tab: .ai) }
                     .buttonStyle(.primary)
             }

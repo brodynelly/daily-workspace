@@ -7,7 +7,7 @@ import SwiftUI
 struct TodayView: View {
     var body: some View {
         Page { TodayContent() }
-            .navigationTitle(AppSection.today.title)
+            .screenTitle(AppSection.today.title)
     }
 }
 
@@ -108,7 +108,7 @@ private struct VaultConnect: View {
     let state: VaultSession.State
 
     var body: some View {
-        EmptyState(title, description: description, systemImage: "folder", boxed: true) {
+        EmptyState(title, description: description, systemImage: "folder") {
             Button(AppCommand.chooseVault.title) { model.chooseVault() }.buttonStyle(.primary)
         }
     }

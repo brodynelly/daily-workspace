@@ -24,7 +24,10 @@ struct DailyWorkspaceApp: App {
                     appDelegate.configure(model: model, shortcut: shortcut, openWindow: openWindow)
                 }
         }
-        .defaultSize(width: 1100, height: 760)
+        // The native unified toolbar: title, Go to… field, the screen's actions, Ask AI and Capture in one row
+        // with the traffic lights. `SnapshotRenderer.toolbarStyle` mirrors this for the screen snapshots.
+        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1200, height: 780)
         .windowResizability(.contentMinSize)
         .commands {
             WorkspaceCommands(model: model, document: model.document, preferences: model.preferences)

@@ -87,7 +87,11 @@ struct MailOpenLoopReader: OpenLoopSource {
 
     static let maximumRows = 100
     static let maximumFieldBytes = 512
-    static let nativeStatuses: Set<String> = ["flagged status: true", "read status: false"]
+    /// Mail's native status for a flagged message, verbatim from the AppleScript row.
+    static let flaggedStatus = "flagged status: true"
+    /// Mail's native status for an unread message, verbatim from the AppleScript row.
+    static let unreadStatus = "read status: false"
+    static let nativeStatuses: Set<String> = [flaggedStatus, unreadStatus]
 }
 
 /// A fixed AppleScript, executed only after opt-in. Never interpolates user input, reads message bodies,

@@ -1,7 +1,8 @@
 import DailyCore
 import SwiftUI
 
-/// The same read-only conversation as the Assistant screen, kept beside the current page.
+/// The same read-only conversation as the Assistant screen, kept beside the current page in the window's
+/// inspector column.
 /// Page focus is disclosed here and sent only when the user presses Ask.
 struct AssistantInspector: View {
     @EnvironmentObject private var model: AppModel
@@ -26,15 +27,7 @@ struct AssistantInspector: View {
                         .foregroundStyle(Theme.inkMuted)
                         .textSelection(.enabled)
                 }
-                Spacer(minLength: Space.s1)
-                Button {
-                    navigation.showingAssistantPanel = false
-                } label: {
-                    Image(systemName: "xmark")
-                }
-                .buttonStyle(.quiet)
-                .accessibilityLabel("Close AI Sidebar")
-                .help("Close AI Sidebar")
+                // No close button: the inspector is the window's, closed by the toolbar's Ask AI toggle or ⇧/.
             }
             Text("The page focus is sent only when you Ask. Read-only lookups verify sources before answering.")
                 .textRole(.caption, lineBox: false)

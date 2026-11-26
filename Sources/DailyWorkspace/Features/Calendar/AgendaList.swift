@@ -10,7 +10,7 @@ struct AgendaList: View {
             VStack(alignment: .leading, spacing: compact ? Space.s2 : Space.s3) {
                 if calendar.events.isEmpty {
                     EmptyState(
-                        "No events", description: "Nothing is on your calendars for this day.", boxed: !compact)
+                        "No events", description: "Nothing is on your calendars for this day.")
                 } else {
                     RecordList(variant: .rows) {
                         ForEach(calendar.events) { EventRow(event: $0) }

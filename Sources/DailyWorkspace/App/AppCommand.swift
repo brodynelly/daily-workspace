@@ -136,12 +136,20 @@ struct WorkspaceCommands: Commands {
     @ObservedObject var document: NoteDocument
     @Environment(\.openWindow) private var openWindow
     @ObservedObject var preferences: Preferences
+    @FocusedValue(\.sidebarToggle) private var sidebarToggle
 
     private var runner: CommandRunner { CommandRunner(model: model, openWindow: openWindow) }
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
             item(.settings)
+        }
+        CommandGroup(replacing: .sidebar) {
+            Button(sidebarToggle?.isVisible == false ? "Show Sidebar" : "Hide Sidebar") { sidebarToggle?() }
+                .keyboardShortcut(
+                    KeyboardShortcutCatalog.binding(for: "sidebar.toggle", preferences: preferences)?.menuShortcut
+                )
+                .disabled(preferences.isRecordingShortcut || sidebarToggle == nil)
         }
         CommandGroup(replacing: .newItem) {
             item(.quickCapture)

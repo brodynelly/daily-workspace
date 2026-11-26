@@ -31,36 +31,25 @@ struct SettingsView: View {
     @EnvironmentObject private var navigation: AppNavigation
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: Space.s3) {
-                    ForEach(SettingsTab.allCases, id: \.self) { tab in
-                        Button {
-                            navigation.settingsTab = tab
-                        } label: {
-                            Label(tab.title, systemImage: tab.symbol)
-                                .textRole(.label, lineBox: false)
-                                .foregroundStyle(navigation.settingsTab == tab ? Theme.accent : Theme.inkBody)
-                        }
-                        .buttonStyle(.quiet)
-                        .background(
-                            navigation.settingsTab == tab ? Theme.accentSoft : .clear,
-                            in: RoundedRectangle(cornerRadius: Radius.md)
-                        )
-                        .accessibilityAddTraits(navigation.settingsTab == tab ? .isSelected : [])
-                    }
+            // The tabs as the native segmented control, centred over the settings column (no second bar
+            // under the window toolbar).
+            Picker("Settings section", selection: $navigation.settingsTab) {
+                ForEach(SettingsTab.allCases, id: \.self) { tab in
+                    Text(tab.title).tag(tab)
                 }
-                .padding(.horizontal, Space.s8)
-                .padding(.vertical, Space.s2)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .scrollIndicators(.automatic)
-            Hairline()
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.s6)
+            .padding(.top, Space.s4)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.surface)
         .tint(Theme.accent)
-        .navigationTitle("Settings")
+        .screenTitle("Settings")
     }
 
     @ViewBuilder private var page: some View {
@@ -83,10 +72,11 @@ struct SettingsPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
+            // Centred like `Page(width: .regular)`.
             VStack(alignment: .leading, spacing: Space.s8) { content }
-                .padding(Metrics.pagePadding)
                 .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(Metrics.pagePadding)
         }
         .background(Theme.surface)
         .foregroundStyle(Theme.inkBody)

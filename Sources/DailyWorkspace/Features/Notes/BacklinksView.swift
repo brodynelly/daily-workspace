@@ -17,7 +17,7 @@ struct BacklinksView: View {
                 if let error {
                     ReasonNote(error, tone: .danger)
                 } else if links.isEmpty && !loading {
-                    EmptyState("No incoming links", boxed: true)
+                    EmptyState("No incoming links")
                 }
                 RecordList(variant: .rows) {
                     ForEach(links) { note in

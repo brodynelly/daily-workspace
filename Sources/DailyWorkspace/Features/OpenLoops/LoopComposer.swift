@@ -79,7 +79,7 @@ struct RemindersAccessState: View {
     private let kind = PermissionPrompt.Kind.reminders
 
     var body: some View {
-        EmptyState(title, description: description, systemImage: "list.bullet.circle", boxed: true) {
+        EmptyState(title, description: description, systemImage: "list.bullet.circle") {
             switch reminders.status {
             case .notRequested:
                 Button("Allow Reminders Access…") {

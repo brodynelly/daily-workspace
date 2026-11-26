@@ -12,9 +12,6 @@ struct OpenLoopsView: View {
 
     var body: some View {
         Page {
-            PageHeader(title: AppSection.openLoops.title, description: AppSection.openLoops.description) {
-                headerActions
-            }
             if let composer {
                 LoopComposer(owner: composer) { self.composer = nil }
             }
@@ -23,21 +20,21 @@ struct OpenLoopsView: View {
             feedback
             list
         }
-        .navigationTitle(AppSection.openLoops.title)
+        .screenTitle(AppSection.openLoops.title)
+        .screenToolbar { toolbarActions }
         .task {
             if loops.observations[.reminders] == nil { await loops.refresh() }
         }
     }
 
-    // MARK: Header
+    // MARK: Toolbar
 
-    @ViewBuilder private var headerActions: some View {
+    @ViewBuilder private var toolbarActions: some View {
         Button {
             Task { await loops.refresh() }
         } label: {
             Label("Refresh", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(.workspace(.secondary, size: .large))
         .disabled(loops.isRefreshing)
         .help("Refresh Reminders and Mail when opted in")
         Button {
@@ -45,14 +42,12 @@ struct OpenLoopsView: View {
         } label: {
             Label("New reminder", systemImage: "list.bullet")
         }
-        .buttonStyle(.workspace(.secondary, size: .large))
         .help("Add to your default Apple Reminders list")
         Button {
             composer = .task
         } label: {
             Label("New task", systemImage: "plus")
         }
-        .buttonStyle(.workspace(.primary, size: .large))
         .help("Add a local task to tasks.json")
     }
 

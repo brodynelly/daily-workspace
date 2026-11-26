@@ -71,11 +71,11 @@ struct SearchView: View {
         if notes.isEmpty {
             EmptyState(
                 "No Markdown notes", description: "The vault has no visible .md files. Refresh after adding notes.",
-                systemImage: "doc.text.magnifyingglass", boxed: true)
+                systemImage: "doc.text.magnifyingglass")
         } else {
             EmptyState(
                 "No notes match", description: "Nothing in the vault contains “\(query)”.",
-                systemImage: "magnifyingglass", boxed: true)
+                systemImage: "magnifyingglass")
         }
     }
 

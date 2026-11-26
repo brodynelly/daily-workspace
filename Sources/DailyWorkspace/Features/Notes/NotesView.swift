@@ -1,18 +1,14 @@
 import SwiftUI
 
 /// Notes: the editor for the open note, and vault search as a mode of the same screen (also ⇧⌘F and ⌘K).
-/// Backlinks open in the inspector.
+/// Backlinks open in the window inspector (`ScreenInspector.backlinks`).
 struct NotesView: View {
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var document: NoteDocument
-    @State private var showBacklinks = false
 
     var body: some View {
-        NotesPage(showBacklinks: $showBacklinks)
-            .navigationTitle(document.url?.deletingPathExtension().lastPathComponent ?? AppSection.notes.title)
-            .inspector(isPresented: $showBacklinks) {
-                BacklinksView().inspectorColumnWidth(min: 220, ideal: 260, max: 360)
-            }
+        NotesPage()
+            .screenTitle(document.url?.deletingPathExtension().lastPathComponent ?? AppSection.notes.title)
             // Opening a note (from search, the sidebar or a command) shows it.
             .onChange(of: document.url) { _, _ in navigation.notesMode = .editor }
     }
@@ -25,14 +21,10 @@ struct NotesPage: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var document: NoteDocument
-    @Binding var showBacklinks: Bool
     @State private var showNoteReview = false
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(title: AppSection.notes.title, description: AppSection.notes.description) {
-                headerActions
-            }
+        Page(width: .fill, scrolls: false) {
             Group {
                 if navigation.notesMode == .search {
                     SearchView()
@@ -42,6 +34,7 @@ struct NotesPage: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
+        .screenToolbar { toolbarActions }
         .sheet(isPresented: $showNoteReview) {
             if let pending = navigation.reviewedAssistantNote {
                 VaultNoteReviewSheet(
@@ -56,14 +49,14 @@ struct NotesPage: View {
         }
     }
 
-    @ViewBuilder private var headerActions: some View {
+    @ViewBuilder private var toolbarActions: some View {
         SegmentedControl(
             "Notes mode", selection: $navigation.notesMode, options: NotesMode.allCases.map { ($0, $0.title) })
         if navigation.reviewedAssistantNote != nil {
-            Button("Review Assistant draft") { showNoteReview = true }
-                .buttonStyle(.workspace(.secondary, size: .small))
-            Button("Discard draft") { navigation.reviewedAssistantNote = nil }
-                .buttonStyle(.quiet)
+            Button("Review Assistant draft", systemImage: "doc.badge.ellipsis") { showNoteReview = true }
+                .help("Review the Assistant's cited draft before saving it")
+            Button("Discard draft", systemImage: "xmark.bin") { navigation.reviewedAssistantNote = nil }
+                .help("Discard the Assistant's draft without saving")
         }
         Menu {
             Button(AppCommand.openTodayNote.title) { model.openToday() }
@@ -76,17 +69,12 @@ struct NotesPage: View {
         } label: {
             Label("Recent", systemImage: "clock.arrow.circlepath")
         }
-        .menuStyle(.button)
-        .buttonStyle(.quiet)
-        .fixedSize()
         .help("Open today's note or a recent note")
         .disabled(vaultSession.state == .notConfigured)
         if navigation.notesMode == .editor {
             Toggle(isOn: $preferences.showNotePreview) { Label("Preview", systemImage: "eye") }
-                .toggleStyle(.quiet)
                 .help("Show a live Markdown preview")
-            Toggle(isOn: $showBacklinks) { Label("Backlinks", systemImage: "link") }
-                .toggleStyle(.quiet)
+            Toggle(isOn: navigation.inspectorToggle(.backlinks)) { Label("Backlinks", systemImage: "link") }
                 .help("Show notes that link to this one")
         }
     }
@@ -109,7 +97,7 @@ struct NotesPage: View {
             VStack(alignment: .leading, spacing: Space.s6) {
                 EmptyState(
                     "No note open", description: "Open today's note, or pick a recent one.",
-                    systemImage: "doc.text", boxed: true
+                    systemImage: "doc.text"
                 ) {
                     Button(AppCommand.openTodayNote.title) { model.openToday() }
                         .buttonStyle(.primary)

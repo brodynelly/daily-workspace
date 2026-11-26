@@ -21,7 +21,7 @@ struct AssistantTranscript: View {
                             "No questions yet",
                             description:
                                 "Ask about a project, what is due or a note. Each answer lists what it read.",
-                            systemImage: "text.bubble", boxed: true)
+                            systemImage: "text.bubble")
                     }
                     ForEach(assistant.turns) { turn in
                         AssistantTurnView(turn: turn).id(turn.id)

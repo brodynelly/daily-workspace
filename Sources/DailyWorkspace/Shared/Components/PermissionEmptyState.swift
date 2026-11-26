@@ -12,16 +12,16 @@ extension PermissionStatus {
     }
 }
 
-/// Luuna's connect page as an empty state, for a source macOS has not opened to the app: what is missing as a
-/// plain fact, why it matters, and the one control that fixes it (ask, or open System Settings) as the
-/// primary. Nothing is offered when no control can help.
+/// The compact `EmptyState` for a source macOS has not opened to the app, with the access tone's mark: what is
+/// missing as a plain fact, why it matters, and the one control that fixes it (ask, or open System Settings) as
+/// the primary. Nothing is offered when no control can help.
 struct PermissionEmptyState: View {
     let kind: PermissionPrompt.Kind
     let status: PermissionStatus
     let request: () async -> Void
 
     var body: some View {
-        EmptyState(title, description: description, systemImage: symbol, boxed: true) {
+        EmptyState(title, description: description, systemImage: symbol, tone: status.tone) {
             switch status {
             case .notRequested:
                 Button("Allow \(kind.name) Access…") { Task { await request() } }

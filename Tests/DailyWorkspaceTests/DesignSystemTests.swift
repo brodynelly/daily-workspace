@@ -151,19 +151,30 @@ final class DesignSystemTests: XCTestCase {
 
     // MARK: Type and identities
 
-    func testTypeRolesMatchLuuna() {
-        XCTAssertEqual(TextRole.pageTitle.size, 26)
-        XCTAssertEqual(TextRole.pageTitle.lineHeight, 1.35)
-        XCTAssertEqual(TextRole.pageTitle.family, .display)
-        XCTAssertEqual(TextRole.sectionTitle.size, 18)
-        XCTAssertEqual(TextRole.metric.size, 20)
-        XCTAssertEqual(TextRole.body.size, 16)
-        XCTAssertEqual(TextRole.body.lineHeight, 1.55)
-        XCTAssertEqual(TextRole.label.size, 14)
-        XCTAssertEqual(TextRole.label.weight, .semibold)
-        XCTAssertEqual(TextRole.caption.size, 12)
+    /// The macOS text styles (body 13, callout 12, caption 11, title 22) in the system font; only identities are
+    /// monospaced.
+    func testTypeRolesFollowTheMacOSScale() {
+        let sizes: [TextRole: CGFloat] = [
+            .body: 13, .bodyStrong: 13, .bodySmall: 12, .label: 13, .caption: 11, .overline: 11, .mono: 12,
+            .sectionTitle: 15, .metric: 22, .pageTitle: 22,
+        ]
+        let weights: [TextRole: Font.Weight] = [
+            .body: .regular, .bodyStrong: .semibold, .bodySmall: .regular, .label: .medium, .caption: .regular,
+            .overline: .semibold, .mono: .regular, .sectionTitle: .semibold, .metric: .semibold,
+            .pageTitle: .semibold,
+        ]
+        for (role, size) in sizes {
+            XCTAssertEqual(role.size, size, "\(role)")
+            XCTAssertEqual(role.weight, weights[role], "\(role)")
+        }
+        XCTAssertEqual(TextRole.body.lineHeightPoints, 16)
+        XCTAssertEqual(TextRole.pageTitle.lineHeightPoints, 26)
         XCTAssertEqual(TextRole.mono.family, .mono)
-        for role in TextRole.allCases { XCTAssertGreaterThanOrEqual(role.leading, 0) }
+        for role in TextRole.allCases where role != .mono { XCTAssertEqual(role.family, .text, "\(role)") }
+        for role in TextRole.allCases {
+            XCTAssertGreaterThanOrEqual(role.leading, 0)
+            XCTAssertEqual(role.lineHeight, role.lineHeightPoints / role.size, accuracy: 0.0001)
+        }
     }
 
     func testShortIdShowsEightHexDigits() {

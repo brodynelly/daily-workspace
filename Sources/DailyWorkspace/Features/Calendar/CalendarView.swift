@@ -28,7 +28,8 @@ struct CalendarView: View {
                         PermissionEmptyState(kind: .calendar, status: calendar.status) {
                             await calendar.requestAccess()
                         }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, Space.s5)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -38,7 +39,7 @@ struct CalendarView: View {
                 }
             }
         }
-        .navigationTitle(AppSection.calendar.title)
+        .screenTitle(AppSection.calendar.title)
         .sheet(isPresented: $creating) { EventEditorView(event: nil) }
         .onAppear {
             calendar.startWeekObservation()

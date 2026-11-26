@@ -69,8 +69,9 @@ Sources/DailyWorkspace/
                     KeyboardShortcutsSettingsView (searchable bindings and focused key recorder)
   Shared/
     Theme/          ColorTokens, Theme, Typography, BundledFonts, WorkspaceTheme
-    Components/     Shared Luuna-style panels, rows, badges, fields and permission states
-    Shell/          ShellParts (sidebar and top bar)
+    Components/     Page and PageHeader, the one compact EmptyState, panels, rows, badges, fields, native buttons
+    Shell/          WorkspaceSidebar (native source list, Settings, vault line, badges), WorkspaceToolbar
+                    (screenToolbar/screenTitle, Go to… field, Ask AI and Capture)
     Vault/          VaultSession (security-scoped bookmark), VaultSession+Status
     Logging/        Log (os.Logger channels)
     APIKeyStore.swift Keychain API keys for Assistant and Luuna
@@ -79,10 +80,22 @@ Sources/DailyControl/main.swift    same-user panel control client
 Resources/                     Info.plist; Fonts/ (Outfit + licenses/provenance), VGA.ttf.base64 (decoded and SHA-256 verified into the generated app as VGA.ttf by scripts/bundle.sh).
 ```
 
-The visual system follows Luuna's desktop design system (`docs/DESIGN-SYSTEM.md` in the Luuna repository): Mantine's
-default-theme colours in light and dark, the system font for text and Outfit for headings, six tones that each pair a
-colour with a shape (success, active, danger, attention, neutral, interrupted; green only for verified or authorised
-states), hover by background only, and tokens instead of literals.
+The main window is a native macOS shell (`docs/proposals/native-ui-overhaul.md`): a `NavigationSplitView` with a
+`.sidebar` source list, the unified window toolbar and one `.inspector` column, the system font on the macOS type
+scale (`TextRole`: body 13, title 22), native push buttons and segmented controls. It keeps Luuna's meaning rules:
+Luuna's colour tokens in light and dark with their contrast checks, six tones that each pair a colour with a shape
+(success, active, danger, attention, neutral, interrupted; green only for verified or authorised states), reason
+then next step, at most one accent action per view, and tokens instead of literals. The Quick Panel keeps its own
+Pascal style.
+
+**Shell rules for screens:**
+- Title with `screenTitle(_:subtitle:)`; actions with `screenToolbar { }` (never a bare `.toolbar`, which would
+  land after Ask AI and Capture). No description sentence under titles; `PageHeader` only for a title that adds
+  information (Today's date).
+- Lay the screen out in `Page(width: .regular | .fill | .reading, scrolls:)`.
+- Empty, permission and error states use `EmptyState` (compact, top-aligned, one action; `tone` for a state).
+- The window has one inspector. A screen never adds `.inspector`; it adds a `ScreenInspector` case and toggles it
+  with `AppNavigation.inspectorToggle(_:)` (Notes' backlinks).
 
 **Where new code goes:**
 - A feature's views, store and service live together under `Features/<Feature>/`.
@@ -134,7 +147,7 @@ The available content width determines when Projects switches from independently
 
 The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), and **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
 
-`RootView` owns a per-window sidebar visibility flag. Its top-bar control (⌃⌘S by default) hides the 240 pt sidebar without changing `AppNavigation`; the content column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Settings replaces the current content in that same main window; Back returns to its previous section, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
+`RootView` owns the window's split-view column visibility. The system sidebar toggle and View › Hide Sidebar (⌃⌘S by default, rebindable as `sidebar.toggle`, published to the menu through `focusedSceneValue`) hide the sidebar without changing `AppNavigation`; the detail column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Below `Metrics.threeColumnWidth` the open inspector hides the sidebar and brings it back when it closes or the window widens. Settings replaces the current content in that same main window and is selected at the bottom of the sidebar; choosing a screen returns to it, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
 
 `?` toggles a right-side `AssistantInspector` on each workspace screen, with a top-bar button and configurable shortcut; F1 retains the searchable Keyboard reference. At wider window sizes the inspector shares space with the screen, while compact windows overlay the current content without shrinking it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
 

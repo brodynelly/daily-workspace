@@ -12,20 +12,19 @@ struct ProjectsView: View {
     private static let minimumDetailWidth: CGFloat = 440
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(title: AppSection.projects.title, description: AppSection.projects.description) {
-                Button {
-                    Task { await projects.refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.workspace(.secondary, size: .large))
-                .disabled(projects.isRefreshing)
-                .help("Read the project hubs again")
-            }
+        Page(width: .fill, scrolls: false) {
             content
         }
-        .navigationTitle(AppSection.projects.title)
+        .screenTitle(projects.detail?.hub.title ?? AppSection.projects.title)
+        .screenToolbar {
+            Button {
+                Task { await projects.refresh() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .disabled(projects.isRefreshing)
+            .help("Read the project hubs again")
+        }
         .task {
             if projects.hubs == nil { await projects.refresh() }
         }
@@ -35,7 +34,7 @@ struct ProjectsView: View {
         if vaultSession.vault == nil {
             EmptyState(
                 "No vault chosen", description: "Projects are read from the hubs in your vault's 01-projects folder.",
-                systemImage: AppSection.projects.symbol, boxed: true
+                systemImage: AppSection.projects.symbol
             ) {
                 Button("Choose Vault…") { model.chooseVault() }.buttonStyle(.primary)
             }
@@ -44,14 +43,14 @@ struct ProjectsView: View {
                 EmptyState(
                     "No project hubs",
                     description: "No Markdown file in 01-projects has type: project in its frontmatter.",
-                    systemImage: AppSection.projects.symbol, boxed: true)
+                    systemImage: AppSection.projects.symbol)
             } else {
                 EmptyState(
                     "Projects could not be read", description: ProjectRail.status(of: hubs).text,
-                    systemImage: AppSection.projects.symbol, boxed: true)
+                    systemImage: AppSection.projects.symbol)
             }
         } else if projects.hubs == nil {
-            EmptyState("Reading projects…", systemImage: AppSection.projects.symbol, boxed: true)
+            EmptyState("Reading projects…", systemImage: AppSection.projects.symbol)
         } else {
             GeometryReader { geometry in
                 if projects.detail == nil {

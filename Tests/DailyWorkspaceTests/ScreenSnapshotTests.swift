@@ -45,6 +45,10 @@ final class ScreenSnapshotTests: XCTestCase {
             $0.go(.openLoops)
         },
         SnapshotScene(screen: "notes", state: "editor") { $0.openNote(SnapshotVault.longNotePath) },
+        SnapshotScene(screen: "notes", state: "backlinks") { workspace in
+            workspace.openNote(SnapshotVault.longNotePath)
+            workspace.model.navigation.screenInspector = .backlinks
+        },
         SnapshotScene(screen: "notes", state: "search") { workspace in
             workspace.go(.notes)
             workspace.model.navigation.notesMode = .search
@@ -106,8 +110,8 @@ final class ScreenSnapshotTests: XCTestCase {
     }
 }
 
-/// Registers the repository's bundled display fonts for this process, as the .app does at launch, so headings
-/// render in Outfit as they do in the installed app. Nothing is installed system-wide.
+/// Registers the repository's bundled fonts for this process, as the .app does at launch (the main window uses the
+/// system font; the bundled fonts serve the Quick Panel). Nothing is installed system-wide.
 enum SnapshotFonts {
     static func registerRepositoryFonts() {
         let folder = SnapshotVault.fixtureRoot

@@ -19,11 +19,6 @@ enum WorkspaceTheme {
     private static let accentTextNSColor = ColorToken.accentText.nsColor
 }
 
-/// The window's ground: the surface role, edge to edge.
-struct WorkspaceCanvas: View {
-    var body: some View { Theme.surface.ignoresSafeArea() }
-}
-
 /// A quiet grouped surface: the fill role with a separator hairline.
 struct SoftControlSurface: ViewModifier {
     var radius: CGFloat = Radius.md
