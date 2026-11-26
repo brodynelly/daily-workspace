@@ -19,7 +19,7 @@ struct KeyboardShortcutsSettingsView: View {
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
                         .accessibilityLabel("Search keyboard shortcuts")
-                    Button("Reset All", action: resetAll)
+                    Button("Reset all", action: resetAll)
                         .disabled(preferences.shortcutOverrides.isEmpty)
                         .accessibilityLabel("Reset all keyboard shortcuts to defaults")
                 }
@@ -120,7 +120,7 @@ struct KeyboardShortcutsSettingsView: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// While a shortcut records: what to press next, and Save One Key once the first key is in.
+    /// While a shortcut records: what to press next, and "Save one key" once the first key is in.
     private func recordingRow(_ definition: KeyboardShortcutDefinition) -> some View {
         HStack(spacing: Space.s2) {
             Image(systemName: "record.circle").foregroundStyle(Theme.danger).accessibilityHidden(true)
@@ -132,7 +132,7 @@ struct KeyboardShortcutsSettingsView: View {
             )
             .frame(maxWidth: .infinity, alignment: .leading)
             if let firstStroke {
-                Button("Save One Key") { apply(ShortcutBinding(firstStroke), to: definition.id) }
+                Button("Save one key") { apply(ShortcutBinding(firstStroke), to: definition.id) }
                     .controlSize(.small)
             }
         }

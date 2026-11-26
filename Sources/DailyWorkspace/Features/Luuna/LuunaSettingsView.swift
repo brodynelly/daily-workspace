@@ -1,7 +1,7 @@
 import DailyCore
 import SwiftUI
 
-/// Settings › Luuna: the runtime origin and bearer token. Connect validates the origin (HTTP loopback only) before
+/// Settings → Luuna: the runtime origin and bearer token. Connect validates the origin (HTTP loopback only) before
 /// anything is saved or sent, keeps the token in the Keychain, and reconnects. The status line is green only for a
 /// live, authenticated connection.
 struct LuunaSettingsView: View {

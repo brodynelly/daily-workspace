@@ -137,9 +137,14 @@ private struct PermissionRow: View {
             HStack(spacing: Space.s2) {
                 switch status {
                 case .notRequested:
-                    Button("Allow \(kind.name) Access…") { Task { await request() } }
+                    // The source is named beside the button, so the button says only what it does.
+                    Button("Allow access…") { Task { await request() } }
+                        .help("Ask macOS for access to \(kind.name)")
+                        .accessibilityLabel("Allow \(kind.name) access")
                 case .denied, .restricted:
                     Button("Open System Settings") { kind.pane.open() }
+                        .help("Open Privacy & Security → \(kind.name) in System Settings")
+                        .accessibilityLabel("Open System Settings for \(kind.name)")
                 case .authorized, .unavailable:
                     EmptyView()
                 }
