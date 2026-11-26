@@ -65,7 +65,7 @@ enum TodayNoteBlock: Equatable {
 }
 
 /// The preview lines rendered: headings in weight, list items with their markers and nesting, quotes in the muted
-/// ink, inline Markdown (bold, italics, code, links) kept. Read-only and selectable.
+/// ink, inline Markdown (bold, italics, code, web links) kept. Read-only and selectable.
 struct TodayNoteRendered: View {
     let lines: [String]
 
@@ -127,9 +127,10 @@ struct TodayNoteRendered: View {
         }
     }
 
+    /// Inline Markdown as Projects renders note prose (`ProjectDetailCard.renderMarkdown`): only web links stay
+    /// actionable; `file:`, `mailto:` and custom-scheme links read as plain text, so the preview never opens an
+    /// untrusted location.
     static func attributed(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        ProjectDetailCard.renderMarkdown(text)
     }
 }

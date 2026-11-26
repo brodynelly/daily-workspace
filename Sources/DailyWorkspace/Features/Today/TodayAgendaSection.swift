@@ -57,9 +57,13 @@ private struct CalendarConnect: View {
         EmptyState(title, description: description, systemImage: "calendar", tone: status.tone) {
             switch status {
             case .notRequested:
-                Button("Allow Calendar Access…") { Task { await request() } }.buttonStyle(.secondary)
+                Button(CalendarAccess.Action.request.title) { Task { await request() } }
+                    .buttonStyle(.secondary)
+                    .help(CalendarAccess.Action.request.help)
             case .denied, .restricted:
-                Button("Open System Settings") { SystemSettingsPane.calendars.open() }.buttonStyle(.secondary)
+                Button(CalendarAccess.Action.openSettings.title) { SystemSettingsPane.calendars.open() }
+                    .buttonStyle(.secondary)
+                    .help(CalendarAccess.Action.openSettings.help)
             case .authorized, .unavailable:
                 EmptyView()
             }

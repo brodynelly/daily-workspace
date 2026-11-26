@@ -77,7 +77,7 @@ struct AISettingsView: View {
     private var keySection: some View {
         Section {
             LabeledContent("Status") {
-                StatusBadge(keyStatus, tone: key.readError == nil ? nil : .danger)
+                StatusBadge(keyStatus, tone: key.readError == nil ? .neutral : .danger)
             }
             SecureField("Key", text: $newKey, prompt: Text(key.isSaved ? "Replace the saved key" : "API key"))
                 .onSubmit(saveKey)
@@ -86,7 +86,7 @@ struct AISettingsView: View {
                     ReasonNote(readError, tone: .danger, next: "Unlock the login keychain, then reopen Settings.")
                 } else if let keyMessage {
                     if keyFailed {
-                        ReasonNote(keyMessage, tone: .danger)
+                        ReasonNote(keyMessage, tone: .danger, next: "Unlock the login keychain, then try again.")
                     } else {
                         Text(keyMessage).foregroundStyle(.secondary)
                     }

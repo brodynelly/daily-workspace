@@ -21,6 +21,8 @@ struct OpenLoopsView: View {
     @State private var expandedGroups: Set<String>
     @State private var editing: TaskItem?
     @State private var deleting: TaskItem?
+    /// A reminder Space asked to complete, waiting for the person to confirm.
+    @State private var completing: OpenLoop?
 
     /// The screen as it first appears. The defaults are what the app shows; the others are for review renders.
     init(
@@ -47,7 +49,18 @@ struct OpenLoopsView: View {
                 OpenLoopsList(
                     sections: sections, today: model.today, mailCapped: mailCapped, nothingNeedsYou: nothingNeedsYou,
                     actions: rowActions, lookUp: { id in loops.loops.first { $0.id == id } },
-                    selection: $selection, showsUnreadMail: $showsUnreadMail, expandedGroups: $expandedGroups)
+                    selection: $selection, showsUnreadMail: $showsUnreadMail, expandedGroups: $expandedGroups
+                )
+                .confirmationDialog(
+                    "Complete “\(completing?.title ?? "")” in Apple Reminders?",
+                    isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })
+                ) {
+                    Button("Complete in Reminders") {
+                        if let completing { toggle(completing) }
+                    }
+                } message: {
+                    Text("It leaves this list. To undo, reopen it in the Reminders app.")
+                }
             }
         }
         .screenTitle(AppSection.openLoops.title, subtitle: subtitle)
@@ -102,21 +115,26 @@ struct OpenLoopsView: View {
         }
         .disabled(loops.isRefreshing)
         .help("Refresh Reminders and Mail when opted in")
-        // Reminders that are not allowed offer their fix in the source strip, not an add that cannot work.
+        // One add action. Reminders that are not allowed offer their fix in the source strip, not an add that
+        // cannot work, so New reminder is in the menu only once Reminders is allowed.
         if reminders.status == .authorized {
-            Button {
-                composer = .reminder
+            Menu {
+                Button("New task") { composer = .task }
+                Button("New reminder") { composer = .reminder }
             } label: {
-                Label("New reminder", systemImage: "list.bullet")
+                Label("New", systemImage: "plus")
+            } primaryAction: {
+                composer = .task
             }
-            .help("Add to your default Apple Reminders list")
+            .help("New local task in tasks.json; choose New reminder from the menu to add to Apple Reminders")
+        } else {
+            Button {
+                composer = .task
+            } label: {
+                Label("New task", systemImage: "plus")
+            }
+            .help("New local task in tasks.json")
         }
-        Button {
-            composer = .task
-        } label: {
-            Label("New task", systemImage: "plus")
-        }
-        .help("Add a local task to tasks.json")
     }
 
     /// Today's dated work, from the owners' own dates: "2 due today, 1 overdue".
@@ -229,7 +247,8 @@ struct OpenLoopsView: View {
 
     private var rowActions: OpenLoopRowActions {
         OpenLoopRowActions(
-            toggle: { toggle($0) }, edit: { editing = loops.task(for: $0) }, delete: { deleting = loops.task(for: $0) },
+            toggle: { toggle($0) }, confirmCompleteReminder: { completing = $0 },
+            edit: { editing = loops.task(for: $0) }, delete: { deleting = loops.task(for: $0) },
             openNote: { model.openNote($0) })
     }
 

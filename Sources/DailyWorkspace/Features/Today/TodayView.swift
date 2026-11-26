@@ -47,7 +47,7 @@ struct TodayContent: View {
 
     private func stats(day: LocalDay) -> [TodayStat] {
         let events = calendar.status == .authorized ? TodayAgendaSection.events(of: calendar).count : nil
-        return TodayDue.stats(counts: openLoops.counts(on: day), events: events)
+        return TodayDue.stats(from: openLoops, on: day, events: events)
     }
 
     /// "Thursday, November 12".

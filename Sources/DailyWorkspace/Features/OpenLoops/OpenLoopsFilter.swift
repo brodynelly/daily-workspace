@@ -84,7 +84,7 @@ extension OpenLoop {
         }
     }
 
-    /// The owner's dates, as supplied by that source.
+    /// The owner's dates as the source wrote them ("Due 2026-11-24 10:00"): the tooltip of the date line.
     var dateLines: [String] {
         guard authority != .mail else { return [] }
         return [
@@ -94,6 +94,36 @@ extension OpenLoop {
         ].compactMap { $0 }
     }
 
+    /// The owner's dates in the one format every row uses (`DueDateText`): "Due Nov 24", "Due Nov 26, 10:00 AM",
+    /// "Scheduled Dec 2, 2027". Read from the owner's own date fields, never inferred.
+    func dateWords(today: LocalDay, calendar: Calendar = .current) -> [String] {
+        guard authority != .mail else { return [] }
+        let now = today.date(in: calendar) ?? Date()
+        return [
+            scheduled.map { Self.words("Scheduled", $0, today: now, calendar: calendar) },
+            deadline.map { Self.words("Due", $0, today: now, calendar: calendar) },
+            closed.map { Self.words("Closed", $0, today: now, calendar: calendar) },
+        ].compactMap { $0 }
+    }
+
+    /// "Due Nov 24" from `DueDateText`, with the verb swapped for scheduled and closed dates and the time added
+    /// when the owner recorded one (a reminder due at midnight has none, as its source text says).
+    private static func words(_ verb: String, _ date: LoopDate, today: Date, calendar: Calendar) -> String {
+        let day = date.instant ?? date.localDay.date(in: calendar) ?? today
+        var text = DueDateText.label(due: day, today: today, calendar: calendar)
+        if verb != "Due", text.hasPrefix("Due ") { text = verb + text.dropFirst("Due".count) }
+        guard let hour = date.hour, hour != 0 || (date.minute ?? 0) != 0,
+            let moment = date.instant
+                ?? calendar.date(
+                    from: DateComponents(
+                        year: date.year, month: date.month, day: date.day, hour: hour, minute: date.minute ?? 0))
+        else { return text }
+        var time = Date.FormatStyle(date: .omitted, time: .shortened)
+        time.calendar = calendar
+        time.timeZone = calendar.timeZone
+        time.locale = calendar.locale ?? .autoupdatingCurrent
+        return "\(text), \(moment.formatted(time))"
+    }
 }
 
 extension LoopAuthority {

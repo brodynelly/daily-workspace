@@ -132,7 +132,7 @@ struct RemindersAccessState: View {
         case .notRequested, .authorized: return kind.purpose
         case .denied:
             return
-                "Turn it on in System Settings › Privacy & Security › Reminders. Local tasks and Luuna/Missions still work."
+                "Turn it on in System Settings → Privacy & Security → Reminders. Local tasks and Luuna/Missions still work."
         case .restricted:
             return "Access to Reminders is restricted on this Mac. Local tasks and Luuna/Missions still work."
         case .unavailable: return "Reminders is unavailable right now. Local tasks and Luuna/Missions still work."

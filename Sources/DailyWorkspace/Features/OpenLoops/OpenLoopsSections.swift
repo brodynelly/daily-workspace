@@ -46,8 +46,8 @@ extension OpenLoop {
         guard authority == .local || authority == .reminders, !isDoneInSource else { return nil }
         let days = OpenLoopsStore.ownDays(of: self)
         guard !days.isEmpty else { return nil }
-        if days.contains(today) { return "today" }
-        return days.allSatisfy { $0 < today } ? "overdue" : nil
+        if days.contains(today) { return LoopTiming.today }
+        return days.allSatisfy { $0 < today } ? LoopTiming.overdue : nil
     }
 }
 
@@ -62,6 +62,11 @@ struct MailSubjectGroup: Identifiable, Equatable {
     let loops: [OpenLoop]
 
     var isSingle: Bool { loops.count == 1 }
+
+    /// Whether a list selection is a group's row rather than a message.
+    static func isGroupID(_ id: String) -> Bool { id.hasPrefix(groupPrefix) }
+
+    private static let groupPrefix = "subject:"
 
     /// `loops` grouped by `template(for:)`, ignoring case. Single messages come first (they are the ones most likely
     /// written by a person), in the given order; then the groups, largest first, ties in the given order.
@@ -83,7 +88,7 @@ struct MailSubjectGroup: Identifiable, Equatable {
             if loops.count == 1, let loop = loops.first {
                 return MailSubjectGroup(id: loop.id, title: loop.title, loops: loops)
             }
-            return MailSubjectGroup(id: "subject:\(key)", title: titles[key] ?? key, loops: loops)
+            return MailSubjectGroup(id: groupPrefix + key, title: titles[key] ?? key, loops: loops)
         }
         let singles = groups.filter(\.isSingle)
         let folded = groups.enumerated().filter { !$0.element.isSingle }

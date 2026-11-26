@@ -11,11 +11,11 @@ struct LoopSourceSummary: Equatable, Identifiable {
     enum Fix: Equatable, Sendable {
         /// Ask macOS for Reminders access (the system prompt; only from this button).
         case allowReminders
-        /// Reminders access was turned off: System Settings › Privacy & Security › Reminders.
+        /// Reminders access was turned off: System Settings → Privacy & Security → Reminders.
         case openRemindersPrivacy
-        /// Mail is off in this app: Settings › Permissions, where the read-only Mail opt-in lives.
+        /// Mail is off in this app: Settings → Permissions, where the read-only Mail opt-in lives.
         case openMailSettings
-        /// macOS did not allow Mail Automation: System Settings › Privacy & Security › Automation.
+        /// macOS did not allow Mail Automation: System Settings → Privacy & Security → Automation.
         case openAutomationPrivacy
 
         var title: String {
@@ -29,9 +29,9 @@ struct LoopSourceSummary: Equatable, Identifiable {
         var help: String {
             switch self {
             case .allowReminders: return "Ask macOS for access to Apple Reminders"
-            case .openRemindersPrivacy: return "Open Privacy & Security › Reminders in System Settings"
-            case .openMailSettings: return "Open Settings › Permissions to turn on read-only Mail access"
-            case .openAutomationPrivacy: return "Open Privacy & Security › Automation in System Settings"
+            case .openRemindersPrivacy: return "Open Privacy & Security → Reminders in System Settings"
+            case .openMailSettings: return "Open Settings → Permissions to turn on read-only Mail access"
+            case .openAutomationPrivacy: return "Open Privacy & Security → Automation in System Settings"
             }
         }
     }
@@ -73,15 +73,15 @@ struct LoopSourceSummary: Equatable, Identifiable {
                 self.init(
                     authority, tone: .neutral, state: "Off",
                     detail: "Mail is off, so flagged and unread messages are not listed. Turn on read-only Mail "
-                        + "access in Settings › Permissions.",
+                        + "access in Settings → Permissions.",
                     fix: .openMailSettings)
                 return
             }
             if observation?.state == .unauthorized {
                 self.init(
                     authority, tone: .attention, state: "Not allowed",
-                    detail: "macOS has not allowed this app to read Mail. Allow it in System Settings › Privacy & "
-                        + "Security › Automation.",
+                    detail: "macOS has not allowed this app to read Mail. Allow it in System Settings → Privacy & "
+                        + "Security → Automation.",
                     fix: .openAutomationPrivacy)
                 return
             }
@@ -114,8 +114,8 @@ struct LoopSourceSummary: Equatable, Identifiable {
         case .denied:
             return LoopSourceSummary(
                 .reminders, tone: .attention, state: "Access off",
-                detail: "Reminders access is off, so reminders are not listed. Turn it on in System Settings › "
-                    + "Privacy & Security › Reminders.",
+                detail: "Reminders access is off, so reminders are not listed. Turn it on in System Settings → "
+                    + "Privacy & Security → Reminders.",
                 fix: .openRemindersPrivacy)
         case .restricted:
             return LoopSourceSummary(

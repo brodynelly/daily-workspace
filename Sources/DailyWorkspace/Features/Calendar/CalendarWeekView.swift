@@ -9,45 +9,33 @@ struct CalendarWeekView: View {
     let week: DateInterval
     let events: [AgendaEvent]
     let selectedDay: Date
+    /// While Calendar cannot be read: the hours and the all-day row are drawn faint (less faint with Increase
+    /// Contrast); the days of the week stay legible, since they need no access.
+    var dimmed = false
     let select: (Date) -> Void
 
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var now = Date()
     /// The hours' width inside the scroll view, which a legacy scroll bar narrows; the header and the all-day row
     /// take the same width so their columns line up with the hours'.
     @State private var gridWidth: CGFloat?
+    /// The hours' visible height, which decides where the grid opens.
+    @State private var viewportHeight: CGFloat = 0
+    /// Whether the grid has made its opening scroll since it appeared.
+    @State private var opened = false
 
     private var days: [Date] { CalendarGrid.days(of: week) }
     private var nowMinute: Int? {
-        days.contains { Calendar.current.isDate($0, inSameDayAs: now) } ? CalendarGrid.minute(of: now) : nil
+        CalendarGrid.week(week, holds: now) ? CalendarGrid.minute(of: now) : nil
     }
 
     var body: some View {
         VStack(spacing: 0) {
             header.alignedToGrid(gridWidth)
             Divider()
-            allDayRow.alignedToGrid(gridWidth)
+            allDayRow.alignedToGrid(gridWidth).opacity(gridOpacity)
             Divider()
-            ScrollViewReader { proxy in
-                ScrollView(.vertical) {
-                    HStack(alignment: .top, spacing: 0) {
-                        timeAxis
-                        ForEach(days, id: \.self) { dayColumn($0) }
-                    }
-                    .padding(.top, CalendarGrid.topInset)
-                    .padding(.bottom, Space.s2)
-                    .background(alignment: .topLeading) { hourAnchors }
-                    .background {
-                        GeometryReader { Color.clear.preference(key: GridWidthKey.self, value: $0.size.width) }
-                    }
-                }
-                .onPreferenceChange(GridWidthKey.self) { width in
-                    gridWidth = width > 0 ? width : nil
-                }
-                .onAppear {
-                    // After the first layout, or the scroll view has no content height to scroll in yet.
-                    DispatchQueue.main.async { proxy.scrollTo(CalendarGrid.openingHour, anchor: .top) }
-                }
-            }
+            hours.opacity(gridOpacity)
         }
         .task {
             while !Task.isCancelled {
@@ -55,6 +43,57 @@ struct CalendarWeekView: View {
                 now = Date()
             }
         }
+    }
+
+    private var gridOpacity: Double {
+        guard dimmed else { return 1 }
+        return contrast == .increased ? 0.7 : 0.45
+    }
+
+    /// The scrolling hours, opened where the working morning or the current time can be seen.
+    private var hours: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                HStack(alignment: .top, spacing: 0) {
+                    timeAxis
+                    ForEach(days, id: \.self) { dayColumn($0) }
+                }
+                .padding(.top, CalendarGrid.topInset)
+                .padding(.bottom, Space.s2)
+                .background(alignment: .topLeading) { hourAnchors }
+                .background {
+                    GeometryReader { Color.clear.preference(key: GridWidthKey.self, value: $0.size.width) }
+                }
+            }
+            .background {
+                GeometryReader { Color.clear.preference(key: ViewportHeightKey.self, value: $0.size.height) }
+            }
+            .onPreferenceChange(GridWidthKey.self) { width in
+                gridWidth = width > 0 ? width : nil
+            }
+            .onPreferenceChange(ViewportHeightKey.self) { height in
+                viewportHeight = height
+                // Open once the viewport has a height: the target depends on how many hours it shows.
+                guard !opened, height > 0 else { return }
+                opened = true
+                scrollToOpening(proxy, nowMinute: nowMinute)
+            }
+            .onChange(of: week) { _, shown in
+                // Back on the week that holds today: show the current time again.
+                let current = Date()
+                guard CalendarGrid.week(shown, holds: current) else { return }
+                scrollToOpening(proxy, nowMinute: CalendarGrid.minute(of: current))
+            }
+        }
+    }
+
+    /// Opens on the working morning, or on the current time while this week holds today and the time would
+    /// otherwise sit above or below the visible hours. After the first layout, or the scroll view has no content
+    /// height to scroll in yet.
+    private func scrollToOpening(_ proxy: ScrollViewProxy, nowMinute: Int?) {
+        let target = CalendarGrid.openingTarget(
+            nowMinute: nowMinute, visibleHours: Double(viewportHeight / CalendarGrid.hourHeight))
+        DispatchQueue.main.async { proxy.scrollTo(target.hour, anchor: target.anchor) }
     }
 
     // MARK: Header and all-day row
@@ -65,7 +104,7 @@ struct CalendarWeekView: View {
             ForEach(days, id: \.self) { day in
                 CalendarDayHeader(
                     day: day, isToday: Calendar.current.isDate(day, inSameDayAs: now),
-                    isSelected: Calendar.current.isDate(day, inSameDayAs: selectedDay)
+                    isSelected: Calendar.current.isDate(day, inSameDayAs: selectedDay), selectable: !dimmed
                 ) { select(day) }
             }
         }
@@ -156,154 +195,54 @@ struct CalendarWeekView: View {
     }
 }
 
-/// The grid's measures and the pure arithmetic behind them, so they can be tested without a view.
-enum CalendarGrid {
-    static let hourHeight: CGFloat = 48
-    static let dayHeight = hourHeight * 24
-    /// The time axis: wide enough for "12:45 PM" in the caption size.
-    static let timeWidth: CGFloat = 64
-    /// Room above midnight so its label clears the all-day row.
-    static let topInset: CGFloat = 10
-    /// Half a caption line: hour labels sit centred on their line.
-    static let labelCenter: CGFloat = 7
-    /// The hour at the top of the grid when it appears: the working day from 8 AM is in view, with an hour of
-    /// context above it.
-    static let openingHour = 7
-    /// The shortest event block, so a 5-minute event still has room for its title.
-    static let minimumBlock: CGFloat = 20
-
-    /// The seven days of `week`.
-    static func days(of week: DateInterval, calendar: Calendar = .current) -> [Date] {
-        (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: week.start) }
-    }
-
-    /// Minutes since midnight.
-    static func minute(of date: Date, calendar: Calendar = .current) -> Int {
-        let parts = calendar.dateComponents([.hour, .minute], from: date)
-        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
-    }
-
-    /// The grid's vertical position for a minute of the day.
-    static func y(minute: Int) -> CGFloat { CGFloat(minute) / 60 * hourHeight }
-
-    /// An event block's height for its length, never shorter than `minimumBlock`.
-    static func blockHeight(minutes: Int) -> CGFloat {
-        max(minimumBlock, CGFloat(minutes) / 60 * hourHeight - Metrics.borderWidth * 2)
-    }
-
-    /// How many lines of title fit a block of `height`; a block of two lines or more also shows its start time.
-    static func titleLines(height: CGFloat) -> Int { max(1, Int((height - Space.s1) / 14)) }
-
-    /// An hour's label shows unless the current time's label sits on top of it.
-    static func showsLabel(hour: Int, nowMinute: Int?) -> Bool {
-        guard let nowMinute else { return true }
-        return abs(hour * 60 - nowMinute) >= 15
-    }
-
-    static func overlaps(_ event: AgendaEvent, day: Date, calendar: Calendar = .current) -> Bool {
-        guard let end = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: day)) else { return false }
-        return event.start < end && event.end > calendar.startOfDay(for: day)
-    }
-
-    static func allDay(_ events: [AgendaEvent], on day: Date, calendar: Calendar = .current) -> [AgendaEvent] {
-        events.filter { $0.isAllDay && overlaps($0, day: day, calendar: calendar) }
-    }
-
-    static func timed(_ events: [AgendaEvent], on day: Date, calendar: Calendar = .current) -> [AgendaEvent] {
-        events.filter { !$0.isAllDay && overlaps($0, day: day, calendar: calendar) }
-    }
-}
-
-/// A connected overlap group shares its width; events within it take the first free lane.
-struct CalendarWeekPlacement: Identifiable {
-    let event: AgendaEvent
-    let minute: Int
-    let duration: Int
-    let lane: Int
-    let lanes: Int
-    var id: String { event.id }
-    private struct Slot {
-        let event: AgendaEvent
-        let start: Int
-        let end: Int
-        let lane: Int
-    }
-
-    static func place(_ events: [AgendaEvent], on day: Date, calendar: Calendar = .current) -> [Self] {
-        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: day) else { return [] }
-        let sorted = events.sorted { $0.start < $1.start }
-        var result: [Self] = []
-        var group: [Slot] = []
-        var groupEnd = 0
-        var active: [(end: Int, lane: Int)] = []
-        func flush() {
-            let count = (group.map(\.lane).max() ?? -1) + 1
-            result += group.map {
-                Self(
-                    event: $0.event, minute: $0.start, duration: $0.end - $0.start,
-                    lane: $0.lane, lanes: count)
-            }
-            group.removeAll(keepingCapacity: true)
-            active.removeAll(keepingCapacity: true)
-        }
-        for event in sorted {
-            let start = max(day, event.start)
-            let end = min(dayEnd, event.end)
-            guard end > start else { continue }
-            let startComponents = calendar.dateComponents([.hour, .minute], from: start)
-            let startMinute = (startComponents.hour ?? 0) * 60 + (startComponents.minute ?? 0)
-            let endComponents = calendar.dateComponents([.hour, .minute], from: end)
-            let endMinute = end == dayEnd ? 24 * 60 : (endComponents.hour ?? 0) * 60 + (endComponents.minute ?? 0)
-            if startMinute >= groupEnd && !group.isEmpty { flush() }
-            active.removeAll { $0.end <= startMinute }
-            let used = Set(active.map(\.lane))
-            var lane = 0
-            while used.contains(lane) { lane += 1 }
-            group.append(Slot(event: event, start: startMinute, end: endMinute, lane: lane))
-            active.append((endMinute, lane))
-            groupEnd = max(groupEnd, endMinute)
-        }
-        if !group.isEmpty { flush() }
-        return result
-    }
-}
-
 /// A day in the week's header: "Thu 26". Today's date sits in an accent circle, the selected day in a grey one.
+/// While the week is dimmed (Calendar not connected) the days are drawn the same but are not a control, so they stay
+/// legible instead of drawing as a disabled button.
 private struct CalendarDayHeader: View {
     let day: Date
     let isToday: Bool
     let isSelected: Bool
+    var selectable = true
     let select: () -> Void
 
     var body: some View {
-        Button(action: select) {
-            HStack(spacing: Space.s1) {
-                Text(day, format: .dateTime.weekday(.abbreviated))
-                    .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(isToday ? Theme.accentText : Theme.inkMuted)
-                Text(day, format: .dateTime.day())
-                    .textRole(.label, lineBox: false)
-                    .fontWeight(isToday || isSelected ? .semibold : .regular)
-                    .monospacedDigit()
-                    .foregroundStyle(isToday ? Theme.inkOnAccent : Theme.ink)
-                    .frame(minWidth: Metrics.controlSm, minHeight: Metrics.controlSm)
-                    .padding(.horizontal, Space.sHalf)
-                    .background {
-                        if isToday {
-                            Capsule().fill(Theme.accent)
-                        } else if isSelected {
-                            Capsule().fill(Theme.fillStrong)
-                        }
-                    }
-            }
-            .frame(maxWidth: .infinity, minHeight: Space.s8 + Space.s1)
-            .contentShape(Rectangle())
+        if selectable {
+            Button(action: select) { label }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue(isToday ? "Today" : "")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .help("Show \(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+        } else {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue(isToday ? "Today" : "")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-        .accessibilityValue(isToday ? "Today" : "")
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .help("Show \(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+    }
+
+    private var label: some View {
+        HStack(spacing: Space.s1) {
+            Text(day, format: .dateTime.weekday(.abbreviated))
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(isToday ? Theme.accentText : Theme.inkMuted)
+            Text(day, format: .dateTime.day())
+                .textRole(.label, lineBox: false)
+                .fontWeight(isToday || isSelected ? .semibold : .regular)
+                .monospacedDigit()
+                .foregroundStyle(isToday ? Theme.inkOnAccent : Theme.ink)
+                .frame(minWidth: Metrics.controlSm, minHeight: Metrics.controlSm)
+                .padding(.horizontal, Space.sHalf)
+                .background {
+                    if isToday {
+                        Capsule().fill(Theme.accent)
+                    } else if isSelected {
+                        Capsule().fill(Theme.fillStrong)
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, minHeight: Space.s8 + Space.s1)
+        .contentShape(Rectangle())
     }
 }
 
@@ -369,6 +308,11 @@ private struct GridLine: View {
 }
 
 private struct GridWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct ViewportHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

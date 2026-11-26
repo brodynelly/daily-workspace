@@ -169,6 +169,11 @@ final class ScreenSnapshotTests: XCTestCase {
             for question in SnapshotConversation.questions { workspace.ask(question) }
             workspace.model.navigation.showingAssistantPanel = true
         },
+        // The narrowest window: Today's columns stack, the counts go under the date, and every due row keeps its
+        // date line, owner, status and action.
+        SnapshotScene(
+            screen: "today", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
+            sizes: [SnapshotRenderer.minimumSize]),
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

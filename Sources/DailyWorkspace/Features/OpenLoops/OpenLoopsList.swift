@@ -3,8 +3,10 @@ import SwiftUI
 
 /// The Open Loops list: "Needs you" first, then unread mail folded by subject (each group collapsed with its count),
 /// then other and done items. A native list, so rows select, hover and take the keyboard: Space completes or reopens
-/// the selected row (or opens a mail group), Return or a double-click edits a local task (or opens a group), and
-/// Delete asks to delete a local task. Every write goes through `actions` to the owner's own store.
+/// the selected local task (or opens a mail group), Return or a double-click edits a local task (or opens a group),
+/// and Delete asks to delete a local task. Space on a reminder asks before completing it, never completes it on its
+/// own: that writes to Apple Reminders and cannot be undone here. Every write goes through `actions` to the
+/// owner's own store.
 struct OpenLoopsList: View {
     let sections: OpenLoopsSections
     let today: LocalDay
@@ -18,6 +20,12 @@ struct OpenLoopsList: View {
     @Binding var selection: String?
     @Binding var showsUnreadMail: Bool
     @Binding var expandedGroups: Set<String>
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// A mail group's leading column and the gap after it: where an expanded group's messages start, so their
+    /// envelopes sit under the group's subject.
+    static let groupIndent = OpenLoopRow.leadingColumn + Space.s2
 
     var body: some View {
         List(selection: $selection) {
@@ -57,11 +65,14 @@ struct OpenLoopsList: View {
             if let id = ids.first { primaryAction(id) }
         }
         .onDeleteCommand { askToDeleteSelection() }
-        .onKeyPress(.space) { toggleSelection() ? .handled : .ignored }
+        .onKeyPress(.space) { pressSpace() ? .handled : .ignored }
         .frame(maxHeight: .infinity)
         .accessibilityLabel("Open loops")
     }
 
+    /// Unread mail, each shared subject drawn as an ordinary row (the chevron in the column where checkboxes and
+    /// envelopes sit), so rows keep one inset whether or not any group is listed. An expanded group's messages
+    /// follow it, indented under its subject.
     private var unreadMail: some View {
         Section {
             if showsUnreadMail {
@@ -69,10 +80,12 @@ struct OpenLoopsList: View {
                     if group.isSingle, let loop = group.loops.first {
                         row(loop)
                     } else {
-                        DisclosureGroup(isExpanded: expansion(of: group.id)) {
-                            ForEach(group.loops) { row($0) }
-                        } label: {
-                            MailGroupLabel(group: group)
+                        MailGroupRow(group: group, expanded: expandedGroups.contains(group.id)) {
+                            toggleGroup(group.id)
+                        }
+                        .tag(group.id)
+                        if expandedGroups.contains(group.id) {
+                            ForEach(group.loops) { row($0).padding(.leading, Self.groupIndent) }
                         }
                     }
                 }
@@ -83,7 +96,7 @@ struct OpenLoopsList: View {
     }
 
     private func row(_ loop: OpenLoop) -> some View {
-        OpenLoopRow(loop: loop, timing: loop.timing(today: today), actions: actions)
+        OpenLoopRow(loop: loop, today: today, actions: actions).tag(loop.id)
     }
 
     /// A count, with "+" when Mail stopped at its cap and Mail items (or flagged mail beyond the cap) belong here.
@@ -94,7 +107,7 @@ struct OpenLoopsList: View {
 
     private func unreadMailHeader(count: Int) -> some View {
         Button {
-            showsUnreadMail.toggle()
+            withAnimation(Motion.stateChange(reduceMotion: reduceMotion)) { showsUnreadMail.toggle() }
         } label: {
             HStack(spacing: Space.s1Half) {
                 Image(systemName: "chevron.right")
@@ -111,11 +124,9 @@ struct OpenLoopsList: View {
         .accessibilityValue(showsUnreadMail ? "Expanded" : "Collapsed")
     }
 
-    private func expansion(of id: String) -> Binding<Bool> {
-        Binding {
-            expandedGroups.contains(id)
-        } set: { expanded in
-            if expanded { expandedGroups.insert(id) } else { expandedGroups.remove(id) }
+    private func toggleGroup(_ id: String) {
+        withAnimation(Motion.stateChange(reduceMotion: reduceMotion)) {
+            if expandedGroups.contains(id) { expandedGroups.remove(id) } else { expandedGroups.insert(id) }
         }
     }
 
@@ -140,23 +151,46 @@ struct OpenLoopsList: View {
     private func primaryAction(_ id: String) {
         if let loop = lookUp(id) {
             if loop.ownerActions.contains(.edit) { actions.edit(loop) }
-        } else if id.hasPrefix("subject:") {
-            expansion(of: id).wrappedValue.toggle()
+        } else if MailSubjectGroup.isGroupID(id) {
+            toggleGroup(id)
         }
     }
 
-    /// Space: complete or reopen the selected row where its owner accepts that, or open or close a mail group.
-    private func toggleSelection() -> Bool {
+    /// What Space does to the selected row.
+    enum SpaceAction: Equatable {
+        /// Complete or reopen a local task in `tasks.json` (it toggles back).
+        case toggleTask
+        /// Ask first, then complete a reminder in Apple Reminders.
+        case confirmReminder
+        /// Open or close a mail group.
+        case toggleGroup
+    }
+
+    /// Space completes or reopens a local task, or opens or closes a mail group. A reminder is never completed by
+    /// the key alone: completing writes to Apple Reminders, the reminder then leaves the list, and the app has no
+    /// reopen for it, so Space asks first. Its checkbox and "Complete in Reminders" stay as they were.
+    static func spaceAction(for loop: OpenLoop?, id: String) -> SpaceAction? {
+        guard let loop else { return MailSubjectGroup.isGroupID(id) ? .toggleGroup : nil }
+        if loop.ownerActions.contains(.complete) || loop.ownerActions.contains(.reopen) { return .toggleTask }
+        return loop.ownerActions.contains(.completeReminder) ? .confirmReminder : nil
+    }
+
+    private func pressSpace() -> Bool {
         guard let id = selection else { return false }
-        guard let loop = lookUp(id) else {
-            guard id.hasPrefix("subject:") else { return false }
-            expansion(of: id).wrappedValue.toggle()
+        let loop = lookUp(id)
+        switch Self.spaceAction(for: loop, id: id) {
+        case .toggleTask?:
+            if let loop { actions.toggle(loop) }
             return true
+        case .confirmReminder?:
+            if let loop { actions.confirmCompleteReminder(loop) }
+            return true
+        case .toggleGroup?:
+            toggleGroup(id)
+            return true
+        case nil:
+            return false
         }
-        let completes: Set<LoopAction> = [.complete, .reopen, .completeReminder]
-        guard loop.ownerActions.contains(where: completes.contains) else { return false }
-        actions.toggle(loop)
-        return true
     }
 
     private func askToDeleteSelection() {
@@ -185,26 +219,44 @@ private struct SectionLabel: View {
     }
 }
 
-/// A folded group of unread messages: the shared subject and how many messages share it. Expanding lists each one.
-private struct MailGroupLabel: View {
+/// A folded group of unread messages as an ordinary row: a chevron in the leading column where checkboxes and
+/// envelopes sit, the shared subject where a message's subject sits, and how many messages share it. Clicking the
+/// chevron, Space, Return, a double-click or VoiceOver's default action opens or closes it.
+private struct MailGroupRow: View {
     let group: MailSubjectGroup
+    let expanded: Bool
+    let toggle: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-            Image(systemName: "tray.full")
-                .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(Theme.inkMuted)
-                .accessibilityHidden(true)
+            Button(action: toggle) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Theme.inkMuted)
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+                    .frame(width: OpenLoopRow.leadingColumn, height: Metrics.iconSize)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            .help(expanded ? "Collapse these messages" : "Show these messages")
             Text(verbatim: group.title)
                 .textRole(.body, lineBox: false)
                 .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(verbatim: "\(group.loops.count) messages")
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
                 .monospacedDigit()
+                .fixedSize()
         }
         .padding(.vertical, Space.s1)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(group.title), \(group.loops.count) messages"))
+        .accessibilityValue(expanded ? "Expanded" : "Collapsed")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, toggle)
     }
 }

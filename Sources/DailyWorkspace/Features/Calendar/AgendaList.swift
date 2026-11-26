@@ -29,13 +29,14 @@ enum AgendaTime {
     /// The tooltip of an event block or row: the whole title, the time and the calendar.
     static func tooltip(_ event: AgendaEvent, editable: Bool) -> String {
         let lines = [event.title, "\(range(of: event)) · \(event.calendarTitle)"]
-        return (lines + (editable ? ["Double-click to edit"] : [])).joined(separator: "\n")
+        return (lines + (editable ? ["Double-click or press Return to edit"] : [])).joined(separator: "\n")
     }
 }
 
 /// One event in a day's list: the start and end in a column of tabular numerals, the calendar's colour as a bar,
 /// the title with its location, and the calendar's name. `rail` is the narrow form for the Calendar month rail:
-/// the title over its time. With `editable`, double-click, the context menu or the accessibility action edits it.
+/// the title over its time. With `editable`, it takes keyboard focus, and double-click, Return, the context menu or
+/// the accessibility action edits it.
 struct AgendaEventRow: View {
     enum Style { case list, rail }
 
@@ -131,8 +132,10 @@ struct CalendarColorBar: View {
 }
 
 extension View {
-    /// Double-click, the context menu's "Edit event…" or the accessibility action opens the event editor sheet.
-    /// Does nothing when `enabled` is false.
+    /// Double-click, Return or Space while it has keyboard focus, the context menu's "Edit event…" or the
+    /// accessibility action opens the event editor sheet. The event takes keyboard focus as a control does (Tab
+    /// with keyboard navigation or Full Keyboard Access on) and then shows the focus ring. Does nothing when
+    /// `enabled` is false.
     func editsEvent(_ event: AgendaEvent, enabled: Bool = true) -> some View {
         modifier(EventEditing(event: event, enabled: enabled))
     }
@@ -142,10 +145,29 @@ private struct EventEditing: ViewModifier {
     let event: AgendaEvent
     let enabled: Bool
     @State private var editing = false
+    @FocusState private var focused: Bool
 
     func body(content: Content) -> some View {
         if enabled {
             content
+                // Focusable as a control is (Tab with keyboard navigation on), so it never takes the window's
+                // first focus on its own.
+                .focusable(interactions: .activate)
+                .focused($focused)
+                .focusEffectDisabled()
+                .overlay {
+                    // The system focus ring follows the view's frame; this one follows the block's corners.
+                    if focused {
+                        RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.focusRing, lineWidth: Metrics.markStroke)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .onKeyPress(keys: [.return, .space]) { _ in
+                    editing = true
+                    return .handled
+                }
                 .onTapGesture(count: 2) { editing = true }
                 .contextMenu { Button("Edit event…") { editing = true } }
                 .accessibilityAction(named: "Edit event") { editing = true }

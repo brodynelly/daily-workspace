@@ -6,6 +6,9 @@ import SwiftUI
 struct OpenLoopRowActions {
     /// Complete or reopen a local task; complete a reminder in Apple Reminders.
     var toggle: (OpenLoop) -> Void
+    /// Ask before completing a reminder from the keyboard: the write goes to Apple Reminders and cannot be undone
+    /// here.
+    var confirmCompleteReminder: (OpenLoop) -> Void
     var edit: (OpenLoop) -> Void
     var delete: (OpenLoop) -> Void
     /// Open a local task's linked note by its vault-relative path.
@@ -14,19 +17,23 @@ struct OpenLoopRowActions {
 
 /// One open loop as a list row: a checkbox only when its owner accepts completion here (read-only Mail rows show
 /// the envelope instead, never a checkbox), the title, the owner's own dates (and a reminder's list or a task's
-/// linked note), then the native source and the owner's status, verbatim.
+/// linked note), then the native source and the owner's status, verbatim and quiet. Only a date that is today or
+/// past is toned, in the date line (`LoopMetaLine`).
 struct OpenLoopRow: View {
     let loop: OpenLoop
-    /// "Today" or "Overdue", from the owner's own dates; nil for undated items and other owners.
-    var timing: String?
+    /// The day the owner's dates are read against ("Due Nov 24 · overdue").
+    let today: LocalDay
     let actions: OpenLoopRowActions
 
     @State private var hovered = false
 
+    /// The column for the checkbox, the envelope or a mail group's chevron, so every row's title lines up.
+    static let leadingColumn = Metrics.iconSize + Space.s1
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             leading
-                .frame(width: Metrics.iconSize + Space.s1)
+                .frame(width: Self.leadingColumn)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             VStack(alignment: .leading, spacing: Space.sHalf) {
                 Text(verbatim: loop.title)
@@ -88,25 +95,21 @@ struct OpenLoopRow: View {
         return nil
     }
 
-    /// The owner's dates and timing, a reminder's list, and a stated project.
-    private var meta: [String] {
-        var parts = loop.dateLines
-        if let timing { parts.append(timing) }
-        if loop.authority == .reminders { parts += loop.labels.prefix(1).map { "\($0) list" } }
-        if let project = loop.project { parts.append("project:\(project)") }
-        return parts
+    /// The owner's dates and timing (today or overdue, from those dates), a reminder's list, and a stated project.
+    private var meta: LoopMetaLine {
+        var extras: [String] = []
+        if loop.authority == .reminders { extras += loop.labels.prefix(1).map { "\($0) list" } }
+        if let project = loop.project { extras.append("project:\(project)") }
+        return LoopMetaLine(
+            dates: loop.dateWords(today: today), timing: loop.timing(today: today), extras: extras,
+            sourceDates: loop.dateLines)
     }
 
     private var linkedNote: String? { loop.authority == .local ? loop.sourcePath : nil }
 
     private var metaLine: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-            if !meta.isEmpty {
-                Text(verbatim: meta.joined(separator: " · "))
-                    .foregroundStyle(Theme.inkMuted)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            if !meta.isEmpty { meta }
             if let note = linkedNote {
                 Button {
                     actions.openNote(note)

@@ -13,6 +13,13 @@ enum CalendarAccess {
             case .openSettings: return "Open System Settings"
             }
         }
+
+        var help: String {
+            switch self {
+            case .request: return "Ask macOS for access to Calendar"
+            case .openSettings: return "Open Privacy & Security → Calendars in System Settings"
+            }
+        }
     }
 
     struct Banner: Equatable {
@@ -70,6 +77,7 @@ struct CalendarAccessBanner: View {
                     .buttonStyle(.primary)
                     .controlSize(.small)
                     .fixedSize()
+                    .help(action.help)
             }
         }
         .padding(.horizontal, Space.s5)
