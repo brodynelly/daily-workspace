@@ -44,6 +44,28 @@ extension QuickPanelController {
         NSWorkspace.shared.open(url)
     }
 
+    /// `o`: the selected note in the Neovim of the `daily` Kitty session.
+    func openDailyEntryInKitty() {
+        guard let entry = selectedDailyEntry, entry.exists, let root = model?.vaultSession.vault?.root else { return }
+        let path = root.appendingPathComponent(entry.id).path
+        let editor = QuickPanelKittyEditor(dotfiles: dotfilesDirectory)
+        Task {
+            do {
+                try await editor.open(path)
+                hide(restoreFocus: false)
+                try activateKitty()
+            } catch {
+                reportError(error.localizedDescription)
+            }
+        }
+    }
+
+    private func activateKitty() throws {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "net.kovidgoyal.kitty"),
+            NSWorkspace.shared.open(url)
+        else { throw QuickPanelDataActionError.unavailable }
+    }
+
     /// `?` on the Daily screen: the selected note's path goes with the next question as navigation metadata; the
     /// Assistant reads the note itself through its own read-only, scope-checked tools.
     func askAboutDailyNote() {
@@ -92,7 +114,8 @@ extension QuickPanelController {
         "f": { $0.daily.begin(.fleeting) },
         "J": { $0.daily.scrollPreview(by: 3) }, "K": { $0.daily.scrollPreview(by: -3) },
         "l": { $0.openDailyEntryInNotes() }, "e": { $0.openDailyEntryInNotes() },
-        "o": { $0.openDailyEntryInObsidian() }, "?": { $0.askAboutDailyNote() },
+        "o": { $0.openDailyEntryInKitty() }, "O": { $0.openDailyEntryInObsidian() },
+        "?": { $0.askAboutDailyNote() },
         "t": { panel in
             panel.select(0)
             panel.loadDailyPreview()
@@ -141,7 +164,7 @@ extension QuickPanelController {
         }
         return [
             ("j/k", "Move"), ("a", "Add to today"), ("f", "Fleeting note"), ("↵", "Open"),
-            ("o", "Obsidian"), ("J/K", "Scroll"), ("?", "Ask AI"), ("h", "Back"),
+            ("o", "Kitty daily"), ("O", "Obsidian"), ("J/K", "Scroll"), ("?", "Ask AI"), ("h", "Back"),
         ]
     }
 }

@@ -390,3 +390,8 @@ extension QuickPanelController {
         }
     }
 }
+
+extension QuickPanelController {
+    /// The configured dotfiles checkout, for helpers that run its Kitty scripts.
+    var dotfilesDirectory: URL { URL(fileURLWithPath: configuration.dotfiles, isDirectory: true) }
+}
