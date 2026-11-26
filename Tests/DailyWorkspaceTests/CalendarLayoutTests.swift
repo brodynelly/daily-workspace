@@ -75,6 +75,35 @@ final class CalendarLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(CalendarGrid.openingHour, 6)
     }
 
+    func testTheGridOpensWhereTheCurrentTimeCanBeSeen() {
+        func target(_ hour: Int, _ minute: Int, visible: Double) -> (Int, UnitPoint) {
+            let opening = CalendarGrid.openingTarget(nowMinute: hour * 60 + minute, visibleHours: visible)
+            return (opening.hour, opening.anchor)
+        }
+        let away = CalendarGrid.openingTarget(nowMinute: nil, visibleHours: 9)
+        XCTAssertEqual(away.hour, CalendarGrid.openingHour, "Another week opens on the working morning")
+        XCTAssertEqual(away.anchor, .top)
+
+        // Early: the hour before now at the top, so the line and its label clear the all-day row.
+        XCTAssertTrue(target(6, 48, visible: 9) == (5, .top))
+        XCTAssertTrue(target(7, 10, visible: 9) == (6, .top), "Just after the opening hour is too close to the top")
+        XCTAssertTrue(target(0, 20, visible: 9) == (0, .top))
+        // In the working day: the morning stays in view.
+        XCTAssertTrue(target(7, 20, visible: 9) == (7, .top))
+        XCTAssertTrue(target(14, 59, visible: 9) == (7, .top))
+        // Below the visible hours: now's hour centred.
+        XCTAssertTrue(target(16, 30, visible: 9) == (16, .center), "860 × 620 shows about 7 AM to 4 PM")
+        XCTAssertTrue(target(19, 30, visible: 14) == (7, .top), "A tall window still shows 7:30 PM from 7 AM")
+        XCTAssertTrue(target(21, 30, visible: 14) == (21, .center))
+        XCTAssertTrue(target(23, 50, visible: 14) == (23, .center))
+    }
+
+    func testOnlyTheWeekHoldingTodayFollowsTheClock() throws {
+        let week = DateInterval(start: try date(2026, 11, 22), duration: 7 * 24 * 3600)
+        XCTAssertTrue(CalendarGrid.week(week, holds: try date(2026, 11, 26, 9), calendar: calendar))
+        XCTAssertFalse(CalendarGrid.week(week, holds: try date(2026, 12, 1, 9), calendar: calendar))
+    }
+
     func testShortEventsKeepRoomForTheirTitleAndLongOnesShowTheirTime() {
         XCTAssertEqual(CalendarGrid.blockHeight(minutes: 5), CalendarGrid.minimumBlock)
         XCTAssertEqual(CalendarGrid.titleLines(height: CalendarGrid.blockHeight(minutes: 15)), 1)

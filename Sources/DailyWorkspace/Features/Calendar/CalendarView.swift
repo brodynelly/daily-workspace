@@ -55,8 +55,7 @@ struct CalendarView: View {
                 }
             } else {
                 // The same grid, empty and dimmed: the screen keeps its shape and the bar above says why.
-                CalendarWeekView(week: week, events: [], selectedDay: calendar.selectedDay) { _ in }
-                    .opacity(0.45)
+                CalendarWeekView(week: week, events: [], selectedDay: calendar.selectedDay, dimmed: true) { _ in }
                     .disabled(true)
                     .accessibilityHidden(true)
             }
@@ -93,7 +92,7 @@ struct CalendarView: View {
             } label: {
                 Label("New event", systemImage: "plus")
             }
-            .help("New event")
+            .help("Add an event to Apple Calendar")
         }
     }
 
