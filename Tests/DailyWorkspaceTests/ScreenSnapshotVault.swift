@@ -20,8 +20,24 @@ enum SnapshotVault {
         for (path, text) in files(today: today, yesterday: yesterday) {
             try write(text, to: root.appendingPathComponent(path))
         }
+        for (path, text) in notesFiles {
+            try write(text, to: root.appendingPathComponent(path))
+        }
         return root
     }
+
+    /// Notes and search fixtures: the nested repository's `.git` marker (git never tracks a nested repository's
+    /// `.git`, so the copied fixture lacks it and the exclusion policy would read `01-projects/nested`), a backlink to
+    /// the long note, and one from an excluded path that Backlinks must never list.
+    private static let notesFiles: [String: String] = [
+        "01-projects/nested/.git/HEAD": "ref: refs/heads/main\n",
+        "02-areas/personal-development/toolbar-reading.md": """
+        # Toolbar reading
+
+        What I read about unified toolbars; the plan lives in [[toolbar-design]].
+        """,
+        "_private/toolbar-scratch.md": "PRIVATE_BACKLINK_CANARY_DO_NOT_SEND [[toolbar-design]]\n",
+    ]
 
     private static func files(today: LocalDay, yesterday: LocalDay) -> [String: String] {
         [
