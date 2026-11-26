@@ -21,6 +21,8 @@ Formatting is owned by swift-format (`.swift-format`: 4-space indentation, 120 c
 
 `.codex/environments/environment.toml` runs `scripts/build_and_run.sh` for Codex's Run action.
 
+Signing, notarization and versioning, including why `scripts/bundle.sh` warns about ad-hoc signing and Calendar permission, are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Where code goes
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. In short:
@@ -56,4 +58,4 @@ Any change that touches notes must keep all of these true:
 - Keep commits small and focused. Write the subject in the imperative ("Fix …", "Add …").
 - Update `CHANGELOG.md` under **Unreleased** for any change a user could notice.
 - Update `README.md` and `docs/ARCHITECTURE.md` when behaviour or structure changes.
-- CI must pass: lint (swift-format, SwiftLint) → build → test → bundle → `Info.plist` usage-string check.
+- CI must pass: lint (swift-format, SwiftLint, shell syntax) → build → test → bundle → `Info.plist` usage-string, version and signing-script checks.
