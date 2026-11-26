@@ -14,8 +14,55 @@ swift test
   - `AssistantSession` and `AnthropicClient`
   - `CalendarService`
   - `RemindersService`
+- The main window's rules are tested without drawing it:
+  - `WorkspaceShellTests`: sidebar selection, the one inspector (AI or a screen's content, closed on a section change, never over Settings), Ask AI availability, sidebar fitting, the order in which the toolbar gives way (`ToolbarFit`), the Go chord hint, control sizes, the sidebar footer at every icon size, the system-font type roles and the Open Loops badge (exact counts only, never unread mail, hidden for a capped read).
+  - `DesignSystemTests` and `ComponentStyleTests`: Luuna's colour tokens, AA text and 3:1 marks in both schemes (on the grouped ground too), one mark per tone, green only for success, the macOS type scale, and the component layout rules (wrapping instead of truncating, whole identities in tooltips).
+  - Screen layout and presentation: `TodayScreenTests`, `ProjectsLayoutTests`, `OpenLoopsLayoutTests`, `OpenLoopsViewTests`, `NotesLayoutTests`, `CalendarLayoutTests`, `AssistantLayoutTests`, `SettingsLayoutTests`.
+  - `SearchScopeTests`: Notes search and Backlinks never list, match or excerpt an excluded path or the `CANARY` text in `Tests/Fixtures/vault`.
 
-Screen snapshots are opt-in: `DW_SNAPSHOT_DIR=<dir> swift test --filter ScreenSnapshotTests` renders every main-window screen and key state (`ScreenSnapshotTests.scenes`) in light and dark at 1440×900 and 860×620 as `<screen>-<state>-<light|dark>-<width>.png`; `DW_SNAPSHOT_FILTER=<text>` limits it to matching scenes and `DW_SNAPSHOT_SCALE=1` writes 1x images. Without the variable the test is skipped, so plain `swift test` writes nothing. Every source is a fake over a disposable copy of `Tests/Fixtures/vault`; no EventKit, Keychain, network, Mail, `lu` or real vault is touched, and the global capture shortcut is unbound. The window is ordered in 30,000 pt off-screen and never activated, and the image is the window server's composite of the test's own window (no Screen Recording permission), so the title bar, toolbar and native sidebar appear; the title bar and traffic lights draw in the inactive-app state. Look at the images in both appearances after every UI change.
+### Screen snapshots
+
+The snapshot harness renders every main-window screen and key state to PNG for review. It is opt-in: without `DW_SNAPSHOT_DIR` both tests below are skipped, so plain `swift test` writes nothing.
+
+```sh
+# Every scene, light and dark (a few minutes)
+DW_SNAPSHOT_DIR=/absolute/path/to/snapshots swift test --filter ScreenSnapshotTests
+
+# Only the scenes whose "<screen>-<state>" contains the text, at 1x
+DW_SNAPSHOT_DIR=/absolute/path/to/snapshots DW_SNAPSHOT_FILTER=notes DW_SNAPSHOT_SCALE=1 \
+  swift test --filter ScreenSnapshotTests
+
+# The shared component gallery
+DW_SNAPSHOT_DIR=/absolute/path/to/snapshots swift test --filter ComponentStyleTests/testRenderComponentGallery
+```
+
+- **Names:** `<screen>-<state>-<light|dark>-<width>.png`, for example `openLoops-mailHeavy-dark-860.png`. Screen and state are lowerCamelCase, so a name splits on hyphens. The gallery writes `components-gallery-<light|dark>-<900|460>.png`; with `DW_SNAPSHOT_FILTER` set, it renders only when the filter is part of "components-gallery" (for example `components`).
+- **Sizes:** 1440×900 and 860×620 by default; `minimumWidth` scenes draw the 760×620 minimum window, and `projects-wholeDetail` a 1440×1800 window. Images are at the window's backing scale (2x on a Retina Mac) unless `DW_SNAPSHOT_SCALE` is set.
+- **Scenes** (`ScreenSnapshotTests.scenes`):
+
+  | Screen | States |
+  | --- | --- |
+  | `today` | `populated`, `noVault`, `inspector` (the AI inspector), `calendarOff` |
+  | `projects` | `browsing`, `selected`, `minimumWidth`, `wholeDetail` |
+  | `openLoops` | `populated`, `mailHeavy` (a capped Mail read), `remindersAllowed`, `minimumWidth` |
+  | `notes` | `editor`, `backlinks`, `search`, `preview`, `conflict`, `noNote`, `minimumWidth` |
+  | `calendar` | `notAuthorized`, `week`, `minimumWidth` |
+  | `assistant` | `conversation`, `details` (the conversation details inspector), `empty`, `notConnected`, `minimumWidth` |
+  | `settings` | `vault`, `ai`, `permissions`, `editor`, `keyboard`, `luuna`, `noVault`, `minimumWidth` |
+  | `capture` | `sheet`, `minimumWidth` |
+  | `palette` | `open` |
+
+  To add a state, append a `SnapshotScene(screen:state:options:sizes:prepare:)`; `sizes: [SnapshotRenderer.minimumSize]` draws only the minimum window. Set `workspace.model.navigation.screenInspector` after `go(_:)`, because a section change clears it.
+- **Hermetic:** every source is a fake over a disposable copy of `Tests/Fixtures/vault`. No EventKit, Keychain, network, Mail, `lu` or real vault is touched, and the global capture shortcut is unbound. The window is a real `NSWindow` ordered 30,000 pt off every display; the image is the window server's composite of the test's own window (no Screen Recording permission), so the title bar, unified toolbar, native sidebar and any sheet appear.
+- **Review:** after every UI change, render the screens you touched and look at each image as a light/dark pair at 1440, 860 and 760.
+
+What the snapshots cannot show, and why:
+- **The inactive app.** The app is never activated and AppKit never makes the window key (it only reports itself key), so window titles, traffic lights, prominent (accent) buttons and text fields draw in their inactive, grey state. That is expected, not a bug.
+- **Interaction.** Hover, focus rings, pressed states, key presses, menus and popovers opened, the toolbar's More menu open, drag, context menus, streaming answers, dictation, spoken replies, the folder panel and sheets other than Capture and the palette are not drawn.
+- **View-local state.** State held inside a screen (`@State`), such as a typed Notes search query, an expanded mail group, the Open Loops composer, an open ticket disclosure, Show more on a goal or the Project list toggled on, is unreachable unless a scene sets it from outside.
+- **The clock.** Content uses the real current date and time. The Calendar grid opens at 7 AM, so before 7 AM the current-time line sits at the grid's top edge with its label half hidden; render later in the day to see it in the grid. Dates and "today" markers change from day to day.
+- **Real sources and permissions.** Only fixtures: Calendar is either allowed or not yet requested (denied, restricted and unavailable are unit-tested), Reminders is allowed or not, and there is no real vault, Mail or Luuna runtime.
+- **System settings.** VoiceOver, Reduce Motion, Increase Contrast, Reduce Transparency and the sidebar icon size are not applied; materials show their plain fill because there is no desktop behind the window.
 
 CI is intended to run both linters, bundle the app, and check that Calendar, Reminders and Mail Automation usage strings are embedded in its `Info.plist`. This document does not certify the current build, tests or linters as passing.
 
@@ -44,7 +91,7 @@ These depend on real hardware, permissions, accounts or input methods. Run them 
    - With no unsaved changes here, the note reloads.
    - With unsaved changes here, the conflict banner appears.
 
-   Try both *Reload From Disk* and *Keep My Version*. Check that the discarded version appears in the recovery folder.
+   Try both *Reload from disk* and *Keep my version* in the conflict strip. Check that the discarded version appears in the recovery folder (*Show recovery folder*).
 6. Capture to **Today's Note** while a different note is open. The editor should stay on that note, and today's note on disk should gain the line.
 7. With a synced vault on two Macs (or a disposable synced vault), check that external updates arrive and that conflicting edits are handled. Availability and offline behaviour are the sync provider's responsibility.
 
@@ -65,7 +112,7 @@ These depend on real hardware, permissions, accounts or input methods. Run them 
 12. With owner-provided Luuna loopback credentials and `~/.local/bin/lu` installed, check the native JSON CLI project board, ticket detail and Home projections against the owner's actual runtime. In Projects compare linked and unlinked projects, empty versus unavailable sources, ticket status, due dates and the Markdown hub context. Local tasks, Reminders and opt-in Mail appear in Open Loops instead. Confirm the app only performs fixed read-only CLI queries; do not approve external writes by testing this.
    In Assistant and Quick Panel Agents, select a historical run and compare native run detail and `lu follow <run> --after 0 --json` event sequences. Confirm the event stream resumes without duplicate rows on a dropped read, disconnect or token switch clears old events, and the run's state never closes its related ticket. Do not start or cancel a live run to exercise this.
    With a disposable or stopped Luuna configuration, verify the selected `~/.local/bin/lu` launcher honors `LUUNA_NO_AUTO_START=1`: a read must refuse without building, starting or initializing the runtime. This is a launcher deployment contract; a fake reader or ordinary `swift test` cannot certify another Mac's wrapper.
-13. With the owner's consent, leave Mail off and confirm no Automation prompt or Mail rows. Enable **Settings → Permissions → Enable Mail metadata**, trigger a read and grant then deny Apple Mail Automation in System Settings. Check flagged and Important unread metadata, blocked versus empty states, and verify no message body or Mail source appears in Assistant citations, prompts or tool results. Disable Mail again.
+13. With the owner's consent, leave Mail off and confirm no Automation prompt or Mail rows. Enable **Settings → Permissions → Enable Mail metadata**, trigger a read and grant then deny Apple Mail Automation in System Settings. Check flagged and Important unread metadata (rows read "Flagged" or "Unread", never an AppleScript property string), blocked versus empty states, and verify no message body or Mail source appears in Assistant citations, prompts or tool results. With more than 100 flagged or Important unread messages, the source strip says "100+ messages, capped", Mail-dependent counts carry a "+", and the Open Loops sidebar badge is hidden. With Mail off, the strip's *Open Settings* lands on Settings › Permissions; with Mail Automation denied, *Open System Settings* opens Privacy & Security › Automation. Disable Mail again.
 14. Separately opt into clipboard change count and Kitty window border under **Settings → Permissions**. Confirm clipboard contents and terminal text are not read, the border changes only when Kitty quick access is active, and disabling either toggle stops that integration. Check macOS Accessibility consent before testing border/window focus.
 
 ### Quick Access Pascal
@@ -101,23 +148,48 @@ On 2026-11-15, `swift build`, `swift test` (exit 0: 368 app and 114 core XCTest 
 
 `./scripts/build_and_run.sh --verify` was not rerun after the latest fix: it quits the installed app and foregrounds a debug bundle while the owner is actively using the desktop. The installed signed release, control-socket smoke and hosted bundle check passed, but do not substitute for a claim that this particular local script was run.
 
-### Main-window sidebar
+### Main window
 
-With the main window open, click the leading toolbar button and press ⌃⌘S to hide and restore the sidebar. Check that the screen column expands, Go and ⌘1…⌘6 still navigate while hidden, and VoiceOver announces “Hide Sidebar” or “Show Sidebar” for the current state. Below 1100 pt wide, opening the inspector (Ask AI or Notes › Backlinks) hides the sidebar and closing it brings the sidebar back; showing the sidebar yourself while the inspector is open keeps it shown, even as you resize, until the inspector closes. With System Settings › Appearance › Sidebar icon size set to Large, Settings and the vault line at the bottom of the sidebar must not clip.
+These are the parts of the native shell and the screens that the snapshots cannot show (see [Screen snapshots](#screen-snapshots)). Check each at 1440, 1100, 860 and the 760 minimum width where it depends on width, in light and dark, against a disposable vault, and never invoke a write action without consent.
 
-### Main-window toolbar
+#### Shell
 
-At 1440, 1100, 860 and the 760 minimum width, with the sidebar shown: the Go to… field shortens, then becomes a magnifying-glass button, then at the minimum width the screen's own actions fold into one More menu (Notes: its mode becomes checkable items); Ask AI and Capture stay visible at every width. Press `G`: the Go to… control shows a keyboard mark and “Go to: T P O N C A” until the second key or the timeout.
+- **Sidebar.** Click the leading toolbar button, then press ⌃⌘S (View › Hide Sidebar), to hide and restore the sidebar. The screen column expands; Go, ⌘1…⌘6 and `G` then a screen letter still navigate while it is hidden; VoiceOver announces “Hide Sidebar” or “Show Sidebar” for the current state. With System Settings › Appearance › Sidebar icon size set to Large, Settings and the vault line at the bottom of the sidebar must not clip. The Open Loops badge shows only an exact count and disappears while a source is not read yet, failed or capped.
+- **Go chords and the hint.** Outside a text field, press `G`: the Go to… control shows a keyboard mark and “Go to: T P O N C A” until the second key or the timeout, and `G` then `P` opens Projects. In a text field, `G` types a letter and nothing navigates.
+- **Toolbar at narrow widths.** With the sidebar shown, the Go to… field shortens, then becomes a magnifying-glass button, then at the minimum width the screen's own actions fold into one More menu. In the More menu, toggles are checkmark items (Notes' Note list, Preview and Backlinks; Projects' Project list; the Assistant's Details) and the Open Loops Filter menu is a submenu. Calendar's Previous week and Next week (⌘← and ⌘→) and the Assistant's Stop (⌘.) still work by keyboard while folded. Ask AI and Capture stay visible at every width and never move between screens.
+- **Inspector and sidebar fitting.** Below 1100 pt, opening the inspector (Ask AI, Notes › Backlinks or Assistant › Details) hides the sidebar, and closing it brings the sidebar back; showing the sidebar yourself while the inspector is open keeps it, even as you resize, until the inspector closes. Ask AI and a screen's inspector replace each other. Switching screens closes a screen's inspector; opening a note from Backlinks keeps it open. The inspector's content fills and scrolls in its column at every width you drag it to.
+- **Settings.** Open Settings through the sidebar, ⌘, and the command palette; each replaces the current content rather than opening another window. The toolbar's Back item, Esc outside a text field, and choosing a screen in the sidebar each restore the prior screen, also with the sidebar hidden. Esc in a Settings text field must not leave Settings. Ask AI is hidden and no inspector shows over Settings. At the minimum width the tabs are a pop-up menu.
+- **The AI inspector.** On each workspace screen except Assistant, toggle the right-side AI inspector with `?` or Ask AI. On the Assistant screen and over Settings, Ask AI is hidden and `?` does nothing; returning to another screen shows the inspector again if it was open. Closing it and switching screens keep the same in-memory transcript and unsent draft. In Calendar select a day other than today, in Projects select a project, in Notes open an eligible note: navigation alone never contacts the provider, and an explicit Ask includes only the displayed day or the scope-checked project or note identifier, with source-backed citations. An excluded note path and Mail metadata must not be sent. The Assistant stays off until explicitly enabled with a key; live API checks need credentials and a disposable vault.
+- **Configurable keys and the shortcut recorder.** In Settings › Keyboard, search for a command, click Rebind and press one key, then Rebind again and press a two-key sequence; both save. Rebind then Esc cancels. Clear and reset them, then relaunch to confirm a binding persists. Conflicts and reserved keys are refused without losing the prior binding. While recording, an existing menu shortcut must not fire and the global capture hotkey must be suspended. `/` opens Notes search, `?` the AI inspector, F1 the Keyboard tab, and `G` then `P` Projects, only while a text field is **not** focused. A remapped Quick Panel route no longer responds to its old key; contextual F2/F4–F8 and modal keys keep their fixed behaviour. Check the menu, toolbar tooltips, sidebar tooltips and palette labels after remapping.
+- **Search fields.** In the Projects filter and the Notes search field (both `NSSearchField`), Esc clears the text and the clear button resets it; in Notes a second Esc, or Done, leaves search. The Projects filter does not take focus when the screen appears. Settings › Keyboard's search is a plain text field.
+- **Hover row actions.** Hover a local task in Open Loops: edit and delete appear, and they stay in the context menu and as VoiceOver actions. Hover rows in a grouped section and on the plain page: the highlight shows on both grounds.
 
-### Settings and configurable keys
+#### Screens
 
-In the main window, open Settings through the sidebar, ⌘, and Command Palette; each must replace the current content rather than open another window. The toolbar's Back item, Esc outside a text field, and choosing a screen in the sidebar must each restore the prior screen, also with the sidebar hidden; Esc in a Settings text field must not leave Settings. In Keyboard, search for a command, record a single key and a two-key sequence, clear and reset them, then relaunch to confirm the binding persists. Verify conflicts and reserved keys are refused without losing the prior binding. `/` opens Notes search, `?` opens the AI sidebar, F1 opens Keyboard, and `G` then `P` opens Projects only while a text field is **not** focused. While recording, an existing menu shortcut must not fire and global capture must be suspended. Verify a remapped Quick Panel route no longer responds to its old key; contextual F2/F4–F8 and modal keys retain their fixed behavior. Check the current menu, sidebar, tooltips and palette labels after remapping. Use a disposable vault and never invoke write actions without consent.
+- **Open Loops triage.** Select rows with the arrow keys. Space on a local task completes it, and again reopens it; Space on a reminder completes it in Reminders; Space on a mail group expands it. Return or a double-click on a local task opens the edit sheet; on a mail group it toggles the group. Delete on a local task asks first, then offers undo. Right-click a Mail row: no menu. Collapse and expand Unread mail and single groups. Use the toolbar Filter menu (also inside More at the minimum width) and Clear filter. With Reminders not allowed, New reminder is absent and the strip's *Allow access…* shows one system prompt; afterwards reminders are listed and New reminder appears.
+- **Today.** At each width, capture to each destination; Quick Notes and Inbox still require the exact-path review. The no-vault state appears in Today's note with *Choose Vault…*, and Capture stays the only accent button.
+- **Projects.** At 1440 the list and detail sit side by side; at 860 and 760 the list folds away once a project is selected, and the toolbar's Project list toggle (inside More at 760) brings it back. The filter matches name, key, folder or tag. A row's context menu offers Open in Notes, Reveal in Finder and Copy path; the project note path's icons reveal it and copy the exact vault-relative path. *Add checkout…* opens a folders-only sheet; choosing a folder adds it (to `associations.json` only) and Remove removes it; with a newer or unreadable `associations.json`, both are disabled and the callout shows. A goal longer than one paragraph shows Show more; one over 600 characters expands to the whole text from the note. For a bound Luuna project, a ticket opens in place, *Show ticket* on a board card opens the matching ticket, and native statuses show verbatim with a tone mark and are never green.
+- **Notes.** At 860 and up the note list shows; at 760 it starts hidden and the Note list toggle (in More) shows it. The note's first line is never under the toolbar. ⇧⌘F from another screen opens Notes with the search field focused; typing filters and Return opens the first result. On the real vault, search `CANARY` and browse All notes: nothing from `_private/`, `04-archive/`, `templates/`, `00-inbox/automation|remarkable|kb-intake|.ingest`, `*-board.md`/`*-kanban.md` or nested repositories appears, and Backlinks lists no links from those paths. Selecting the Today row when today's note does not exist creates it, as Open Today's Note always did. Preview renders headings, lists and tasks. The status bar path is selectable.
+- **Calendar.** Without access, the bar over the dimmed grid offers *Allow access…* while access was never requested and *Open System Settings* when it is denied or restricted, and New event is absent; granting access fills the week and New event appears. On a new day the grid opens at 7 AM and the current-time line crosses today. Double-clicking an event block or a rail row opens the editor; *Delete…* asks first.
+- **Assistant.** The Details toggle opens and closes the inspector, and choosing a question there scrolls the transcript to it. The composer grows to 6 lines and then scrolls; Return adds a line and ⌘Return (or the rebound `assistant.submit`) asks. Ask is disabled while an answer streams, and Stop (⌘.) works from the toolbar. Dictation starts and stops with its listening line; the spoken-replies toggle speaks the next finished answer. An answer's More menu offers *Draft a note from this answer…* only when the answer read a Markdown note; it opens the Notes review, and nothing is saved before confirmation. Note chips open notes; record chips copy their IDs. The AI inspector on Today shows the same chat compactly.
+- **Capture and the palette.** In the Quick Capture sheet and the Capture window, Return and ⌘↩ both capture and Esc cancels; Quick Notes and Inbox show *Review…* and open the exact-path review. In the ⌘K palette, ↑/↓ move the accent selection, ↩ runs, Esc closes and hovering selects.
 
-On each workspace page except Assistant, toggle the right-side AI inspector using `?` or Ask AI in the window toolbar. It is the window's inspector column at every width: below 1100 pt the sidebar makes room for it (see Main-window sidebar). On the Assistant screen and over Settings, Ask AI is hidden and `?` does nothing; returning to another screen shows the inspector again if it was open. Confirm closing and switching screens keep the same in-memory transcript and unsent draft. In Calendar select a day other than today; in Projects select a hub; in Notes open an eligible note. Verify navigation alone never contacts the provider and an explicit Ask includes only the displayed day or scope-checked project/note identifier, with source-backed citations. An excluded note path and Mail metadata must not be sent. The Assistant must stay off until explicitly enabled with a key; live API checks require credentials and a disposable vault.
+#### Appearance and accessibility
+
+- **Light and dark.** Switch System Settings › Appearance between Light, Dark and Auto with the app open: every screen, sheet and inspector follows without a relaunch, and no text or mark loses contrast.
+- **VoiceOver.** Go over the sidebar (screen names, the badge, the vault line), the toolbar items (labels and shortcuts), the Open Loops strip, section headers and rows (with their Edit and Delete actions), the Assistant's mic, speaker, Ask, More and source chips, and a Notes row (its name, then its path as the value). A state is read as words, never as colour alone, and every path, id and hash is read whole.
+- **Keyboard only.** With System Settings › Keyboard › Keyboard navigation on, Tab reaches every control on every screen with a visible focus ring, and the sidebar, lists and inspector move with the arrow keys.
+- **Reduce Motion.** With it on, screens appear without the entrance fade, the sidebar toggle and transcript scrolling do not animate, and the editor uses the system caret.
+- **Increase Contrast.** With it on, native controls take the system's higher-contrast look in both appearances, and every state still reads as a tone mark plus words. Note any token-drawn hairline, fill or badge that does not strengthen.
+
+#### First launch and signing
+
+- **Onboarding.** On a fresh app folder with no vault configured (a separate macOS user account is safest; never delete the owner's `~/.config/daily-workspace/`), the first launch shows onboarding: welcome, choose the vault (the existing bookmark flow), Calendar access (optional) and the AI assistant (off by default, with a link to Settings). It never requests Reminders or Mail. It does not appear again once completed, and an existing install with a vault never sees it.
+- **Signing.** Build with `scripts/bundle.sh release` and check the identity it reports and `codesign -d -r- build/DailyWorkspace.app`, as described in [RELEASING.md](RELEASING.md). With a stable identity (Developer ID or a self-signed certificate), Calendar permission granted to one install survives the next install; with ad-hoc signing, `bundle.sh` warns that it will reset.
 
 ### Accessibility
 
-18. Do a VoiceOver and keyboard-only pass over every screen and the quick panel, with Reduce Motion both on and off.
+18. Do a VoiceOver and keyboard-only pass over the Quick Panel too, with Reduce Motion both on and off. The main window's pass is under [Appearance and accessibility](#appearance-and-accessibility).
 
 ### Logs
 
