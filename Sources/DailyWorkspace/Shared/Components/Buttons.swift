@@ -7,17 +7,24 @@ import SwiftUI
 /// - `quiet`: borderless until hovered (inline and inspector actions).
 /// - `danger`: a prominent button in the danger role, for destructive confirmations.
 /// - `text`: a borderless button in the accent text colour (inline links such as "Open note").
-/// Sizes map to the native control sizes: `small`, `medium` (regular) and `large`.
+/// The size comes from the environment like any native control: write `.controlSize(.small)` on the button or
+/// on a whole row, form or panel. `.workspace(_, size:)` fixes one button's size instead (`small`, `medium` =
+/// regular, `large`), overriding the environment.
 /// Toolbar items take no style at all: the window toolbar draws them.
 struct WorkspaceButtonStyle: PrimitiveButtonStyle {
     enum Variant: Sendable { case secondary, primary, quiet, danger, text }
     enum Size: Sendable { case small, medium, large }
 
     var variant: Variant = .secondary
-    var size: Size = .medium
+    /// A fixed size, or nil to take the environment's control size.
+    var size: Size?
 
-    func makeBody(configuration: Configuration) -> some View {
-        styled(Button(configuration)).controlSize(controlSize)
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if let controlSize {
+            styled(Button(configuration)).controlSize(controlSize)
+        } else {
+            styled(Button(configuration))
+        }
     }
 
     @ViewBuilder private func styled(_ button: Button<Configuration.Label>) -> some View {
@@ -30,8 +37,9 @@ struct WorkspaceButtonStyle: PrimitiveButtonStyle {
         }
     }
 
-    private var controlSize: ControlSize {
+    private var controlSize: ControlSize? {
         switch size {
+        case nil: return nil
         case .small: return .small
         case .medium: return .regular
         case .large: return .large
@@ -51,17 +59,19 @@ extension PrimitiveButtonStyle where Self == WorkspaceButtonStyle {
     /// An accent link.
     static var text: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .text) }
 
+    /// One button at a fixed size, whatever the environment's control size.
     static func workspace(_ variant: WorkspaceButtonStyle.Variant, size: WorkspaceButtonStyle.Size) -> Self {
         WorkspaceButtonStyle(variant: variant, size: size)
     }
 }
 
 /// A small set of mutually exclusive choices: the native segmented control. Not an accent: choosing a mode
-/// is not a call to action.
+/// is not a call to action. In a narrow window's toolbar More menu it becomes the menu's checkable items.
 struct SegmentedControl<Value: Hashable>: View {
     let label: String
     @Binding var selection: Value
     let options: [(value: Value, title: String)]
+    @Environment(\.inToolbarOverflow) private var inToolbarOverflow
 
     init(_ label: String, selection: Binding<Value>, options: [(value: Value, title: String)]) {
         self.label = label
@@ -70,14 +80,22 @@ struct SegmentedControl<Value: Hashable>: View {
     }
 
     var body: some View {
+        if inToolbarOverflow {
+            picker.pickerStyle(.inline)
+        } else {
+            picker
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .accessibilityLabel(label)
+        }
+    }
+
+    private var picker: some View {
         Picker(label, selection: $selection) {
             ForEach(options.indices, id: \.self) { index in
                 Text(options[index].title).tag(options[index].value)
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
-        .accessibilityLabel(label)
     }
 }

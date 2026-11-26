@@ -12,7 +12,6 @@ struct AssistantView: View {
     @EnvironmentObject private var navigation: AppNavigation
 
     @State private var showingDetails = false
-    @State private var reveal: UUID?
 
     private static let minimumChatWidth: CGFloat = 520
     private static let detailsPopoverHeight: CGFloat = 440
@@ -24,7 +23,7 @@ struct AssistantView: View {
                     let inlineDetails = geometry.size.width >= Metrics.sidebarWidth + Space.s5 + Self.minimumChatWidth
                     HStack(alignment: .top, spacing: Space.s5) {
                         if inlineDetails {
-                            AssistantRail(reveal: $reveal).frame(width: Metrics.sidebarWidth)
+                            AssistantRail(reveal: $navigation.assistantReveal).frame(width: Metrics.sidebarWidth)
                             VerticalHairline()
                         }
                         VStack(alignment: .leading, spacing: Space.s3) {
@@ -32,20 +31,20 @@ struct AssistantView: View {
                                 Button("Conversation details", systemImage: "sidebar.left") { showingDetails.toggle() }
                                     .buttonStyle(.secondary)
                                     .popover(isPresented: $showingDetails) {
-                                        AssistantRail(reveal: $reveal)
+                                        AssistantRail(reveal: $navigation.assistantReveal)
                                             .padding(Space.s4)
                                             .frame(
                                                 width: Metrics.assistantInspectorWidth,
                                                 height: Self.detailsPopoverHeight
                                             )
-                                            .onChange(of: reveal) { showingDetails = false }
+                                            .onChange(of: navigation.assistantReveal) { showingDetails = false }
                                     }
                             }
-                            AssistantTranscript(reveal: $reveal).frame(maxHeight: .infinity)
+                            AssistantTranscript(reveal: $navigation.assistantReveal).frame(maxHeight: .infinity)
                             if let error = assistant.error { AssistantErrorNote(message: error) }
-                            if !navigation.showingAssistantPanel {
-                                AssistantComposer(text: $navigation.assistantDraft)
-                            }
+                            // The AI inspector never shows on this screen (`AppNavigation.askAIAvailable`), so
+                            // this is the one composer for the shared draft.
+                            AssistantComposer(text: $navigation.assistantDraft)
                         }
                         .frame(maxWidth: .infinity)
                     }

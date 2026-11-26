@@ -48,16 +48,19 @@ final class MainWindowShortcutRouter: ObservableObject {
             }
         }
         reset()
-        for id in Self.actionIDs {
+        let followers: [(id: String, next: ShortcutStroke)] = Self.actionIDs.compactMap { id in
             guard
                 let binding = activeBinding(
                     for: id, preferences: preferences, section: activeSection,
                     assistantPanelVisible: assistantPanelVisible),
                 binding.strokes.count == 2, binding.strokes[0] == stroke
-            else { continue }
+            else { return nil }
+            return (id, binding.strokes[1])
+        }
+        if !followers.isEmpty {
             first = stroke
             deadline = now + Self.chordTimeout
-            pendingHint = id.hasPrefix("goChord.") ? "Go to…" : "Next shortcut key…"
+            pendingHint = Self.hint(for: followers)
             timeoutTask = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(Self.chordTimeout))
                 guard !Task.isCancelled else { return }
@@ -78,6 +81,19 @@ final class MainWindowShortcutRouter: ObservableObject {
         }
         return .unhandled
     }
+
+    /// What the window shows while a two-key shortcut waits: the keys that can follow, in words, so the waiting
+    /// state is never carried by colour alone ("Go to: T P O N C A" after G).
+    static func hint(for followers: [(id: String, next: ShortcutStroke)]) -> String {
+        var seen = Set<ShortcutStroke>()
+        let keys = followers.compactMap { follower in
+            seen.insert(follower.next).inserted
+                ? KeyboardShortcutCatalog.label(for: ShortcutBinding(follower.next)) : nil
+        }
+        let prefix = followers.allSatisfy { $0.id.hasPrefix("goChord.") } ? "Go to" : "Next key"
+        return "\(prefix): \(keys.joined(separator: " "))"
+    }
+
     private func activeBinding(
         for id: String, preferences: Preferences, section: AppSection?, assistantPanelVisible: Bool
     ) -> ShortcutBinding? {

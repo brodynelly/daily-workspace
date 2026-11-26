@@ -28,6 +28,8 @@ struct WorkspaceSidebar: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var openLoops: OpenLoopsStore
+    /// The person's sidebar icon size (System Settings › Appearance), which sets the rows' height.
+    @Environment(\.sidebarRowSize) private var rowSize
 
     var body: some View {
         List(selection: selection) {
@@ -44,31 +46,40 @@ struct WorkspaceSidebar: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
     }
 
-    /// Settings and the vault line, pinned under the screens. Settings is its own one-row source list so it
-    /// keeps the native row and selection; both lists share the selection.
+    /// Settings and the vault line, pinned under the screens. They are their own source list so Settings keeps
+    /// the native row and selection (both lists share the selection), and the vault line is a row too, so its mark
+    /// and words line up with the icons and titles above. The list is as tall as its two rows at the person's
+    /// sidebar icon size. (Settings is also ⌘, from anywhere; Tab moves between the two lists.)
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            List(selection: selection) {
-                Label("Settings", systemImage: AppCommand.settings.symbol)
-                    .tag(SidebarItem.settings)
-                    .help(help("Settings", command: .settings))
-            }
-            .listStyle(.sidebar)
-            .scrollDisabled(true)
-            .scrollContentBackground(.hidden)
-            .frame(height: Self.settingsListHeight)
+        List(selection: selection) {
+            Label("Settings", systemImage: AppCommand.settings.symbol)
+                .tag(SidebarItem.settings)
+                .help(help("Settings", command: .settings))
             StatusLine(
                 tone: vaultSession.state.statusTone, label: vaultSession.state.statusLabel,
                 detail: vaultSession.state.statusDetail
             )
-            .padding(.horizontal, Space.s5)
-            .padding(.top, Space.s1)
-            .padding(.bottom, Space.s3)
+            .selectionDisabled()
         }
+        .listStyle(.sidebar)
+        .scrollDisabled(true)
+        .scrollContentBackground(.hidden)
+        .frame(height: Self.footerHeight(rowSize))
+        .accessibilityLabel("Settings and vault")
     }
 
-    /// One sidebar row plus the list's own insets.
-    private static let settingsListHeight: CGFloat = 44
+    /// The footer list's height: two sidebar rows at the person's icon size, then a little room under the vault
+    /// line. The rows are macOS 26's heights (measured: small about 25, medium 32, large 40), the tallest so far,
+    /// so they never clip on earlier versions.
+    static func footerHeight(_ size: SidebarRowSize) -> CGFloat {
+        let row: CGFloat
+        switch size {
+        case .small: row = 26
+        case .large: row = 40
+        default: row = 32
+        }
+        return 2 * row + Space.s2
+    }
 
     private var selection: Binding<SidebarItem?> {
         Binding {
@@ -90,16 +101,18 @@ struct WorkspaceSidebar: View {
     }
 }
 
-/// One live state in words, led by its tone's mark (the sidebar footer's vault line). Nothing pulses.
+/// One live state in words, led by its tone's mark in the icon column (the sidebar footer's vault line, a row of
+/// the footer list so it lines up with the rows above). Nothing pulses.
 struct StatusLine: View {
     let tone: Tone
     let label: String
     var detail: String?
 
     var body: some View {
-        HStack(spacing: Space.s2) {
-            ToneMark(tone: tone)
+        Label {
             Text(label).textRole(.caption, lineBox: false).foregroundStyle(.secondary).lineLimit(1)
+        } icon: {
+            ToneMark(tone: tone)
         }
         .help(detail ?? label)
         .accessibilityElement(children: .ignore)

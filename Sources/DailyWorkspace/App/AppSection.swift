@@ -75,26 +75,34 @@ struct AssistantNoteDraft {
 }
 
 /// Screen-owned content the window's one inspector column can show instead of the AI conversation. A screen
-/// never adds its own `.inspector` (a second inspector inside the detail column breaks its layout); it adds a
-/// case here, its view in `ScreenInspectorView`, and a toolbar toggle bound to `inspectorToggle(_:)`.
+/// never adds its own `.inspector` (a second inspector inside the detail column breaks its layout); it binds a
+/// toolbar toggle to `AppNavigation.inspectorToggle(_:)`, and `ScreenInspectorView` shows the case's view. The
+/// expected cases are declared here so screens need not edit the shell; each case's view lives in its feature.
 enum ScreenInspector: String, CaseIterable {
-    /// Notes that link to the open note (Notes).
+    /// Notes that link to the open note (Notes: `BacklinksView`).
     case backlinks
+    /// The conversation's details: its questions, what it read, agent runs and the restart record (Assistant:
+    /// `AssistantDetailsInspector`).
+    case conversationDetails
 }
 
-/// The active screen stays selected while Settings is open so Back returns to it.
+/// The window's navigation state. The active screen stays selected while Settings is open, so Back (the toolbar
+/// item, or Esc) returns to it.
 @MainActor
 final class AppNavigation: ObservableObject {
     @Published var section: AppSection = .today {
         didSet {
             showingSettings = false
-            // A screen's inspector content belongs to that screen.
-            if screenInspector != nil { screenInspector = nil }
+            // A screen's inspector content belongs to that screen. Navigating within the same screen (a note
+            // opened from Backlinks or the Recent menu) keeps it open.
+            if oldValue != section, screenInspector != nil { screenInspector = nil }
         }
     }
     @Published var showingSettings = false
     @Published var settingsTab: SettingsTab = .vault
-    /// The window inspector shows the AI conversation. Mutually exclusive with `screenInspector`.
+    /// The person asked for the AI conversation in the window inspector (Ask AI, ⇧/). It shows only where Ask AI
+    /// applies (`assistantInspectorShown`), and comes back on the next screen where it does. Mutually exclusive
+    /// with `screenInspector`.
     @Published var showingAssistantPanel = false {
         didSet { if showingAssistantPanel, screenInspector != nil { screenInspector = nil } }
     }
@@ -103,6 +111,8 @@ final class AppNavigation: ObservableObject {
         didSet { if screenInspector != nil, showingAssistantPanel { showingAssistantPanel = false } }
     }
     @Published var assistantDraft = ""
+    /// A turn the conversation details asked the Assistant transcript to scroll to.
+    @Published var assistantReveal: UUID?
     @Published var notesMode: NotesMode = .editor
     @Published var reviewedAssistantNote: AssistantNoteDraft?
     @Published var showQuickCapture = false
@@ -113,10 +123,18 @@ final class AppNavigation: ObservableObject {
         showingSettings = true
     }
 
+    /// Leaves Settings for the screen that was current when it opened (the toolbar's Back item, or Esc).
     func closeSettings() { showingSettings = false }
 
+    /// Whether Ask AI applies here: never over Settings, and not on the Assistant screen, which is the
+    /// conversation itself (the inspector would show a second copy of it beside the page).
+    var askAIAvailable: Bool { !showingSettings && section != .assistant }
+
+    /// Whether the window inspector shows the AI conversation now.
+    var assistantInspectorShown: Bool { showingAssistantPanel && askAIAvailable }
+
     /// Whether the window's inspector column is open (AI or a screen's content). Never over Settings.
-    var inspectorShown: Bool { (showingAssistantPanel || screenInspector != nil) && !showingSettings }
+    var inspectorShown: Bool { assistantInspectorShown || (screenInspector != nil && !showingSettings) }
 
     /// Closes the inspector column, whatever it shows.
     func closeInspector() {

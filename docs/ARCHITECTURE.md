@@ -89,13 +89,18 @@ then next step, at most one accent action per view, and tokens instead of litera
 Pascal style.
 
 **Shell rules for screens:**
-- Title with `screenTitle(_:subtitle:)`; actions with `screenToolbar { }` (never a bare `.toolbar`, which would
-  land after Ask AI and Capture). No description sentence under titles; `PageHeader` only for a title that adds
-  information (Today's date).
+- Title with `screenTitle(_:subtitle:)`; actions with `screenToolbar { }`, called once on every screen even
+  without actions (`screenToolbar()`), never a bare `.toolbar` (which would land after Ask AI and Capture).
+  `screenToolbarContent { }` is for other placements. No description sentence under titles; `PageHeader` only
+  for a title that adds information (Today's date).
+- Narrow windows (`ToolbarFit`, from the window and sidebar widths): the Go to… field shortens, then becomes an
+  icon, then the screen's actions fold into one More menu; Ask AI and Capture always stay (and on macOS 26.1+
+  have the highest overflow priority).
 - Lay the screen out in `Page(width: .regular | .fill | .reading, scrolls:)`.
 - Empty, permission and error states use `EmptyState` (compact, top-aligned, one action; `tone` for a state).
-- The window has one inspector. A screen never adds `.inspector`; it adds a `ScreenInspector` case and toggles it
-  with `AppNavigation.inspectorToggle(_:)` (Notes' backlinks).
+- The window has one inspector. A screen never adds `.inspector`; it toggles a `ScreenInspector` case
+  (`backlinks`, `conversationDetails`) with `AppNavigation.inspectorToggle(_:)`. Ask AI is hidden over Settings
+  and on the Assistant screen (`AppNavigation.askAIAvailable`).
 
 **Where new code goes:**
 - A feature's views, store and service live together under `Features/<Feature>/`.
@@ -147,9 +152,9 @@ The available content width determines when Projects switches from independently
 
 The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), and **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
 
-`RootView` owns the window's split-view column visibility. The system sidebar toggle and View › Hide Sidebar (⌃⌘S by default, rebindable as `sidebar.toggle`, published to the menu through `focusedSceneValue`) hide the sidebar without changing `AppNavigation`; the detail column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Below `Metrics.threeColumnWidth` the open inspector hides the sidebar and brings it back when it closes or the window widens. Settings replaces the current content in that same main window and is selected at the bottom of the sidebar; choosing a screen returns to it, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
+`RootView` owns the window's split-view column visibility. The system sidebar toggle and View › Hide Sidebar (⌃⌘S by default, rebindable as `sidebar.toggle`, published to the menu through `focusedSceneValue`) hide the sidebar without changing `AppNavigation`; the detail column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Below `Metrics.threeColumnWidth` the open inspector hides the sidebar and brings it back when it closes or the window widens; a sidebar the person shows while the inspector is open stays until the inspector closes (`SidebarFitting`). Settings replaces the current content in that same main window and is selected at the bottom of the sidebar; the toolbar's Back item, Esc outside a text field, or choosing a screen returns to it, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
 
-`?` toggles a right-side `AssistantInspector` on each workspace screen, with a top-bar button and configurable shortcut; F1 retains the searchable Keyboard reference. At wider window sizes the inspector shares space with the screen, while compact windows overlay the current content without shrinking it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
+`?` toggles a right-side `AssistantInspector` in the window's inspector column on each workspace screen except Assistant (which is the conversation itself), with the toolbar's Ask AI toggle and a configurable shortcut; F1 retains the searchable Keyboard reference. The inspector always shares the window with the screen; below `Metrics.threeColumnWidth` the sidebar makes room for it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
 
 `AppModel` also observes:
 - midnight and time-zone changes (to re-evaluate "today")

@@ -52,7 +52,7 @@ T00 B and E were separately approved on 2026-11-13 for user-reviewed Markdown ca
 
 Settings is an in-window destination, not a seventh screen or second window. The searchable Keyboard tab stores per-action shortcut overrides in app-owned `settings.json`; system/typing keys and conflicting bindings are rejected. Only the scoped main-window and focused QuickPanel receive local shortcuts, with Carbon registration reserved for explicit global capture.
 
-The `?` shortcut or Ask AI top-bar button opens a contextual right-side Assistant on every screen; F1 opens the keyboard reference. Its shared conversation stays in memory across navigation. Only an explicit Ask sends the current page focus (selected Calendar day or an eligible selected project/note identifier) along with the question. Focus is not evidence; read-only tools verify the source, and excluded notes and Mail remain outside the Assistant.
+The `?` shortcut or the Ask AI toolbar toggle opens a contextual right-side Assistant on every screen except the Assistant screen itself (and never over Settings); F1 opens the keyboard reference. Its shared conversation stays in memory across navigation. Only an explicit Ask sends the current page focus (selected Calendar day or an eligible selected project/note identifier) along with the question. Focus is not evidence; read-only tools verify the source, and excluded notes and Mail remain outside the Assistant.
 
 ## 4. The Brain (reasoning)
 

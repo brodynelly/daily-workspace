@@ -5,8 +5,8 @@ import SwiftUI
 /// The main window: a native split view. The sidebar lists the six screens, then Settings and the vault line;
 /// the detail column shows the current screen (or Settings) on the content surface; the AI sidebar is the
 /// detail column's inspector. The window's unified toolbar carries the title, the Go to… field, the screen's
-/// own actions (`screenToolbar`), Ask AI and Capture. Screens own their page column (`Page`), so scrolling
-/// stays at the window edge.
+/// own actions (`screenToolbar`), Ask AI and Capture, and gives way in a narrow window (`ToolbarFit`). Screens
+/// own their page column (`Page`), so scrolling stays at the window edge.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: AppNavigation
@@ -15,10 +15,14 @@ struct RootView: View {
     @EnvironmentObject private var shortcut: GlobalCaptureShortcut
     @Environment(\.openWindow) private var openWindow
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
-    /// The window content's width, for making room for the AI inspector.
+    /// The window content's width, for making room for the AI inspector and fitting the toolbar.
     @State private var windowWidth: CGFloat = 0
-    /// The sidebar was hidden to make room for the inspector, and comes back when the inspector closes.
-    @State private var sidebarYielded = false
+    /// The sidebar column's width (the person can drag it), for fitting the toolbar.
+    @State private var sidebarWidth = Metrics.sidebarIdealWidth
+    /// Whether the sidebar is hidden to make room for the inspector, or kept because the person showed it.
+    @State private var sidebarFitting = SidebarFitting()
+    /// A column visibility `fitColumns` set itself, so the change handler does not take it for the person's.
+    @State private var fittedVisibility: NavigationSplitViewVisibility?
     /// The current screen's toolbar already ends with Ask AI and Capture (`screenToolbar`).
     @State private var screenDeclaresShellItems = false
     @StateObject private var keyRouter = MainWindowShortcutRouter()
@@ -27,9 +31,17 @@ struct RootView: View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             WorkspaceSidebar()
                 .navigationSplitViewColumnWidth(
-                    min: Metrics.sidebarMinWidth, ideal: Metrics.sidebarIdealWidth, max: Metrics.sidebarMaxWidth)
+                    min: Metrics.sidebarMinWidth, ideal: Metrics.sidebarIdealWidth, max: Metrics.sidebarMaxWidth
+                )
+                .background {
+                    GeometryReader { Color.clear.preference(key: SidebarWidthKey.self, value: $0.size.width) }
+                }
+                .onPreferenceChange(SidebarWidthKey.self) { width in
+                    if width > 0 { sidebarWidth = width }
+                }
         } detail: {
             detail
+                .environment(\.toolbarFit, toolbarFit)
                 .onPreferenceChange(ScreenDeclaresShellItemsKey.self) { screenDeclaresShellItems = $0 }
                 .toolbar { shellToolbar }
                 .inspector(isPresented: inspectorPresented) {
@@ -53,8 +65,13 @@ struct RootView: View {
         }
         .onChange(of: inspectorPresented.wrappedValue) { _, _ in fitColumns() }
         .onChange(of: columnVisibility) { _, visibility in
-            // Showing the sidebar again (its toggle, the menu or ⌃⌘S) keeps it, inspector or not.
-            if visibility != .detailOnly { sidebarYielded = false }
+            if visibility == fittedVisibility {
+                fittedVisibility = nil
+                return
+            }
+            // The person's own choice (the toolbar toggle, View › Show Sidebar or ⌃⌘S) wins over fitting.
+            fittedVisibility = nil
+            sidebarFitting.personChose(visibility, inspector: inspectorPresented.wrappedValue)
         }
         .tint(Theme.accent)
         .focusedSceneValue(
@@ -122,35 +139,50 @@ struct RootView: View {
 
     // MARK: Toolbar
 
+    /// The room the toolbar has right now: the window width less the sidebar (or the traffic lights and the
+    /// sidebar toggle while it is hidden).
+    private var toolbarFit: ToolbarFit {
+        ToolbarFit(windowWidth: windowWidth, sidebarWidth: columnVisibility == .detailOnly ? nil : sidebarWidth)
+    }
+
     @ToolbarContentBuilder private var shellToolbar: some ToolbarContent {
+        if navigation.showingSettings {
+            // Settings replaces the screen; Back (or Esc) returns to it, even with the sidebar hidden.
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    navigation.closeSettings()
+                } label: {
+                    Label("Back to \(navigation.section.title)", systemImage: "chevron.backward")
+                }
+                .help("Back to \(navigation.section.title) (Esc)")
+            }
+        }
         ToolbarItem(placement: .principal) {
             GoToField(
                 keys: AppCommand.commandPalette.configuredLabel(using: preferences), pendingHint: keyRouter.pendingHint,
-                width: windowWidth > 0 && windowWidth < Metrics.threeColumnWidth
-                    ? Metrics.goToFieldCompactWidth : Metrics.goToFieldWidth
+                fit: toolbarFit
             ) {
                 navigation.showCommandPalette = true
             }
         }
-        // A screen with its own actions declares Ask AI and Capture after them (`screenToolbar`).
+        // Every screen declares Ask AI and Capture after its own actions (`screenToolbar`); this copy is only for
+        // a screen that does not.
         if !screenDeclaresShellItems {
             ShellTrailingItems(navigation: navigation, preferences: preferences)
         }
     }
 
-    /// Below the width that fits all three columns, the open inspector hides the sidebar (as a Mac window does
-    /// when it gets too narrow); closing the inspector, or widening the window again, brings the sidebar back if
-    /// it was hidden for the inspector. A sidebar the person hid stays hidden.
+    /// Fits the columns to the window: below `Metrics.threeColumnWidth` the open inspector hides the sidebar,
+    /// unless the person showed it (`SidebarFitting`).
     private func fitColumns() {
-        let inspector = inspectorPresented.wrappedValue
         let narrow = windowWidth > 0 && windowWidth < Metrics.threeColumnWidth
-        if inspector, narrow, columnVisibility != .detailOnly {
-            columnVisibility = .detailOnly
-            sidebarYielded = true
-        } else if sidebarYielded, !inspector || !narrow {
-            sidebarYielded = false
-            columnVisibility = .all
-        }
+        guard
+            let fitted = sidebarFitting.fit(
+                columnVisibility, inspector: inspectorPresented.wrappedValue, narrow: narrow),
+            fitted != columnVisibility
+        else { return }
+        fittedVisibility = fitted
+        columnVisibility = fitted
     }
 
     private func toggleSidebar() {
@@ -181,30 +213,47 @@ struct RootView: View {
             keyRouter.reset()
             return false
         }
+        // Esc leaves Settings (outside text fields, so it never discards what is being typed).
+        if navigation.showingSettings, event.keyCode == Self.escapeKeyCode, stroke.modifiers.isEmpty,
+            keyRouter.pendingHint == nil
+        {
+            navigation.closeSettings()
+            return true
+        }
         switch keyRouter.accept(
             stroke, preferences: preferences, activeSection: navigation.showingSettings ? nil : navigation.section,
-            assistantPanelVisible: navigation.showingAssistantPanel && !navigation.showingSettings
+            assistantPanelVisible: navigation.assistantInspectorShown
         ) {
         case .unhandled: return false
         case .waiting: return true
         case .action(let id): return performShortcut(id)
         }
     }
+
+    private static let escapeKeyCode: UInt16 = 53
 }
 
-/// A screen's own content in the window's inspector column (`AppNavigation.screenInspector`).
+/// A screen's own content in the window's inspector column (`AppNavigation.screenInspector`). Each case's view
+/// lives in its feature folder.
 struct ScreenInspectorView: View {
     let inspector: ScreenInspector
 
     var body: some View {
         switch inspector {
         case .backlinks: BacklinksView()
+        case .conversationDetails: AssistantDetailsInspector()
         }
     }
 }
 
 /// The window content's width.
 private struct WindowWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// The sidebar column's width.
+private struct SidebarWidthKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
@@ -231,7 +280,8 @@ extension RootView {
         case "keyboardHelp":
             navigation.showSettings(tab: .keyboard)
         case "assistant.panel":
-            guard !navigation.showingSettings else { return false }
+            // Not over Settings, and not on the Assistant screen, which is the conversation itself.
+            guard navigation.askAIAvailable else { return false }
             navigation.showingAssistantPanel.toggle()
         case "quickSearch":
             CommandRunner(model: model, openWindow: openWindow).run(.searchNotes)
@@ -246,7 +296,7 @@ extension RootView {
             else { return false }
             model.calendar.show(day: date)
         case "assistant.stop":
-            guard navigation.section == .assistant || navigation.showingAssistantPanel, !navigation.showingSettings
+            guard navigation.section == .assistant || navigation.assistantInspectorShown, !navigation.showingSettings
             else {
                 return false
             }

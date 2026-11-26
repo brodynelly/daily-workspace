@@ -127,9 +127,18 @@ enum Metrics {
     static let pagePadding = EdgeInsets(top: Space.s5, leading: Space.s6, bottom: Space.s6, trailing: Space.s6)
     /// Readable width for a sentence of secondary text.
     static let measure: CGFloat = 560
-    /// The toolbar's "Go to…" field: its width, and its width in a narrow window.
+    /// The toolbar's "Go to…" field: its width, and its shorter width (`ToolbarFit.wide`, `.regular`).
     static let goToFieldWidth: CGFloat = 240
     static let goToFieldCompactWidth: CGFloat = 170
+    /// The traffic lights and the sidebar toggle, which take the toolbar's leading edge while the sidebar is
+    /// hidden.
+    static let toolbarLeadingChrome: CGFloat = 150
+    /// The toolbar's room (right of the sidebar) at which `ToolbarFit` gives way: below `toolbarWideRoom` the Go
+    /// to… field shortens, below `toolbarRegularRoom` it becomes an icon, below `toolbarCompactRoom` the screen's
+    /// actions fold into a More menu. Ask AI and Capture always stay.
+    static let toolbarWideRoom: CGFloat = 900
+    static let toolbarRegularRoom: CGFloat = 760
+    static let toolbarCompactRoom: CGFloat = 560
 
     static let borderWidth: CGFloat = 1
     static let ruleWidth: CGFloat = 3

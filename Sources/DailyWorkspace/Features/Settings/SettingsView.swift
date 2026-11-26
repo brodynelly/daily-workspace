@@ -50,6 +50,7 @@ struct SettingsView: View {
         .background(Theme.surface)
         .tint(Theme.accent)
         .screenTitle("Settings")
+        .screenToolbar()
     }
 
     @ViewBuilder private var page: some View {

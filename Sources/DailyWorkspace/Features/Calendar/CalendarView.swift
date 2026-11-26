@@ -40,6 +40,7 @@ struct CalendarView: View {
             }
         }
         .screenTitle(AppSection.calendar.title)
+        .screenToolbar()
         .sheet(isPresented: $creating) { EventEditorView(event: nil) }
         .onAppear {
             calendar.startWeekObservation()

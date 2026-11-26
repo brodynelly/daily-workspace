@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A section heading row: the Outfit section title, then descriptor chips, badges or actions on the trailing
-/// side, with an optional one-line description 8 pt under it.
+/// A section heading row: the section title (`TextRole.sectionTitle`, the system font), then descriptor chips,
+/// badges or actions on the trailing side, with an optional one-line description 8 pt under it.
 struct SectionHeading<Accessory: View>: View {
     let title: String
     var description: String?

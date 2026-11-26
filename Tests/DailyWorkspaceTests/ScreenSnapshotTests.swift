@@ -10,6 +10,8 @@ struct SnapshotScene {
     let screen: String
     let state: String
     var options = SnapshotOptions()
+    /// Window sizes for this scene; nil draws `SnapshotRenderer.sizes` (1440 and 860 wide).
+    var sizes: [CGSize]?
     /// Puts the workspace into this state before each window is drawn (navigation, selection, conversation).
     var prepare: @MainActor (SnapshotWorkspace) -> Void = { _ in }
 
@@ -21,7 +23,8 @@ struct SnapshotScene {
 ///
 ///     DW_SNAPSHOT_DIR=/tmp/snapshots swift test --filter ScreenSnapshotTests
 ///
-/// Writes `<screen>-<state>-<light|dark>-<width>.png` for every scene below at 1440×900 and 860×620.
+/// Writes `<screen>-<state>-<light|dark>-<width>.png` for every scene below at 1440×900 and 860×620 (or the
+/// scene's own `sizes`, such as the 760×620 minimum window).
 /// `DW_SNAPSHOT_FILTER=notes` renders only scenes whose name contains the text; `DW_SNAPSHOT_SCALE=2` draws
 /// at Retina density. To add a state, append a `SnapshotScene` to `scenes`.
 @MainActor
@@ -49,6 +52,11 @@ final class ScreenSnapshotTests: XCTestCase {
             workspace.openNote(SnapshotVault.longNotePath)
             workspace.model.navigation.screenInspector = .backlinks
         },
+        // The narrowest window with the sidebar shown: Go to… is an icon, the screen's actions fold into More,
+        // Ask AI and Capture stay.
+        SnapshotScene(screen: "notes", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.openNote(SnapshotVault.longNotePath)
+        },
         SnapshotScene(screen: "notes", state: "search") { workspace in
             workspace.go(.notes)
             workspace.model.navigation.notesMode = .search
@@ -60,6 +68,11 @@ final class ScreenSnapshotTests: XCTestCase {
         SnapshotScene(screen: "assistant", state: "conversation", options: connected) { workspace in
             workspace.go(.assistant)
             for question in SnapshotConversation.questions { workspace.ask(question) }
+        },
+        SnapshotScene(screen: "assistant", state: "details", options: connected) { workspace in
+            workspace.go(.assistant)
+            for question in SnapshotConversation.questions { workspace.ask(question) }
+            workspace.model.navigation.screenInspector = .conversationDetails
         },
         SnapshotScene(screen: "assistant", state: "notConnected") { $0.go(.assistant) },
         SnapshotScene(screen: "settings", state: "vault") { $0.model.navigation.showSettings(tab: .vault) },
@@ -99,7 +112,7 @@ final class ScreenSnapshotTests: XCTestCase {
             let workspace = try SnapshotWorkspace(options: scene.options, testCase: self)
             scene.prepare(workspace)
             for appearance in SnapshotAppearance.allCases {
-                for size in SnapshotRenderer.sizes {
+                for size in scene.sizes ?? SnapshotRenderer.sizes {
                     let name = "\(scene.name)-\(appearance.rawValue)-\(Int(size.width))"
                     try renderer.render(workspace.mainWindow, name: name, appearance: appearance, size: size)
                     written.append(name)

@@ -8,6 +8,7 @@ struct TodayView: View {
     var body: some View {
         Page { TodayContent() }
             .screenTitle(AppSection.today.title)
+            .screenToolbar()
     }
 }
 
