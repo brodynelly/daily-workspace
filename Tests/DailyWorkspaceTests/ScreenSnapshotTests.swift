@@ -84,6 +84,24 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "capture", state: "sheet") { $0.model.navigation.showQuickCapture = true },
         SnapshotScene(screen: "palette", state: "open") { $0.model.navigation.showCommandPalette = true },
+        SnapshotScene(screen: "notes", state: "preview") { workspace in
+            workspace.openNote(SnapshotVault.longNotePath)
+            workspace.model.preferences.showNotePreview = true
+        },
+        SnapshotScene(screen: "notes", state: "conflict") { workspace in
+            workspace.openNote(SnapshotVault.longNotePath)
+            let document = workspace.model.document
+            document.userEdited(document.text + "\nAn edit made in the app.\n")
+            if let url = document.url { try? write("# Toolbar design\n\nEdited in Obsidian.\n", to: url) }
+            document.checkExternalChange()
+        },
+        SnapshotScene(screen: "notes", state: "noNote") { workspace in
+            // Detaching and reattaching the vault closes the open note without touching any file.
+            let document = workspace.model.document
+            document.attach(nil)
+            document.attach(workspace.model.vaultSession.vault)
+            workspace.go(.notes)
+        },
     ]
 
     private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }

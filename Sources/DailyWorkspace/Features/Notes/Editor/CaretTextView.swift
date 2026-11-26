@@ -82,6 +82,49 @@ final class CaretTextView: NSTextView {
 
     private var smoothActive: Bool { caretPreset != .off && !systemReduceMotion }
 
+    /// The longest a line may be. A wider view centres its text column (`ReadableColumn`); nil fills the view.
+    var readableLineWidth: CGFloat? {
+        didSet { if oldValue != readableLineWidth { updateReadableInset() } }
+    }
+
+    /// Set when a note is loaded: the next time the view is on screen it shows the note's start (the caret keeps
+    /// its place).
+    private var revealsStart = true
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        updateReadableInset()
+    }
+
+    /// Keeps the text column centred at the readable width as the view resizes. Only the inset changes, so the
+    /// text and the selection are untouched.
+    private func updateReadableInset() {
+        let horizontal = ReadableColumn.horizontalInset(
+            viewWidth: frame.width, lineWidth: readableLineWidth ?? .greatestFiniteMagnitude)
+        let inset = NSSize(width: horizontal, height: ReadableColumn.verticalInset)
+        if textContainerInset != inset { textContainerInset = inset }
+    }
+
+    /// Shows the start of the note once it is laid out in its window, without moving the selection: a note opens at
+    /// its title, not wherever its relayout left the scroll position.
+    func revealStartWhenShown() {
+        revealsStart = true
+        if window != nil { scheduleRevealStart() }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil, revealsStart { scheduleRevealStart() }
+    }
+
+    private func scheduleRevealStart() {
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.revealsStart, self.window != nil else { return }
+            self.revealsStart = false
+            self.scrollToBeginningOfDocument(nil)
+        }
+    }
+
     func installOverlay() {
         overlay.frame = bounds
         overlay.autoresizingMask = [.width, .height]
