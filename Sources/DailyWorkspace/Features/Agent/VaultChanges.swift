@@ -34,7 +34,8 @@ final class VaultChanges: ObservableObject {
     /// Called after a change reaches disk (applied or undone), e.g. to refresh the note index.
     var onWrite: (() -> Void)?
 
-    private let store: VaultChangeStore?
+    private let store: VaultChangeStore
+    private var needsHistoryReload = false
     private let vault: () -> NoteVault?
     private weak var editor: (any OpenNoteEditing)?
     private let settings: () -> AgentSettings
@@ -44,7 +45,7 @@ final class VaultChanges: ObservableObject {
     private var autoApplied: [UUID: Int] = [:]
 
     init(
-        store: VaultChangeStore?, vault: @escaping () -> NoteVault?, editor: (any OpenNoteEditing)?,
+        store: VaultChangeStore, vault: @escaping () -> NoteVault?, editor: (any OpenNoteEditing)?,
         settings: @escaping () -> AgentSettings, scope: VaultScope = .standard, now: @escaping () -> Date = { Date() }
     ) {
         self.store = store
@@ -53,9 +54,16 @@ final class VaultChanges: ObservableObject {
         self.settings = settings
         self.scope = scope
         self.now = now
+        loadHistory()
+    }
+
+    private func loadHistory() {
         do {
-            changes = try store?.load() ?? []
+            changes = try store.load()
+            needsHistoryReload = false
+            storageError = nil
         } catch {
+            needsHistoryReload = true
             Log.assistant.error("The vault change queue could not be read: \(Log.code(error), privacy: .public)")
             storageError = "The Assistant's change history could not be read."
         }
@@ -73,6 +81,12 @@ final class VaultChanges: ObservableObject {
     func propose(_ request: VaultChangeRequest, summary: String, run: AgentRunContext) throws -> VaultChangeOutcome {
         let limits = settings()
         guard limits.vaultWrites else { throw ToolFailure("Vault writes are off in Settings → AI → Agent.") }
+        if needsHistoryReload {
+            loadHistory()
+            guard !needsHistoryReload else {
+                throw ToolFailure("The change history must be readable before proposing a change.")
+            }
+        }
         let (vault, allowed) = try target(request.path)
         if let editor, editor.relativePath == allowed.path, editor.hasUnsavedEdits {
             throw ToolFailure("\(allowed.path) is open in Notes with unsaved edits. Try again after Brody saves it.")
@@ -266,11 +280,11 @@ final class VaultChanges: ObservableObject {
         let previous = changes
         upsert(change)
         do {
-            try store?.record(
+            try store.record(
                 VaultJournalEntry(
                     at: now(), changeID: change.id, event: event, path: change.path, actor: "assistant",
                     beforeHash: change.beforeHash, afterHash: change.afterHash))
-            try store?.save(changes)
+            try store.save(changes)
         } catch {
             changes = previous
             Log.assistant.error("A vault change could not be recorded: \(Log.code(error), privacy: .public)")
@@ -284,7 +298,7 @@ final class VaultChanges: ObservableObject {
             at: now(), changeID: change.id, event: event, path: change.path, actor: actor,
             beforeHash: change.beforeHash, afterHash: change.afterHash)
         do {
-            try store?.record(entry)
+            try store.record(entry)
         } catch {
             Log.assistant.error("The vault journal could not be written: \(Log.code(error), privacy: .public)")
             storageError = "The Assistant's change journal could not be written."
@@ -293,7 +307,7 @@ final class VaultChanges: ObservableObject {
 
     private func persist() {
         do {
-            try store?.save(changes)
+            try store.save(changes)
             // Memory holds no more history than the file does.
             changes = VaultChangeStore.kept(changes)
         } catch {

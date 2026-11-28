@@ -50,8 +50,11 @@ public enum PrivateFile {
 
     /// The file's bytes, or nil when it does not exist.
     public static func read(_ url: URL) throws -> Data? {
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        return try Data(contentsOf: url)
+        do {
+            return try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        }
     }
 
     /// An encoder that writes the same bytes for the same value.
