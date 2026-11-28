@@ -184,7 +184,7 @@ struct AgentRoutinesSettings: View {
                 }
                 Spacer()
                 Button("Add routine") {
-                    scheduler.add(name: name, prompt: prompt, schedule: schedule)
+                    guard scheduler.add(name: name, prompt: prompt, schedule: schedule) != nil else { return }
                     name = ""
                     prompt = ""
                 }

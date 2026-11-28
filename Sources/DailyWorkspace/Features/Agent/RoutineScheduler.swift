@@ -11,7 +11,8 @@ final class RoutineScheduler: ObservableObject {
     @Published private(set) var running: UUID?
     @Published private(set) var storageError: String?
 
-    private let store: RoutineStore?
+    private let store: RoutineStore
+    private var needsReload = true
     private let isEnabled: () -> Bool
     /// A fresh session for one run, wired like the main one (provider, limits, workspace, saving); nil when the
     /// Assistant cannot run. Set by `AppModel` once it is built.
@@ -24,18 +25,27 @@ final class RoutineScheduler: ObservableObject {
     private var session: AssistantSession?
 
     init(
-        store: RoutineStore?, isEnabled: @escaping () -> Bool, now: @escaping () -> Date = { Date() },
+        store: RoutineStore, isEnabled: @escaping () -> Bool, now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current
     ) {
         self.store = store
         self.isEnabled = isEnabled
         self.now = now
         self.calendar = calendar
+        _ = loadIfNeeded()
+    }
+
+    private func loadIfNeeded() -> Bool {
+        guard needsReload else { return true }
         do {
-            routines = try store?.load() ?? []
+            routines = try store.load()
+            needsReload = false
+            storageError = nil
+            return true
         } catch {
             Log.assistant.error("Routines could not be read: \(Log.code(error), privacy: .public)")
             storageError = "Routines could not be read."
+            return false
         }
     }
 
@@ -69,7 +79,7 @@ final class RoutineScheduler: ObservableObject {
 
     /// Start the first due routine, unless one is running or routines are off.
     func tick() {
-        guard isEnabled(), running == nil else { return }
+        guard isEnabled(), running == nil, loadIfNeeded() else { return }
         let date = now()
         guard let due = routines.first(where: { $0.isDue(at: date, calendar: calendar) }) else { return }
         run(due.id)
@@ -77,11 +87,12 @@ final class RoutineScheduler: ObservableObject {
 
     /// Run a routine now (the Run now button, or when it is due).
     func run(_ id: UUID) {
-        guard running == nil, let index = routines.firstIndex(where: { $0.id == id }) else { return }
+        guard running == nil, loadIfNeeded(), let index = routines.firstIndex(where: { $0.id == id }) else { return }
         let routine = routines[index]
         // Recorded before the run so a crash or a failure can't make it run again on every check.
-        routines[index].lastRunAt = now()
-        persist()
+        var scheduled = routines
+        scheduled[index].lastRunAt = now()
+        guard persist(scheduled) else { return }
         guard let session = makeSession?("routine: \(routine.name)") else {
             finish(id, outcome: "The Assistant is off or has no API key.", conversation: nil)
             return
@@ -101,6 +112,7 @@ final class RoutineScheduler: ObservableObject {
 
     @discardableResult
     func add(name: String, prompt: String, schedule: RoutineSchedule) -> AgentRoutine? {
+        guard loadIfNeeded() else { return nil }
         guard routines.count < AgentRoutine.maxRoutines else {
             storageError = "You can keep up to \(AgentRoutine.maxRoutines) routines."
             return nil
@@ -108,20 +120,19 @@ final class RoutineScheduler: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let routine = AgentRoutine(
             name: trimmed.isEmpty ? "Routine" : trimmed, prompt: prompt, schedule: schedule, createdAt: now())
-        routines.append(routine)
-        persist()
-        return routine
+        return persist(routines + [routine]) ? routine : nil
     }
 
     func update(_ routine: AgentRoutine) {
-        guard let index = routines.firstIndex(where: { $0.id == routine.id }) else { return }
-        routines[index] = routine
-        persist()
+        guard loadIfNeeded(), let index = routines.firstIndex(where: { $0.id == routine.id }) else { return }
+        var updated = routines
+        updated[index] = routine
+        persist(updated)
     }
 
     func delete(_ id: UUID) {
-        routines.removeAll { $0.id == id }
-        persist()
+        guard loadIfNeeded() else { return }
+        persist(routines.filter { $0.id != id })
     }
 
     // MARK: Internals
@@ -148,19 +159,24 @@ final class RoutineScheduler: ObservableObject {
         task = nil
         session = nil
         guard let index = routines.firstIndex(where: { $0.id == id }) else { return }
-        routines[index].lastOutcome = outcome
-        if let conversation { routines[index].lastConversationID = conversation }
-        persist()
+        var updated = routines
+        updated[index].lastOutcome = outcome
+        if let conversation { updated[index].lastConversationID = conversation }
+        persist(updated)
         Log.assistant.info("Routine run finished: \(outcome == "answered" ? "answered" : "failed", privacy: .public)")
     }
 
-    private func persist() {
+    @discardableResult
+    private func persist(_ updated: [AgentRoutine]) -> Bool {
         do {
-            try store?.save(routines)
+            try store.save(updated)
+            routines = updated
             storageError = nil
+            return true
         } catch {
             Log.assistant.error("Routines could not be saved: \(Log.code(error), privacy: .public)")
             storageError = "Routines could not be saved."
+            return false
         }
     }
 }

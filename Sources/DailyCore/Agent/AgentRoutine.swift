@@ -25,6 +25,14 @@ public struct RoutineSchedule: Codable, Equatable, Sendable {
         self.intervalHours = min(max(intervalHours, Self.intervalRange.lowerBound), Self.intervalRange.upperBound)
     }
 
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        try self.init(
+            kind: values.decode(Kind.self, forKey: .kind), hour: values.decode(Int.self, forKey: .hour),
+            minute: values.decode(Int.self, forKey: .minute), weekday: values.decode(Int.self, forKey: .weekday),
+            intervalHours: values.decode(Int.self, forKey: .intervalHours))
+    }
+
     /// The first run time strictly after `date`, or nil if the calendar cannot find one.
     public func next(after date: Date, calendar: Calendar = .current) -> Date? {
         let time = DateComponents(hour: hour, minute: minute)
