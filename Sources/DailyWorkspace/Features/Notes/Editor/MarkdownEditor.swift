@@ -169,7 +169,7 @@ struct MarkdownEditor: NSViewRepresentable {
         tv.systemReduceMotion = reduceMotion
 
         let switchedDocument = context.coordinator.documentID != documentID
-        if switchedDocument || (tv.string != text && !context.coordinator.isEditing) {
+        if switchedDocument || (!context.coordinator.isEditing && !tv.string.utf8.elementsEqual(text.utf8)) {
             let selection = tv.selectedRange()
             tv.string = text
             if switchedDocument {

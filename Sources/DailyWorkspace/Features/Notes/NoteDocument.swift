@@ -104,7 +104,7 @@ final class NoteDocument: ObservableObject {
     }
 
     func userEdited(_ newText: String) {
-        guard newText != text else { return }
+        guard !newText.utf8.elementsEqual(text.utf8) else { return }
         text = newText
         guard saveState != .conflict else { return }
         saveState = .dirty
@@ -227,10 +227,10 @@ final class NoteDocument: ObservableObject {
     /// Conflict choice 2: keep local text. The disk version goes to the recovery folder first.
     func resolveConflictByKeepingMine() {
         guard let vault, let url else { return }
+        let diskVersion: LoadedNote?
         do {
-            if vault.exists(url) {
-                try recovery.stash(try vault.load(url).text, label: "disk-version")
-            }
+            diskVersion = vault.exists(url) ? try vault.load(url) : nil
+            if let diskVersion { try recovery.stash(diskVersion.text, label: "disk-version") }
         } catch {
             Log.notes.error(
                 "Recovery stash failed: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
@@ -240,12 +240,13 @@ final class NoteDocument: ObservableObject {
             return
         }
         do {
-            if let current = try vault.currentSnapshot(of: url) {
-                snapshot = current
-            } else {
-                // The file was deleted: recreate it from the local text.
+            guard let diskVersion else {
                 snapshot = try vault.create(url, initialText: text).snapshot
+                saveState = .clean
+                message = "Recreated the missing note from your version."
+                return
             }
+            snapshot = diskVersion.snapshot
             saveState = .dirty
             saveNow()
             switch saveState {

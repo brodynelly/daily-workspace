@@ -42,11 +42,13 @@ final class InMemorySettings: SettingsPersisting {
 final class FakeRecovery: RecoveryStoring {
     var folder: URL?
     var fails = false
+    var afterStash: (() throws -> Void)?
     private(set) var stashed: [(label: String, text: String)] = []
 
     func stash(_ text: String, label: String) throws {
         if fails { throw TestFailure("recovery folder not writable") }
         stashed.append((label, text))
+        try afterStash?()
     }
 }
 
