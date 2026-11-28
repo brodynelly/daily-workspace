@@ -18,3 +18,7 @@ Implement items 1–3. Synthetic tests use only unique temporary app and vault d
 - Broad commands are `swift build`, `swift test`, `swift format lint --strict --recursive Sources Tests Package.swift`, and `swiftlint --strict`. Existing macOS CI also runs a release bundle and checks four usage strings.
 - Inventory all baseline Git blobs by path and area. Validate portable scripts, structured resource files and the bundle font digest. Check the new CI SHA, jobs and logs for exact test names.
 - Physical Mac, Go60, live Calendar/Keychain, the installed app and real vaults remain outside this cloud verification. Publish the limitations in the audit.
+
+### Additional finding from the storage audit
+
+The initial task load has the same data-loss mechanism as the queue. At baseline `TaskStore.init` (lines 23–35) retains a writable store when `load()` throws. `TaskPersistence.load` (lines 24–34) treats a failed backup of corrupt JSON as successful. Add one bounded fix before finishing the branch. Preserve the current backup-and-start-fresh behavior only after the backup succeeds, use collision-resistant backup names, and prevent capture from saving an empty list after an unsuccessful initial load. Prove with synthetic Capture and temporary filesystem tests. This changes neither the task schema nor which system owns a task.
