@@ -84,6 +84,26 @@ final class NoteDocumentTests: XCTestCase {
         XCTAssertEqual(document.saveState, .clean)
     }
 
+    func testKeepMineWritesTheDiscardedBytesToTheRealRecoveryStore() throws {
+        let folder = try makeTemporaryVault(self)
+        let recoveryFolder = folder.appendingPathComponent("recovery")
+        let editor = NoteDocument(recovery: RecoveryStore(folder: recoveryFolder), autosaveDelay: .seconds(60))
+        editor.attach(NoteVault(root: root))
+        try editor.open(relativePath: "note.md", createIfMissing: false, initialText: "")
+        editor.userEdited("local\n")
+        let external = Data("cafe\u{301}\r\n".utf8)
+        try external.write(to: noteURL)
+        editor.checkExternalChange()
+
+        editor.resolveConflictByKeepingMine()
+
+        XCTAssertEqual(editor.saveState, .clean)
+        XCTAssertEqual(try contents(of: noteURL), "local\n")
+        let copies = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), external)
+    }
+
     func testReloadDoesNotDiscardLocalTextWhenRecoveryFails() throws {
         document.userEdited("mine\n")
         try write("theirs\n", to: noteURL)

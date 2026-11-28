@@ -14,8 +14,8 @@ struct RecoveryStore: RecoveryStoring {
         guard let folder else { throw CocoaError(.fileNoSuchFile) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        let file = folder.appendingPathComponent("\(stamp)-\(label)-\(UUID().uuidString.prefix(8)).md")
-        try Data(text.utf8).write(to: file, options: [.atomic, .withoutOverwriting])
+        let file = folder.appendingPathComponent("\(stamp)-\(label)-\(UUID().uuidString).md")
+        try Data(text.utf8).write(to: file, options: .withoutOverwriting)
         Log.notes.info("Stashed \(label, privacy: .public) in recovery folder")
     }
 }
