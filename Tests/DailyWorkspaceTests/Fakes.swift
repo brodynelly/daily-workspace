@@ -11,10 +11,14 @@ struct TestFailure: LocalizedError {
 
 final class InMemoryTaskPersistence: TaskPersisting {
     var stored = TaskList()
+    var loadError: Error?
     var failSaves = false
     private(set) var saveCount = 0
 
-    func load() throws -> TaskList { stored }
+    func load() throws -> TaskList {
+        if let loadError { throw loadError }
+        return stored
+    }
 
     func save(_ list: TaskList) throws {
         if failSaves { throw TestFailure("disk full") }
