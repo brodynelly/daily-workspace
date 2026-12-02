@@ -22,9 +22,10 @@ final class TaskStore: ObservableObject {
     init(makePersistence: () throws -> TaskPersisting) {
         var store: TaskPersisting?
         do {
+            // Persistence goes live only after a successful load, so an unreadable file is never overwritten.
             let made = try makePersistence()
-            store = made
             tasks = try made.load()
+            store = made
         } catch {
             Log.tasks.error(
                 "Tasks could not be loaded: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"

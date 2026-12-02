@@ -32,7 +32,8 @@ public enum PrivateFile {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }
 
-    /// Append `line` and a newline to `url`, creating it with mode 0600, and flush it to disk.
+    /// Append `line` and a newline to `url`, creating it with mode 0600, and flush it to disk. A torn last line
+    /// (no trailing newline, from a crash mid-append) is terminated first so it never swallows the new entry.
     public static func appendLine(_ line: Data, to url: URL) throws {
         try prepare(url.deletingLastPathComponent())
         let files = FileManager.default
@@ -41,11 +42,36 @@ public enum PrivateFile {
                 throw CocoaError(.fileWriteUnknown)
             }
         }
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
-        try handle.seekToEnd()
-        try handle.write(contentsOf: line + Data("\n".utf8))
+        var payload = line
+        let end = try handle.seekToEnd()
+        if end > 0 {
+            try handle.seek(toOffset: end - 1)
+            if try handle.read(upToCount: 1) != Data([0x0A]) { payload.insert(0x0A, at: 0) }
+            try handle.seekToEnd()
+        }
+        payload.append(0x0A)
+        try handle.write(contentsOf: payload)
         try handle.synchronize()
+    }
+
+    /// Move an unreadable `url` aside as `<name>.corrupt-<seconds>[-n].<ext>` next to it, so the next save starts
+    /// a fresh file without destroying what was there. Returns the new location.
+    @discardableResult
+    public static func moveAside(_ url: URL, now: Date = Date()) throws -> URL {
+        let folder = url.deletingLastPathComponent()
+        let stem = url.deletingPathExtension().lastPathComponent
+        let ext = url.pathExtension.isEmpty ? "" : ".\(url.pathExtension)"
+        let stamp = Int(now.timeIntervalSince1970)
+        var candidate = folder.appendingPathComponent("\(stem).corrupt-\(stamp)\(ext)")
+        var attempt = 1
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            candidate = folder.appendingPathComponent("\(stem).corrupt-\(stamp)-\(attempt)\(ext)")
+            attempt += 1
+        }
+        try FileManager.default.moveItem(at: url, to: candidate)
+        return candidate
     }
 
     /// The file's bytes, or nil when it does not exist.
