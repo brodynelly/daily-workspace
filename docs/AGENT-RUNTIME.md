@@ -15,7 +15,7 @@ AssistantSession.send / draftRestartRecord        (profile: chat or draft; effor
   every step → AgentRunEvent → AgentRunTrace (summary) + observers + one public log line
 ```
 
-The loop stays hand-written on purpose: Anthropic's guidance is to keep agents simple and transparent, and the app's constraints (thinking blocks replayed byte-for-byte, an append-only in-memory transcript, no write tools) are easier to guarantee without a framework. The transcript is never trimmed or summarised client-side: on Opus 5.5 that would invalidate later thinking blocks. Context is bounded where it enters instead, through tool result budgets.
+The loop stays hand-written on purpose: Anthropic's guidance is to keep agents simple and transparent, and the app's constraints (thinking blocks replayed byte-for-byte, an append-only transcript, vault writes only through `AgentWorkspace`/`VaultChanges` and its approval policy) are easier to guarantee without a framework. The transcript is never trimmed or summarised client-side: on Opus 5.5 that would invalidate later thinking blocks. Context is bounded where it enters instead, through tool result budgets.
 
 ## Configuration
 
@@ -61,4 +61,4 @@ A read tool must be read-only. A vault write goes through `AgentWorkspace` and `
 
 ## Deliberately not adopted
 
-User command hooks (the approval policy in DURABLE-AGENT.md gates writes), model-based tool routing (six tools), client-side history pruning or summarisation (breaks replayed thinking), dollar-cost estimates (prices change; tokens are shown instead), and server-side context editing or compaction (beta; revisit if long chats hit the context window). The research behind these choices is summarised in the PR that introduced this layer.
+User command hooks (the approval policy in DURABLE-AGENT.md gates writes), model-based tool routing (the tool set is small enough to offer whole), client-side history pruning or summarisation (breaks replayed thinking), dollar-cost estimates (prices change; tokens are shown instead), and server-side context editing or compaction (beta; revisit if long chats hit the context window). The research behind these choices is summarised in the PR that introduced this layer.

@@ -15,6 +15,7 @@ enum Log {
     static let calendar = Logger(subsystem: subsystem, category: "calendar")
     static let reminders = Logger(subsystem: subsystem, category: "reminders")
     static let assistant = Logger(subsystem: subsystem, category: "assistant")
+    static let luuna = Logger(subsystem: subsystem, category: "luuna")
 
     /// Stable, path-free identity of an error, e.g. "NSCocoaErrorDomain#260".
     static func code(_ error: Error) -> String {

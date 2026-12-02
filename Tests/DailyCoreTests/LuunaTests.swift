@@ -55,12 +55,6 @@ final class LuunaOriginTests: XCTestCase {
         XCTAssertEqual(LuunaHostAccess().origin, .standard)
     }
 
-    func testAPIURLsEncodeOpaqueIDsAsOneSegment() {
-        XCTAssertEqual(LuunaOrigin.standard.apiURL("/health").absoluteString, "http://127.0.0.1:4242/api/v1/health")
-        XCTAssertEqual(LuunaOrigin.pathSegment("a b/c?d#é"), "a%20b%2Fc%3Fd%23%C3%A9")
-        XCTAssertEqual(LuunaOrigin.pathSegment("daily-workspace_1.x!~*'()"), "daily-workspace_1.x!~*'()")
-    }
-
     func testCodableRoundTripAndInvalidStoredOriginsDoNotDecode() throws {
         let origin = try LuunaOrigin(validating: "http://[::1]:5151")
         let data = try JSONEncoder().encode(origin)

@@ -20,18 +20,22 @@ Sources/DailyCore/
   Vault/          NoteVault (load/create/save/append, conflict detection, path containment),
                   DailyNoteTemplate (+ DailyNoteSource, DailyNoteResolver), MomentFormat, ObsidianDailyNotes,
                   VaultIndex (search, backlinks; opt-in scoped scan), VaultScope (exclusions before reads)
-  Loops/          OpenLoop, LoopAuthority, SourceState, SourceObservation; local tasks,
-                  Reminders and opt-in Mail. Historical Org/Seeds/Plot parsers are retired.
+  Loops/          OpenLoop, LoopAuthority, SourceState, SourceObservation, JSONValue (lossless decoded JSON).
+                  Historical Org/Seeds/Plot parsers are retired.
+  Tasks/          TaskList (transitions), TaskPersistence (tasks.json; a corrupt file is moved aside)
+  Agent/          PrivateFile (0600 atomic writes, torn-line-safe appends, move-aside), AgentMemory,
+                  AgentRoutine + RoutineStore, VaultChange + VaultChangeStore, LineDiff, VaultJournalEntry
   Projects/       ProjectHub, ProjectHubReader (hubs under 01-projects), Frontmatter, MarkdownOutline
   Luuna/          LuunaOrigin (loopback-only), LuunaModels, LuunaObservation, LuunaBoardModels,
-                  LuunaRunModels, ProjectAssociation, AssociationRegistry, LuunaHostAccessStore,
+                  LuunaRunModels, ProjectAssociation, AssociationRegistry (+ LuunaHostAccessStore),
                   WorkspaceDirectory+Luuna
   QuickPanel/     QuickPanelSearch
   Feed/           FeedModels (FeedSource, FeedEntry, FeedSettings, FeedState), FeedParser (RSS 2.0, RSS 1.0, Atom;
                   no external entities; plain, bounded text), FeedRanker (+ FeedInterests, ProjectActivity),
                   FeedPersistence (feed.json read-only, feed-state.json app-written)
   Storage/        WorkspaceDirectory (~/.config/daily-workspace, legacy adoption), WorkspaceSettings + SettingsPersistence,
-                  ShortcutBinding (portable persisted one/two-stroke bindings), RestartLedger (append-only JSONL), WorkspaceDirectory+Ledger
+                  ShortcutBinding (portable persisted one/two-stroke bindings), RestartLedger (append-only JSONL), WorkspaceDirectory+Ledger,
+                  AgentSettings, AssistantRuntimeSettings
   LocalDay.swift  time-zone-free calendar day
 
 Sources/DailyWorkspace/
@@ -42,7 +46,7 @@ Sources/DailyWorkspace/
   Features/
     Today/          TodayView, TodayDue (+Section), TodayAgendaSection, TodayNotePanel, TodayCapture
     Projects/       ProjectsStore, ProjectsView, ProjectDetailCard, ProjectRepositoriesPanel,
-                    ProjectRestartSection, ChipFlow (hub context, associations, restart records)
+                    ProjectRestartSection (hub context, associations, restart records)
     OpenLoops/      OpenLoopsStore (local, Reminders, opted-in Mail), MailOpenLoopReader,
                     OpenLoopsView, OpenLoopRow, OpenLoopsFilter, LoopTone, ObservedSource,
                     LoopComposer, OpenLoop+SourceLink
@@ -52,7 +56,7 @@ Sources/DailyWorkspace/
     Search/         SearchView (inside Notes)
     Calendar/       CalendarService (selected-day and week EventKit reads), CalendarStore (+ EventKitCalendarStore),
                     CalendarView, CalendarWeekView (hour grid), CalendarMonthRail (month and day agenda),
-                    AgendaList (+ EventRow), EventEditorView
+                    EventEditorView
     Assistant/      The read side of the Assistant, one folder per layer (each layer only calls the one below it):
       Views/        AssistantView, AssistantInspector, AssistantRail, AssistantTranscript, AssistantComposer,
                     ToolCallsView
@@ -157,14 +161,14 @@ Rules:
 | `ProjectsStore` | Project hubs and app-owned hub/checkout/Luuna associations (`associations.json` only); never treats project Markdown checkboxes as tickets. |
 | `LuunaStore` | Read-only CLI health, projects, project details and components; discards old connection responses, preserves last-success observations. |
 | `LuunaWorkStore` | Read-only CLI board, tickets, selected ticket, project/global Home, bound-project native run list and selected detail. `LuunaRunFollower` owns the selected run's bounded event stream and stops on selection/connection changes. Run state never changes ticket status; identity and stale-response checks apply to both. |
-| `AssistantSession` | in-memory append-only transcript and capped tool loop with runtime limits from `assistantRuntime` (retries, tool deadlines, result budgets, offered tools), content-free run events and per-turn token usage; provider switches discard prior provider transcript; provider-specific transport/key for Anthropic or OpenRouter; optional source-scoped page focus attached only on explicit Ask; reviewed restart-record drafts |
+| `AssistantSession` | append-only transcript (sealed to disk by `ConversationArchive` when saving is on) and capped tool loop with runtime limits from `assistantRuntime` (retries, tool deadlines, result budgets, offered tools), content-free run events and per-turn token usage; provider switches discard prior provider transcript; provider-specific transport/key for Anthropic or OpenRouter; optional source-scoped page focus attached only on explicit Ask; reviewed restart-record drafts |
 | `FeedStore` | Feed settings (feed.json, read only), each public source's `SourceObservation`, the ranked list, read marks and saved items (feed-state.json). One refresh at a time; a failed source keeps its last good read. |
 | `CalendarService` | permission status, selected day, that day's events |
 | `RemindersService` | permission status, incomplete reminders |
 
 The available content width determines when Projects switches from independently scrolling list and detail columns to one pane, when Calendar moves its month rail into a popover, and when Assistant moves its conversation rail into a popover. Each layout uses the same selection and source stores. Quick Panel pointer and keyboard menus share the command list and dispatch in `QuickPanelControllerMenus.swift`.
 
-The seven sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts) and **Feed** (public AI news and lessons ranked for the person, with catch-up items from the workspace's own stores). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
+The seven sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), **Assistant** (grounded read tools plus vault writes through the reviewed `VaultChanges` queue, reviewed restart drafts and user-confirmed note drafts) and **Feed** (public AI news and lessons ranked for the person, with catch-up items from the workspace's own stores). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
 
 `RootView` owns a per-window sidebar visibility flag. Its top-bar control (⌃⌘S by default) hides the 240 pt sidebar without changing `AppNavigation`; the content column takes the freed width, and Go/⌘1…⌘7 or `G` then T/P/O/N/C/A/F still select screens. Settings replaces the current content in that same main window; Back returns to its previous section, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
 
@@ -212,11 +216,12 @@ Native run reads use a 10-second, 2 MiB combined-output process-group runner; ca
 | App folder | `~/.config/daily-workspace/` (`WorkspaceDirectory`), created `0700`. Always under the home folder; `$XDG_CONFIG_HOME` is not honored because Dock-launched apps don't see shell variables. |
 | Settings and recent notes | `settings.json` in the app folder: pretty-printed JSON, safe to edit by hand while the app is closed. Missing keys use defaults, unknown keys are ignored, a corrupt file is moved aside, and an unreadable file is never overwritten. Shortcut overrides live here, are validated on load and never contain credentials; the transient recorder flag is not persisted. On the first launch without it, the earlier UserDefaults values (`Preferences.LegacyKey`) are imported once. |
 | Tasks | `tasks.json` in the app folder. A corrupt file is moved aside, never silently overwritten. On the first launch without it, `~/Library/Application Support/DailyWorkspace/tasks.json` is copied over; the original is left in place. |
-| Discarded conflict versions | `recovery/` in the app folder |
+| Discarded conflict versions | `recovery/` in the app folder: exact bytes, mode 0600, never replacing an earlier stash |
+| Durable Assistant | `agent/` in the app folder (0700): `vault-changes.json` (review queue and undo text), `vault-journal.jsonl` (paths and hashes only), `conversations/*.chat` (AES-GCM sealed), `memories/`, `routines.json`. An undecodable queue or routines file is moved aside as `*.corrupt-<seconds>.json`, never overwritten. See DURABLE-AGENT.md. |
 | Restart records | `restart-ledger.jsonl` in the app folder: append-only; a corrupt line is skipped and reported, never rewritten |
 | Feed | `feed.json` in the app folder (sources, weights, interests, maximum age): read only, edited by hand; missing means the defaults. `feed-state.json`: the last good read of each source, read marks (pruned to cached items) and saved items. A corrupt state file is moved aside. |
 | Project associations | `associations.json` in the app folder (hub ↔ checkouts ↔ optional Luuna project); `luuna-host.json` holds the runtime origin only |
-| Keys and tokens | Keychain: `app.dailyworkspace.anthropic`, `app.dailyworkspace.openrouter` (separate Assistant API keys), `app.dailyworkspace.luuna` (Luuna runtime token); access through `Shared/APIKeyStore.swift` |
+| Keys and tokens | Keychain: `app.dailyworkspace.anthropic`, `app.dailyworkspace.openrouter` (separate Assistant API keys), `app.dailyworkspace.luuna` (Luuna runtime token), `app.dailyworkspace.agent-history` (the key that seals saved conversations); access through `Shared/APIKeyStore.swift` |
 | Read, never written | `.obsidian/daily-notes.json` and the daily-note template inside the vault; Org files are external to this app and never read or written |
 
 Live startup reads Luuna and the selected Assistant provider credential off the main actor; switching providers invalidates any pending Assistant key read. An explicit connection or key save invalidates pending results so old credentials cannot overwrite them. Tests keep synchronous in-memory key reads.
@@ -227,6 +232,6 @@ External Mail subjects/IDs are ephemeral, read only after Settings opt-in, disca
 
 ## Logging
 
-`Log` (in `Shared/Logging/Log.swift`) has one `os.Logger` channel per category: `app`, `vault`, `notes`, `tasks`, `capture`, `calendar`, `reminders`, `chat`, `luuna`. All use the subsystem `app.dailyworkspace.mac`. Stream them with `./scripts/build_and_run.sh --app-logs`.
+`Log` (in `Shared/Logging/Log.swift`) has one `os.Logger` channel per category: `app`, `vault`, `notes`, `tasks`, `capture`, `calendar`, `reminders`, `assistant`, `luuna`. All use the subsystem `app.dailyworkspace.mac`. Stream them with `./scripts/build_and_run.sh --app-logs`.
 
 Logs never contain note text, chat content or credentials. Paths are logged `.private`. Errors are logged as a public, path-free `Log.code(error)` (domain#code) plus a `.private(mask: .hash)` description, because Cocoa error messages embed file names.
