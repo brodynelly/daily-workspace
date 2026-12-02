@@ -117,7 +117,13 @@ public struct RoutineStore: Sendable {
 
     public func load() throws -> [AgentRoutine] {
         guard let data = try PrivateFile.read(url) else { return [] }
-        return try PrivateFile.decoder().decode(Stored.self, from: data).routines
+        do {
+            return try PrivateFile.decoder().decode(Stored.self, from: data).routines
+        } catch {
+            // Keep the unreadable bytes beside it; the next save then cannot overwrite them.
+            try PrivateFile.moveAside(url)
+            throw error
+        }
     }
 
     public func save(_ routines: [AgentRoutine]) throws {

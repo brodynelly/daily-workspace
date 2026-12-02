@@ -213,7 +213,13 @@ public struct VaultChangeStore: Sendable {
 
     public func load() throws -> [VaultChange] {
         guard let data = try PrivateFile.read(url) else { return [] }
-        return try PrivateFile.decoder().decode(Stored.self, from: data).changes
+        do {
+            return try PrivateFile.decoder().decode(Stored.self, from: data).changes
+        } catch {
+            // Keep the unreadable bytes beside it; the next save then cannot overwrite them.
+            try PrivateFile.moveAside(url)
+            throw error
+        }
     }
 
     public func save(_ changes: [VaultChange]) throws {

@@ -27,9 +27,8 @@ public struct TaskPersistence {
         do {
             return try decoder.decode(TaskList.self, from: data)
         } catch {
-            let aside = url.deletingLastPathComponent().appendingPathComponent(
-                "tasks.corrupt-\(Int(Date().timeIntervalSince1970)).json")
-            try? FileManager.default.moveItem(at: url, to: aside)
+            // If the file cannot be moved aside, fail the load so the caller never saves over it.
+            try PrivateFile.moveAside(url)
             return TaskList()
         }
     }
