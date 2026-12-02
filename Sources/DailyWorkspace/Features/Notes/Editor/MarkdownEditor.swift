@@ -31,12 +31,18 @@ enum MarkdownStyler {
     static let inkMuted = ColorToken.inkMuted.nsColor
     static let accentText = ColorToken.accentText.nsColor
 
-    static var paragraph: NSParagraphStyle {
+    /// Built once: `apply` runs on every keystroke.
+    static let paragraph: NSParagraphStyle = {
         let p = NSMutableParagraphStyle()
         p.lineSpacing = 7
         p.paragraphSpacing = 8
         return p
+    }()
+    /// Heading fonts for levels 1–6, from 27.5 pt down to the 18 pt floor.
+    private static let headingFonts: [NSFont] = (1...6).map { level in
+        NSFont.systemFont(ofSize: max(18, 30 - CGFloat(level) * 2.5), weight: .bold)
     }
+    private static let boldFont = NSFont.systemFont(ofSize: 18, weight: .semibold)
 
     static func apply(to textView: NSTextView) {
         guard let storage = textView.textStorage, !textView.hasMarkedText() else { return }
@@ -53,13 +59,12 @@ enum MarkdownStyler {
 
         heading.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
-            let level = m.range(at: 1).length
-            let size = max(18, 30 - CGFloat(level) * 2.5)
-            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: size, weight: .bold), range: m.range)
+            let level = min(max(m.range(at: 1).length, 1), headingFonts.count)
+            storage.addAttribute(.font, value: headingFonts[level - 1], range: m.range)
         }
         bold.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }
-            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: 18, weight: .semibold), range: m.range)
+            storage.addAttribute(.font, value: boldFont, range: m.range)
         }
         code.enumerateMatches(in: storage.string, range: full) { m, _, _ in
             guard let m else { return }

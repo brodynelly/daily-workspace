@@ -7,12 +7,17 @@ extension QuickPanelController {
         attentionIdentities = [:]
         let source = sourceRows()
         let filter = QuickPanelSearch.Query(query)
-        rows = source.filter { row in
-            filter.matches(
-                .init(
-                    title: row.title, detail: row.detail, group: row.group,
-                    badge: row.badge, keys: row.keys, keywords: row.keywords,
-                    keyNames: row.keyNames))
+        // An empty query matches every row; skip building and folding a search row for each one.
+        if filter.isEmpty {
+            rows = source
+        } else {
+            rows = source.filter { row in
+                filter.matches(
+                    .init(
+                        title: row.title, detail: row.detail, group: row.group,
+                        badge: row.badge, keys: row.keys, keywords: row.keywords,
+                        keyNames: row.keyNames))
+            }
         }
         if !query.isEmpty, let typed = quickPanelTypedDirectoryRow(query, for: currentRoute) {
             rows.append(typed)
