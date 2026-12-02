@@ -107,12 +107,28 @@ public enum FeedParser {
         private var fieldDepth = 0
         /// Inside an entry's `author` or `source`, whose `title`/`id`/`name` belong to someone else.
         private var skipDepth: Int?
+        /// In-scope `xml:base` values, innermost last; relative links resolve against the innermost.
+        private var bases: [(depth: Int, url: URL)] = []
+
+        private func pushBase(_ attributes: [String: String]) {
+            guard let value = attributes["xml:base"] ?? attributes["base"],
+                let url = URL(string: value, relativeTo: bases.last?.url)?.absoluteURL
+            else { return }
+            bases.append((depth, url))
+        }
+
+        private func resolved(_ link: String) -> String {
+            let trimmed = link.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard let base = bases.last?.url, let url = URL(string: trimmed, relativeTo: base) else { return link }
+            return url.absoluteURL.absoluteString
+        }
 
         func parser(
             _ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?,
             qualifiedName qName: String?, attributes: [String: String] = [:]
         ) {
             depth += 1
+            pushBase(attributes)
             let name = Self.key(elementName, namespace: namespaceURI)
             if depth == 1 {
                 sawFeedRoot = ["rss", "feed", "rdf:rdf"].contains(name)
@@ -132,7 +148,7 @@ public enum FeedParser {
             if name == "link", let href = attributes["href"] {
                 // Atom: prefer rel="alternate" (or no rel) over enclosures and replies.
                 let rel = attributes["rel"]?.lowercased() ?? "alternate"
-                if rel == "alternate", current?.link.isEmpty == true { current?.link = href }
+                if rel == "alternate", current?.link.isEmpty == true { current?.link = resolved(href) }
                 return
             }
             if Self.targets[name] != nil {
@@ -153,7 +169,10 @@ public enum FeedParser {
         func parser(
             _ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?
         ) {
-            defer { depth -= 1 }
+            defer {
+                if bases.last?.depth == depth { bases.removeLast() }
+                depth -= 1
+            }
             let name = Self.key(elementName, namespace: namespaceURI)
             if let skip = skipDepth {
                 if depth == skip { skipDepth = nil }
@@ -197,7 +216,8 @@ public enum FeedParser {
 
         private func store(_ name: String, _ text: String) {
             guard var item = current, let target = Self.targets[name] else { return }
-            if target.replaces || item[target.field].isEmpty { item[target.field] = text }
+            let value = target.field == .link ? resolved(text) : text
+            if target.replaces || item[target.field].isEmpty { item[target.field] = value }
             current = item
         }
     }

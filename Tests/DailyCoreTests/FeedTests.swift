@@ -77,6 +77,18 @@ final class FeedParserTests: XCTestCase {
         XCTAssertNotNil(item.published)
     }
 
+    func testRelativeAtomLinksResolveAgainstXMLBase() throws {
+        let atom = """
+            <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://example.com/blog/">
+              <entry><title>One</title><id>1</id><link href="article"/></entry>
+              <entry xml:base="/news/"><title>Two</title><id>2</id><link href="item?id=2"/></entry>
+            </feed>
+            """
+        let entries = try FeedParser.parse(Data(atom.utf8), sourceID: "a").entries
+        let expected = ["https://example.com/blog/article", "https://example.com/news/item?id=2"]
+        XCTAssertEqual(entries.map { $0.link?.absoluteString }, expected)
+    }
+
     func testATruncatedFeedIsAFailedReadNotAShorterOne() {
         let truncated = "<rss><channel><item><title>One</title></item><item><title>Tw"
         XCTAssertThrowsError(try FeedParser.parse(Data(truncated.utf8), sourceID: "x")) {
@@ -253,6 +265,14 @@ final class FeedStorageTests: XCTestCase {
         XCTAssertEqual(state.read, ["s|1", "s|9"])
         try persistence.saveState(state)
         XCTAssertEqual(try persistence.loadState(), state)
+    }
+
+    func testAMalformedSavedItemIsCorruptionNotAnEmptyList() throws {
+        let directory = try directory()
+        try Data(#"{"saved":[{"id":"s|1","sourceID":"s"}]}"#.utf8).write(to: directory.feedStateURL)
+        XCTAssertEqual(try FeedPersistence(directory: directory).loadState(), FeedState())
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.url.path)
+        XCTAssertTrue(names.contains { $0.hasPrefix("feed-state.corrupt-") })
     }
 
     func testCorruptStateIsMovedAsideNotOverwritten() throws {

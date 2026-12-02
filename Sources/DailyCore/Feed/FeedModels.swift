@@ -134,9 +134,11 @@ public struct FeedState: Codable, Equatable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        cache = (try? c.decodeIfPresent([String: CachedSource].self, forKey: .cache)) ?? [:]
-        read = (try? c.decodeIfPresent(Set<String>.self, forKey: .read)) ?? []
-        saved = (try? c.decodeIfPresent([FeedEntry].self, forKey: .saved)) ?? []
+        // A missing key is empty; a malformed one fails the whole read, so the file is moved aside and kept rather
+        // than silently overwritten without the saved items.
+        cache = try c.decodeIfPresent([String: CachedSource].self, forKey: .cache) ?? [:]
+        read = try c.decodeIfPresent(Set<String>.self, forKey: .read) ?? []
+        saved = try c.decodeIfPresent([FeedEntry].self, forKey: .saved) ?? []
     }
 
     /// Read marks for items that are no longer cached or saved are dropped, so the file stays bounded.
