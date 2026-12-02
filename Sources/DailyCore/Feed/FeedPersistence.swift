@@ -12,6 +12,11 @@ extension WorkspaceDirectory {
 public struct FeedSettingsRead: Equatable, Sendable {
     public var settings: FeedSettings
     public var isUnreadable: Bool
+
+    public init(settings: FeedSettings, isUnreadable: Bool) {
+        self.settings = settings
+        self.isUnreadable = isUnreadable
+    }
 }
 
 /// Where the Feed page keeps its settings and state. Settings are never written by the app; state is replaced
