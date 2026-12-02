@@ -18,6 +18,10 @@ extension WorkspaceAssistantContext {
         return try await Task.detached(priority: .userInitiated) {
             let allowed = try VaultReadPolicy.resolve(path, root: root, scope: scope)
             guard FileManager.default.fileExists(atPath: allowed.url.path) else {
+                // A note is "missing" only when the vault itself can be inspected; otherwise it is unknown.
+                guard Self.canList(root) else {
+                    throw ToolFailure("The vault can't be read right now, so the daily note is unknown, not missing.")
+                }
                 return ToolDailyNote(
                     day: day.description, path: allowed.path, exists: false, text: nil, truncated: false)
             }
@@ -108,5 +112,13 @@ extension WorkspaceAssistantContext {
             let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" })
         else { return text }
         return lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// True when `root` is an existing directory whose entries can be listed.
+    nonisolated static func canList(_ root: URL) -> Bool {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue
+        else { return false }
+        return (try? FileManager.default.contentsOfDirectory(atPath: root.path)) != nil
     }
 }

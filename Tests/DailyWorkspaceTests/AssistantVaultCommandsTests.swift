@@ -185,6 +185,12 @@ final class AssistantVaultCommandsTests: XCTestCase {
         XCTAssertNil(missing["text"])
     }
 
+    func testAnUnreadableVaultMakesTheDailyNoteUnknownNotMissing() async throws {
+        let root = try makeTemporaryVault(self).appendingPathComponent("gone", isDirectory: true)
+        let result = await call(runner(context: try context(root)), "get_daily_note", "{}")
+        XCTAssertTrue(result.call.isError, "a vault that can't be read never reports exists: false")
+    }
+
     func testListNotesShowsAgesAndKeepsExcludedFoldersOut() async throws {
         let root = try makeTemporaryVault(self)
         try write("one", to: root.appendingPathComponent("00-inbox/one.md"))

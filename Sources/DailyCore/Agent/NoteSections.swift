@@ -114,10 +114,14 @@ public enum NoteSections {
     }
 
     private static func heading(_ line: String, at index: Int) -> Heading? {
-        guard line.hasPrefix("#") else { return nil }
-        let level = line.prefix { $0 == "#" }.count
+        // Up to three leading spaces are allowed; four make an indented code block.
+        let indent = line.prefix { $0 == " " }.count
+        guard indent <= 3 else { return nil }
+        let body = line.dropFirst(indent)
+        guard body.hasPrefix("#") else { return nil }
+        let level = body.prefix { $0 == "#" }.count
         guard level <= 6 else { return nil }
-        let rest = line.dropFirst(level)
+        let rest = body.dropFirst(level)
         guard rest.isEmpty || rest.first == " " || rest.first == "\t" else { return nil }
         var title = rest.trimmingCharacters(in: .whitespaces)
         // A closing sequence of #s is not part of the title (`## Log ##`).

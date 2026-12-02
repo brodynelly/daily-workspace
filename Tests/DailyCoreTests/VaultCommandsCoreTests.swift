@@ -31,6 +31,14 @@ final class VaultCommandsCoreTests: XCTestCase {
         XCTAssertEqual(diff.added, 1)
     }
 
+    func testHeadingsIndentedUpToThreeSpacesAreSections() throws {
+        let text = "## Log\n- a\n   ## Notes\ntext\n    ## Code\n"
+        XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log", "Notes"])
+        XCTAssertEqual(
+            try NoteSections.inserting("- b\n", under: "Log", in: text),
+            "## Log\n- a\n- b\n   ## Notes\ntext\n    ## Code\n")
+    }
+
     func testInsertingKeepsCRLFAndAMissingFinalNewline() throws {
         XCTAssertEqual(
             try NoteSections.inserting("- two\r\n", under: "A", in: "# A\r\n- one\r\n# B\r\n"),
