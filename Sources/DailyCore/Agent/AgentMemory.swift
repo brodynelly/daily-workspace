@@ -122,7 +122,7 @@ public struct AgentMemory: Sendable {
         guard
             let walker = files.enumerator(
                 at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsPackageDescendants])
-        else { return [] }
+        else { throw Failure("/memories could not be listed.") }
         var found: [File] = []
         for case let url as URL in walker {
             let values = try? url.resourceValues(forKeys: Set(keys))
@@ -144,8 +144,16 @@ public struct AgentMemory: Sendable {
 
     /// The memory index the Assistant sees at the start of each run: file paths and sizes, never contents,
     /// so it decides what to view (Anthropic's memory-tool protocol).
+    /// A folder that cannot be listed is reported as unknown, never as empty.
     public func index() -> String {
-        guard let files = try? list(), !files.isEmpty else { return "/memories is empty." }
+        let files: [File]
+        do {
+            files = try list()
+        } catch {
+            return "/memories could not be read right now; its contents are unknown, not empty. "
+                + "View a file before creating or replacing one."
+        }
+        guard !files.isEmpty else { return "/memories is empty." }
         return files.map { "\($0.path) (\($0.size) bytes)" }.joined(separator: "\n")
     }
 
