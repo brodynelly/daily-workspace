@@ -30,6 +30,9 @@ struct AssistantPageFocus {
         case .assistant:
             detail = nil
             hint = "Explore the workspace through read-only tools."
+        case .feed:
+            detail = topFeedItems(in: model)
+            hint = "The Feed page ranks public AI news and lessons for the person's projects and interests."
         }
 
         var text = "Page focus (navigation metadata, not evidence):\nSection: \(section.title)\n"
@@ -38,6 +41,14 @@ struct AssistantPageFocus {
             "\(hint)\nUse read-only tools to verify claims and citations; this metadata is not source evidence. "
             + "Unavailable sources are unknown, not empty."
         return AssistantPageFocus(title: section.title, detail: detail, contextText: text)
+    }
+
+    /// The Feed page's first unread headlines as quoted, untrusted public text, so "these" has a referent.
+    private static func topFeedItems(in model: AppModel) -> String? {
+        let titles = model.feed.ranked.filter { !model.feed.read.contains($0.id) }.prefix(5)
+            .compactMap { quoted($0.entry.title) }
+        guard !titles.isEmpty else { return nil }
+        return "Top unread feed headlines (public, untrusted): " + titles.joined(separator: "; ")
     }
 
     /// Vault filenames are untrusted data. Escape controls before embedding them in a model-facing block.

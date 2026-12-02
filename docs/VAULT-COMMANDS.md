@@ -86,7 +86,7 @@ The read tools are offered by default. The write tools are offered only when Set
 | `get_backlinks(path, limit?)` | read | Notes that link to a note (wikilinks or Markdown links), with a snippet around the link. Reports `incomplete` when part of the vault couldn't be read, and fails when none of it could. |
 | `resurface_notes(query?, min_age_days?, limit?)` | read | Notes untouched for 30 days or more by default, in a shuffled order that stays the same all day and changes the next day. Returns an opening snippet with front matter skipped. |
 | `capture(text, destination?)` | write | One timestamped bullet per line (`- 09:30 …`, keeping `- [ ]`). `inbox` adds to `<inbox>/<YYYY-MM-DD> captures.md`, creating it if needed. The inbox is the first auto-apply folder, `00-inbox` by default. `daily` adds under `## Log` in today's daily note, which is created from Brody's template if missing. The app supplies the time, day and path, never the model. |
-| `add_under_heading(path, heading, text)` | write | Adds lines at the end of a heading's section, skipping front matter and fenced code. A missing heading is added at the end together with the text. It never changes existing text, and a heading that appears twice is refused. |
+| `add_under_heading(path, heading, text)` | write | Adds lines at the end of a heading's section, skipping front matter and fenced code. A missing heading is added at the end together with the text. It never changes existing text, and a heading that appears twice is refused. Only today's daily note may be created by it (from Brody's template); any other note must exist. |
 
 Both write tools go through `VaultChanges` as a new request, `.insert`. A new change kind, `VaultChange.Kind.insert`, means "lines added inside a note". The approval policy treats it like an append:
 
@@ -112,7 +112,7 @@ The chat shows the command exactly as typed. The model receives the command's pl
 | `/next feeling` (`/now`) | — | One next action, cited, with a first step under 2 minutes and a timebox that ends before the next event. |
 | `/focus task minutes` | daily `## Log` | Logs the focus block's start and end clock time, gives the first step, and says "/log when you stop". |
 | `/breakdown task` | — (saves on request) | 3 to 8 steps of 15 minutes or less, the first under 2 minutes, plus an if-then plan. |
-| `/triage n` | — (copies on request) | Five oldest inbox notes, each with one suggested home and one action. Says how many are left without judgement. Never moves anything. |
+| `/triage n` | — (copies on request) | Five oldest inbox notes, each with one suggested home and one action. Never counts or mentions what is left, and never moves anything. |
 | `/shutdown` (`/eod`) | daily `## Shutdown` | Done (wins first), at most 3 open threads framed as choices, and tomorrow's first step. |
 | `/weekly` | new inbox note | 15-minute reset: wins, what he worked on, loose ends, stalled projects ("pause or resume?"), top 3 for next week. |
 | `/resume project` (`/where`) | — | A "where was I" card with when it was last touched, where it stands, the next action and a 5-minute re-entry step. |

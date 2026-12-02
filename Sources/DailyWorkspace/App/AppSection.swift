@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Sidebar screens. Order defines the sidebar, the Go menu and the ⌘1…⌘6 shortcuts.
+/// Sidebar screens. Order defines the sidebar, the Go menu and the ⌘1…⌘7 shortcuts.
 /// Each screen opens with its title and one sentence that says what it is for (`description`).
 enum AppSection: String, CaseIterable, Identifiable {
-    case today, projects, openLoops, notes, calendar, assistant
+    case today, projects, openLoops, notes, calendar, assistant, feed
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .notes: return "Notes"
         case .calendar: return "Calendar"
         case .assistant: return "Assistant"
+        case .feed: return "Feed"
         }
     }
 
@@ -33,6 +34,8 @@ enum AppSection: String, CaseIterable, Identifiable {
             return "Browse your week and select a day to see its events."
         case .assistant:
             return "Ask about your workspace and see the records behind each answer."
+        case .feed:
+            return "AI news, lessons and catch-up items ranked for your projects and interests."
         }
     }
 
@@ -44,6 +47,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .notes: return "doc.text"
         case .calendar: return "calendar"
         case .assistant: return "bubble.left.and.bubble.right"
+        case .feed: return "newspaper"
         }
     }
 

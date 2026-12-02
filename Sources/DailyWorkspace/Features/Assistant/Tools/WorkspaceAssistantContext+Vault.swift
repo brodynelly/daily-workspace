@@ -87,7 +87,8 @@ extension WorkspaceAssistantContext {
     {
         let root = try requireVault()
         let scope = scope
-        let notes = await index(root: root)
+        let index = await scopedIndex(root: root)
+        let notes = index.notes
         return try await Task.detached(priority: .userInitiated) {
             let traversal = scope.traverse(root: root)
             if traversal.files.isEmpty, !traversal.isComplete {
@@ -106,7 +107,8 @@ extension WorkspaceAssistantContext {
                         path: $0.path, title: $0.title, ageDays: $0.ageDays,
                         snippet: NoteSearch.snippet(Self.withoutFrontMatter(texts[$0.path] ?? ""), terms: []))
                 },
-                incomplete: !traversal.isComplete)
+                // Notes listed but not readable may have matched the query or lost their snippet.
+                incomplete: !traversal.isComplete || !index.isComplete)
         }.value
     }
 

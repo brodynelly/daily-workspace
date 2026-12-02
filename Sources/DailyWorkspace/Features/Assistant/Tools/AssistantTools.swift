@@ -189,7 +189,8 @@ enum AssistantTool: String, CaseIterable, Sendable {
         case .addUnderHeading:
             return "Add lines under a heading of an existing note (at the end of that section), e.g. a plan under "
                 + "## Plan in the daily note. When the heading is missing it is added at the end with the text. "
-                + "Never changes existing text. Applied at once or queued for review; the result says which."
+                + "Today's daily note is created from Brody's template if it doesn't exist yet; other notes must "
+                + "exist. Never changes existing text. Applied at once or queued for review; the result says which."
         case .memory:
             return "Your long-term memory across conversations: small files under /memories (not the vault). "
                 + "Commands: view (a file or /memories), create, str_replace, insert, delete, rename. Record durable "

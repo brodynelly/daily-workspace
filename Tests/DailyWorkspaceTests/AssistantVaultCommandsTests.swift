@@ -139,6 +139,24 @@ final class AssistantVaultCommandsTests: XCTestCase {
             ])
     }
 
+    func testAddUnderHeadingCreatesOnlyTodaysDailyNote() async throws {
+        let workspace = CommandsWorkspace()
+        _ = await call(
+            runner(workspace), "add_under_heading",
+            #"{"path":"/Daily/2026-11-12.md","heading":"Plan","text":"- 10:00 x","summary":"s"}"#)
+        _ = await call(
+            runner(workspace), "add_under_heading",
+            #"{"path":"Daily/2026-11-11.md","heading":"Plan","text":"- 10:00 x","summary":"s"}"#)
+        XCTAssertEqual(
+            workspace.requests,
+            [
+                .insert(
+                    path: "/Daily/2026-11-12.md", heading: "Plan", text: "- 10:00 x",
+                    newNoteText: "# 2026-11-12\n\n## Log\n"),
+                .insert(path: "Daily/2026-11-11.md", heading: "Plan", text: "- 10:00 x", newNoteText: nil),
+            ])
+    }
+
     func testAddUnderHeadingNeverCreatesANote() async throws {
         let workspace = CommandsWorkspace()
         _ = await call(

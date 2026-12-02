@@ -81,6 +81,7 @@ struct RootView: View {
         case .notes: NotesView()
         case .calendar: CalendarView()
         case .assistant: AssistantView()
+        case .feed: FeedView()
         }
     }
 

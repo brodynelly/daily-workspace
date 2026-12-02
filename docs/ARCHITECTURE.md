@@ -27,13 +27,16 @@ Sources/DailyCore/
                   LuunaRunModels, ProjectAssociation, AssociationRegistry, LuunaHostAccessStore,
                   WorkspaceDirectory+Luuna
   QuickPanel/     QuickPanelSearch
+  Feed/           FeedModels (FeedSource, FeedEntry, FeedSettings, FeedState), FeedParser (RSS 2.0, RSS 1.0, Atom;
+                  no external entities; plain, bounded text), FeedRanker (+ FeedInterests, ProjectActivity),
+                  FeedPersistence (feed.json read-only, feed-state.json app-written)
   Storage/        WorkspaceDirectory (~/.config/daily-workspace, legacy adoption), WorkspaceSettings + SettingsPersistence,
                   ShortcutBinding (portable persisted one/two-stroke bindings), RestartLedger (append-only JSONL), WorkspaceDirectory+Ledger
   LocalDay.swift  time-zone-free calendar day
 
 Sources/DailyWorkspace/
   App/            DailyWorkspaceApp, AppModel (+Dependencies, +Sources, +Assistant, +Agent): composition root,
-                  cross-feature actions and observers; AppSection (six screens), AppNavigation, WindowID,
+                  cross-feature actions and observers; AppSection (seven screens), AppNavigation, WindowID,
                   AppCommand, CommandRunner, WorkspaceCommands, Preferences, RootView, WorkspaceAppDelegate
     Keyboard/     KeyboardShortcutCatalog, ShortcutBinding+AppKit, MainWindowShortcutRouter/KeyboardMonitor
   Features/
@@ -84,6 +87,8 @@ Sources/DailyWorkspace/
                     (+Discovery), QuickPanelHarnessView)
       Monitor/      QuickPanelMonitor, QuickPanelMonitorSampler, QuickPanelMonitorViews (read-only, never signals)
       Music/        QuickPanelMusic, QuickPanelMusicBridge
+    Feed/           FeedStore (parallel fetch, ranked list, read marks, reading list), FeedFetcher (URLSession,
+                    https only), FeedView, FeedRow, FeedCatchUpPanel, FeedCatchUp (+ FeedLesson, FeedBriefing)
     Tasks/          TaskStore, TaskEditSheet (local tasks)
     Reminders/      RemindersService, ReminderStore (+ EventKitReminderStore)
     Capture/        CaptureForm, CaptureMenu, GlobalCaptureShortcut
@@ -153,14 +158,15 @@ Rules:
 | `LuunaStore` | Read-only CLI health, projects, project details and components; discards old connection responses, preserves last-success observations. |
 | `LuunaWorkStore` | Read-only CLI board, tickets, selected ticket, project/global Home, bound-project native run list and selected detail. `LuunaRunFollower` owns the selected run's bounded event stream and stops on selection/connection changes. Run state never changes ticket status; identity and stale-response checks apply to both. |
 | `AssistantSession` | in-memory append-only transcript and capped tool loop with runtime limits from `assistantRuntime` (retries, tool deadlines, result budgets, offered tools), content-free run events and per-turn token usage; provider switches discard prior provider transcript; provider-specific transport/key for Anthropic or OpenRouter; optional source-scoped page focus attached only on explicit Ask; reviewed restart-record drafts |
+| `FeedStore` | Feed settings (feed.json, read only), each public source's `SourceObservation`, the ranked list, read marks and saved items (feed-state.json). One refresh at a time; a failed source keeps its last good read. |
 | `CalendarService` | permission status, selected day, that day's events |
 | `RemindersService` | permission status, incomplete reminders |
 
 The available content width determines when Projects switches from independently scrolling list and detail columns to one pane, when Calendar moves its month rail into a popover, and when Assistant moves its conversation rail into a popover. Each layout uses the same selection and source stores. Quick Panel pointer and keyboard menus share the command list and dispatch in `QuickPanelControllerMenus.swift`.
 
-The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), and **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
+The seven sidebar screens are **Today** (Calendar, dated local tasks/Reminders, daily note), **Projects** (vault hubs and explicitly bound native Luuna work), **Open Loops** (local tasks/Reminders and opted-in Mail), **Notes** (Markdown editor/search), **Calendar** (EventKit), **Assistant** (grounded read-only model tools, reviewed restart drafts and user-confirmed note drafts) and **Feed** (public AI news and lessons ranked for the person, with catch-up items from the workspace's own stores). `QuickPanelController` is a separate reusable panel with a Quick AI Chat action that opens the shared Assistant. It has a read-only Calendar snapshot for today/next event; permission is requested only through user-initiated Settings.
 
-`RootView` owns a per-window sidebar visibility flag. Its top-bar control (⌃⌘S by default) hides the 240 pt sidebar without changing `AppNavigation`; the content column takes the freed width, and Go/⌘1…⌘6 or `G` then T/P/O/N/C/A still select screens. Settings replaces the current content in that same main window; Back returns to its previous section, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
+`RootView` owns a per-window sidebar visibility flag. Its top-bar control (⌃⌘S by default) hides the 240 pt sidebar without changing `AppNavigation`; the content column takes the freed width, and Go/⌘1…⌘7 or `G` then T/P/O/N/C/A/F still select screens. Settings replaces the current content in that same main window; Back returns to its previous section, and the app registers no separate Settings scene. The global capture binding uses Carbon hot-key registration only; recording suspends it temporarily. `AppNavigation.reviewedAssistantNote` keeps a source-cited draft in memory until the user discards it or confirms a conflict-checked save in Notes; the Assistant never owns a save sheet.
 
 `?` toggles a right-side `AssistantInspector` on each workspace screen, with a top-bar button and configurable shortcut; F1 retains the searchable Keyboard reference. At wider window sizes the inspector shares space with the screen, while compact windows overlay the current content without shrinking it. The inspector and full Assistant screen share one session and unsent question. `AssistantPageFocus` is built only when the user sends: Calendar contributes its selected day, Projects its verified selected hub slug, Notes its vault-scope-checked selected path; other pages contribute generic navigation hints. The focus block is labeled metadata rather than evidence and is never sent on navigation or opening the panel. The existing read-only tools verify claims and cite owner records; excluded vault paths and Mail do not enter this context.
 
@@ -190,6 +196,8 @@ The six sidebar screens are **Today** (Calendar, dated local tasks/Reminders, da
 | `LuunaRuntimeReading` | `LuunaCLIReader` (`health`, `projects`, `project`, `components` as fixed `lu … --json` arguments) | `FakeLuunaReader` |
 | `LuunaWorkReading` | `LuunaCLIReader` (`board`, `tickets`, `show-ticket`, project/global `home`, `runs --project`, `run <id>` as fixed `lu … --json` arguments) | `FakeLuunaWorkReader` |
 | `LuunaRunFollowing` | `LuunaCLIReader` (`follow <run> --after <sequence> --json` with incremental stdout) | scripted follow fakes |
+| `FeedFetching` | `URLSessionFeedFetcher` (ephemeral session, `https` only, 4 MiB cap) | `FakeFeedFetcher` |
+| `FeedPersisting` | `FeedPersistence` (DailyCore) | `InMemoryFeedPersistence` |
 | `MailResponseSource` | fixed AppleScript over Mail metadata after opt-in (no bodies or headers) | fake Mail response source |
 
 Production instances are wired in `AppModel.Dependencies.live`. `AppModel.Dependencies.test(...)` and fakes live in `Tests/DailyWorkspaceTests/`; the vault itself uses real temporary directories to exercise file-safety behaviour. The Luuna reader uses absolute `~/.local/bin/lu`, validated loopback origin and a Keychain token passed in the child environment, not argv. Every read sets `LUUNA_NO_AUTO_START=1`; the installed local launcher honors it by refusing stopped runtimes without starting/building them. This launcher behavior is a required deployment contract, not guaranteed by a different installation of `lu`. Unknown native JSON keys and native ticket status are retained; failures, stale observations and empty successful reads stay distinct. `LuunaRuntimeReading.swift` retains the shared protocol/connection/error declarations, not an HTTP transport; the HTTP client and Seeds/Plot project parsers are removed.
@@ -206,6 +214,7 @@ Native run reads use a 10-second, 2 MiB combined-output process-group runner; ca
 | Tasks | `tasks.json` in the app folder. A corrupt file is moved aside, never silently overwritten. On the first launch without it, `~/Library/Application Support/DailyWorkspace/tasks.json` is copied over; the original is left in place. |
 | Discarded conflict versions | `recovery/` in the app folder |
 | Restart records | `restart-ledger.jsonl` in the app folder: append-only; a corrupt line is skipped and reported, never rewritten |
+| Feed | `feed.json` in the app folder (sources, weights, interests, maximum age): read only, edited by hand; missing means the defaults. `feed-state.json`: the last good read of each source, read marks (pruned to cached items) and saved items. A corrupt state file is moved aside. |
 | Project associations | `associations.json` in the app folder (hub ↔ checkouts ↔ optional Luuna project); `luuna-host.json` holds the runtime origin only |
 | Keys and tokens | Keychain: `app.dailyworkspace.anthropic`, `app.dailyworkspace.openrouter` (separate Assistant API keys), `app.dailyworkspace.luuna` (Luuna runtime token); access through `Shared/APIKeyStore.swift` |
 | Read, never written | `.obsidian/daily-notes.json` and the daily-note template inside the vault; Org files are external to this app and never read or written |

@@ -39,9 +39,8 @@ extension AssistantCommand {
             name: "win", title: "Log a win", symbol: "star", argument: "what went well",
             summary: "Keep a wins log under ## Wins in today's daily note.", effect: .writes,
             playbook: """
-                1. Call get_daily_note (today) for its path. If it exists, call add_under_heading with heading \
-                Wins and the win as "- HH:mm <win>". If it doesn't exist, use capture with destination daily \
-                instead (it creates the note).
+                1. Call get_daily_note (today) for its path, then add_under_heading on that path with heading \
+                Wins and the win as "- HH:mm <win>" (it creates today's note from the template if needed).
                 2. Reply in one warm, specific sentence (no exclamation spam), and if the note shows other wins \
                 today, mention how many.
                 """),
@@ -61,8 +60,7 @@ extension AssistantCommand {
                 keep a break every 90 minutes, and stop planning at 18:00. Say how much free time is left today.
                 4. For priority 1, give the first physical step that takes under 2 minutes.
                 5. Save the plan with add_under_heading on today's daily note path, heading Plan, as a short list \
-                ("- 09:30–10:15 <priority> (source)"). If the daily note doesn't exist, use capture with \
-                destination daily and the same lines instead.
+                ("- 09:30–10:15 <priority> (source)"). This creates today's note from the template if needed.
                 6. Reply with the plan and the first step. No other advice.
                 """),
         AssistantCommand(
@@ -113,7 +111,7 @@ extension AssistantCommand {
                 schedule it, keep as reference, or let it go.
                 3. Don't move, rename or delete anything: notes stay where they are. Offer to copy a note's key line \
                 to its suggested home with append_to_note if Brody says yes, one at a time.
-                4. End with the number triaged and, without judgement, how many are left. Never list the rest.
+                4. End with how many were triaged in this batch. Never count, mention or list what is left.
                 """),
         AssistantCommand(
             name: "shutdown", title: "Shut down the day", symbol: "moon.zzz", argument: nil,
@@ -125,7 +123,7 @@ extension AssistantCommand {
                 find something). Name at most 3 open threads, each as a choice: carry over, schedule or drop.
                 3. Pick tomorrow's first step: under 2 minutes, before tomorrow's first event.
                 4. Save with add_under_heading on today's daily note, heading Shutdown: "Done: …", "Open: …", \
-                "Tomorrow first: …". If the daily note doesn't exist, use capture with destination daily.
+                "Tomorrow first: …" (this creates today's note from the template if needed).
                 5. Reply briefly and end with "Done for today."
                 """),
         AssistantCommand(

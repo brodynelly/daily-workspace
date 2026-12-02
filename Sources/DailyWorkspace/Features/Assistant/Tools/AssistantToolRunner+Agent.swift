@@ -28,8 +28,12 @@ extension AssistantToolRunner {
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ToolFailure("text must not be empty.")
             }
+            let path = try args.string("path")
+            // Only today's daily note may be created here, from Brody's template; any other note must exist.
+            let today = try? await workspace.dailyNote(for: Self.today(now(), timeZone: timeZone()))
             let request = VaultChangeRequest.insert(
-                path: try args.string("path"), heading: try args.string("heading"), text: text, newNoteText: nil)
+                path: path, heading: try args.string("heading"), text: text,
+                newNoteText: today.flatMap { Self.samePath($0.path, path) ? $0.newNoteText : nil })
             return try await propose(request, summary: args.optionalString("summary"), in: workspace)
         case .memory:
             let command = try Self.memoryCommand(args)
@@ -38,6 +42,12 @@ extension AssistantToolRunner {
         default:
             throw ToolFailure("There is no tool named \(tool.rawValue).")
         }
+    }
+
+    /// True when two vault-relative paths name the same note (ignoring a leading slash).
+    static func samePath(_ first: String, _ second: String) -> Bool {
+        func trimmed(_ path: String) -> String { path.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) }
+        return trimmed(first) == trimmed(second)
     }
 
     /// Timestamped bullets into today's inbox captures note (created on first use) or under the daily note's Log
