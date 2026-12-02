@@ -208,7 +208,8 @@ struct FeedView: View {
     /// waits in the sidebar's composer instead of being lost.
     private func handOff(_ prompt: String) {
         navigation.showingAssistantPanel = true
-        if assistant.isEnabled, !assistant.isStreaming { assistant.send(prompt) }
-        if !assistant.isStreaming { navigation.assistantDraft = prompt }
+        let wasBusy = assistant.isStreaming
+        if assistant.isEnabled, !wasBusy { assistant.send(prompt) }
+        if wasBusy || !assistant.isStreaming { navigation.assistantDraft = prompt }
     }
 }

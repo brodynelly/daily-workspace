@@ -17,11 +17,11 @@ extension AppModel {
             .store(in: &assistantSubscriptions)
     }
 
-    /// The project hubs as activity records: the newest of the hub's own change and its notes' changes.
+    /// The project hubs as activity records: the newest change to the hub, its notes or its state note.
     var projectActivity: [ProjectActivity] {
         guard let hubs = projects.hubs, hubs.state.isReadable else { return [] }
         return hubs.value.map { hub in
-            let last = [hub.modified, hub.latestNoteModified].compactMap { $0 }.max()
+            let last = [hub.modified, hub.latestNoteModified, hub.state?.modified].compactMap { $0 }.max()
             return ProjectActivity(slug: hub.slug, title: hub.title, path: hub.path, lastActivity: last)
         }
     }

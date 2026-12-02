@@ -57,6 +57,26 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(entry.published, ISO8601DateFormatter().date(from: "2026-11-30T08:00:00Z"))
     }
 
+    func testNamespacePrefixesDoNotMatterButForeignElementsAreIgnored() throws {
+        let atom = """
+            <a:feed xmlns:a="http://www.w3.org/2005/Atom" xmlns:m="http://search.yahoo.com/mrss/">
+              <a:entry><a:title>Prefixed</a:title><m:title>Not this</m:title><a:id>urn:1</a:id>
+                <a:link href="https://e.example/1"/></a:entry>
+            </a:feed>
+            """
+        let entry = try XCTUnwrap(try FeedParser.parse(Data(atom.utf8), sourceID: "p").entries.first)
+        XCTAssertEqual(entry.title, "Prefixed")
+        XCTAssertEqual(entry.link?.absoluteString, "https://e.example/1")
+        let rss = """
+            <rss xmlns:c="http://purl.org/rss/1.0/modules/content/" xmlns:d="http://purl.org/dc/elements/1.1/">
+              <channel><item><title>T</title><c:encoded>Body</c:encoded><d:date>2026-11-30</d:date></item></channel>
+            </rss>
+            """
+        let item = try XCTUnwrap(try FeedParser.parse(Data(rss.utf8), sourceID: "r").entries.first)
+        XCTAssertEqual(item.summary, "Body")
+        XCTAssertNotNil(item.published)
+    }
+
     func testATruncatedFeedIsAFailedReadNotAShorterOne() {
         let truncated = "<rss><channel><item><title>One</title></item><item><title>Tw"
         XCTAssertThrowsError(try FeedParser.parse(Data(truncated.utf8), sourceID: "x")) {

@@ -23,7 +23,7 @@ public enum FeedParser {
         let delegate = Delegate()
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false
-        parser.shouldProcessNamespaces = false
+        parser.shouldProcessNamespaces = true
         parser.delegate = delegate
         let ok = parser.parse()
         guard delegate.sawFeedRoot else { throw FeedParseError.notAFeed }
@@ -113,7 +113,7 @@ public enum FeedParser {
             qualifiedName qName: String?, attributes: [String: String] = [:]
         ) {
             depth += 1
-            let name = elementName.lowercased()
+            let name = Self.key(elementName, namespace: namespaceURI)
             if depth == 1 {
                 sawFeedRoot = ["rss", "feed", "rdf:rdf"].contains(name)
                 if !sawFeedRoot { parser.abortParsing() }
@@ -154,7 +154,7 @@ public enum FeedParser {
             _ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?
         ) {
             defer { depth -= 1 }
-            let name = elementName.lowercased()
+            let name = Self.key(elementName, namespace: namespaceURI)
             if let skip = skipDepth {
                 if depth == skip { skipDepth = nil }
                 return
@@ -169,6 +169,21 @@ public enum FeedParser {
                 items.append(item)
                 current = nil
             }
+        }
+
+        /// Well-known namespaces by the prefix this parser matches on, whatever prefix the document chose. Atom and
+        /// RSS 1.0 elements match by local name; elements of any other namespace are ignored.
+        private static let prefixes: [String: String] = [
+            "http://purl.org/rss/1.0/modules/content/": "content:", "http://purl.org/dc/elements/1.1/": "dc:",
+            "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:", "http://search.yahoo.com/mrss/": "media:",
+        ]
+        private static let unprefixed: Set<String> = ["", "http://www.w3.org/2005/Atom", "http://purl.org/rss/1.0/"]
+
+        static func key(_ localName: String, namespace: String?) -> String {
+            let local = localName.lowercased()
+            let uri = namespace ?? ""
+            if unprefixed.contains(uri) { return local }
+            return (prefixes[uri] ?? "other:") + local
         }
 
         /// Which item field each element fills, and whether it replaces an earlier value. Summaries win over full
