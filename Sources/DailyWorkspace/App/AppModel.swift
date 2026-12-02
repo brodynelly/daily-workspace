@@ -58,7 +58,6 @@ final class AppModel: ObservableObject {
     /// The vault and `AGENTS.md` hash the Assistant's conversation started with (`AppModel+Assistant.swift`).
     var assistantAgentsFingerprint: String?
     var assistantSubscriptions: Set<AnyCancellable> = []
-    var feedSubscriptions: Set<AnyCancellable> = []
 
     convenience init() {
         self.init(dependencies: .live)
@@ -130,25 +129,6 @@ final class AppModel: ObservableObject {
     deinit {
         pollTimer?.invalidate()
         for (center, token) in observers { center.removeObserver(token) }
-    }
-
-    // MARK: Today
-
-    var today: LocalDay {
-        _ = dayTick
-        return LocalDay(Date())
-    }
-
-    /// Vault-relative path of today's daily note, or nil without a vault or when it cannot be resolved.
-    var todayNotePath: String? {
-        _ = dayTick
-        return try? resolveDailyNote(for: Date()).path
-    }
-
-    /// True only when the editor holds today's note, not whichever note was opened last.
-    var isTodayNoteOpen: Bool {
-        guard let path = todayNotePath else { return false }
-        return document.relativePath == path
     }
 
     // MARK: Vault and notes
@@ -313,9 +293,26 @@ final class AppModel: ObservableObject {
     }
 }
 
-// MARK: Daily note
+// MARK: Today and the daily note
 
 extension AppModel {
+    var today: LocalDay {
+        _ = dayTick
+        return LocalDay(Date())
+    }
+
+    /// Vault-relative path of today's daily note, or nil without a vault or when it cannot be resolved.
+    var todayNotePath: String? {
+        _ = dayTick
+        return try? resolveDailyNote(for: Date()).path
+    }
+
+    /// True only when the editor holds today's note, not whichever note was opened last.
+    var isTodayNoteOpen: Bool {
+        guard let path = todayNotePath else { return false }
+        return document.relativePath == path
+    }
+
     /// Where the daily note for `date` lives under the current settings. Reads `.obsidian/daily-notes.json`
     /// fresh each time, so a change made in Obsidian applies at once. Throws a user-facing reason on refusal.
     func resolveDailyNote(for date: Date) throws -> DailyNoteResolution {

@@ -6,14 +6,15 @@ import Foundation
 // page's catch-up items read the stores that own each count.
 extension AppModel {
     func observeFeed() {
-        // `@Published` emits before the value changes, so the sink uses the emitted hubs.
+        // `@Published` emits before the value changes, so the sink uses the emitted hubs. The subscription lives
+        // with the Assistant's, for the model's lifetime.
         projects.$hubs
             .map { $0?.value ?? [] }
             .removeDuplicates()
             .sink { [weak self] hubs in
                 self?.feed.setProjectInterests(titles: hubs.map(\.title), tags: hubs.flatMap(\.tags))
             }
-            .store(in: &feedSubscriptions)
+            .store(in: &assistantSubscriptions)
     }
 
     /// The project hubs as activity records: the newest of the hub's own change and its notes' changes.

@@ -62,12 +62,37 @@ public enum FeedParser {
         return url
     }
 
+    enum RawField: Sendable {
+        case title, link, guid, summary, date
+    }
+
     struct RawItem {
         var title = ""
         var link = ""
         var guid = ""
         var summary = ""
         var date = ""
+
+        subscript(field: RawField) -> String {
+            get {
+                switch field {
+                case .title: return title
+                case .link: return link
+                case .guid: return guid
+                case .summary: return summary
+                case .date: return date
+                }
+            }
+            set {
+                switch field {
+                case .title: title = newValue
+                case .link: link = newValue
+                case .guid: guid = newValue
+                case .summary: summary = newValue
+                case .date: date = newValue
+                }
+            }
+        }
     }
 
     /// SAX state: which item is open and which of its fields is collecting characters.
@@ -109,7 +134,7 @@ public enum FeedParser {
                 if rel == "alternate", current?.link.isEmpty == true { current?.link = href }
                 return
             }
-            if Self.fields.contains(name) {
+            if Self.targets[name] != nil {
                 field = name
                 fieldDepth = depth
                 buffer = ""
@@ -145,26 +170,18 @@ public enum FeedParser {
             }
         }
 
-        private static let fields: Set<String> = [
-            "title", "link", "guid", "id", "description", "summary", "content", "content:encoded", "pubdate",
-            "published", "updated", "dc:date",
+        /// Which item field each element fills, and whether it replaces an earlier value. Summaries win over full
+        /// content, publication dates over update dates, and the first link wins.
+        private static let targets: [String: (field: RawField, replaces: Bool)] = [
+            "title": (.title, true), "link": (.link, false), "guid": (.guid, true), "id": (.guid, true),
+            "description": (.summary, false), "summary": (.summary, false), "content": (.summary, false),
+            "content:encoded": (.summary, false), "pubdate": (.date, true), "published": (.date, true),
+            "dc:date": (.date, true), "updated": (.date, false),
         ]
 
         private func store(_ name: String, _ text: String) {
-            guard var item = current else { return }
-            switch name {
-            case "title": item.title = text
-            case "link": if item.link.isEmpty { item.link = text }
-            case "guid", "id": item.guid = text
-            case "description", "summary":
-                if item.summary.isEmpty { item.summary = text }
-            case "content", "content:encoded":
-                // Full content only stands in when the feed has no summary.
-                if item.summary.isEmpty { item.summary = text }
-            case "pubdate", "published", "dc:date": item.date = text
-            case "updated": if item.date.isEmpty { item.date = text }
-            default: break
-            }
+            guard var item = current, let target = Self.targets[name] else { return }
+            if target.replaces || item[target.field].isEmpty { item[target.field] = text }
             current = item
         }
     }

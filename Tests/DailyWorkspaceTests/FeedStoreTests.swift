@@ -59,19 +59,26 @@ final class FeedStoreTests: XCTestCase {
         return Data("<rss><channel>\(items.joined())</channel></rss>".utf8)
     }
 
-    private func makeStore(
-        sources: [FeedSource]? = nil, interests: [String] = ["swift"]
-    ) -> (FeedStore, FakeFeedFetcher, InMemoryFeedPersistence) {
+    private struct Harness {
+        let store: FeedStore
+        let fetcher: FakeFeedFetcher
+        let persistence: InMemoryFeedPersistence
+    }
+
+    private func makeStore(sources: [FeedSource]? = nil, interests: [String] = ["swift"]) -> Harness {
         let fetcher = FakeFeedFetcher()
         let persistence = InMemoryFeedPersistence()
         persistence.settings = FeedSettingsRead(
             settings: FeedSettings(sources: sources ?? [alpha, beta], interests: interests), isUnreadable: false)
         let store = FeedStore(fetcher: fetcher, persistence: persistence, now: { [now] in now })
-        return (store, fetcher, persistence)
+        return Harness(store: store, fetcher: fetcher, persistence: persistence)
     }
 
     func testRefreshFetchesEverySourceRanksAndCaches() async {
-        let (store, fetcher, persistence) = makeStore()
+        let harness = makeStore()
+        let store = harness.store
+        let fetcher = harness.fetcher
+        let persistence = harness.persistence
         fetcher.respond(alpha.url, with: .success(rss(["Markets today"])))
         fetcher.respond(beta.url, with: .success(rss(["Swift macros explained"])))
         XCTAssertTrue(store.needsRefresh)
@@ -89,7 +96,9 @@ final class FeedStoreTests: XCTestCase {
     }
 
     func testAFailedSourceKeepsItsLastGoodReadAndSaysWhy() async {
-        let (store, fetcher, _) = makeStore()
+        let harness = makeStore()
+        let store = harness.store
+        let fetcher = harness.fetcher
         fetcher.respond(alpha.url, with: .success(rss(["First"])))
         fetcher.respond(beta.url, with: .success(rss(["Second"])))
         await store.refresh()
@@ -116,7 +125,10 @@ final class FeedStoreTests: XCTestCase {
     }
 
     func testReadMarksAndSavedItemsPersistAndSurviveARelaunch() async throws {
-        let (store, fetcher, persistence) = makeStore(sources: [alpha])
+        let harness = makeStore(sources: [alpha])
+        let store = harness.store
+        let fetcher = harness.fetcher
+        let persistence = harness.persistence
         fetcher.respond(alpha.url, with: .success(rss(["One", "Two"])))
         await store.refresh()
         let one = try XCTUnwrap(store.ranked.first { $0.entry.title == "One" }?.entry)
@@ -137,7 +149,10 @@ final class FeedStoreTests: XCTestCase {
     }
 
     func testASaveFailureIsReported() async {
-        let (store, fetcher, persistence) = makeStore(sources: [alpha])
+        let harness = makeStore(sources: [alpha])
+        let store = harness.store
+        let fetcher = harness.fetcher
+        let persistence = harness.persistence
         fetcher.respond(alpha.url, with: .success(rss(["One"])))
         persistence.failSaves = true
         await store.refresh()
@@ -148,7 +163,9 @@ final class FeedStoreTests: XCTestCase {
     }
 
     func testProjectHubsAddInterests() async {
-        let (store, fetcher, _) = makeStore(sources: [alpha], interests: [])
+        let harness = makeStore(sources: [alpha], interests: [])
+        let store = harness.store
+        let fetcher = harness.fetcher
         fetcher.respond(alpha.url, with: .success(rss(["Apple weather", "Daily Workspace launches"])))
         await store.refresh()
         XCTAssertEqual(store.ranked.first?.entry.title, "Apple weather", "ties fall back to a stable order")
@@ -160,7 +177,10 @@ final class FeedStoreTests: XCTestCase {
     }
 
     func testRemovedSourcesLeaveTheCache() async {
-        let (store, fetcher, persistence) = makeStore()
+        let harness = makeStore()
+        let store = harness.store
+        let fetcher = harness.fetcher
+        let persistence = harness.persistence
         fetcher.respond(alpha.url, with: .success(rss(["A"])))
         fetcher.respond(beta.url, with: .success(rss(["B"])))
         await store.refresh()
@@ -247,7 +267,7 @@ final class FeedPresentationTests: XCTestCase {
             ShortcutBinding(ShortcutStroke("g"), ShortcutStroke("f")))
         XCTAssertEqual(AppCommand.go(.feed).configuredLabel(using: preferences), "⌘7")
         let model = AppModel(dependencies: .test())
-        XCTAssertTrue(model.feed.enabledSources.count > 0)
+        XCTAssertFalse(model.feed.enabledSources.isEmpty)
         XCTAssertTrue(
             AssistantPageFocus.current(section: .feed, model: model).contextText.contains("Section: Feed"))
     }
