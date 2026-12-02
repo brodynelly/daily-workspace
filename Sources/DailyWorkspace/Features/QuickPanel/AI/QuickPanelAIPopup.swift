@@ -217,14 +217,12 @@ extension QuickPanelController {
             aiPopup.setModelsStatus("Turn on the Assistant in Settings → AI to list models")
             return
         }
-        // The key always comes from the provider being listed, is read off the main actor, and a missing key
-        // is reported here rather than as an Assistant error.
+        // The listed provider's own key, read off the main actor; a missing key is reported only here.
         let store = provider == .anthropic ? model.assistant.keyStore : model.assistant.openRouterKeyStore
         aiPopup.setModelsStatus("Loading \(provider.title) models…")
         Task {
-            let key = await Task.detached(priority: .userInitiated) {
-                (try? store.read())?.trimmingCharacters(in: .whitespacesAndNewlines)
-            }.value
+            let read = Task.detached(priority: .userInitiated) { try? store.read() }
+            let key = await read.value?.trimmingCharacters(in: .whitespacesAndNewlines)
             guard aiPopup.layer == .models, model.preferences.assistantProvider == provider else { return }
             guard let key, !key.isEmpty else {
                 aiPopup.setModelsStatus("Add your \(provider.title) API key in Settings → AI")
