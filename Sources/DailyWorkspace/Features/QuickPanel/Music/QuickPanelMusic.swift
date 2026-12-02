@@ -120,8 +120,9 @@ final class QuickPanelMusic: ObservableObject {
         do {
             let latest: QuickPanelMusicStatus = try await call(preview ? ["fixture", "status"] : ["status"])
             guard revision == capturedRevision, !busy, !sleeping else { return }
-            status = latest
-            errorMessage = nil
+            // Publish only real changes: every publish rebuilds the panel's rows.
+            if status != latest { status = latest }
+            if errorMessage != nil { errorMessage = nil }
             switch advanceDecision(for: latest) {
             case .none: break
             case .cancel:

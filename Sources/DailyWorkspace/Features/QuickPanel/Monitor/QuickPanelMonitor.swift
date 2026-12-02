@@ -12,10 +12,12 @@ final class QuickPanelMonitor: ObservableObject {
     @Published private(set) var inHistory: [Double] = []
     @Published private(set) var outHistory: [Double] = []
     @Published private(set) var memoryHistory: [Double] = []
-    @Published private(set) var processes: [QuickPanelProcess] = []
+    @Published private(set) var processes: [QuickPanelProcess] = [] { didSet { resort() } }
     @Published private(set) var processError: String?
-    @Published private(set) var sort: Sort = .cpu
-    @Published private(set) var descending = true
+    @Published private(set) var sort: Sort = .cpu { didSet { resort() } }
+    @Published private(set) var descending = true { didSet { resort() } }
+    /// `processes` in the current sort order, computed once per change rather than on every read.
+    @Published private(set) var sortedProcesses: [QuickPanelProcess] = []
     @Published private(set) var sessionIn: Double = 0
     @Published private(set) var sessionOut: Double = 0
 
@@ -55,7 +57,7 @@ final class QuickPanelMonitor: ObservableObject {
         }
     }
 
-    var sortedProcesses: [QuickPanelProcess] {
+    private func resort() {
         let ascending: [QuickPanelProcess]
         switch sort {
         case .pid: ascending = processes.sorted { $0.pid < $1.pid }
@@ -64,7 +66,7 @@ final class QuickPanelMonitor: ObservableObject {
         case .memory: ascending = processes.sorted { $0.residentKB < $1.residentKB }
         case .cpu: ascending = processes.sorted { $0.cpu < $1.cpu }
         }
-        return descending ? ascending.reversed() : ascending
+        sortedProcesses = descending ? ascending.reversed() : ascending
     }
 
     /// `<` / `>` move the sort column like btop; `i` reverses it.
@@ -148,12 +150,17 @@ final class QuickPanelMonitor: ObservableObject {
         if history.count > Self.historyLength { history.removeFirst(history.count - Self.historyLength) }
     }
 
-    static func bytes<T: BinaryInteger>(_ value: T) -> String {
+    /// Shared: `bytes` runs for every process row on every sample.
+    private static let memoryFormatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .memory
         formatter.allowsNonnumericFormatting = false
         formatter.zeroPadsFractionDigits = false
-        return formatter.string(fromByteCount: Int64(clamping: value))
+        return formatter
+    }()
+
+    static func bytes<T: BinaryInteger>(_ value: T) -> String {
+        memoryFormatter.string(fromByteCount: Int64(clamping: value))
     }
 
     static func rate(_ bytesPerSecond: Double) -> String {

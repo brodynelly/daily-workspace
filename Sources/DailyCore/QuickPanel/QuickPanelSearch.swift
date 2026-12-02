@@ -53,6 +53,9 @@ public enum QuickPanelSearch {
             words = text.split(whereSeparator: \.isWhitespace).map { QuickPanelSearch.normalize(String($0)) }
         }
 
+        /// True when there is nothing to match, so every row matches.
+        public var isEmpty: Bool { words.isEmpty }
+
         /// Every token must match; for shortcut rows a single-character token must
         /// equal a bare key name, never merely occur in a title or shortcut label.
         public func matches(_ row: Row) -> Bool {
