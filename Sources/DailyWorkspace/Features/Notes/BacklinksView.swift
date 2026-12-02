@@ -16,7 +16,8 @@ struct BacklinksView: View {
             VStack(alignment: .leading, spacing: Space.s3) {
                 SectionHeading("Backlinks", description: "Notes that link to this one.")
                 if let partial { ReasonNote(partial, tone: .attention) }
-                if links.isEmpty && !loading {
+                // An incomplete scan never claims there are no incoming links.
+                if links.isEmpty && !loading && partial == nil {
                     EmptyState("No incoming links", boxed: true)
                 }
                 RecordList(variant: .rows) {

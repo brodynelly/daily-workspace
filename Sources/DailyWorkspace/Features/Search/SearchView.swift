@@ -54,7 +54,7 @@ struct SearchView: View {
             scanned = false
             await refresh()
         }
-        .task(id: SearchKey(query: query, generation: generation)) { await search() }
+        .task(id: SearchKey(root: vaultRoot, query: query, generation: generation)) { await search() }
     }
 
     private var countLine: String {
@@ -64,7 +64,8 @@ struct SearchView: View {
 
     /// Lazy rows: a vault can hold thousands of notes.
     @ViewBuilder private var resultList: some View {
-        if !loading && scanned && (notes.isEmpty || results.isEmpty) {
+        // An incomplete scan never claims "no notes" or "no match": the partial notice says why instead.
+        if !loading && scanned && partial == nil && (notes.isEmpty || results.isEmpty) {
             emptyState
         } else {
             ScrollView {
@@ -122,16 +123,18 @@ struct SearchView: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
         }
+        let root = vaultRoot
         let snapshot = notes
         let terms = query
         let found = await Task.detached(priority: .userInitiated) { VaultIndex.search(terms, in: snapshot) }.value
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, vaultRoot == root else { return }
         results = found
     }
 }
 
-/// Identity of one search: rerun when the query or the index changes.
+/// Identity of one search: rerun, and cancel the old run, when the vault, the query or the index changes.
 private struct SearchKey: Equatable {
+    let root: URL?
     let query: String
     let generation: Int
 }
