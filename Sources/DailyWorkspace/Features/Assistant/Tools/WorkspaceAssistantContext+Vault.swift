@@ -65,16 +65,21 @@ extension WorkspaceAssistantContext {
         }.value
     }
 
-    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit] {
+    func backlinks(path: String, limit: Int) async throws -> ToolBacklinks {
         let root = try requireVault()
         let allowed = try VaultReadPolicy.resolve(path, root: root, scope: scope)
-        let notes = await index(root: root)
-        return await Task.detached(priority: .userInitiated) {
+        let index = await scopedIndex(root: root)
+        if index.notes.isEmpty, !index.isComplete {
+            throw ToolFailure("The vault could not be read right now, so its backlinks are unknown, not empty.")
+        }
+        let notes = index.notes
+        let hits = await Task.detached(priority: .userInitiated) {
             let title = URL(fileURLWithPath: allowed.path).deletingPathExtension().lastPathComponent
             return VaultIndex.backlinks(to: allowed.path, in: notes).prefix(max(limit, 0)).map { note in
                 ToolNoteHit(path: note.path, title: note.title, snippet: NoteSearch.snippet(note.text, terms: [title]))
             }
         }.value
+        return ToolBacklinks(notes: hits, incomplete: !index.isComplete)
     }
 
     func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws

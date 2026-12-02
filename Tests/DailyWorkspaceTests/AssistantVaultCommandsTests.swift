@@ -189,6 +189,8 @@ final class AssistantVaultCommandsTests: XCTestCase {
         let root = try makeTemporaryVault(self).appendingPathComponent("gone", isDirectory: true)
         let result = await call(runner(context: try context(root)), "get_daily_note", "{}")
         XCTAssertTrue(result.call.isError, "a vault that can't be read never reports exists: false")
+        let links = await call(runner(context: try context(root)), "get_backlinks", #"{"path":"a.md"}"#)
+        XCTAssertTrue(links.call.isError, "a vault that can't be read never reports no backlinks")
     }
 
     func testListNotesShowsAgesAndKeepsExcludedFoldersOut() async throws {
@@ -223,6 +225,7 @@ final class AssistantVaultCommandsTests: XCTestCase {
         let links = try payload(await call(tools, "get_backlinks", #"{"path":"01-projects/alpha.md"}"#))
         let paths = (links["notes"] as? [[String: Any]])?.compactMap { $0["path"] as? String }
         XCTAssertEqual(paths, ["Daily/2026-11-12.md"])
+        XCTAssertEqual(links["incomplete"] as? Bool, false)
     }
 
     // MARK: Writes through the review queue

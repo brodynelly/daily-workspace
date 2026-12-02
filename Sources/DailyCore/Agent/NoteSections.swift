@@ -33,10 +33,12 @@ public enum NoteSections {
         }
         while index < lines.count {
             let line = lines[index]
+            // Fences, like headings, may be indented by up to three spaces; four make an indented code line.
+            let indented = line.prefix { $0 == " " }.count > 3
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if let open = fence {
-                if closes(trimmed, open) { fence = nil }
-            } else if let opening = fenceOpening(trimmed) {
+                if !indented, closes(trimmed, open) { fence = nil }
+            } else if !indented, let opening = fenceOpening(trimmed) {
                 fence = opening
             } else if let heading = heading(line, at: index) {
                 headings.append(heading)

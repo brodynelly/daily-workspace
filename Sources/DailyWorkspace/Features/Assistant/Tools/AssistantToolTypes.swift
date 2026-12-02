@@ -102,6 +102,12 @@ struct ToolDailyNote: Codable, Equatable, Sendable {
 }
 
 /// Notes brought back into view. `incomplete` means part of the vault could not be listed, so others may exist.
+/// Notes that link to a note. `incomplete` when part of the vault could not be read, so some may be missing.
+struct ToolBacklinks: Codable, Equatable, Sendable {
+    var notes: [ToolNoteHit]
+    var incomplete: Bool
+}
+
 struct ToolResurfacing: Codable, Equatable, Sendable {
     var notes: [ToolResurfacedNote]
     var incomplete: Bool

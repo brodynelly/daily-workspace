@@ -95,8 +95,8 @@ extension AssistantToolRunner {
             return try (Self.encode(listing), listing.notes.map { ToolCitation(kind: .path, value: $0.path) })
         case .getBacklinks:
             let limit = args.integer("limit", default: 20, in: AssistantTool.listLimit)
-            let hits = try await context.backlinks(path: try args.string("path"), limit: limit)
-            return try (Self.encode(["notes": hits]), hits.map { ToolCitation(kind: .path, value: $0.path) })
+            let links = try await context.backlinks(path: try args.string("path"), limit: limit)
+            return try (Self.encode(links), links.notes.map { ToolCitation(kind: .path, value: $0.path) })
         case .resurfaceNotes:
             let date = now()
             let query = args.optionalString("query")

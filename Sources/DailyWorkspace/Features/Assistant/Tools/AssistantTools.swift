@@ -25,7 +25,7 @@ protocol AssistantContext: Sendable {
     /// In-scope notes by file metadata only (no text read).
     func listNotes(_ query: VaultCatalog.Query, now: Date) async throws -> VaultCatalog.Listing
     /// Notes that link to `path`, at most `limit`.
-    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit]
+    func backlinks(path: String, limit: Int) async throws -> ToolBacklinks
     /// Notes untouched for at least `minAgeDays`, optionally containing `query`, in a stable order for `seed`.
     func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
         -> ToolResurfacing
@@ -42,7 +42,7 @@ extension AssistantContext {
         throw ToolFailure("The note list is unavailable here, so it is unknown, not empty.")
     }
 
-    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit] {
+    func backlinks(path: String, limit: Int) async throws -> ToolBacklinks {
         throw ToolFailure("Backlinks are unavailable here, so they are unknown, not empty.")
     }
 

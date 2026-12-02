@@ -39,6 +39,14 @@ final class VaultCommandsCoreTests: XCTestCase {
             "## Log\n- a\n- b\n   ## Notes\ntext\n    ## Code\n")
     }
 
+    func testFourSpaceIndentedBackticksDoNotOpenAFence() throws {
+        let text = "## Log\n- a\n\n    ```\n\n## Notes\nother text\n"
+        XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log", "Notes"])
+        XCTAssertEqual(
+            try NoteSections.inserting("- b\n", under: "Log", in: text),
+            "## Log\n- a\n\n    ```\n- b\n\n## Notes\nother text\n")
+    }
+
     func testInsertingKeepsCRLFAndAMissingFinalNewline() throws {
         XCTAssertEqual(
             try NoteSections.inserting("- two\r\n", under: "A", in: "# A\r\n- one\r\n# B\r\n"),

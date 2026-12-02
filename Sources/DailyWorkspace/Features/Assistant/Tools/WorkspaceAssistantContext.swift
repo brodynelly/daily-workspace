@@ -20,7 +20,7 @@ final class WorkspaceAssistantContext: AssistantContext {
     /// The vault-relative path of a day's daily note under the app's daily-note settings.
     var dailyNotePath: (LocalDay) throws -> String
     /// The scoped note index for one vault, built once per refresh and shared by concurrent searches.
-    private var notesIndex: (root: URL, task: Task<[IndexedNote], Never>)?
+    private var notesIndex: (root: URL, task: Task<ScopedVaultIndex, Never>)?
 
     init(
         vaultRoot: @escaping () -> URL?, openLoops: OpenLoopsStore, projects: ProjectsStore,
@@ -67,11 +67,19 @@ final class WorkspaceAssistantContext: AssistantContext {
 
     /// The scoped note index for `root`, built once per refresh and shared by search, backlinks and resurfacing.
     func index(root: URL) async -> [IndexedNote] {
+        await scopedIndex(root: root).notes
+    }
+
+    /// The scoped index with what it could not read. A scan that found nothing because nothing could be listed is
+    /// not kept, so the next call tries again.
+    func scopedIndex(root: URL) async -> ScopedVaultIndex {
         if let notesIndex, notesIndex.root == root { return await notesIndex.task.value }
         let scope = scope
-        let task = Task.detached(priority: .userInitiated) { VaultIndex.scan(root: root, scope: scope).notes }
+        let task = Task.detached(priority: .userInitiated) { VaultIndex.scan(root: root, scope: scope) }
         notesIndex = (root, task)
-        return await task.value
+        let index = await task.value
+        if index.notes.isEmpty, !index.isComplete, notesIndex?.root == root { notesIndex = nil }
+        return index
     }
 
     /// At most `maxBytes` of the note, without reading the rest of the file.
