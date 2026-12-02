@@ -4,18 +4,19 @@ import XCTest
 
 @testable import DailyWorkspace
 
-/// The visual foundation: the six screens, the tone taxonomy and the colour roles' contrast, computed from
+/// The visual foundation: the seven screens, the tone taxonomy and the colour roles' contrast, computed from
 /// the hex tokens copied from Luuna's `tokens.css`.
 final class DesignSystemTests: XCTestCase {
     // MARK: Screens
 
-    func testSectionsAreTheSixScreensInOrder() {
+    func testSectionsAreTheSevenScreensInOrder() {
         XCTAssertEqual(
-            AppSection.allCases.map(\.title), ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant"])
+            AppSection.allCases.map(\.title),
+            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed"])
     }
 
     @MainActor
-    func testDefaultSectionShortcutsAreCommandOneToSix() throws {
+    func testDefaultSectionShortcutsAreCommandOneToSeven() throws {
         let preferences = Preferences(store: InMemorySettings())
         for (index, section) in AppSection.allCases.enumerated() {
             let command = AppCommand.go(section)
@@ -38,16 +39,16 @@ final class DesignSystemTests: XCTestCase {
     func testRebindingUpdatesMenuShortcutAndDisplayedKeycap() {
         let preferences = Preferences(store: InMemorySettings())
         let command = AppCommand.go(.today)
-        let custom = ShortcutBinding(ShortcutStroke("7", modifiers: .command))
+        let custom = ShortcutBinding(ShortcutStroke("9", modifiers: .command))
         if case .failure(let error) = KeyboardShortcutCatalog.set(custom, for: command.id, preferences: preferences) {
             XCTFail("Unexpected shortcut conflict: \(error)")
         }
-        XCTAssertEqual(command.configuredShortcut(using: preferences)?.key.character, "7")
-        XCTAssertEqual(command.configuredLabel(using: preferences), "⌘7")
+        XCTAssertEqual(command.configuredShortcut(using: preferences)?.key.character, "9")
+        XCTAssertEqual(command.configuredLabel(using: preferences), "⌘9")
     }
 
     @MainActor
-    func testPaletteListsTheSixScreensThenSearch() {
+    func testPaletteListsTheScreensThenSearch() {
         let screens = AppCommand.paletteCommands.prefix(AppSection.allCases.count)
         XCTAssertEqual(Array(screens), AppSection.allCases.map(AppCommand.go))
         XCTAssertTrue(AppCommand.paletteCommands.contains(.searchNotes))

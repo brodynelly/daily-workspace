@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     /// Saved, encrypted conversations.
     let conversationArchive: ConversationArchive
     let routines: RoutineScheduler
+    /// The Feed page: public AI news and lessons ranked for the person (`AppModel+Feed.swift`).
+    let feed: FeedStore
 
     /// A problem with the saved Luuna settings (an unreadable token or host file), for Settings to show. Cleared by
     /// a successful `connectLuuna`.
@@ -56,6 +58,7 @@ final class AppModel: ObservableObject {
     /// The vault and `AGENTS.md` hash the Assistant's conversation started with (`AppModel+Assistant.swift`).
     var assistantAgentsFingerprint: String?
     var assistantSubscriptions: Set<AnyCancellable> = []
+    var feedSubscriptions: Set<AnyCancellable> = []
 
     convenience init() {
         self.init(dependencies: .live)
@@ -108,12 +111,15 @@ final class AppModel: ObservableObject {
         routines = RoutineScheduler(
             store: RoutineStore(url: dependencies.directory.routinesURL),
             isEnabled: { prefs.agent.routines && prefs.assistantEnabled })
+        feed = FeedStore(
+            fetcher: dependencies.feedFetcher, persistence: FeedPersistence(directory: dependencies.directory))
 
         vaultSession.resolve()
         document.attach(vaultSession.vault)
         if vaultSession.vault != nil { openToday(create: false) }
         observeAssistant()
         observeAgent(startRoutines: dependencies.observesSystem)
+        observeFeed()
         observeVault(refreshNow: dependencies.observesSystem)
         if dependencies.observesSystem {
             startObserving()
@@ -363,5 +369,6 @@ extension View {
             .environmentObject(model.assistant)
             .environmentObject(model.assistantKey)
             .environmentObject(model.restarts)
+            .environmentObject(model.feed)
     }
 }

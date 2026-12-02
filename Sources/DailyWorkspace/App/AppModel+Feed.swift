@@ -1,0 +1,33 @@
+import Combine
+import DailyCore
+import Foundation
+
+// The Feed page's wiring: project hubs add their titles and tags to the interests the feed is ranked by, and the
+// page's catch-up items read the stores that own each count.
+extension AppModel {
+    func observeFeed() {
+        // `@Published` emits before the value changes, so the sink uses the emitted hubs.
+        projects.$hubs
+            .map { $0?.value ?? [] }
+            .removeDuplicates()
+            .sink { [weak self] hubs in
+                self?.feed.setProjectInterests(titles: hubs.map(\.title), tags: hubs.flatMap(\.tags))
+            }
+            .store(in: &feedSubscriptions)
+    }
+
+    /// The project hubs as activity records: the newest of the hub's own change and its notes' changes.
+    var projectActivity: [ProjectActivity] {
+        guard let hubs = projects.hubs, hubs.state.isReadable else { return [] }
+        return hubs.value.map { hub in
+            let last = [hub.modified, hub.latestNoteModified].compactMap { $0 }.max()
+            return ProjectActivity(slug: hub.slug, title: hub.title, path: hub.path, lastActivity: last)
+        }
+    }
+
+    /// Show a project hub on the Projects screen.
+    func openProject(_ slug: String) {
+        navigation.section = .projects
+        projects.select(slug)
+    }
+}
