@@ -85,13 +85,13 @@ extension AssistantToolRunner {
             return try (Self.encode(note), [ToolCitation(kind: .path, value: note.path)])
         case .listNotes:
             let sort = args.optionalString("sort").flatMap(VaultCatalog.Sort.init(rawValue:)) ?? .recent
-            let request = ToolNoteListRequest(
+            let query = VaultCatalog.Query(
                 folder: args.optionalString("folder"), sort: sort,
                 modifiedWithinDays: args.optionalInteger("modified_within_days").map {
                     min(max($0, AssistantTool.dayWindow.lowerBound), AssistantTool.dayWindow.upperBound)
                 },
-                limit: args.integer("limit", default: 20, in: AssistantTool.listLimit), now: now())
-            let listing = try await context.listNotes(request)
+                limit: args.integer("limit", default: 20, in: AssistantTool.listLimit))
+            let listing = try await context.listNotes(query, now: now())
             return try (Self.encode(listing), listing.notes.map { ToolCitation(kind: .path, value: $0.path) })
         case .getBacklinks:
             let limit = args.integer("limit", default: 20, in: AssistantTool.listLimit)

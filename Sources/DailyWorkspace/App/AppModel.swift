@@ -82,11 +82,9 @@ final class AppModel: ObservableObject {
         let session = vaultSession
         let vaultRoot = { session.vault?.root }
         let ledger = RestartLedger(url: dependencies.directory.restartLedgerURL)
-        let prefs = preferences
         assistantContext = WorkspaceAssistantContext(
             vaultRoot: vaultRoot, openLoops: openLoops, projects: projects, luunaWork: luunaWork,
-            calendarStore: dependencies.calendarStore, ledger: ledger,
-            dailyNotePath: { day in try AppModel.dailyNotePath(for: day, vault: session.vault, preferences: prefs) })
+            calendarStore: dependencies.calendarStore, ledger: ledger)
         assistantKey = AssistantKey(
             store: dependencies.assistantKeyStore, backgroundReads: dependencies.observesSystem,
             deferInitialRead: dependencies.observesSystem,
@@ -97,14 +95,13 @@ final class AppModel: ObservableObject {
             openRouterTransport: dependencies.openRouterTransport,
             openRouterKeyStore: dependencies.openRouterKeyStore)
         restarts = RestartRecords(ledger: ledger, vaultRoot: vaultRoot)
+        let prefs = preferences
         let memory = AgentMemory(root: dependencies.directory.agentMemoryFolder)
         agentMemory = memory
         vaultChanges = VaultChanges(
             store: VaultChangeStore(directory: dependencies.directory), vault: { session.vault }, editor: document,
             settings: { prefs.agent })
-        agentWorkspace = WorkspaceAgent(
-            changes: vaultChanges, memory: { memory }, settings: { prefs.agent },
-            dailyNote: { day in try AppModel.dailyNoteTarget(for: day, vault: session.vault, preferences: prefs) })
+        agentWorkspace = WorkspaceAgent(changes: vaultChanges, memory: { memory }, settings: { prefs.agent })
         conversationArchive = ConversationArchive(
             folder: dependencies.directory.agentConversationsFolder, keyStore: dependencies.agentHistoryKeyStore,
             isEnabled: { prefs.agent.saveConversations }, retentionDays: { prefs.agent.conversationRetentionDays })

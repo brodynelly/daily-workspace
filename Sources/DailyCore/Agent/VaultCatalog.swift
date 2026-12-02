@@ -42,12 +42,27 @@ public enum VaultCatalog {
         public var incomplete = false
     }
 
-    /// The notes in `files` under `folder` (all when nil), filtered by age and sorted, at most `limit`, plus the
-    /// folder's direct subfolders.
-    public static func list(
-        _ files: [VaultFile], folder: String?, sort: Sort, modifiedWithinDays: Int?, limit: Int, now: Date
-    ) -> Listing {
-        let prefix = folder.map(normalizedFolder) ?? ""
+    /// What to list: a folder (the whole vault when nil), the order, an age filter and a count.
+    public struct Query: Equatable, Sendable {
+        public var folder: String?
+        public var sort: Sort
+        public var modifiedWithinDays: Int?
+        public var limit: Int
+
+        public init(folder: String? = nil, sort: Sort = .recent, modifiedWithinDays: Int? = nil, limit: Int = 20) {
+            self.folder = folder
+            self.sort = sort
+            self.modifiedWithinDays = modifiedWithinDays
+            self.limit = limit
+        }
+    }
+
+    /// The notes in `files` matching `query`, sorted, at most `query.limit`, plus the folder's direct subfolders.
+    public static func list(_ files: [VaultFile], _ query: Query, now: Date) -> Listing {
+        let sort = query.sort
+        let limit = query.limit
+        let modifiedWithinDays = query.modifiedWithinDays
+        let prefix = query.folder.map(normalizedFolder) ?? ""
         let inside = files.filter { prefix.isEmpty || $0.path.hasPrefix(prefix + "/") }
         var counts: [String: Int] = [:]
         for file in inside {

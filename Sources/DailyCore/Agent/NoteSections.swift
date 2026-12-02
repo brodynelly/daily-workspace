@@ -81,7 +81,7 @@ public enum NoteSections {
             }
         }
         bytes.insert(contentsOf: insertion, at: offset)
-        return String(decoding: bytes, as: UTF8.self)
+        return String(bytes: bytes, encoding: .utf8) ?? text
     }
 
     /// The `## Title` line a missing heading is added with.

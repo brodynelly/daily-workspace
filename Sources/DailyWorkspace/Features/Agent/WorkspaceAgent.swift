@@ -7,18 +7,15 @@ final class WorkspaceAgent: AgentWorkspace {
     let changes: VaultChanges
     private let memoryStore: () -> AgentMemory?
     private let settings: () -> AgentSettings
-    private let dailyNoteTarget: (LocalDay) throws -> DailyNoteTarget
+    /// Where the daily note for a day lives and what a new one starts with; the app sets it from its settings.
+    var dailyNoteTarget: (LocalDay) throws -> DailyNoteTarget = { _ in
+        throw ToolFailure("The daily note's location is unknown, so it was not changed.")
+    }
 
-    init(
-        changes: VaultChanges, memory: @escaping () -> AgentMemory?, settings: @escaping () -> AgentSettings,
-        dailyNote: @escaping (LocalDay) throws -> DailyNoteTarget = { _ in
-            throw ToolFailure("The daily note's location is unknown, so it was not changed.")
-        }
-    ) {
+    init(changes: VaultChanges, memory: @escaping () -> AgentMemory?, settings: @escaping () -> AgentSettings) {
         self.changes = changes
         self.memoryStore = memory
         self.settings = settings
-        self.dailyNoteTarget = dailyNote
     }
 
     func inboxFolder() async -> String {
