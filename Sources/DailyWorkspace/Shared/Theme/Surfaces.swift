@@ -32,14 +32,6 @@ struct FieldSurfaceModifier: ViewModifier {
     }
 }
 
-/// A quiet grouped surface: the fill role with a separator hairline.
-struct SoftControlSurface: ViewModifier {
-    var radius: CGFloat = Radius.md
-    func body(content: Content) -> some View {
-        content.surface(Theme.fill, edge: Theme.separator, radius: radius)
-    }
-}
-
 /// A raised card (Mantine Card): surface-raised, a separator hairline, the md radius, and the xs shadow in
 /// light only (dark cards get depth from surface steps, never a shadow).
 struct CardSurface: ViewModifier {
@@ -90,8 +82,6 @@ extension View {
     func fieldSurface(focused: Bool, enabled: Bool = true) -> some View {
         modifier(FieldSurfaceModifier(focused: focused, enabled: enabled))
     }
-
-    func softControlSurface(radius: CGFloat = Radius.md) -> some View { modifier(SoftControlSurface(radius: radius)) }
 
     func cardSurface(radius: CGFloat = Radius.md, fill: Color = Theme.surfaceRaised) -> some View {
         modifier(CardSurface(radius: radius, fill: fill))

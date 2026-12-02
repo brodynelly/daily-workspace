@@ -1,10 +1,5 @@
 import DailyCore
 import Foundation
-import OSLog
-
-extension Log {
-    static let luuna = Logger(subsystem: subsystem, category: "luuna")
-}
 
 extension KeychainAPIKeyStore {
     /// The Keychain service holding the Luuna runtime's bearer token. The token is never written to a file.

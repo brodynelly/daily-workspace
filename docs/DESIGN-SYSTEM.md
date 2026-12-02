@@ -22,7 +22,7 @@ A view never draws with literals. `DesignSystemTests.testMainWindowViewsUseToken
 | `IconRole` | SF Symbol sizes matched to adjacent text: `disclosure` 10, `caption` 11, `inline` 13, `control` 15, `leading` 16, `emptyState` 28 light. Apply with `.iconRole(_:)`. |
 | `Space`, `Radius`, `Metrics` | The 4 pt rhythm, Mantine radii, control heights (28/32/40), page padding, sheet widths (480/640/720). |
 | `Motion` | `stateChange` and `entrance`, both instant under Reduce Motion. |
-| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)`, `.cardSurface()`, `.softControlSurface()`, `.viewEntrance()` and `WorkspaceCanvas`. |
+| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)`, `.cardSurface()`, `.viewEntrance()` and `WorkspaceCanvas`. |
 
 Colour rules worth repeating: the accent means Brody acts (primary action, the next step, focus, selection);
 runtime activity is `info`; green only for verified or authorised states, never for "done"; text in the accent on

@@ -75,20 +75,6 @@ public struct LuunaOrigin: Hashable, Sendable, CustomStringConvertible {
     /// Built from validated parts only, so it always parses.
     public var url: URL { URL(string: description)! }
 
-    /// `<origin>/api/v1<path>`. `path` starts with `/` and encodes each variable segment with `pathSegment(_:)`,
-    /// so the result always parses.
-    public func apiURL(_ path: String) -> URL {
-        URL(string: description + "/api/v1" + path)!
-    }
-
-    /// `encodeURIComponent` for one path segment: everything but `A–Z a–z 0–9 - _ . ! ~ * ' ( )` is
-    /// percent-encoded as UTF-8, so an opaque native ID can never add a segment or a query.
-    public static func pathSegment(_ value: String) -> String {
-        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()".utf8)
-        return value.utf8.map { allowed.contains($0) ? String(UnicodeScalar($0)) : String(format: "%%%02X", $0) }
-            .joined()
-    }
-
     private static func split(_ hostAndPort: Substring) throws -> (host: Substring, port: Substring?) {
         if hostAndPort.hasPrefix("[") {
             guard let close = hostAndPort.firstIndex(of: "]") else { throw LuunaOriginError.malformed }
