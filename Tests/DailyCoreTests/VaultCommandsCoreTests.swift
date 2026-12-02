@@ -11,6 +11,14 @@ final class VaultCommandsCoreTests: XCTestCase {
         XCTAssertEqual(NoteSections.headings(in: text).map(\.level), [1, 2])
     }
 
+    func testALongerFenceIsOnlyClosedByAMatchingFence() throws {
+        let text = "## Log\n- 09:00 a\n````md\n```\n## Inside\n```\n````\n## Next\n"
+        XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log", "Next"])
+        XCTAssertEqual(
+            try NoteSections.inserting("- 10:00 b\n", under: "Log", in: text),
+            "## Log\n- 09:00 a\n````md\n```\n## Inside\n```\n````\n- 10:00 b\n## Next\n")
+    }
+
     func testInsertingAddsLinesAtTheEndOfTheSectionOnly() throws {
         let result = try NoteSections.inserting("- 10:00 b\n", under: "log", in: note)
         XCTAssertEqual(

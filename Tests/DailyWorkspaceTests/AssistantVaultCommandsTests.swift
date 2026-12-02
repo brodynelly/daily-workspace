@@ -199,6 +199,11 @@ final class AssistantVaultCommandsTests: XCTestCase {
         XCTAssertEqual((inbox["folders"] as? [[String: Any]])?.first?["path"] as? String, "00-inbox/sub")
         let excluded = await call(tools, "list_notes", #"{"folder":"_private"}"#)
         XCTAssertTrue(excluded.call.isError)
+        try write("private", to: root.appendingPathComponent("repo/private.md"))
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("repo/.git"), withIntermediateDirectories: true)
+        let nested = await call(tools, "list_notes", #"{"folder":"repo"}"#)
+        XCTAssertTrue(nested.call.isError, "a nested repository is never listed")
         let escape = await call(tools, "list_notes", #"{"folder":"../x"}"#)
         XCTAssertTrue(escape.call.isError)
     }

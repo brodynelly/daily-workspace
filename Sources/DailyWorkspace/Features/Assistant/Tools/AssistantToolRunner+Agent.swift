@@ -100,11 +100,11 @@ extension AssistantToolRunner {
         case .resurfaceNotes:
             let date = now()
             let query = args.optionalString("query")
-            let notes = try await context.resurface(
+            let result = try await context.resurface(
                 query: query, minAgeDays: args.integer("min_age_days", default: 30, in: AssistantTool.dayWindow),
                 limit: args.integer("limit", default: 3, in: AssistantTool.resurfaceLimit), now: date,
                 seed: "\(Self.today(date, timeZone: timeZone())) \(query ?? "")")
-            return try (Self.encode(["notes": notes]), notes.map { ToolCitation(kind: .path, value: $0.path) })
+            return try (Self.encode(result), result.notes.map { ToolCitation(kind: .path, value: $0.path) })
         default:
             throw ToolFailure("There is no tool named \(tool.rawValue).")
         }

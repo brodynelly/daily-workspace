@@ -35,7 +35,11 @@ extension WorkspaceAssistantContext {
             guard !folder.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else {
                 throw ToolFailure("\(folder) is outside the vault, so it was not listed.")
             }
-            if let exclusion = scope.exclusion(forPath: folder, isDirectory: true) {
+            // The path rules, then symlinks and nested repositories on the way to the folder and in the folder itself
+            // (a placeholder child makes `fileSystemExclusion` check every component of `folder` as a folder).
+            if let exclusion = scope.exclusion(forPath: folder, isDirectory: true)
+                ?? VaultReadPolicy.fileSystemExclusion(folder + "/.probe", root: root)
+            {
                 throw ToolFailure(
                     "\(folder) is excluded from what the Assistant may read (\(VaultReadPolicy.describe(exclusion))).")
             }
@@ -46,8 +50,11 @@ extension WorkspaceAssistantContext {
                     "There is no folder \(folder). Call list_notes without a folder to see the top level.")
             }
         }
-        return await Task.detached(priority: .userInitiated) {
+        return try await Task.detached(priority: .userInitiated) {
             let traversal = scope.traverse(root: root, subpath: folder ?? "")
+            if traversal.files.isEmpty, !traversal.isComplete {
+                throw ToolFailure("The vault could not be listed right now, so its notes are unknown, not empty.")
+            }
             var listing = VaultCatalog.list(traversal.files, query, now: now)
             listing.incomplete = !traversal.isComplete
             return listing
@@ -67,23 +74,30 @@ extension WorkspaceAssistantContext {
     }
 
     func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
-        -> [ToolResurfacedNote]
+        -> ToolResurfacing
     {
         let root = try requireVault()
         let scope = scope
         let notes = await index(root: root)
-        return await Task.detached(priority: .userInitiated) {
-            var files = scope.traverse(root: root).files
+        return try await Task.detached(priority: .userInitiated) {
+            let traversal = scope.traverse(root: root)
+            if traversal.files.isEmpty, !traversal.isComplete {
+                throw ToolFailure("The vault could not be listed right now, so there is nothing known to resurface.")
+            }
+            var files = traversal.files
             if let query {
                 let matched = Set(VaultIndex.search(query, in: notes).map(\.path))
                 files = files.filter { matched.contains($0.path) }
             }
             let texts = Dictionary(notes.map { ($0.path, $0.text) }, uniquingKeysWith: { first, _ in first })
-            return VaultCatalog.resurfacing(files, minAgeDays: minAgeDays, limit: limit, now: now, seed: seed).map {
-                ToolResurfacedNote(
-                    path: $0.path, title: $0.title, ageDays: $0.ageDays,
-                    snippet: NoteSearch.snippet(Self.withoutFrontMatter(texts[$0.path] ?? ""), terms: []))
-            }
+            let picked = VaultCatalog.resurfacing(files, minAgeDays: minAgeDays, limit: limit, now: now, seed: seed)
+            return ToolResurfacing(
+                notes: picked.map {
+                    ToolResurfacedNote(
+                        path: $0.path, title: $0.title, ageDays: $0.ageDays,
+                        snippet: NoteSearch.snippet(Self.withoutFrontMatter(texts[$0.path] ?? ""), terms: []))
+                },
+                incomplete: !traversal.isComplete)
         }.value
     }
 

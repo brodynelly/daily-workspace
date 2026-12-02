@@ -101,6 +101,12 @@ struct ToolDailyNote: Codable, Equatable, Sendable {
     var truncated: Bool
 }
 
+/// Notes brought back into view. `incomplete` means part of the vault could not be listed, so others may exist.
+struct ToolResurfacing: Codable, Equatable, Sendable {
+    var notes: [ToolResurfacedNote]
+    var incomplete: Bool
+}
+
 /// A note brought back into view, with how long it has been untouched.
 struct ToolResurfacedNote: Codable, Equatable, Sendable {
     var path: String

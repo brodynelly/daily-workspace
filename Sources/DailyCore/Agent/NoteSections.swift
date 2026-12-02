@@ -26,7 +26,7 @@ public enum NoteSections {
     public static func headings(in text: String) -> [Heading] {
         let lines = rawLines(text).map(stripCarriageReturn)
         var headings: [Heading] = []
-        var fence: String?
+        var fence: (marker: Character, length: Int)?
         var index = 0
         if lines.first == "---", let end = lines.dropFirst().firstIndex(where: { $0 == "---" || $0 == "..." }) {
             index = end + 1
@@ -35,9 +35,9 @@ public enum NoteSections {
             let line = lines[index]
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if let open = fence {
-                if trimmed.hasPrefix(open) { fence = nil }
-            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                fence = String(trimmed.prefix(3))
+                if closes(trimmed, open) { fence = nil }
+            } else if let opening = fenceOpening(trimmed) {
+                fence = opening
             } else if let heading = heading(line, at: index) {
                 headings.append(heading)
             }
@@ -87,6 +87,19 @@ public enum NoteSections {
     /// The `## Title` line a missing heading is added with.
     public static func headingLine(_ heading: String, level: Int = 2) -> String {
         String(repeating: "#", count: min(max(level, 1), 6)) + " " + displayTitle(heading)
+    }
+
+    /// The marker and length of a code fence that `line` (trimmed) opens: three or more backticks or tildes.
+    private static func fenceOpening(_ line: String) -> (marker: Character, length: Int)? {
+        guard let marker = line.first, marker == "`" || marker == "~" else { return nil }
+        let length = line.prefix { $0 == marker }.count
+        return length >= 3 ? (marker, length) : nil
+    }
+
+    /// True when `line` (trimmed) closes `fence`: at least as many of the same marker and nothing else.
+    private static func closes(_ line: String, _ fence: (marker: Character, length: Int)) -> Bool {
+        let length = line.prefix { $0 == fence.marker }.count
+        return length >= fence.length && line.dropFirst(length).allSatisfy(\.isWhitespace)
     }
 
     /// `heading` without `#` marks and surrounding spaces.

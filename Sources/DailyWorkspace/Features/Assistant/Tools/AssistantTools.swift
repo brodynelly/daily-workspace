@@ -28,7 +28,7 @@ protocol AssistantContext: Sendable {
     func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit]
     /// Notes untouched for at least `minAgeDays`, optionally containing `query`, in a stable order for `seed`.
     func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
-        -> [ToolResurfacedNote]
+        -> ToolResurfacing
 }
 
 extension AssistantContext {
@@ -47,7 +47,7 @@ extension AssistantContext {
     }
 
     func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
-        -> [ToolResurfacedNote]
+        -> ToolResurfacing
     {
         throw ToolFailure("Resurfacing is unavailable here.")
     }
