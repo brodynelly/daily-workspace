@@ -47,9 +47,8 @@ public enum FeedParser {
         let title = FeedText.plain(item.title, limit: titleLimit)
         guard !title.isEmpty else { return nil }
         let link = webURL(item.link)
-        let identity = [item.guid, item.link, title]
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty } ?? title
+        let candidates = [item.guid, item.link, title].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let identity = candidates.first(where: { !$0.isEmpty }) ?? title
         return FeedEntry(
             id: "\(sourceID)|\(identity)", sourceID: sourceID, title: title, link: link,
             summary: FeedText.plain(item.summary, limit: summaryLimit), published: FeedDate.parse(item.date))
