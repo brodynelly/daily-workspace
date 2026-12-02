@@ -286,7 +286,12 @@ final class AssistantRuntimeSessionTests: XCTestCase {
         XCTAssertEqual(body["max_tokens"] as? Int, 8_000)
         XCTAssertEqual((body["output_config"] as? [String: Any])?["effort"] as? String, "medium")
         let names = (body["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }
-        XCTAssertEqual(names, ["get_project", "list_open_loops", "list_projects", "read_note", "search_notes"])
+        XCTAssertEqual(
+            names,
+            [
+                "get_backlinks", "get_daily_note", "get_project", "list_notes", "list_open_loops", "list_projects",
+                "read_note", "resurface_notes", "search_notes",
+            ])
         XCTAssertEqual(session.configuration.maxToolRounds, 3)
     }
 

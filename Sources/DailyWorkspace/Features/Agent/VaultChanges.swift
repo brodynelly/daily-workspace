@@ -95,7 +95,7 @@ final class VaultChanges: ObservableObject {
         let change: VaultChange
         let event: VaultJournalEntry.Event
         if var merged = queued {
-            merged.kind = merged.kind == .create ? .create : (merged.kind == .edit || kind == .edit ? .edit : .append)
+            merged.kind = Self.mergedKind(merged.kind, kind)
             merged.after = after
             merged.summary = [merged.summary, summary].filter { !$0.isEmpty }.joined(separator: " ")
             merged.updatedAt = now()
@@ -332,6 +332,13 @@ extension VaultChanges {
                         : "old_text appears \(count) times in \(path). Include more surrounding text so it is unique.")
             }
             return (.edit, base.replacingOccurrences(of: target, with: matchingLineEndings(new, of: base)))
+        case .insert(_, let heading, let text, let newNoteText):
+            guard let note = base ?? newNoteText.map({ endsWithNewline($0) || $0.isEmpty ? $0 : $0 + "\n" }) else {
+                throw ToolFailure("There is no note at \(path). Use create_note for a new note.")
+            }
+            let block = matchingLineEndings(endsWithNewline(text) ? text : text + "\n", of: note)
+            let (inserted, after) = try insert(block, under: heading, in: note, path: path)
+            return (base == nil ? .create : (inserted ? .insert : .append), after)
         }
     }
 
@@ -342,27 +349,6 @@ extension VaultChanges {
     static func matchingLineEndings(_ text: String, of note: String) -> String {
         guard note.contains("\r\n") else { return text }
         return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
-    }
-
-    /// Markdown, Obsidian and HTML links or embeds: `[[note]]`, `![[note]]`, `[text](target)`, `[ref]: target`,
-    /// any `scheme://` or `scheme:` URL such as `mailto:`, and HTML tags that load or link something.
-    static func addsLinkOrEmbed(_ text: String) -> Bool {
-        let patterns = [
-            #"\[\["#, #"\]\("#, #"(?m)^\s*\[[^\]]+\]:\s*\S"#, #"(?i)\b[a-z][a-z0-9+.-]*://"#,
-            #"(?i)\b(mailto|data|javascript|file|obsidian|tel):"#,
-            #"(?i)<\s*(a|img|iframe|script|object|embed|link|video|audio|source|svg|style|form|meta)\b"#,
-        ]
-        return patterns.contains { text.range(of: $0, options: .regularExpression) != nil }
-    }
-
-    /// Exact text equality, by UTF-8 bytes: Swift `==` treats canonically equivalent text (NFC and NFD) as equal,
-    /// which would let a change overwrite a note whose bytes changed since it was read.
-    static func sameBytes(_ lhs: String?, _ rhs: String?) -> Bool {
-        switch (lhs, rhs) {
-        case (nil, nil): return true
-        case (let lhs?, let rhs?): return lhs.utf8.elementsEqual(rhs.utf8)
-        default: return false
-        }
     }
 
     /// Which vault a change belongs to.

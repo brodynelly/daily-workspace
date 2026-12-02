@@ -16,7 +16,7 @@ All under `~/.config/daily-workspace/agent/` (folders 0700, files 0600, written 
 
 ## Vault writes
 
-`create_note`, `edit_note` (one exact `old_text` → `new_text`) and `append_to_note` call `AgentWorkspace.propose`, implemented by `VaultChanges`:
+`create_note`, `edit_note` (one exact `old_text` → `new_text`), `append_to_note`, `capture` and `add_under_heading` (pure insertions, kind `insert`, policy as for appends; see [VAULT-COMMANDS.md](VAULT-COMMANDS.md)) call `AgentWorkspace.propose`, implemented by `VaultChanges`:
 
 1. The path must pass `VaultReadPolicy` (scope exclusions, no symlinks or nested repos), end in `.md` and sit in an existing folder that is not the vault root.
 2. A note open in Notes with unsaved edits is refused. A second change to a note already waiting (in the same vault) is folded into the same pending change, so review shows one before/after per note, and it stays in review whatever the policy; a waiting change whose note changed on disk is marked failed.

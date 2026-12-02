@@ -8,6 +8,7 @@ import Foundation
 extension AppModel {
     /// Follow the enable switch, provider, model ID and vault.
     func observeAssistant() {
+        connectDailyNotes()
         assistant.setEnabled(preferences.assistantEnabled)
         assistant.setProvider(preferences.assistantProvider, model: preferences.selectedAssistantModel)
         assistantKey.setProvider(preferences.assistantProvider)
@@ -70,6 +71,18 @@ extension AppModel {
             }
             .store(in: &assistantSubscriptions)
         syncAssistantVaultAgents()
+    }
+
+    /// Tell the Assistant's tools where daily notes live (Settings → Vault), read fresh on every call.
+    func connectDailyNotes() {
+        let session = vaultSession
+        let prefs = preferences
+        assistantContext.dailyNotePath = { day in
+            try AppModel.dailyNotePath(for: day, vault: session.vault, preferences: prefs)
+        }
+        agentWorkspace.dailyNoteTarget = { day in
+            try AppModel.dailyNoteTarget(for: day, vault: session.vault, preferences: prefs)
+        }
     }
 
     /// Re-read the vault's `AGENTS.md` and start a new conversation if the vault or the file's hash changed since
