@@ -95,7 +95,7 @@ final class VaultChanges: ObservableObject {
         let change: VaultChange
         let event: VaultJournalEntry.Event
         if var merged = queued {
-            merged.kind = merged.kind == .create ? .create : (merged.kind == .edit || kind == .edit ? .edit : .append)
+            merged.kind = Self.mergedKind(merged.kind, kind)
             merged.after = after
             merged.summary = [merged.summary, summary].filter { !$0.isEmpty }.joined(separator: " ")
             merged.updatedAt = now()
@@ -332,7 +332,42 @@ extension VaultChanges {
                         : "old_text appears \(count) times in \(path). Include more surrounding text so it is unique.")
             }
             return (.edit, base.replacingOccurrences(of: target, with: matchingLineEndings(new, of: base)))
+        case .insert(_, let heading, let text, let newNoteText):
+            guard let note = base ?? newNoteText.map({ endsWithNewline($0) || $0.isEmpty ? $0 : $0 + "\n" }) else {
+                throw ToolFailure("There is no note at \(path). Use create_note for a new note.")
+            }
+            let block = matchingLineEndings(endsWithNewline(text) ? text : text + "\n", of: note)
+            let (inserted, after) = try insert(block, under: heading, in: note, path: path)
+            return (base == nil ? .create : (inserted ? .insert : .append), after)
         }
+    }
+
+    /// `block` under `heading` in `note` (true), or at the end, after a new heading line when one was named but
+    /// is missing (false). Existing text is never changed.
+    static func insert(_ block: String, under heading: String?, in note: String, path: String) throws
+        -> (inserted: Bool, text: String)
+    {
+        guard let heading, !NoteSections.displayTitle(heading).isEmpty else {
+            return (false, NoteVault.appending(block, to: note))
+        }
+        do {
+            return (true, try NoteSections.inserting(block, under: heading, in: note))
+        } catch NoteSections.Failure.ambiguous(let count) {
+            throw ToolFailure("\(path) has \(count) headings named \(heading). Use edit_note with exact text instead.")
+        } catch {
+            let eol = note.contains("\r\n") ? "\r\n" : "\n"
+            let ended = NoteVault.appending("", to: note)
+            let gap = ended.isEmpty || ended.hasSuffix(eol + eol) || ended == eol ? "" : eol
+            return (false, ended + gap + NoteSections.headingLine(heading) + eol + block)
+        }
+    }
+
+    /// The kind a pending change has after another change to the same note is folded into it.
+    static func mergedKind(_ pending: VaultChange.Kind, _ next: VaultChange.Kind) -> VaultChange.Kind {
+        if pending == .create { return .create }
+        if pending == .edit || next == .edit { return .edit }
+        if pending == .insert || next == .insert { return .insert }
+        return .append
     }
 
     /// Scalars, not Characters: "\r\n" is one Character, so `hasSuffix("\n")` misses a CRLF ending.

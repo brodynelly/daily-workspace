@@ -17,14 +17,20 @@ final class WorkspaceAssistantContext: AssistantContext {
     private let ledger: RestartLedger
     private let scope: VaultScope
     private let calendar: Calendar
+    /// The vault-relative path of a day's daily note under the app's daily-note settings.
+    private let dailyNotePath: (LocalDay) throws -> String
     /// The scoped note index for one vault, built once per refresh and shared by concurrent searches.
     private var notesIndex: (root: URL, task: Task<[IndexedNote], Never>)?
 
     init(
         vaultRoot: @escaping () -> URL?, openLoops: OpenLoopsStore, projects: ProjectsStore,
         luunaWork: LuunaWorkStore, calendarStore: CalendarStore, ledger: RestartLedger,
-        scope: VaultScope = .standard, calendar: Calendar = .current
+        scope: VaultScope = .standard, calendar: Calendar = .current,
+        dailyNotePath: @escaping (LocalDay) throws -> String = { _ in
+            throw ToolFailure("The daily-note location is not set up, so the daily note is unknown.")
+        }
     ) {
+        self.dailyNotePath = dailyNotePath
         self.vaultRoot = vaultRoot
         self.openLoopsStore = openLoops
         self.projectsStore = projects
@@ -58,6 +64,9 @@ final class WorkspaceAssistantContext: AssistantContext {
             return try Self.read(allowed, maxBytes: maxBytes)
         }.value
     }
+
+    /// The scoped note index for `root`, shared with search.
+    func scopedNotes(root: URL) async -> [IndexedNote] { await index(root: root) }
 
     private func index(root: URL) async -> [IndexedNote] {
         if let notesIndex, notesIndex.root == root { return await notesIndex.task.value }
@@ -263,6 +272,9 @@ final class WorkspaceAssistantContext: AssistantContext {
         }
     }
 
+    /// The selected vault's root, or a plain failure for the model.
+    func requireVaultRoot() throws -> URL { try requireVault() }
+
     private func requireVault() throws -> URL {
         guard let root = vaultRoot() else { throw ToolFailure("No vault is chosen, so notes can't be read.") }
         return root
@@ -358,5 +370,103 @@ enum NoteSearch {
         let body = text[start..<end].split(whereSeparator: \.isNewline).joined(separator: " ")
             .split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
         return (start > text.startIndex ? "…" : "") + body + (end < text.endIndex ? "…" : "")
+    }
+}
+
+// MARK: Vault navigation
+
+extension WorkspaceAssistantContext {
+    func dailyNote(day: LocalDay, maxBytes: Int) async throws -> ToolDailyNote {
+        let root = try requireVaultRoot()
+        let path: String
+        do {
+            path = try dailyNotePath(day)
+        } catch let failure as ToolFailure {
+            throw failure
+        } catch {
+            throw ToolFailure("The daily note's location could not be resolved: \(error.localizedDescription)")
+        }
+        let scope = scope
+        return try await Task.detached(priority: .userInitiated) {
+            let allowed = try VaultReadPolicy.resolve(path, root: root, scope: scope)
+            guard FileManager.default.fileExists(atPath: allowed.url.path) else {
+                return ToolDailyNote(
+                    day: day.description, path: allowed.path, exists: false, text: nil, truncated: false)
+            }
+            let note = try Self.read(allowed, maxBytes: maxBytes)
+            return ToolDailyNote(
+                day: day.description, path: note.path, exists: true, text: note.text, truncated: note.truncated)
+        }.value
+    }
+
+    func listNotes(_ request: ToolNoteListRequest) async throws -> VaultCatalog.Listing {
+        let root = try requireVaultRoot()
+        let scope = scope
+        let folder = request.folder.map(VaultCatalog.normalizedFolder).flatMap { $0.isEmpty ? nil : $0 }
+        if let folder {
+            guard !folder.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else {
+                throw ToolFailure("\(folder) is outside the vault, so it was not listed.")
+            }
+            if let exclusion = scope.exclusion(forPath: folder, isDirectory: true) {
+                throw ToolFailure(
+                    "\(folder) is excluded from what the Assistant may read (\(VaultReadPolicy.describe(exclusion))).")
+            }
+            var isFolder: ObjCBool = false
+            let url = root.appendingPathComponent(folder)
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), isFolder.boolValue else {
+                throw ToolFailure(
+                    "There is no folder \(folder). Call list_notes without a folder to see the top level.")
+            }
+        }
+        return await Task.detached(priority: .userInitiated) {
+            let traversal = scope.traverse(root: root, subpath: folder ?? "")
+            var listing = VaultCatalog.list(
+                traversal.files, folder: folder, sort: request.sort, modifiedWithinDays: request.modifiedWithinDays,
+                limit: request.limit, now: request.now)
+            listing.incomplete = !traversal.isComplete
+            return listing
+        }.value
+    }
+
+    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit] {
+        let root = try requireVaultRoot()
+        let allowed = try VaultReadPolicy.resolve(path, root: root, scope: scope)
+        let notes = await scopedNotes(root: root)
+        return await Task.detached(priority: .userInitiated) {
+            let title = URL(fileURLWithPath: allowed.path).deletingPathExtension().lastPathComponent
+            return VaultIndex.backlinks(to: allowed.path, in: notes).prefix(max(limit, 0)).map { note in
+                ToolNoteHit(path: note.path, title: note.title, snippet: NoteSearch.snippet(note.text, terms: [title]))
+            }
+        }.value
+    }
+
+    func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
+        -> [ToolResurfacedNote]
+    {
+        let root = try requireVaultRoot()
+        let scope = scope
+        let notes = await scopedNotes(root: root)
+        return await Task.detached(priority: .userInitiated) {
+            var files = scope.traverse(root: root).files
+            if let query {
+                let matched = Set(VaultIndex.search(query, in: notes).map(\.path))
+                files = files.filter { matched.contains($0.path) }
+            }
+            let texts = Dictionary(notes.map { ($0.path, $0.text) }, uniquingKeysWith: { first, _ in first })
+            return VaultCatalog.resurfacing(files, minAgeDays: minAgeDays, limit: limit, now: now, seed: seed).map {
+                ToolResurfacedNote(
+                    path: $0.path, title: $0.title, ageDays: $0.ageDays,
+                    snippet: NoteSearch.snippet(Self.withoutFrontMatter(texts[$0.path] ?? ""), terms: []))
+            }
+        }.value
+    }
+
+    /// `text` after a leading YAML front matter block, so a snippet starts with what Brody wrote.
+    nonisolated static func withoutFrontMatter(_ text: String) -> String {
+        let lines = text.components(separatedBy: "\n")
+        guard lines.first?.trimmingCharacters(in: .whitespaces) == "---",
+            let end = lines.dropFirst().firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" })
+        else { return text }
+        return lines[(end + 1)...].joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

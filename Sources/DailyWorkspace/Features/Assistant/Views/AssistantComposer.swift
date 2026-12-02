@@ -30,7 +30,7 @@ struct AssistantComposer: View {
                     .padding(.vertical, Space.s2)
                     .accessibilityLabel("Question")
                 if text.isEmpty {
-                    Text("Ask about a project, what is due, or a note…")
+                    Text("Ask about a project, what is due, or a note… Type / for commands.")
                         .textRole(.body, lineBox: false)
                         .foregroundStyle(assistant.isStreaming ? Theme.inkDisabled : Theme.inkMuted)
                         .padding(.horizontal, Space.s3 - 1)
@@ -41,7 +41,14 @@ struct AssistantComposer: View {
             }
             .frame(height: 88)
             .fieldSurface(focused: focused, enabled: !assistant.isStreaming)
+            if let command = AssistantCommand.parse(text)?.command {
+                Text("\(command.usage): \(command.summary)")
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .accessibilityLabel("Command \(command.title). \(command.summary)")
+            }
             HStack(spacing: Space.s3) {
+                commandsMenu
                 Button(voice.isListening || voice.isRequestingPermission ? "Stop dictation" : "Dictate question") {
                     if voice.isListening || voice.isRequestingPermission {
                         voice.stopDictation()
@@ -119,6 +126,23 @@ struct AssistantComposer: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             if voice.isListening { voice.stopDictation() }
         }
+    }
+
+    /// The vault commands (`/today`, `/capture` …): picking one starts the question with it.
+    private var commandsMenu: some View {
+        Menu("Commands") {
+            ForEach(AssistantCommand.all) { command in
+                Button {
+                    text = command.argument == nil ? "/\(command.name)" : "/\(command.name) "
+                    focused = true
+                } label: {
+                    Label("\(command.usage) · \(command.title)", systemImage: command.symbol)
+                }
+            }
+        }
+        .fixedSize()
+        .disabled(assistant.isStreaming)
+        .accessibilityLabel("Vault commands")
     }
 
     private var canSend: Bool {

@@ -13,6 +13,8 @@ public struct VaultChange: Codable, Equatable, Identifiable, Sendable {
         case edit
         /// Text added at the end of an existing note.
         case append
+        /// Lines added inside an existing note (under a heading) without changing any existing text.
+        case insert
     }
 
     public enum Status: String, Codable, Sendable {

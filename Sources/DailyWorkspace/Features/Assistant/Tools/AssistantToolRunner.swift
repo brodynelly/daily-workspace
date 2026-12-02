@@ -47,6 +47,9 @@ struct AssistantToolRunner: Sendable {
     var timeout: TimeInterval?
     /// Largest result sent back, in UTF-8 bytes, or nil for no cap.
     var maxResultBytes: Int?
+    /// The clock and time zone "today" and capture timestamps come from.
+    var now: @Sendable () -> Date = { Date() }
+    var timeZone: @Sendable () -> TimeZone = { TimeZone.current }
 
     func run(_ use: AgentToolUse) async -> ToolRunResult {
         let clock = ContinuousClock()
@@ -153,8 +156,10 @@ struct AssistantToolRunner: Sendable {
 
     private func execute(_ tool: AssistantTool, _ args: ToolArguments) async throws -> (String, [ToolCitation]) {
         switch tool {
-        case .createNote, .editNote, .appendToNote, .memory:
+        case .createNote, .editNote, .appendToNote, .capture, .addUnderHeading, .memory:
             return try await executeAgentTool(tool, args)
+        case .getDailyNote, .listNotes, .getBacklinks, .resurfaceNotes:
+            return try await executeVaultRead(tool, args)
         case .searchNotes:
             let limit = args.integer("limit", default: 8, in: AssistantTool.searchLimit)
             let hits = try await Array(context.searchNotes(query: args.string("query"), limit: limit).prefix(limit))
@@ -188,6 +193,13 @@ struct AssistantToolRunner: Sendable {
                 events.map { .init(kind: .record, value: $0.id) }
             )
         }
+    }
+
+    /// The calendar day `date` falls on in `timeZone`.
+    static func today(_ date: Date, timeZone: TimeZone) -> LocalDay {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return LocalDay(date, calendar: calendar)
     }
 
     /// Parse `YYYY-MM-DD`; nil for anything else or an impossible date.

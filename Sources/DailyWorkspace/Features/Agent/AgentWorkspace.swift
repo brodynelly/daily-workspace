@@ -9,6 +9,18 @@ protocol AgentWorkspace: Sendable {
         -> VaultChangeOutcome
     /// Run one memory command and return its text result.
     func memory(_ command: AgentMemoryCommand) async throws -> String
+    /// The folder quick captures go to: the first auto-apply folder, or `00-inbox`.
+    func inboxFolder() async -> String
+    /// The daily note for `day` under the app's daily-note settings.
+    func dailyNote(for day: LocalDay) async throws -> DailyNoteTarget
+}
+
+extension AgentWorkspace {
+    func inboxFolder() async -> String { VaultCapture.defaultInboxFolder }
+
+    func dailyNote(for day: LocalDay) async throws -> DailyNoteTarget {
+        throw ToolFailure("The daily note's location is unknown here, so it was not changed.")
+    }
 }
 
 /// One run of the tool loop: where its changes came from and which auto-apply budget they draw on.
@@ -24,13 +36,24 @@ enum VaultChangeRequest: Equatable, Sendable {
     case create(path: String, text: String)
     case edit(path: String, old: String, new: String)
     case append(path: String, text: String)
+    /// Lines added under `heading` (added at the end when the note has no such heading), or at the end when
+    /// `heading` is nil. A missing note is created from `newNoteText` first; without it, a missing note fails.
+    case insert(path: String, heading: String?, text: String, newNoteText: String?)
 
     var path: String {
         switch self {
         case .create(let path, _), .append(let path, _): return path
         case .edit(let path, _, _): return path
+        case .insert(let path, _, _, _): return path
         }
     }
+}
+
+/// Where the daily note for a day lives, and the text a new one starts with (Brody's daily-note template, rendered
+/// by the app). The template text is never shown to the model.
+struct DailyNoteTarget: Equatable, Sendable {
+    let path: String
+    let newNoteText: String
 }
 
 /// What the model is told after a write tool: applied or waiting for review, and how big the change is.

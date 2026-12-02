@@ -159,7 +159,8 @@ final class AssistantSession: ObservableObject {
         let generation = generation
         let base = transcript
         let askedAt = configuration.now()
-        let opening = userMessage(question, pageFocus: pageFocus ?? attachment)
+        // A slash command shows as typed; the model gets its playbook (AssistantCommand).
+        let opening = userMessage(AssistantCommand.expand(question), pageFocus: pageFocus ?? attachment)
         attachment = nil
         let run = runContext
         save(running: question)

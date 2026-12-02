@@ -78,6 +78,13 @@ public struct VaultFile: Hashable, Sendable {
     public let url: URL
     public let size: Int?
     public let modified: Date?
+
+    public init(path: String, url: URL, size: Int?, modified: Date?) {
+        self.path = path
+        self.url = url
+        self.size = size
+        self.modified = modified
+    }
 }
 
 /// What a traversal found, and what it left out.

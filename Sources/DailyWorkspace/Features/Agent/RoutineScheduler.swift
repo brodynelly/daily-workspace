@@ -126,7 +126,8 @@ final class RoutineScheduler: ObservableObject {
 
     // MARK: Internals
 
-    /// The routine's prompt, framed so the model knows nobody is watching and must report what it did.
+    /// The routine's prompt, framed so the model knows nobody is watching and must report what it did. A prompt
+    /// that is a slash command (`/today`, `/shutdown`) runs that command's playbook.
     static func question(for routine: AgentRoutine, at date: Date, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
@@ -139,7 +140,7 @@ final class RoutineScheduler: ObservableObject {
             is away. Do what it asks, using the tools; then report briefly what you did, which changes \
             were applied or are waiting for his review, and anything that needs his attention.
 
-            \(routine.prompt)
+            \(AssistantCommand.expand(routine.prompt))
             """
     }
 

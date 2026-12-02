@@ -36,6 +36,11 @@ enum AssistantPrompt {
         - Report statuses verbatim as the owning source gives them (local tasks, \
         Luuna/Missions issue and plan statuses, Reminders). Never derive one owner's status from another's: \
         a completed run does not close an issue or plan.
+        - For a day's daily note, call get_daily_note: it knows Brody's daily-note settings, so never guess or \
+        search for a daily-note path. list_notes shows what is in a folder and how many days ago each note \
+        changed; use those ages for "when did I last…" instead of guessing. get_backlinks and resurface_notes \
+        help connect and rediscover notes.
+        - A message that starts with "Brody ran the command" carries a playbook: follow its steps in order.
         - Markdown project notes provide context, not current issue or plan status. Historical checkboxes are not \
         current tasks; never present them as open loops.
         - Some paths are excluded and the app refuses to read them (archive, templates, generated automation, raw \
@@ -64,8 +69,9 @@ enum AssistantPrompt {
         if capabilities.vaultWrites {
             parts.append(
                 """
-                - You can change the vault only with create_note, edit_note and append_to_note: Markdown notes in \
-                folders that already exist. \(capabilities.approvalSentence) Each result says whether the change was \
+                - You can change the vault only with create_note, edit_note, append_to_note, capture and \
+                add_under_heading: Markdown notes in folders that already exist. Prefer capture for quick thoughts \
+                and add_under_heading for adding to a section; they never change existing text. \(capabilities.approvalSentence) Each result says whether the change was \
                 applied or is waiting for Brody's review; never say a queued change is saved. Read a note before \
                 editing it, change only what the request needs, keep its formatting, links and frontmatter, and \
                 never delete, rename or reorganize notes. Write only what Brody asked for or what a routine he set \

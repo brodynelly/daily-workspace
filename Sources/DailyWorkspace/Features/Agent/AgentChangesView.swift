@@ -148,6 +148,7 @@ struct AgentChangesView: View {
         case .create: kind = "new note"
         case .edit: kind = "edit"
         case .append: kind = "append"
+        case .insert: kind = "insert"
         }
         return "\(kind) · +\(counts.added) −\(counts.removed)"
     }

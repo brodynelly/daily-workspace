@@ -9,7 +9,8 @@ extension AssistantSession {
     func makeRunner(_ configuration: Configuration, run: AgentRunContext) -> AssistantToolRunner {
         AssistantToolRunner(
             context: context, enabledTools: configuration.enabledTools, workspace: workspace, run: run,
-            timeout: configuration.toolTimeout, maxResultBytes: configuration.maxToolResultBytes)
+            timeout: configuration.toolTimeout, maxResultBytes: configuration.maxToolResultBytes,
+            now: configuration.now, timeZone: configuration.timeZone)
     }
 
     /// A fresh run of this conversation.

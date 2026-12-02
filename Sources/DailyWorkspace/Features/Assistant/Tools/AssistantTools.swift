@@ -20,10 +20,63 @@ protocol AssistantContext: Sendable {
     /// Open-loop sources that could not be read or have not been read yet, each with why, so the model never
     /// takes a source it couldn't see for one with nothing to do.
     func unreadableLoopSources() async -> [String: String]
+    /// The daily note for `day` at the path the daily-note settings give, cut to `maxBytes`.
+    func dailyNote(day: LocalDay, maxBytes: Int) async throws -> ToolDailyNote
+    /// In-scope notes by file metadata only (no text read).
+    func listNotes(_ request: ToolNoteListRequest) async throws -> VaultCatalog.Listing
+    /// Notes that link to `path`, at most `limit`.
+    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit]
+    /// Notes untouched for at least `minAgeDays`, optionally containing `query`, in a stable order for `seed`.
+    func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
+        -> [ToolResurfacedNote]
 }
 
 extension AssistantContext {
     func unreadableLoopSources() async -> [String: String] { [:] }
+
+    func dailyNote(day: LocalDay, maxBytes: Int) async throws -> ToolDailyNote {
+        throw ToolFailure("Daily notes are unavailable here, so the daily note is unknown, not empty.")
+    }
+
+    func listNotes(_ request: ToolNoteListRequest) async throws -> VaultCatalog.Listing {
+        throw ToolFailure("The note list is unavailable here, so it is unknown, not empty.")
+    }
+
+    func backlinks(path: String, limit: Int) async throws -> [ToolNoteHit] {
+        throw ToolFailure("Backlinks are unavailable here, so they are unknown, not empty.")
+    }
+
+    func resurface(query: String?, minAgeDays: Int, limit: Int, now: Date, seed: String) async throws
+        -> [ToolResurfacedNote]
+    {
+        throw ToolFailure("Resurfacing is unavailable here.")
+    }
+}
+
+/// A day's daily note where Brody's settings put it. `text` is nil when the note doesn't exist yet.
+struct ToolDailyNote: Codable, Equatable, Sendable {
+    var day: String
+    var path: String
+    var exists: Bool
+    var text: String?
+    var truncated: Bool
+}
+
+/// What `list_notes` asked for, with limits already clamped.
+struct ToolNoteListRequest: Equatable, Sendable {
+    var folder: String?
+    var sort = VaultCatalog.Sort.recent
+    var modifiedWithinDays: Int?
+    var limit = 20
+    var now = Date()
+}
+
+/// A note brought back into view, with how long it has been untouched.
+struct ToolResurfacedNote: Codable, Equatable, Sendable {
+    var path: String
+    var title: String
+    var ageDays: Int?
+    var snippet: String
 }
 
 // Small value types local to the Assistant. The app maps its real models onto these.
@@ -147,17 +200,24 @@ enum AssistantTool: String, CaseIterable, Sendable {
     case listOpenLoops = "list_open_loops"
     case readNote = "read_note"
     case searchNotes = "search_notes"
+    case getDailyNote = "get_daily_note"
+    case listNotes = "list_notes"
+    case getBacklinks = "get_backlinks"
+    case resurfaceNotes = "resurface_notes"
     case createNote = "create_note"
     case editNote = "edit_note"
     case appendToNote = "append_to_note"
+    case capture
+    case addUnderHeading = "add_under_heading"
     case memory
 
     /// Tools that only read. The default tool set.
     static let readOnly: [AssistantTool] = [
-        .getAgenda, .listProjects, .getProject, .listOpenLoops, .readNote, .searchNotes,
+        .getAgenda, .listProjects, .getProject, .listOpenLoops, .readNote, .searchNotes, .getDailyNote, .listNotes,
+        .getBacklinks, .resurfaceNotes,
     ]
     /// Tools that create or change vault notes.
-    static let vaultWrite: [AssistantTool] = [.createNote, .editNote, .appendToNote]
+    static let vaultWrite: [AssistantTool] = [.createNote, .editNote, .appendToNote, .capture, .addUnderHeading]
     static let memoryCommands = ["view", "create", "str_replace", "insert", "delete", "rename"]
 
     var isReadOnly: Bool { Self.readOnly.contains(self) }
@@ -166,6 +226,10 @@ enum AssistantTool: String, CaseIterable, Sendable {
     static let projectLimit = 100
     static let searchLimit = 1...25
     static let readLimit = 1...100_000
+    static let listLimit = 1...50
+    static let resurfaceLimit = 1...10
+    static let dayWindow = 1...3_650
+    static let listSorts = ["recent", "oldest", "name"]
 
     /// Read-only definitions sorted by name, rendered the same way every time so the cached prefix never changes.
     static let definitions: [OrderedJSON] = readOnly.sorted { $0.rawValue < $1.rawValue }.map(\.definition)
@@ -221,6 +285,28 @@ enum AssistantTool: String, CaseIterable, Sendable {
         case .appendToNote:
             return "Add text at the end of an existing note, such as a daily note, inbox note or log. Applied at once "
                 + "or queued for review depending on Brody's setting; the result says which."
+        case .getDailyNote:
+            return "Read the daily note for a day (default today) at the path Brody's daily-note settings give. Says "
+                + "whether it exists; never guess a daily-note path. Call before planning, logging or reviewing a day."
+        case .listNotes:
+            return "List notes (paths, titles, ages in days, sizes) in a folder or the whole vault, newest first by "
+                + "default, plus its subfolders. Use it for the inbox, \"what did I touch lately\", browsing a folder "
+                + "or finding where something belongs. Doesn't read note text."
+        case .getBacklinks:
+            return "List the notes that link to a note (wikilinks or Markdown links), to connect ideas and find "
+                + "context around a project or person."
+        case .resurfaceNotes:
+            return "Pick a few notes Brody hasn't touched for a while (optionally matching words) to bring back into "
+                + "view. Stable for a day, varied across days. Returns paths, ages and an opening snippet."
+        case .capture:
+            return "Quick capture: save text as timestamped bullets (one per line) without asking anything. "
+                + "destination inbox (default) adds to today's captures note in the inbox folder, creating it; daily "
+                + "adds under the Log heading of today's daily note (created from Brody's template if missing). "
+                + "Applied at once or queued for review per Brody's setting; the result says which."
+        case .addUnderHeading:
+            return "Add lines under a heading of an existing note (at the end of that section), e.g. a plan under "
+                + "## Plan in the daily note. When the heading is missing it is added at the end with the text. "
+                + "Never changes existing text. Applied at once or queued for review; the result says which."
         case .memory:
             return "Your long-term memory across conversations: small files under /memories (not the vault). "
                 + "Commands: view (a file or /memories), create, str_replace, insert, delete, rename. Record durable "
@@ -279,6 +365,60 @@ enum AssistantTool: String, CaseIterable, Sendable {
             return [
                 Self.pathParameter,
                 ToolParameter(name: "text", type: .string, description: "Markdown to add on new lines at the end."),
+                Self.summaryParameter,
+            ]
+        case .getDailyNote:
+            return [
+                ToolParameter(
+                    name: "day", type: .string, description: "The day as YYYY-MM-DD. Omit for today.", required: false
+                ),
+                ToolParameter(
+                    name: "max_bytes", type: .integer,
+                    description: "Most bytes of text to return. Use 20000 if unsure.",
+                    required: false),
+            ]
+        case .listNotes:
+            return [
+                ToolParameter(
+                    name: "folder", type: .string, description: "Vault-relative folder, e.g. 00-inbox. Omit for all.",
+                    required: false),
+                ToolParameter(
+                    name: "sort", type: .string, description: "recent (default), oldest or name.", required: false,
+                    allowed: Self.listSorts),
+                ToolParameter(
+                    name: "modified_within_days", type: .integer,
+                    description: "Only notes changed in this many days.", required: false),
+                ToolParameter(name: "limit", type: .integer, description: "Most notes, 1 to 50.", required: false),
+            ]
+        case .getBacklinks:
+            return [
+                ToolParameter(name: "path", type: .string, description: "Vault-relative path of the linked note."),
+                ToolParameter(name: "limit", type: .integer, description: "Most notes, 1 to 50.", required: false),
+            ]
+        case .resurfaceNotes:
+            return [
+                ToolParameter(
+                    name: "query", type: .string, description: "Only notes containing these words.", required: false),
+                ToolParameter(
+                    name: "min_age_days", type: .integer, description: "Untouched for at least this many days (30).",
+                    required: false),
+                ToolParameter(name: "limit", type: .integer, description: "How many, 1 to 10 (3).", required: false),
+            ]
+        case .capture:
+            return [
+                ToolParameter(
+                    name: "text", type: .string,
+                    description: "What to capture, in Brody's words. One item per line; at most 50 lines."),
+                ToolParameter(
+                    name: "destination", type: .string, description: "inbox (default) or daily.", required: false,
+                    allowed: VaultCapture.Destination.allCases.map(\.rawValue)),
+                Self.summaryParameter,
+            ]
+        case .addUnderHeading:
+            return [
+                Self.pathParameter,
+                ToolParameter(name: "heading", type: .string, description: "The heading's text, e.g. Plan."),
+                ToolParameter(name: "text", type: .string, description: "Markdown lines to add under it."),
                 Self.summaryParameter,
             ]
         case .memory:

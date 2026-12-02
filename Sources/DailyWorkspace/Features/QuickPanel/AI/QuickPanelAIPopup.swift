@@ -150,13 +150,30 @@ extension QuickPanelController {
             ("zoom-out", "zoomOut"), ("reset-zoom", "actual"), ("open", "workspace"),
         ]
         let byID = Dictionary(uniqueKeysWithValues: aiActions.map { ($0.id, $0) })
-        return commands.compactMap { name, id in
+        let panelCommands = commands.compactMap { name, id -> QuickPanelAIAction? in
             guard typed.isEmpty || name.hasPrefix(typed), let action = byID[id] else { return nil }
             return QuickPanelAIAction(
                 id: "slash:\(name)", title: "/\(name)  \(action.title)", symbol: action.symbol, keys: action.keys
             ) { [weak self] in
                 self?.model?.navigation.assistantDraft = ""
                 action.perform()
+            }
+        }
+        return panelCommands + AssistantCommand.matching(String(typed)).map(vaultCommandAction)
+    }
+
+    /// A vault command: one that takes text puts `/name ` in the field to type after; one that doesn't runs now.
+    private func vaultCommandAction(_ command: AssistantCommand) -> QuickPanelAIAction {
+        QuickPanelAIAction(
+            id: "vault:\(command.name)", title: "\(command.usage)  \(command.title)", symbol: command.symbol
+        ) { [weak self] in
+            guard let self, let model = self.model else { return }
+            if command.argument == nil {
+                model.navigation.assistantDraft = "/\(command.name)"
+                self.aiPopup.notice = nil
+                self.sendAssistantDraft()
+            } else {
+                model.navigation.assistantDraft = "/\(command.name) "
             }
         }
     }
