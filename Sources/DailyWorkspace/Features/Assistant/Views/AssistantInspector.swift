@@ -107,6 +107,7 @@ struct AssistantInspector: View {
         case .notes: return "What does the open note say about this topic?"
         case .calendar: return "What is on my calendar for the selected day?"
         case .assistant: return "What changed since my last project session?"
+        case .feed: return "Which of these headlines matter for my projects?"
         }
     }
 }

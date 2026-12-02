@@ -29,6 +29,8 @@ extension AppModel {
         var autosaveDelay: Duration
         /// System notifications and the external-change poll. Off in tests.
         var observesSystem: Bool
+        /// Public RSS/Atom reads for the Feed page; nothing about the person is sent.
+        var feedFetcher: FeedFetching = URLSessionFeedFetcher()
         /// The Keychain entry holding the key that seals saved conversations.
         var agentHistoryKeyStore: APIKeyStore = KeychainAPIKeyStore(service: ConversationArchive.keyService)
 

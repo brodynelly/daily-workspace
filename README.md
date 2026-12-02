@@ -80,13 +80,14 @@ On Attention, **All agents** remains available without a selected alert. Music A
 | **Notes** ⌘4 | Markdown editor on the vault's real files, recent notes, preview, backlinks, save status, conflict handling, and vault search (⇧⌘F) |
 | **Calendar** ⌘5 | Seven-day hourly grid with all-day events, week controls and a month picker; select a day for its agenda, create events, edit or delete one occurrence |
 | **Assistant** ⌘6 | Read-only Luuna run list and cited questions about notes, local/Reminders loops, projects and calendar; reviewed restart drafts and separately confirmed Markdown note drafts |
+| **Feed** ⌘7 | Public AI news and Swift lessons from RSS/Atom feeds, ranked for your configured interests plus your project hubs' titles and tags; catch-up items from your own workspace (Assistant changes awaiting review, overdue loops, idle projects) and one habit a day. **Brief me** asks the Assistant (when enabled) which unread stories matter for your projects. Sources and interests live in `~/.config/daily-workspace/feed.json` |
 | **Settings** ⌘, | Opens **inside the main window**, with Back returning to the prior screen: **Vault** (folder, daily note, app data, syncing) · **Editor** (caret) · **Keyboard** (search and rebind shortcuts) · **AI** (Assistant) · **Luuna** (native CLI connection) · **Permissions** (Calendar, Reminders, Mail, optional panel integrations) |
 
 **Command Palette** (⌘K by default) lists every screen and command with its current shortcut. Settings → Keyboard provides a searchable, grouped reference: select Rebind, press a key (and optionally a second key), or choose Save One Key. Clear disables a binding; Reset or Reset All restores defaults. Conflicts, system-reserved keys and unsupported global hotkeys are refused. Shortcuts persist in `~/.config/daily-workspace/settings.json`; credentials remain in the Keychain.
 
 On any workspace screen, press `?` (outside a text field) or use **Ask AI** in the top bar to open a right-side Assistant. It shares the Assistant screen's in-memory conversation and draft, follows the current screen, and supplies the selected Calendar day or an eligible selected project/note path as navigation context **only after Ask**. Context is not source evidence: answers still use cited read-only tools, and excluded notes and Mail remain unavailable. Close the panel with its close button (`?` also toggles it while not editing text); F1 opens the Keyboard reference. Both keys can be rebound in Settings → Keyboard.
 
-The main-window sidebar can be hidden or shown with the leading toolbar button or ⌃⌘S by default. The choice is local to that window; navigation remains available through Go, ⌘1…⌘6 or the configurable `G` then screen-letter sequences while it is hidden. Bare shortcuts work only outside text editors, search fields and modal sheets.
+The main-window sidebar can be hidden or shown with the leading toolbar button or ⌃⌘S by default. The choice is local to that window; navigation remains available through Go, ⌘1…⌘7 or the configurable `G` then screen-letter sequences while it is hidden. Bare shortcuts work only outside text editors, search fields and modal sheets.
 
 
 ### Notes on specific screens
@@ -121,7 +122,7 @@ If ⌘⇧Space is taken by another app, the global shortcut falls back to ⌃⌥
 | ⌘S | Save Note |
 | ⇧⌘R | Reveal Note in Finder |
 | ⌘K | Command Palette… |
-| ⌘1 … ⌘6, or G then T/P/O/N/C/A | Today, Projects, Open Loops, Notes, Calendar, Assistant |
+| ⌘1 … ⌘7, or G then T/P/O/N/C/A/F | Today, Projects, Open Loops, Notes, Calendar, Assistant, Feed |
 | / | Search notes (outside text editing) |
 | ? | Open searchable Keyboard settings (outside text editing) |
 | ⌃⌘S | Hide / show the main-window sidebar |

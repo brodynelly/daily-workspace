@@ -32,6 +32,8 @@ final class AppModel: ObservableObject {
     /// Saved, encrypted conversations.
     let conversationArchive: ConversationArchive
     let routines: RoutineScheduler
+    /// The Feed page: public AI news and lessons ranked for the person (`AppModel+Feed.swift`).
+    let feed: FeedStore
 
     /// A problem with the saved Luuna settings (an unreadable token or host file), for Settings to show. Cleared by
     /// a successful `connectLuuna`.
@@ -108,12 +110,15 @@ final class AppModel: ObservableObject {
         routines = RoutineScheduler(
             store: RoutineStore(url: dependencies.directory.routinesURL),
             isEnabled: { prefs.agent.routines && prefs.assistantEnabled })
+        feed = FeedStore(
+            fetcher: dependencies.feedFetcher, persistence: FeedPersistence(directory: dependencies.directory))
 
         vaultSession.resolve()
         document.attach(vaultSession.vault)
         if vaultSession.vault != nil { openToday(create: false) }
         observeAssistant()
         observeAgent(startRoutines: dependencies.observesSystem)
+        observeFeed()
         observeVault(refreshNow: dependencies.observesSystem)
         if dependencies.observesSystem {
             startObserving()
@@ -124,25 +129,6 @@ final class AppModel: ObservableObject {
     deinit {
         pollTimer?.invalidate()
         for (center, token) in observers { center.removeObserver(token) }
-    }
-
-    // MARK: Today
-
-    var today: LocalDay {
-        _ = dayTick
-        return LocalDay(Date())
-    }
-
-    /// Vault-relative path of today's daily note, or nil without a vault or when it cannot be resolved.
-    var todayNotePath: String? {
-        _ = dayTick
-        return try? resolveDailyNote(for: Date()).path
-    }
-
-    /// True only when the editor holds today's note, not whichever note was opened last.
-    var isTodayNoteOpen: Bool {
-        guard let path = todayNotePath else { return false }
-        return document.relativePath == path
     }
 
     // MARK: Vault and notes
@@ -307,9 +293,26 @@ final class AppModel: ObservableObject {
     }
 }
 
-// MARK: Daily note
+// MARK: Today and the daily note
 
 extension AppModel {
+    var today: LocalDay {
+        _ = dayTick
+        return LocalDay(Date())
+    }
+
+    /// Vault-relative path of today's daily note, or nil without a vault or when it cannot be resolved.
+    var todayNotePath: String? {
+        _ = dayTick
+        return try? resolveDailyNote(for: Date()).path
+    }
+
+    /// True only when the editor holds today's note, not whichever note was opened last.
+    var isTodayNoteOpen: Bool {
+        guard let path = todayNotePath else { return false }
+        return document.relativePath == path
+    }
+
     /// Where the daily note for `date` lives under the current settings. Reads `.obsidian/daily-notes.json`
     /// fresh each time, so a change made in Obsidian applies at once. Throws a user-facing reason on refusal.
     func resolveDailyNote(for date: Date) throws -> DailyNoteResolution {
@@ -363,5 +366,6 @@ extension View {
             .environmentObject(model.assistant)
             .environmentObject(model.assistantKey)
             .environmentObject(model.restarts)
+            .environmentObject(model.feed)
     }
 }
