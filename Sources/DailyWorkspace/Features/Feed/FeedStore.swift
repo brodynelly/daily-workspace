@@ -170,14 +170,28 @@ final class FeedStore: ObservableObject {
         persist()
     }
 
+    /// The reading list changes only once the change is on disk, so Saved never shows an item a relaunch would lose.
     func toggleSaved(_ entry: FeedEntry) {
-        if let index = saved.firstIndex(where: { $0.id == entry.id }) {
-            saved.remove(at: index)
+        var next = saved
+        if let index = next.firstIndex(where: { $0.id == entry.id }) {
+            next.remove(at: index)
         } else {
-            saved.insert(entry, at: 0)
+            next.insert(entry, at: 0)
         }
-        state.saved = saved
-        persist()
+        var proposed = state
+        proposed.read = read
+        proposed.saved = next
+        do {
+            try persistence.saveState(proposed)
+        } catch {
+            let action = isSaved(entry) ? "removed from saved" : "saved"
+            storageError = "The story could not be \(action)."
+            Log.app.error("Feed reading list could not be saved: \(Log.code(error), privacy: .public)")
+            return
+        }
+        state = proposed
+        saved = next
+        storageError = nil
     }
 
     /// Show feed.json in Finder (or the app folder when it does not exist yet), to edit sources and interests.

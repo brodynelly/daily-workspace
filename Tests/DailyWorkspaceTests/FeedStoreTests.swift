@@ -162,6 +162,24 @@ final class FeedStoreTests: XCTestCase {
         XCTAssertNil(store.storageError)
     }
 
+    func testSavedShowsOnlyDurableSaves() async throws {
+        let harness = makeStore(sources: [alpha])
+        harness.fetcher.respond(alpha.url, with: .success(rss(["One"])))
+        await harness.store.refresh()
+        let one = try XCTUnwrap(harness.store.ranked.first?.entry)
+
+        harness.persistence.failSaves = true
+        harness.store.toggleSaved(one)
+        XCTAssertFalse(harness.store.isSaved(one))
+        XCTAssertEqual(harness.store.storageError, "The story could not be saved.")
+
+        harness.persistence.failSaves = false
+        harness.store.toggleSaved(one)
+        XCTAssertTrue(harness.store.isSaved(one))
+        XCTAssertEqual(harness.persistence.state.saved.map(\.id), [one.id])
+        XCTAssertNil(harness.store.storageError)
+    }
+
     func testProjectHubsAddInterests() async {
         let harness = makeStore(sources: [alpha], interests: [])
         let store = harness.store
