@@ -33,8 +33,7 @@ final class AgentStorageTests: XCTestCase {
         try Data(#"{"a":1"#.utf8).write(to: url)
         try PrivateFile.appendLine(Data(#"{"b":2}"#.utf8), to: url)
         try PrivateFile.appendLine(Data(#"{"c":3}"#.utf8), to: url)
-        XCTAssertEqual(
-            String(decoding: try Data(contentsOf: url), as: UTF8.self), "{\"a\":1\n{\"b\":2}\n{\"c\":3}\n")
+        XCTAssertEqual(try Data(contentsOf: url), Data("{\"a\":1\n{\"b\":2}\n{\"c\":3}\n".utf8))
     }
 
     func testUnreadableChangeAndRoutineFilesAreMovedAsideNotOverwritten() throws {
