@@ -27,7 +27,8 @@ public enum FeedParser {
         parser.delegate = delegate
         let ok = parser.parse()
         guard delegate.sawFeedRoot else { throw FeedParseError.notAFeed }
-        if !ok && delegate.items.isEmpty { throw FeedParseError.malformed(line: parser.lineNumber) }
+        // A truncated or broken document is a failed read, so the last complete read stays in use.
+        if !ok { throw FeedParseError.malformed(line: parser.lineNumber) }
 
         var entries: [FeedEntry] = []
         var seen = Set<String>()

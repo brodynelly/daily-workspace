@@ -76,16 +76,30 @@ public struct FeedRanker: Sendable {
             entry: entry, kind: source.kind, score: relevance * freshness * source.weight, matches: matches)
     }
 
-    /// The same story syndicated by two feeds shares a link (without query) or, failing that, a title.
+    /// The same story syndicated by two feeds shares a link (without tracking parameters) or, failing that, a
+    /// title. Other query items are kept: `watch?v=abc` and `watch?v=xyz` are different stories.
     static func storyKey(_ entry: FeedEntry) -> String {
-        if let link = entry.link, var parts = URLComponents(url: link, resolvingAgainstBaseURL: false) {
-            parts.query = nil
-            parts.fragment = nil
-            let host = (parts.host ?? "").lowercased().replacingOccurrences(of: "www.", with: "")
+        if let link = entry.link, let parts = URLComponents(url: link, resolvingAgainstBaseURL: false) {
+            var host = (parts.host ?? "").lowercased()
+            if host.hasPrefix("www.") { host.removeFirst(4) }
             let path = parts.path.hasSuffix("/") ? String(parts.path.dropLast()) : parts.path
-            return "link:\(host)\(path)"
+            let query = (parts.queryItems ?? [])
+                .filter { !isTracking($0.name) }
+                .map { "\($0.name)=\($0.value ?? "")" }
+                .sorted()
+                .joined(separator: "&")
+            return "link:\(host)\(path)" + (query.isEmpty ? "" : "?\(query)")
         }
         return "title:" + FeedInterests.searchable(entry.title)
+    }
+
+    private static let trackingNames: Set<String> = [
+        "ref", "source", "fbclid", "gclid", "mc_cid", "mc_eid", "igshid", "si", "cmpid",
+    ]
+
+    static func isTracking(_ name: String) -> Bool {
+        let lowered = name.lowercased()
+        return lowered.hasPrefix("utm_") || trackingNames.contains(lowered)
     }
 }
 

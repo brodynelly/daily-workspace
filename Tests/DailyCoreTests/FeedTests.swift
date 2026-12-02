@@ -57,6 +57,13 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(entry.published, ISO8601DateFormatter().date(from: "2026-11-30T08:00:00Z"))
     }
 
+    func testATruncatedFeedIsAFailedReadNotAShorterOne() {
+        let truncated = "<rss><channel><item><title>One</title></item><item><title>Tw"
+        XCTAssertThrowsError(try FeedParser.parse(Data(truncated.utf8), sourceID: "x")) {
+            guard case .malformed = $0 as? FeedParseError else { return XCTFail("\($0)") }
+        }
+    }
+
     func testRejectsDocumentsThatAreNotFeeds() {
         XCTAssertThrowsError(try FeedParser.parse(Data("<html><body>hi</body></html>".utf8), sourceID: "x")) {
             XCTAssertEqual($0 as? FeedParseError, .notAFeed)
@@ -136,6 +143,17 @@ final class FeedRankerTests: XCTestCase {
                 entry("c", "Elsewhere", hoursAgo: 1, source: "missing"),
             ], sources: [news])
         XCTAssertEqual(ranked.map(\.id), ["b"])
+    }
+
+    func testQueryItemsThatIdentifyAStoryAreKept() {
+        let ranker = FeedRanker(interests: [], now: now)
+        let ranked = ranker.rank(
+            [
+                entry("abc", "Video", hoursAgo: 1, link: "https://www.youtube.com/watch?v=abc&utm_medium=rss"),
+                entry("xyz", "Video", hoursAgo: 2, link: "https://youtube.com/watch?v=xyz"),
+                entry("abc-copy", "Video", hoursAgo: 3, link: "https://youtube.com/watch?v=abc"),
+            ], sources: [news])
+        XCTAssertEqual(ranked.map(\.id), ["abc", "xyz"])
     }
 
     func testRankingIsDeterministicForTies() {

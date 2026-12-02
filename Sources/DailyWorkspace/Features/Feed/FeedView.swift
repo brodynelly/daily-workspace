@@ -204,13 +204,11 @@ struct FeedView: View {
         handOff(FeedBriefing.question(about: entry, source: feed.source(for: entry)?.title))
     }
 
-    /// Sends at once when the Assistant is on and idle; otherwise leaves the question in the sidebar's composer.
+    /// Sends at once when the Assistant is on and idle. When it cannot start (off, busy, no key), the question
+    /// waits in the sidebar's composer instead of being lost.
     private func handOff(_ prompt: String) {
         navigation.showingAssistantPanel = true
-        if assistant.isEnabled, !assistant.isStreaming {
-            assistant.send(prompt)
-        } else {
-            navigation.assistantDraft = prompt
-        }
+        if assistant.isEnabled, !assistant.isStreaming { assistant.send(prompt) }
+        if !assistant.isStreaming { navigation.assistantDraft = prompt }
     }
 }
