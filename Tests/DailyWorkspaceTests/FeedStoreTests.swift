@@ -28,10 +28,14 @@ final class InMemoryFeedPersistence: FeedPersisting, @unchecked Sendable {
     var settings = FeedSettingsRead(settings: .standard, isUnreadable: false)
     var state = FeedState()
     var failSaves = false
+    var failLoads = false
     private(set) var saveCount = 0
 
     func loadSettings() -> FeedSettingsRead { settings }
-    func loadState() throws -> FeedState { state }
+    func loadState() throws -> FeedState {
+        if failLoads { throw TestFailure("permission denied") }
+        return state
+    }
 
     func saveState(_ state: FeedState) throws {
         if failSaves { throw TestFailure("disk full") }
@@ -146,6 +150,35 @@ final class FeedStoreTests: XCTestCase {
 
         relaunched.toggleSaved(one)
         XCTAssertFalse(relaunched.isSaved(one))
+    }
+
+    func testAnUnreadableStateFileIsNeverReplaced() async {
+        let fetcher = FakeFeedFetcher()
+        let persistence = InMemoryFeedPersistence()
+        persistence.settings = FeedSettingsRead(
+            settings: FeedSettings(sources: [alpha], interests: []), isUnreadable: false)
+        let kept = FeedEntry(
+            id: "alpha|kept", sourceID: "alpha", title: "Kept", link: nil, summary: "", published: now)
+        persistence.state = FeedState(saved: [kept])
+        persistence.failLoads = true
+        fetcher.respond(alpha.url, with: .success(rss(["Fresh"])))
+        let store = FeedStore(fetcher: fetcher, persistence: persistence, now: { [now] in now })
+        XCTAssertNotNil(store.storageError)
+
+        await store.refresh()
+        if let entry = store.ranked.first?.entry {
+            store.markRead(entry)
+            store.toggleSaved(entry)
+        }
+        XCTAssertEqual(persistence.saveCount, 0)
+        XCTAssertEqual(persistence.state.saved, [kept])
+        XCTAssertNotNil(store.storageError)
+
+        persistence.failLoads = false
+        await store.refresh()
+        XCTAssertEqual(store.saved, [kept])
+        XCTAssertNil(store.storageError)
+        XCTAssertEqual(persistence.state.saved, [kept])
     }
 
     func testASaveFailureIsReported() async {

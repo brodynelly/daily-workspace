@@ -29,6 +29,8 @@ final class FeedStore: ObservableObject {
     private let persistence: FeedPersisting
     private let now: () -> Date
     private var state = FeedState()
+    /// False while an existing feed-state.json could not be read: writing then would replace the reading list.
+    private var canPersist = true
     private var projectTitles: [String] = []
     private var projectTags: [String] = []
 
@@ -39,14 +41,7 @@ final class FeedStore: ObservableObject {
         let settingsRead = persistence.loadSettings()
         settings = settingsRead.settings
         settingsUnreadable = settingsRead.isUnreadable
-        do {
-            state = try persistence.loadState()
-        } catch {
-            storageError = "The feed cache could not be read, so the feed starts empty."
-            Log.app.error("Feed state could not be read: \(Log.code(error), privacy: .public)")
-        }
-        self.read = state.read
-        saved = state.saved
+        loadState()
         for (id, cached) in state.cache {
             let readState: SourceState = cached.entries.isEmpty ? .empty : .populated
             observations[id] = SourceObservation(state: readState, value: cached.entries, observedAt: cached.fetchedAt)
@@ -83,6 +78,7 @@ final class FeedStore: ObservableObject {
     /// Re-read feed.json and fetch every enabled source in parallel. A cancelled refresh changes nothing.
     func refresh() async {
         guard !isRefreshing else { return }
+        if !canPersist { loadState() }
         let settingsRead = persistence.loadSettings()
         settings = settingsRead.settings
         settingsUnreadable = settingsRead.isUnreadable
@@ -172,6 +168,7 @@ final class FeedStore: ObservableObject {
 
     /// The reading list changes only once the change is on disk, so Saved never shows an item a relaunch would lose.
     func toggleSaved(_ entry: FeedEntry) {
+        guard canPersist else { return reportUnreadableState() }
         var next = saved
         if let index = next.firstIndex(where: { $0.id == entry.id }) {
             next.remove(at: index)
@@ -215,7 +212,31 @@ final class FeedStore: ObservableObject {
         ranked = ranker.rank(entries, sources: sources, maxAge: Double(settings.maxAgeDays) * 86_400)
     }
 
+    /// Load feed-state.json. On failure nothing is written until a later load succeeds, so the file on disk, and the
+    /// reading list in it, is never replaced by an empty one.
+    private func loadState() {
+        do {
+            let loaded = try persistence.loadState()
+            let marks = read
+            state = loaded
+            state.read.formUnion(marks)
+            read = state.read
+            saved = state.saved
+            if !canPersist { storageError = nil }
+            canPersist = true
+        } catch {
+            canPersist = false
+            reportUnreadableState()
+            Log.app.error("Feed state could not be read: \(Log.code(error), privacy: .public)")
+        }
+    }
+
+    private func reportUnreadableState() {
+        storageError = "The feed cache could not be read, so read marks and saved items are not being saved."
+    }
+
     private func persist() {
+        guard canPersist else { return reportUnreadableState() }
         state.read = read
         state.saved = saved
         state.pruneRead()
