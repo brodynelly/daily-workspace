@@ -11,16 +11,8 @@ struct MessagesAPIClient {
         _ request: URLRequest, onUpdate: @escaping @Sendable (AgentStreamUpdate) async -> Void
     ) async throws -> AgentResponse {
         try Task.checkCancellation()
-        // Ephemeral: no URL cache, cookies or credentials persist for this traffic.
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.timeoutIntervalForRequest = idleTimeout
-        configuration.timeoutIntervalForResource = totalTimeout
-        configuration.urlCache = nil
-        configuration.httpShouldSetCookies = false
-        configuration.httpCookieStorage = nil
-        configuration.urlCredentialStorage = nil
-        if let protocolClasses { configuration.protocolClasses = protocolClasses }
-        let session = URLSession(configuration: configuration, delegate: MessagesNoRedirects(), delegateQueue: nil)
+        let session = Self.ephemeralSession(
+            idleTimeout: idleTimeout, totalTimeout: totalTimeout, protocolClasses: protocolClasses)
         defer { session.invalidateAndCancel() }
         do {
             let (bytes, response) = try await session.bytes(for: request)
@@ -80,6 +72,22 @@ struct MessagesAPIClient {
         let type = (parseJSONObject(data)?["error"] as? [String: Any])?["type"] as? String
         guard let type, type.count <= 64, type.allSatisfy({ $0.isLetter || $0 == "_" }) else { return nil }
         return type
+    }
+
+    /// A session for traffic that carries the user's API key: no URL cache, cookies or credentials persist, and
+    /// redirects are refused so the key is never replayed to another host. The caller invalidates it.
+    static func ephemeralSession(
+        idleTimeout: TimeInterval, totalTimeout: TimeInterval, protocolClasses: [AnyClass]? = nil
+    ) -> URLSession {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = idleTimeout
+        configuration.timeoutIntervalForResource = totalTimeout
+        configuration.urlCache = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        if let protocolClasses { configuration.protocolClasses = protocolClasses }
+        return URLSession(configuration: configuration, delegate: MessagesNoRedirects(), delegateQueue: nil)
     }
 }
 

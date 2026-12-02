@@ -33,8 +33,11 @@ enum QuickPanelModelCatalog {
         return provider == .openRouter ? options.sorted { $0.id < $1.id } : options
     }
 
+    /// Uses the same key-safe session as the Messages traffic: nothing cached, no cookies, no redirects.
     static func fetch(provider: AssistantProvider, key: String) async throws -> [QuickPanelModelOption] {
-        let (data, response) = try await URLSession.shared.data(for: request(provider: provider, key: key))
+        let session = MessagesAPIClient.ephemeralSession(idleTimeout: 15, totalTimeout: 30)
+        defer { session.invalidateAndCancel() }
+        let (data, response) = try await session.data(for: request(provider: provider, key: key))
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }

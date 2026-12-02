@@ -257,6 +257,9 @@ extension AppModel.Dependencies {
             luunaKeyStore: luunaKeys,
             agentTransport: agentTransport,
             assistantKeyStore: assistantKeys,
+            // Never the live OpenRouter transport or the real Keychain in tests.
+            openRouterTransport: FakeAgentTransport(),
+            openRouterKeyStore: FakeKeyStore(),
             autosaveDelay: .seconds(60),
             observesSystem: false,
             agentHistoryKeyStore: FakeKeyStore()
