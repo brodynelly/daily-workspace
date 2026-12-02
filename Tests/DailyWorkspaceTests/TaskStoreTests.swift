@@ -40,6 +40,17 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(store.message, "Tasks are not being saved: storage is unavailable.")
     }
 
+    func testUnreadableTasksFileIsNeverOverwritten() {
+        let persistence = InMemoryTaskPersistence()
+        persistence.failLoads = true
+        let store = TaskStore(makePersistence: { persistence })
+        XCTAssertNotNil(store.loadError)
+
+        XCTAssertFalse(store.add(title: "Would replace the file", due: nil))
+
+        XCTAssertEqual(persistence.saveCount, 0)
+    }
+
     func testToggleThatCannotBeSavedIsRolledBack() throws {
         let persistence = InMemoryTaskPersistence()
         let store = TaskStore(makePersistence: { persistence })

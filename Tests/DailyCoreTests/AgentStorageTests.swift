@@ -26,6 +26,51 @@ final class AgentStorageTests: XCTestCase {
         XCTAssertEqual(LineDiff(before: "", after: "x").lines, [.added("x")])
     }
 
+    // MARK: Private files
+
+    func testAppendLineTerminatesATornLastLine() throws {
+        let url = folder.appendingPathComponent("journal.jsonl")
+        try Data(#"{"a":1"#.utf8).write(to: url)
+        try PrivateFile.appendLine(Data(#"{"b":2}"#.utf8), to: url)
+        try PrivateFile.appendLine(Data(#"{"c":3}"#.utf8), to: url)
+        XCTAssertEqual(
+            String(decoding: try Data(contentsOf: url), as: UTF8.self), "{\"a\":1\n{\"b\":2}\n{\"c\":3}\n")
+    }
+
+    func testUnreadableChangeAndRoutineFilesAreMovedAsideNotOverwritten() throws {
+        let bytes = Data("{not json".utf8)
+        let changesURL = folder.appendingPathComponent("vault-changes.json")
+        let routinesURL = folder.appendingPathComponent("routines.json")
+        try bytes.write(to: changesURL)
+        try bytes.write(to: routinesURL)
+
+        let changes = VaultChangeStore(url: changesURL, journalURL: folder.appendingPathComponent("j.jsonl"))
+        XCTAssertThrowsError(try changes.load())
+        XCTAssertThrowsError(try RoutineStore(url: routinesURL).load())
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+        let aside = names.filter { $0.contains(".corrupt-") }.sorted()
+        XCTAssertEqual(aside.count, 2)
+        XCTAssertTrue(aside.contains { $0.hasPrefix("vault-changes.corrupt-") && $0.hasSuffix(".json") })
+        XCTAssertTrue(aside.contains { $0.hasPrefix("routines.corrupt-") && $0.hasSuffix(".json") })
+        for name in aside {
+            XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(name)), bytes)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: changesURL.path))
+    }
+
+    func testMoveAsideNeverReplacesAnEarlierCopy() throws {
+        let url = folder.appendingPathComponent("routines.json")
+        let now = Date(timeIntervalSince1970: 42)
+        try Data("one".utf8).write(to: url)
+        let first = try PrivateFile.moveAside(url, now: now)
+        try Data("two".utf8).write(to: url)
+        let second = try PrivateFile.moveAside(url, now: now)
+        XCTAssertNotEqual(first, second)
+        XCTAssertEqual(try Data(contentsOf: first), Data("one".utf8))
+        XCTAssertEqual(try Data(contentsOf: second), Data("two".utf8))
+    }
+
     // MARK: Change store
 
     func testChangeStoreRoundTripsAndKeepsPendingWhileTrimmingHistory() throws {
