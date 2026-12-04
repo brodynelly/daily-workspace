@@ -8,7 +8,7 @@ import SwiftUI
 /// Routes shared by the reusable Pascal panel and its workspace actions.
 enum QuickPanelRoute: String, CaseIterable, Identifiable {
     case home, agents, sessions, files, projects, workspaces, ssh, tmux, shortcuts, attention, system, monitor, music
-    case calendar
+    case calendar, daily
 
     var id: Self { self }
 
@@ -28,6 +28,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "Monitor"
         case .music: "Turbo Music"
         case .calendar: "Calendar"
+        case .daily: "Daily note"
         }
     }
 
@@ -47,6 +48,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "gauge.with.dots.needle.67percent"
         case .music: "music.note"
         case .calendar: "calendar"
+        case .daily: "note.text"
         }
     }
 
@@ -54,7 +56,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         switch self {
         case .home, .system, .shortcuts: .today
         case .agents, .sessions, .tmux, .ssh: .assistant
-        case .files: .notes
+        case .files, .daily: .notes
         case .projects, .workspaces: .projects
         case .attention: .openLoops
         case .calendar: .calendar
@@ -103,6 +105,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     let palette = QuickPanelCommandPalette()
     let insights = QuickPanelWorkspaceInsights(), monitor = QuickPanelMonitor()
     let aiPopup = QuickPanelAIPopup(), gitHub = QuickPanelGitHub(), harness = QuickPanelHarness()
+    let daily = QuickPanelDaily()
 
     var isVisible: Bool { panel.isVisible }
     /// The search pane stays hidden until `?`, Find or typing asks for it; a live query keeps it on screen.
@@ -314,7 +317,9 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
         installBackground()
         if isVisible { refresh() }
     }
+}
 
+extension QuickPanelController {
     func loadCalendar() {
         calendarSnapshot = model?.calendar.todayAgenda()
         updateRows()
@@ -332,7 +337,6 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
             } catch { self.reportError(error.localizedDescription) }
         }
     }
-
 }
 
 extension QuickPanelController {
@@ -388,4 +392,9 @@ extension QuickPanelController {
             panel.contentView = background
         }
     }
+}
+
+extension QuickPanelController {
+    /// The configured dotfiles checkout, for helpers that run its Kitty scripts.
+    var dotfilesDirectory: URL { URL(fileURLWithPath: configuration.dotfiles, isDirectory: true) }
 }

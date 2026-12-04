@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A new event or one occurrence of an existing event, as a Luuna form: labels above fields, a footer with
-/// the hint on the left and Save as the one primary on the right, and Delete as a danger action at the end.
+/// A new event or one occurrence of an existing event, as a native macOS sheet: a label-aligned form, the hint
+/// and any error under it, then Delete (when editing) on the leading edge and Cancel and Save, the one primary,
+/// on the trailing edge. Delete asks again before it removes anything.
 struct EventEditorView: View {
     @EnvironmentObject private var service: CalendarService
     @Environment(\.dismiss) private var dismiss
@@ -18,75 +19,78 @@ struct EventEditorView: View {
 
     private enum Field { case title, location }
 
+    private static let width: CGFloat = 460
+
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespaces).isEmpty && end > start && !calendarID.isEmpty
     }
 
     var body: some View {
-        FormSheet(event == nil ? "New Event" : "Edit Event") {
-            LabeledField("Title") {
-                TextField("", text: $title, prompt: Text("Event title").foregroundStyle(Theme.inkMuted))
-                    .focused($focus, equals: .title)
-                    .fieldChrome(focused: focus == .title)
+        VStack(alignment: .leading, spacing: Space.s4) {
+            Text(event == nil ? "New event" : "Edit event")
+                .textRole(.sectionTitle, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            form
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(hint)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error { ReasonNote(error, tone: .danger) }
             }
-            LabeledField("Calendar") {
-                Picker("Calendar", selection: $calendarID) {
-                    ForEach(service.writableCalendars) { Text($0.title).tag($0.id) }
-                }
-                .pickerStyle(.menu)
-                .labelsHidden()
-                .fixedSize()
-            }
-            Toggle("All day", isOn: $allDay)
-                .toggleStyle(.checkbox)
-                .textRole(.bodySmall, lineBox: false)
-                .foregroundStyle(Theme.inkBody)
-            HStack(alignment: .top, spacing: Space.s4) {
-                LabeledField("Start") { datePicker($start) }
-                LabeledField("End") { datePicker($end) }
-            }
-            LabeledField("Location") {
-                TextField("", text: $location, prompt: Text("Optional").foregroundStyle(Theme.inkMuted))
-                    .focused($focus, equals: .location)
-                    .fieldChrome(focused: focus == .location)
-            }
-            if let error { ReasonNote(error, tone: .danger) }
-            FormFooter(hint: hint) {
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .buttonStyle(.secondary)
-                    .keyboardShortcut(.cancelAction)
-                Button("Save", action: save)
-                    .buttonStyle(.primary)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!canSave)
-            }
-            if event != nil { deleteRow }
+            footer
         }
+        .padding(Space.s5)
+        .frame(width: Self.width)
         .onAppear(perform: load)
         .confirmationDialog("Delete this event occurrence?", isPresented: $confirmDelete) {
-            Button("Delete Event", role: .destructive, action: delete)
-        }
-    }
-
-    private func datePicker(_ date: Binding<Date>) -> some View {
-        DatePicker("", selection: date, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
-            .datePickerStyle(.compact)
-            .labelsHidden()
-            .fixedSize()
-    }
-
-    /// The destructive action, last and apart from the footer.
-    private var deleteRow: some View {
-        HStack(spacing: Space.s4) {
+            Button("Delete event", role: .destructive, action: delete)
+        } message: {
             Text("Removes only this occurrence from Apple Calendar.")
-                .textRole(.bodySmall, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Delete…") { confirmDelete = true }
-                .buttonStyle(WorkspaceButtonStyle(variant: .danger, size: .small))
         }
-        .padding(.top, Space.s4)
-        .overlay(alignment: .top) { Hairline() }
+    }
+
+    private var form: some View {
+        Form {
+            TextField("Title", text: $title, prompt: Text("Event title"))
+                .focused($focus, equals: .title)
+            Picker("Calendar", selection: $calendarID) {
+                ForEach(service.writableCalendars) { Text($0.title).tag($0.id) }
+            }
+            .pickerStyle(.menu)
+            .fixedSize()
+            Toggle("All day", isOn: $allDay)
+                .toggleStyle(.checkbox)
+            DatePicker("Starts", selection: $start, displayedComponents: components)
+                .datePickerStyle(.compact)
+            DatePicker("Ends", selection: $end, displayedComponents: components)
+                .datePickerStyle(.compact)
+            TextField("Location", text: $location, prompt: Text("Optional"))
+                .focused($focus, equals: .location)
+        }
+        .formStyle(.columns)
+        .textFieldStyle(.roundedBorder)
+    }
+
+    private var components: DatePickerComponents { allDay ? [.date] : [.date, .hourAndMinute] }
+
+    private var footer: some View {
+        HStack(spacing: Space.s2) {
+            if event != nil {
+                Button("Delete…", role: .destructive) { confirmDelete = true }
+                    .buttonStyle(.secondary)
+                    .help("Remove this occurrence from Apple Calendar")
+            }
+            Spacer(minLength: Space.s4)
+            Button("Cancel", role: .cancel) { dismiss() }
+                .buttonStyle(.secondary)
+                .keyboardShortcut(.cancelAction)
+            Button("Save", action: save)
+                .buttonStyle(.primary)
+                .keyboardShortcut(.defaultAction)
+                .disabled(!canSave)
+        }
     }
 
     private var hint: String {

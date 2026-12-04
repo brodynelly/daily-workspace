@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The one status chip: the source's own status text, verbatim, on the tone's soft ground with its shape
-/// mark. Never transforms case and never adds words. Untoned, it is a plain chip on the strong fill.
-/// It never animates.
+/// The one status chip: the source's own status text, verbatim, in a compact capsule on the tone's soft ground
+/// with its shape mark (colour, mark and words, so colour is never the only signal). Never transforms case and
+/// never adds words. Untoned, it is a plain chip on the strong fill. It never animates.
 struct StatusBadge: View {
     let text: String
     var tone: Tone?
@@ -12,26 +12,32 @@ struct StatusBadge: View {
         self.tone = tone
     }
 
+    /// The mark inside a badge, a step smaller than a free-standing mark so it sits on the 11 pt text.
+    static let markSize: CGFloat = 7
+    /// A badge's (and a tag's) height: compact, like the capsules macOS draws beside list rows.
+    static let height: CGFloat = 16
+
     var body: some View {
-        HStack(spacing: Space.s1Half) {
-            if let tone { ToneMark(tone: tone) }
+        HStack(spacing: Space.s1) {
+            if let tone { ToneMark(tone: tone, size: Self.markSize) }
             Text(verbatim: text)
-                .font(.system(size: TextRole.caption.size, weight: .bold))
+                .textRole(.overline, lineBox: false)
                 .monospacedDigit()
                 .textCase(nil)
                 .lineLimit(1)
                 .fixedSize()
         }
         .foregroundStyle(tone?.foreground ?? Theme.inkBody)
-        .padding(.horizontal, Space.s2Half)
-        .frame(minHeight: Metrics.badgeHeight)
+        .padding(.horizontal, Space.s1Half)
+        .frame(minHeight: Self.height)
         .background(Capsule().fill(tone?.background ?? Theme.fillStrong))
+        .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text))
     }
 }
 
-/// A static descriptor chip ("project:alpha", "local", "read-only"): outlined and untoned.
+/// A static descriptor chip ("project:alpha", "Local", "read-only"): outlined and untoned, quieter than a status.
 struct Tag: View {
     let text: String
 
@@ -39,38 +45,40 @@ struct Tag: View {
 
     var body: some View {
         Text(verbatim: text)
-            .font(.system(size: TextRole.caption.size, weight: .bold))
+            .font(.system(size: TextRole.caption.size, weight: .medium))
             .textCase(nil)
             .lineLimit(1)
             .fixedSize()
             .foregroundStyle(Theme.inkBody)
-            .padding(.horizontal, Space.s2Half)
-            .frame(minHeight: Metrics.badgeHeight)
+            .padding(.horizontal, Space.s1Half)
+            .frame(minHeight: StatusBadge.height)
             .overlay(Capsule().strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
+            .fixedSize()
     }
 }
 
-/// A key cap (Mantine Kbd): 12 pt mono bold on the muted ground, a separator edge with a heavier bottom.
+/// A key cap: the key glyphs in 11 pt medium on the quiet fill of its ground, a hairline edge and the small
+/// radius, like the shortcuts macOS shows in menus.
 struct Kbd: View {
     let keys: String
+
+    @Environment(\.componentGround) private var ground
 
     init(_ keys: String) { self.keys = keys }
 
     var body: some View {
         Text(verbatim: keys)
-            .font(.system(size: TextRole.caption.size, weight: .bold, design: .monospaced))
+            .font(.system(size: TextRole.caption.size, weight: .medium))
             .foregroundStyle(Theme.inkMuted)
-            .padding(.horizontal, Space.s1Half)
-            .padding(.top, Space.sHalf)
-            .padding(.bottom, Space.sHalf + 2)
+            .padding(.horizontal, Space.s1)
             .frame(minWidth: Metrics.kbdSize, minHeight: Metrics.kbdSize)
             .background {
-                ZStack(alignment: .bottom) {
-                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.separator)
-                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                        .fill(Theme.surfaceMuted)
-                        .padding(EdgeInsets(top: 1, leading: 1, bottom: 3, trailing: 1))
-                }
+                RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                    .fill(ground.quietFill)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                            .strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth)
+                    }
             }
             .fixedSize()
             .accessibilityLabel(Text(verbatim: keys))

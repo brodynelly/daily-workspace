@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A single-line text input (Mantine TextInput metrics): the field ground with a strong 3:1 edge, 8 pt radius,
-/// body text and a muted placeholder. Focus turns the edge to the focus ring. `secure` hides the text (tokens);
-/// `monospaced` is for paths, URLs and ids. Disabled uses the disabled roles, never opacity.
+/// A single-line text input in the native macOS bezel (`.roundedBorder`): the system focus ring, disabled look
+/// and Increase Contrast, body text and a muted placeholder. `secure` hides the text (tokens); `monospaced` is for
+/// paths, URLs and ids. It fills the width it is offered.
 struct BoxedTextField: View {
     let prompt: String
     @Binding var text: String
@@ -11,7 +11,6 @@ struct BoxedTextField: View {
     var onSubmit: () -> Void = {}
 
     @FocusState private var focused: Bool
-    @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ prompt: String, text: Binding<String>, secure: Bool = false, monospaced: Bool = false,
@@ -32,16 +31,12 @@ struct BoxedTextField: View {
                 TextField(prompt, text: $text, prompt: placeholder)
             }
         }
-        .textFieldStyle(.plain)
+        .textFieldStyle(.roundedBorder)
         .font(monospaced ? TextRole.mono.font : TextRole.body.font)
-        .foregroundStyle(isEnabled ? Theme.ink : Theme.inkDisabled)
         .focused($focused)
         .onSubmit(onSubmit)
-        .padding(.horizontal, Space.s3)
-        .frame(height: Metrics.controlMd)
         .frame(maxWidth: .infinity)
-        .fieldSurface(focused: focused, enabled: isEnabled)
     }
 
-    private var placeholder: Text { Text(prompt).foregroundStyle(Theme.inkMuted) }
+    private var placeholder: Text { Text(prompt) }
 }

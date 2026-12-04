@@ -48,6 +48,9 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var quickPanelZoom: [String: Double]
     /// User bindings keyed by stable command ID. Missing IDs use the catalog's defaults.
     public var shortcutOverrides: [String: ShortcutOverride]
+    /// The first-launch setup was finished or skipped. A file from before setup existed has no key and reads as
+    /// false; an install that already has a vault never sees setup anyway.
+    public var onboardingCompleted: Bool
 
     public static let defaultAssistantModel = "claude-opus-5-5"
     public static let defaultOpenRouterModel = "anthropic/claude-sonnet-4"
@@ -71,7 +74,8 @@ public struct WorkspaceSettings: Codable, Equatable {
         quickPanelZoom: [String: Double] = [:],
         shortcutOverrides: [String: ShortcutOverride] = [:],
         assistantRuntime: AssistantRuntimeSettings = AssistantRuntimeSettings(),
-        agent: AgentSettings = AgentSettings()
+        agent: AgentSettings = AgentSettings(),
+        onboardingCompleted: Bool = false
     ) {
         self.vaultBookmark = vaultBookmark
         self.vaultPath = vaultPath
@@ -92,6 +96,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         self.shortcutOverrides = shortcutOverrides
         self.assistantRuntime = assistantRuntime.validated
         self.agent = agent.validated
+        self.onboardingCompleted = onboardingCompleted
     }
 
     public init(from decoder: Decoder) throws {
@@ -141,6 +146,9 @@ public struct WorkspaceSettings: Codable, Equatable {
         } else {
             shortcutOverrides = [:]
         }
+        // A value of the wrong type reads as not completed; setup still appears only while no vault is chosen.
+        onboardingCompleted =
+            (try? c.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)) ?? fallback.onboardingCompleted
     }
 }
 

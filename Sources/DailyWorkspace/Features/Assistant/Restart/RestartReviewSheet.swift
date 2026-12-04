@@ -55,8 +55,8 @@ private struct RestartReviewPresenter: ViewModifier {
     }
 }
 
-/// The review of a drafted restart record: decision, next action and notes are editable, sources can be
-/// removed. Accept hashes each source as it is on disk now, then appends; "Saved" shows only after the append
+/// The review of a drafted restart record ("Where you left off"): decision, next action and notes are editable,
+/// sources can be removed. Accept hashes each source as it is on disk now, then appends; "Saved" shows only after the append
 /// returned. Cancel discards the draft.
 struct RestartReviewSheet: View {
     enum Phase: Equatable {
@@ -78,7 +78,7 @@ struct RestartReviewSheet: View {
     }
 
     var body: some View {
-        FormSheet("Review the restart record", description: Self.intro, width: .review, spacing: Space.s5) {
+        FormSheet("Review where you left off", description: Self.intro, width: .review, spacing: Space.s5) {
             Tag("project:\(draft.projectSlug)")
         } content: {
             ReviewField(title: "Decision", text: $draft.decision, editable: isEditable)
@@ -144,9 +144,9 @@ struct RestartReviewSheet: View {
             VStack(alignment: .leading, spacing: Space.s2) {
                 HStack(spacing: Space.s2) {
                     StatusBadge("Saved", tone: .neutral)
-                    Text("Appended to the restart ledger.").textRole(.bodySmall, lineBox: false)
+                    Text("Kept as where you left off on this project.").textRole(.bodySmall, lineBox: false)
                         .foregroundStyle(Theme.inkBody)
-                    ShortId(record.id.uuidString, kind: "restart record ID")
+                    ShortId(record.id.uuidString, kind: "record ID")
                 }
                 if !skipped.isEmpty { SkippedLinesNote(lines: skipped) }
             }
@@ -219,6 +219,6 @@ struct SkippedLinesNote: View {
             lines.count == 1
             ? "Line \(list) of restart-ledger.jsonl could not be read. It is left as it is and skipped."
             : "Lines \(list) of restart-ledger.jsonl could not be read. They are left as they are and skipped."
-        Callout(text, tone: .attention)
+        ReasonNote(text, tone: .attention)
     }
 }

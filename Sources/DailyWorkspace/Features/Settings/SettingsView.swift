@@ -31,33 +31,33 @@ struct SettingsView: View {
     @EnvironmentObject private var navigation: AppNavigation
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView(.horizontal) {
-                HStack(spacing: Space.s3) {
-                    ForEach(SettingsTab.allCases, id: \.self) { tab in
-                        Button {
-                            navigation.settingsTab = tab
-                        } label: {
-                            Label(tab.title, systemImage: tab.symbol)
-                                .textRole(.label, lineBox: false)
-                                .foregroundStyle(navigation.settingsTab == tab ? Theme.accentText : Theme.inkBody)
-                        }
-                        .buttonStyle(.quiet)
-                        .surface(navigation.settingsTab == tab ? Theme.accentSoft : .clear)
-                        .accessibilityAddTraits(navigation.settingsTab == tab ? .isSelected : [])
-                    }
-                }
-                .padding(.horizontal, Space.s8)
-                .padding(.vertical, Space.s2)
+            // The tabs as the native segmented control, centred over the settings column (no second bar
+            // under the window toolbar). Where the six segments do not fit (the narrowest window), the same
+            // choice is a pop-up menu.
+            ViewThatFits(in: .horizontal) {
+                tabPicker.pickerStyle(.segmented).fixedSize()
+                tabPicker.pickerStyle(.menu).fixedSize()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .scrollIndicators(.automatic)
-            Hairline()
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Space.s5)
+            .padding(.top, Space.s4)
+            .padding(.bottom, Space.s1)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.surface)
         .tint(Theme.accent)
-        .navigationTitle("Settings")
+        .screenTitle("Settings")
+        .screenToolbar()
+    }
+
+    private var tabPicker: some View {
+        Picker("Settings section", selection: $navigation.settingsTab) {
+            ForEach(SettingsTab.allCases, id: \.self) { tab in
+                Text(tab.title).tag(tab)
+            }
+        }
+        .labelsHidden()
     }
 
     @ViewBuilder private var page: some View {
@@ -72,102 +72,98 @@ struct SettingsView: View {
     }
 }
 
-/// One Settings tab: a scrolling column of titled groups, padded on the workspace surface.
-struct SettingsPage<Content: View>: View {
+/// One Settings tab: a native grouped `Form`. Its sections sit in a centred column of `columnWidth`, while the
+/// form's scroll view keeps the whole detail column, so the scroller stays at the window edge.
+struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
 
     init(@ViewBuilder content: () -> Content) { self.content = content() }
 
+    /// The sections' width, as in System Settings.
+    static var columnWidth: CGFloat { 680 }
+
+    /// The extra side margin that centres a `columnWidth` column in `width`; zero once the column is narrower.
+    static func sideMargin(for width: CGFloat) -> CGFloat {
+        max(0, ((width - columnWidth) / 2).rounded(.down))
+    }
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.s8) { content }
-                .padding(Metrics.pagePadding)
-                .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        GeometryReader { geometry in
+            Form { content }
+                .formStyle(.grouped)
+                .scrollContentBackground(.hidden)
+                .contentMargins(.horizontal, Self.sideMargin(for: geometry.size.width), for: .scrollContent)
         }
         .background(Theme.surface)
-        .foregroundStyle(Theme.inkBody)
     }
 }
 
-/// A titled group of settings rows (Luuna Settings): the section title, an optional description, then the
-/// rows separated by hairlines.
-struct SettingsGroup<Content: View>: View {
+/// A setting whose value is a path or another identity: the title, then the value whole under it (it wraps,
+/// never truncates, and can be selected), with optional actions trailing. The value is also the tooltip and the
+/// accessibility value.
+struct SettingsPathRow<Actions: View>: View {
     let title: String
-    var description: String?
-    @ViewBuilder var content: Content
-
-    init(_ title: String, description: String? = nil, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.description = description
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeading(title, description: description).padding(.bottom, Space.s1)
-            content
-        }
-        .accessibilityElement(children: .contain)
-    }
-}
-
-/// A setting whose value is a path or another identity: the title, then the value whole in monospace (it
-/// wraps, never truncates, and can be selected), with optional actions trailing.
-struct PathSettingsRow<Actions: View>: View {
-    let title: String
-    let path: String
+    let value: String
     var monospaced = true
-    var divider = true
     @ViewBuilder var actions: Actions
 
-    init(
-        _ title: String, path: String, monospaced: Bool = true, divider: Bool = true,
-        @ViewBuilder actions: () -> Actions
-    ) {
+    init(_ title: String, value: String, monospaced: Bool = true, @ViewBuilder actions: () -> Actions) {
         self.title = title
-        self.path = path
+        self.value = value
         self.monospaced = monospaced
-        self.divider = divider
         self.actions = actions()
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: Space.s6) {
-            VStack(alignment: .leading, spacing: Space.s1) {
-                Text(title).textRole(.bodyStrong, lineBox: false).foregroundStyle(Theme.ink)
-                Text(verbatim: path)
-                    .font(monospaced ? TextRole.mono.font : TextRole.body.font)
-                    .foregroundStyle(monospaced ? Theme.inkBody : Theme.inkMuted)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        LabeledContent {
             HStack(spacing: Space.s2) { actions }.fixedSize()
+        } label: {
+            Text(title)
+            Text(verbatim: value)
+                .font(monospaced ? TextRole.mono.font : TextRole.bodySmall.font)
+                .foregroundStyle(Theme.inkMuted)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .help(value)
         }
-        .padding(.vertical, Space.s4)
-        .overlay(alignment: .bottom) { if divider { Hairline() } }
         .accessibilityElement(children: .contain)
+        .accessibilityValue(Text(verbatim: value))
     }
 }
 
-extension PathSettingsRow where Actions == EmptyView {
-    init(_ title: String, path: String, monospaced: Bool = true, divider: Bool = true) {
-        self.init(title, path: path, monospaced: monospaced, divider: divider) { EmptyView() }
+extension SettingsPathRow where Actions == EmptyView {
+    init(_ title: String, value: String, monospaced: Bool = true) {
+        self.init(title, value: value, monospaced: monospaced) { EmptyView() }
     }
 }
 
-/// A muted note under a settings group.
+extension Text {
+    /// A form row's explanation, the second text of its label: muted, under the title.
+    func settingsSubtitle() -> Text { foregroundStyle(Theme.inkMuted) }
+
+    /// A field label's title and explanation keep the form's own fonts when the field's text is set in mono.
+    func settingsFieldTitle() -> Text { font(.body) }
+    func settingsFieldSubtitle() -> Text { font(.subheadline).foregroundStyle(Theme.inkMuted) }
+}
+
+/// A note inside a settings section, as a row of its own: muted, wrapping, never a box.
 struct SettingsNote: View {
     let text: String
+    var systemImage: String?
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, systemImage: String? = nil) {
+        self.text = text
+        self.systemImage = systemImage
+    }
 
     var body: some View {
-        Text(text)
-            .textRole(.bodySmall, lineBox: false)
-            .foregroundStyle(Theme.inkMuted)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, Space.s3)
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            if let systemImage {
+                Image(systemName: systemImage).accessibilityHidden(true)
+            }
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(Theme.inkMuted)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

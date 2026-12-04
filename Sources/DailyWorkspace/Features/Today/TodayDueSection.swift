@@ -1,8 +1,9 @@
 import DailyCore
 import SwiftUI
 
-/// "Due today": overdue items first, then items whose own date is today, as compact record rows.
-/// Local tasks complete through `TaskStore`; project issues and plans belong to Luuna/Missions.
+/// "Due today": overdue items first, then items whose own date is today, as hairline rows. Local tasks complete
+/// through `TaskStore`; project issues and plans belong to Luuna/Missions. A source that could not be read is said
+/// above the rows, so "nothing due" never hides it.
 struct TodayDueSection: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var openLoops: OpenLoopsStore
@@ -10,29 +11,30 @@ struct TodayDueSection: View {
 
     let day: LocalDay
 
-    private var items: [TodayDueItem] { TodayDue.items(from: openLoops, on: day) }
-
     var body: some View {
-        let items = items
-        Panel("Due today") {
-            Button("Open Loops") { model.navigation.section = .openLoops }
-                .buttonStyle(.text)
-                .accessibilityLabel("Show every open loop")
+        let items = TodayDue.items(from: openLoops, on: day)
+        let notices = TodayDue.notices(from: openLoops)
+        TodaySection("Due today") {
+            TodayLink("Open Loops", accessibilityLabel: "Show every open loop") {
+                model.navigation.section = .openLoops
+            }
         } content: {
+            if !notices.isEmpty {
+                Callout(tone: .attention) { ForEach(notices, id: \.self) { Text($0) } }
+                    .accessibilityLabel("Some sources could not be read")
+            }
             if items.isEmpty {
                 Text(emptyText)
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .padding(.vertical, Space.s2)
             } else {
-                RecordList(variant: .rows) {
-                    ForEach(items) { DueRow(item: $0, day: day) }
-                }
-                .accessibilityLabel("Due today")
-                .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: items.map(\.id))
+                TodayRows(items) { DueRow(item: $0, day: day) }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Due today")
+                    .animation(reduceMotion ? nil : .snappy(duration: 0.22), value: items.map(\.id))
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var emptyText: String {
@@ -44,10 +46,10 @@ struct TodayDueSection: View {
     }
 }
 
-/// One due item: the title with when it is due and where it lives, then the native status badge, the source tag and
-/// the one action its owner allows here.
+/// One due item, laid out as its row on Open Loops: a checkbox where its owner accepts completion here (local
+/// tasks), the title with when it is due under it ("Due Nov 24 · overdue", the same date line), then the owner's
+/// name and its native status (quiet). One row anatomy on both screens, so a due item reads the same wherever it is.
 private struct DueRow: View {
-    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var openLoops: OpenLoopsStore
     @EnvironmentObject private var tasks: TaskStore
 
@@ -57,30 +59,47 @@ private struct DueRow: View {
     private var loop: OpenLoop { item.loop }
 
     var body: some View {
-        RecordRow(title: loop.title, meta: meta) {
-            if item.isOverdue { Tag("overdue") }
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            checkbox
+                .frame(width: OpenLoopRow.leadingColumn)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
+            VStack(alignment: .leading, spacing: Space.sHalf) {
+                Text(verbatim: loop.title)
+                    .textRole(.body, lineBox: false)
+                    .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                let meta = TodayDue.meta(item, on: day)
+                if !meta.isEmpty { meta.textRole(.bodySmall, lineBox: false) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(TodayDue.sourceName(loop.authority))
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize()
             StatusBadge(loop.nativeStatus, tone: TodayDue.tone(for: loop))
-            Tag(TodayDue.sourceName(loop.authority))
-            // A fixed action column keeps the badges and tags of every row aligned.
-            action.frame(minWidth: 96, alignment: .trailing)
         }
+        .padding(.vertical, Space.s2)
         .accessibilityElement(children: .contain)
     }
 
-    private var meta: String? {
-        TodayDue.when(item, on: day)
-    }
-
-    @ViewBuilder private var action: some View {
-        switch loop.authority {
-        case .local:
-            if let task = openLoops.task(for: loop) {
-                Button(task.isCompleted ? "Reopen" : "Complete") { tasks.toggle(task) }
-                    .buttonStyle(.text)
-                    .accessibilityLabel(task.isCompleted ? "Reopen \(loop.title)" : "Complete \(loop.title)")
+    /// Complete or reopen a local task through `TaskStore`. Reminders keep an empty column here: they are completed
+    /// on Open Loops, which asks first because the write goes to Apple Reminders.
+    @ViewBuilder private var checkbox: some View {
+        if loop.authority == .local, let task = openLoops.task(for: loop) {
+            let label = task.isCompleted ? "Reopen \(loop.title)" : "Complete \(loop.title)"
+            Button {
+                tasks.toggle(task)
+            } label: {
+                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .iconRole(.control)
+                    .foregroundStyle(task.isCompleted ? Theme.inkMuted : Theme.inkBody)
+                    .contentShape(Rectangle())
             }
-        case .reminders, .luuna, .mail:
-            EmptyView()
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+        } else {
+            Color.clear.frame(height: 1)
         }
     }
 }

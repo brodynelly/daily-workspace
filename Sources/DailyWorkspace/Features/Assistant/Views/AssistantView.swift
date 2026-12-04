@@ -1,72 +1,32 @@
 import DailyCore
 import SwiftUI
 
-/// Assistant: questions about notes, projects, open loops and the calendar, answered with cited lookups, and vault
-/// changes applied or queued for review per Settings → AI → Agent. Nothing is sent while the Assistant is off or
-/// the selected provider has no key.
-/// The provider and its model appear in the header so cross-provider routing is always visible.
+/// Assistant: a chat about notes, projects, open loops and the calendar, answered with cited lookups, and vault
+/// changes applied or queued for review per Settings → AI → Agent (the toolbar's Changes opens the list).
+/// The transcript sits in a centred reading column with the composer pinned under it; the conversation's
+/// questions, what it read, agent runs and where you left off are in the window inspector (the toolbar's Details
+/// toggle, `ScreenInspector.conversationDetails`). Nothing is sent while the Assistant is off or the selected
+/// provider has no key; the composer shows the selected model and where questions are sent.
 struct AssistantView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var assistant: AssistantSession
     @EnvironmentObject private var key: AssistantKey
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var navigation: AppNavigation
-
-    @State private var showingDetails = false
     @State private var showingChanges = false
-    @State private var reveal: UUID?
-
-    private static let minimumChatWidth: CGFloat = 520
-    private static let detailsPopoverHeight: CGFloat = 440
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(
-                title: AppSection.assistant.title, description: AppSection.assistant.description, meta: meta
-            ) {
-                if isConnected { actions }
-            }
+        // One container for both states, so appearing runs once and a connection change only swaps its content.
+        ZStack(alignment: .top) {
             if isConnected {
-                GeometryReader { geometry in
-                    let inlineDetails = geometry.size.width >= Metrics.sidebarWidth + Space.s5 + Self.minimumChatWidth
-                    HStack(alignment: .top, spacing: Space.s5) {
-                        if inlineDetails {
-                            AssistantRail(reveal: $reveal).frame(width: Metrics.sidebarWidth)
-                            VerticalHairline()
-                        }
-                        VStack(alignment: .leading, spacing: Space.s3) {
-                            if !inlineDetails {
-                                Button("Conversation details", systemImage: "sidebar.left") { showingDetails.toggle() }
-                                    .buttonStyle(.secondary)
-                                    .popover(isPresented: $showingDetails) {
-                                        AssistantRail(reveal: $reveal)
-                                            .padding(Space.s4)
-                                            .frame(
-                                                width: Metrics.assistantInspectorWidth,
-                                                height: Self.detailsPopoverHeight
-                                            )
-                                            .onChange(of: reveal) { showingDetails = false }
-                                    }
-                            }
-                            AssistantTranscript(reveal: $reveal).frame(maxHeight: .infinity)
-                            if let error = assistant.error { AssistantErrorNote(message: error) }
-                            if !navigation.showingAssistantPanel {
-                                AssistantComposer(text: $navigation.assistantDraft)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
+                chat.screenToolbar { actions }
             } else {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.s5) {
-                        AssistantConnect()
-                        AssistantNativeRuns()
-                    }
-                }
+                notConnected.screenToolbar()
             }
         }
-        .navigationTitle(AppSection.assistant.title)
+        .screenTitle(
+            AppSection.assistant.title, subtitle: Self.subtitle(questions: isConnected ? assistant.turns.count : 0)
+        )
         .sheet(isPresented: $showingChanges) {
             AgentChangesView(changes: model.vaultChanges) { path in
                 showingChanges = false
@@ -81,43 +41,64 @@ struct AssistantView: View {
 
     private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
 
-    private var meta: String? {
-        guard isConnected else { return nil }
-        let chosen = preferences.selectedAssistantModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback =
-            preferences.assistantProvider == .anthropic
-            ? AssistantSession.defaultModel : WorkspaceSettings.defaultOpenRouterModel
-        let capabilities = assistant.configuration.capabilities
-        let tools =
-            capabilities.vaultWrites ? "vault writes: \(Self.approvalLabel(capabilities.approval))" : "read-only tools"
-        return "\(preferences.assistantProvider.title) · \(chosen.isEmpty ? fallback : chosen) · \(tools)"
+    private var chat: some View {
+        VStack(spacing: 0) {
+            AssistantTranscript(reveal: $navigation.assistantReveal)
+                .frame(maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: Space.s2) {
+                if let error = assistant.error { AssistantErrorNote(message: error) }
+                // The AI inspector never shows on this screen (`AppNavigation.askAIAvailable`), so this is the
+                // one composer for the shared draft.
+                AssistantComposer(text: $navigation.assistantDraft)
+            }
+            .frame(maxWidth: Metrics.readingWidth)
+            .padding(.horizontal, Metrics.pagePadding.leading)
+            .padding(.top, Space.s2)
+            .padding(.bottom, Space.s4)
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    static func approvalLabel(_ approval: AgentSettings.WriteApproval) -> String {
-        switch approval {
-        case .review: return "review each"
-        case .autoApplyFolders: return "auto in chosen folders"
-        case .autoApplyAll: return "auto"
+    private var notConnected: some View {
+        Page(width: .reading) {
+            AssistantConnect()
+            Divider()
+            AssistantNativeRuns()
         }
     }
 
+    /// New conversation, Stop while an answer runs, the vault changes, and the conversation details.
     @ViewBuilder private var actions: some View {
-        if assistant.isStreaming {
-            Button("Stop", systemImage: "stop.circle") { assistant.stop() }
-                .buttonStyle(.workspace(.secondary, size: .large))
-                .keyboardShortcut(
-                    KeyboardShortcutCatalog.binding(for: "assistant.stop", preferences: preferences)?.menuShortcut
-                )
-                .help("Stop the answer. The conversation so far is kept as it was.")
-        }
         ChangesButton(changes: model.vaultChanges) { showingChanges = true }
         Button("New conversation", systemImage: "plus.bubble") {
             assistant.clear()
             navigation.assistantDraft = ""
         }
-        .buttonStyle(.workspace(.secondary, size: .large))
         .disabled(assistant.turns.isEmpty && !assistant.isStreaming && assistant.error == nil)
         .help("Start over with an empty conversation")
+        if assistant.isStreaming {
+            let stop = KeyboardShortcutCatalog.binding(for: "assistant.stop", preferences: preferences)
+            Button("Stop", systemImage: "stop.circle") { assistant.stop() }
+                .keyboardShortcut(stop?.menuShortcut)
+                .help(
+                    "Stop the answer"
+                        + (stop.map { " (\(KeyboardShortcutCatalog.label(for: $0)))" } ?? "")
+                        + ". The conversation so far is kept as it was.")
+        }
+        Toggle(isOn: navigation.inspectorToggle(.conversationDetails)) {
+            Label("Details", systemImage: "sidebar.trailing")
+        }
+        .help("Show this conversation's questions, what it read, agent runs and where you left off")
+    }
+
+    /// The window subtitle: how many questions this conversation holds, or none while it is empty.
+    static func subtitle(questions: Int) -> String? {
+        switch questions {
+        case 0: return nil
+        case 1: return "1 question"
+        default: return "\(questions) questions"
+        }
     }
 }
 
@@ -129,7 +110,6 @@ private struct ChangesButton: View {
     var body: some View {
         let waiting = changes.pending.count
         Button(waiting == 0 ? "Changes" : "Changes (\(waiting))", systemImage: "doc.badge.clock", action: action)
-            .buttonStyle(.workspace(.secondary, size: .large))
             .help("Review, apply, reject or undo the Assistant's vault changes")
     }
 }
@@ -142,8 +122,8 @@ struct AssistantConnect: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        VStack(spacing: Space.s4) {
-            EmptyState(title, description: disclosure, systemImage: "lock.shield", boxed: true) {
+        VStack(alignment: .leading, spacing: Space.s3) {
+            EmptyState(title, description: disclosure, systemImage: "lock.shield") {
                 Button("Open AI settings") { model.navigation.showSettings(tab: .ai) }
                     .buttonStyle(.primary)
             }
@@ -151,7 +131,7 @@ struct AssistantConnect: View {
                 ReasonNote(readError, tone: .danger, next: "Unlock the login keychain, then open this screen again.")
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var disclosure: String {

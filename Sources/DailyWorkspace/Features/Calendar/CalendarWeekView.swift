@@ -1,220 +1,343 @@
 import SwiftUI
 
-/// The scrollable week occupies the main pane; the day strip and all-day row stay visible.
+/// The week as a time grid, after macOS Calendar: a header of days (today's date in the accent, the selected day
+/// shaded), an all-day row, then 24 hours that scroll and open on the working morning. Hairlines between hours and
+/// days; events as blocks tinted in their calendar's colour with a leading bar; the current time as an accent line
+/// across today and its time on the axis. Laid out the same with no events (Calendar not connected), so the screen
+/// keeps its shape.
 struct CalendarWeekView: View {
     let week: DateInterval
     let events: [AgendaEvent]
     let selectedDay: Date
+    /// While Calendar cannot be read: the hours and the all-day row are drawn faint (less faint with Increase
+    /// Contrast); the days of the week stay legible, since they need no access.
+    var dimmed = false
     let select: (Date) -> Void
 
-    private let hourHeight = Space.s12
-    private let timeWidth = Space.s12 + Space.s2
+    @Environment(\.colorSchemeContrast) private var contrast
+    @State private var now = Date()
+    /// The hours' width inside the scroll view, which a legacy scroll bar narrows; the header and the all-day row
+    /// take the same width so their columns line up with the hours'.
+    @State private var gridWidth: CGFloat?
+    /// The hours' visible height, which decides where the grid opens.
+    @State private var viewportHeight: CGFloat = 0
+    /// Whether the grid has made its opening scroll since it appeared.
+    @State private var opened = false
 
-    private var days: [Date] {
-        (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: week.start) }
+    private var days: [Date] { CalendarGrid.days(of: week) }
+    private var nowMinute: Int? {
+        CalendarGrid.week(week, holds: now) ? CalendarGrid.minute(of: now) : nil
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 0) {
-                Color.clear.frame(width: timeWidth, height: Space.s12)
-                ForEach(days, id: \.self) { day in
-                    Button {
-                        select(day)
-                    } label: {
-                        VStack(spacing: Space.s1) {
-                            Text(day, format: .dateTime.weekday(.abbreviated))
-                                .textRole(.caption, lineBox: false)
-                            Text(day, format: .dateTime.day())
-                                .textRole(.label, lineBox: false)
-                        }
-                        .foregroundStyle(
-                            Calendar.current.isDate(day, inSameDayAs: selectedDay) ? Theme.accentText : Theme.ink
-                        )
-                        .frame(maxWidth: .infinity, minHeight: Space.s12)
-                        .background(
-                            Calendar.current.isDate(day, inSameDayAs: selectedDay) ? Theme.accentSoft : Theme.surface)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
-                }
-            }
-            Hairline()
-            HStack(alignment: .top, spacing: 0) {
-                Text("all day")
-                    .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(width: timeWidth, alignment: .trailing)
-                    .padding(.top, Space.s1)
-                ForEach(days, id: \.self) { day in
-                    let allDay = events.filter { $0.isAllDay && overlaps($0, day: day) }
-                    VStack(alignment: .leading, spacing: Space.sHalf) {
-                        ForEach(allDay) { event in
-                            CalendarEventBlock(event: event, compact: true)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: Space.s6, alignment: .topLeading)
-                    .overlay(alignment: .leading) { VerticalHairline() }
-                }
-            }
-            Hairline()
-            ScrollViewReader { scroll in
-                ScrollView(.vertical) {
-                    HStack(alignment: .top, spacing: 0) {
-                        timeAxis
-                        ForEach(days, id: \.self) { day in
-                            dayColumn(day)
-                        }
-                    }
-                }
-                .onAppear { scroll.scrollTo(5, anchor: .top) }
+            header.alignedToGrid(gridWidth)
+            Divider()
+            allDayRow.alignedToGrid(gridWidth).opacity(gridOpacity)
+            Divider()
+            hours.opacity(gridOpacity)
+        }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(30))
+                now = Date()
             }
         }
     }
 
+    private var gridOpacity: Double {
+        guard dimmed else { return 1 }
+        return contrast == .increased ? 0.7 : 0.45
+    }
+
+    /// The scrolling hours, opened where the working morning or the current time can be seen.
+    private var hours: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                HStack(alignment: .top, spacing: 0) {
+                    timeAxis
+                    ForEach(days, id: \.self) { dayColumn($0) }
+                }
+                .padding(.top, CalendarGrid.topInset)
+                .padding(.bottom, Space.s2)
+                .background(alignment: .topLeading) { hourAnchors }
+                .background {
+                    GeometryReader { Color.clear.preference(key: GridWidthKey.self, value: $0.size.width) }
+                }
+            }
+            .background {
+                GeometryReader { Color.clear.preference(key: ViewportHeightKey.self, value: $0.size.height) }
+            }
+            .onPreferenceChange(GridWidthKey.self) { width in
+                gridWidth = width > 0 ? width : nil
+            }
+            .onPreferenceChange(ViewportHeightKey.self) { height in
+                viewportHeight = height
+                // Open once the viewport has a height: the target depends on how many hours it shows.
+                guard !opened, height > 0 else { return }
+                opened = true
+                scrollToOpening(proxy, nowMinute: nowMinute)
+            }
+            .onChange(of: week) { _, shown in
+                // Another week opens at the working morning; back on the week that holds today, show the current
+                // time again.
+                let current = Date()
+                let holdsToday = CalendarGrid.week(shown, holds: current)
+                scrollToOpening(proxy, nowMinute: holdsToday ? CalendarGrid.minute(of: current) : nil)
+            }
+        }
+    }
+
+    /// Opens on the working morning, or on the current time while this week holds today and the time would
+    /// otherwise sit above or below the visible hours. After the first layout, or the scroll view has no content
+    /// height to scroll in yet.
+    private func scrollToOpening(_ proxy: ScrollViewProxy, nowMinute: Int?) {
+        let target = CalendarGrid.openingTarget(
+            nowMinute: nowMinute, visibleHours: Double(viewportHeight / CalendarGrid.hourHeight))
+        DispatchQueue.main.async { proxy.scrollTo(target.hour, anchor: target.anchor) }
+    }
+
+    // MARK: Header and all-day row
+
+    private var header: some View {
+        HStack(spacing: 0) {
+            Color.clear.frame(width: CalendarGrid.timeWidth, height: 0)
+            ForEach(days, id: \.self) { day in
+                CalendarDayHeader(
+                    day: day, isToday: Calendar.current.isDate(day, inSameDayAs: now),
+                    isSelected: Calendar.current.isDate(day, inSameDayAs: selectedDay), selectable: !dimmed
+                ) { select(day) }
+            }
+        }
+    }
+
+    private var allDayRow: some View {
+        HStack(alignment: .top, spacing: 0) {
+            Text("all-day")
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .frame(width: CalendarGrid.timeWidth - Space.s2, alignment: .trailing)
+                .padding(.trailing, Space.s2)
+                .padding(.top, Space.s1Half)
+            ForEach(days, id: \.self) { day in
+                VStack(alignment: .leading, spacing: Space.sHalf) {
+                    ForEach(CalendarGrid.allDay(events, on: day)) { event in
+                        CalendarEventBlock(event: event, lines: 1)
+                    }
+                }
+                .padding(Space.sHalf)
+                .frame(maxWidth: .infinity, minHeight: Space.s6, alignment: .topLeading)
+                .overlay(alignment: .leading) { GridLine(axis: .vertical) }
+            }
+        }
+    }
+
+    // MARK: Hours
+
+    /// Hour labels on the hour lines, and the current time in the accent while this week holds today.
     private var timeAxis: some View {
         ZStack(alignment: .topTrailing) {
             Color.clear
             ForEach(0..<24, id: \.self) { hour in
-                Text(Calendar.current.date(from: DateComponents(hour: hour)) ?? Date(), format: .dateTime.hour())
+                if CalendarGrid.showsLabel(hour: hour, nowMinute: nowMinute) {
+                    Text(Calendar.current.date(from: DateComponents(hour: hour)) ?? Date(), format: .dateTime.hour())
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                        .offset(y: CalendarGrid.y(minute: hour * 60) - CalendarGrid.labelCenter)
+                }
+            }
+            if let nowMinute {
+                Text(now, format: .dateTime.hour().minute())
                     .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .offset(y: CGFloat(hour) * hourHeight - Space.s2)
-                    .id(hour)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.accentText)
+                    .monospacedDigit()
+                    .offset(y: CalendarGrid.y(minute: nowMinute) - CalendarGrid.labelCenter)
+                    .accessibilityLabel(Text("Now, \(now.formatted(date: .omitted, time: .shortened))"))
             }
         }
-        .frame(width: timeWidth, height: 24 * hourHeight)
-        .padding(.trailing, Space.s1)
+        .padding(.trailing, Space.s2)
+        .frame(width: CalendarGrid.timeWidth, height: CalendarGrid.dayHeight, alignment: .topTrailing)
+    }
+
+    /// One invisible row per hour, starting just above its line, so the grid can scroll to an hour with its label.
+    private var hourAnchors: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<24, id: \.self) { hour in
+                Color.clear.frame(height: CalendarGrid.hourHeight).id(hour)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private func dayColumn(_ day: Date) -> some View {
         GeometryReader { geometry in
-            let placements = CalendarWeekPlacement.place(
-                events.filter { !$0.isAllDay && overlaps($0, day: day) }, on: day)
+            let width = geometry.size.width
             ZStack(alignment: .topLeading) {
-                ForEach(0..<24, id: \.self) { hour in
-                    Rectangle()
-                        .fill(Theme.separator)
-                        .frame(height: Metrics.borderWidth)
-                        .offset(y: CGFloat(hour) * hourHeight)
-                }
-                ForEach(placements) { placement in
-                    CalendarEventBlock(event: placement.event, compact: false)
-                        .frame(
-                            width: max(0, geometry.size.width / CGFloat(placement.lanes) - Space.sHalf),
-                            height: max(Space.s5, CGFloat(placement.duration) / 60 * hourHeight), alignment: .topLeading
-                        )
+                HourLines()
+                ForEach(CalendarWeekPlacement.place(CalendarGrid.timed(events, on: day), on: day)) { placement in
+                    let lanes = CGFloat(placement.lanes)
+                    let height = CalendarGrid.blockHeight(minutes: placement.duration)
+                    CalendarEventBlock(event: placement.event, lines: CalendarGrid.titleLines(height: height))
+                        .frame(width: max(0, width / lanes - Space.s1), height: height, alignment: .topLeading)
                         .offset(
-                            x: CGFloat(placement.lane) * geometry.size.width / CGFloat(placement.lanes) + Space.sHalf,
-                            y: CGFloat(placement.minute) / 60 * hourHeight)
+                            x: CGFloat(placement.lane) * width / lanes + Space.sHalf,
+                            y: CalendarGrid.y(minute: placement.minute) + Metrics.borderWidth)
                 }
-                if Calendar.current.isDateInToday(day) {
-                    Rectangle()
-                        .fill(Theme.accent)
-                        .frame(height: Metrics.borderWidth)
-                        .offset(
-                            y: CGFloat(Calendar.current.component(.hour, from: Date())) * hourHeight
-                                + CGFloat(Calendar.current.component(.minute, from: Date())) / 60 * hourHeight)
+                if let nowMinute, Calendar.current.isDate(day, inSameDayAs: now) {
+                    NowLine(width: width).offset(y: CalendarGrid.y(minute: nowMinute))
                 }
             }
-            .frame(width: geometry.size.width, height: 24 * hourHeight, alignment: .topLeading)
-            .overlay(alignment: .leading) { VerticalHairline() }
+            .frame(width: width, height: CalendarGrid.dayHeight, alignment: .topLeading)
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 24 * hourHeight)
-    }
-
-    private func overlaps(_ event: AgendaEvent, day: Date) -> Bool {
-        guard let end = Calendar.current.date(byAdding: .day, value: 1, to: day) else { return false }
-        return event.start < end && event.end > day
+        .frame(height: CalendarGrid.dayHeight)
+        .overlay(alignment: .leading) { GridLine(axis: .vertical) }
     }
 }
 
-/// A connected overlap group shares its width; events within it take the first free lane.
-struct CalendarWeekPlacement: Identifiable {
-    let event: AgendaEvent
-    let minute: Int
-    let duration: Int
-    let lane: Int
-    let lanes: Int
-    var id: String { event.id }
-    private struct Slot {
-        let event: AgendaEvent
-        let start: Int
-        let end: Int
-        let lane: Int
-    }
-
-    static func place(_ events: [AgendaEvent], on day: Date, calendar: Calendar = .current) -> [Self] {
-        guard let dayEnd = calendar.date(byAdding: .day, value: 1, to: day) else { return [] }
-        let sorted = events.sorted { $0.start < $1.start }
-        var result: [Self] = []
-        var group: [Slot] = []
-        var groupEnd = 0
-        var active: [(end: Int, lane: Int)] = []
-        func flush() {
-            let count = (group.map(\.lane).max() ?? -1) + 1
-            result += group.map {
-                Self(
-                    event: $0.event, minute: $0.start, duration: $0.end - $0.start,
-                    lane: $0.lane, lanes: count)
-            }
-            group.removeAll(keepingCapacity: true)
-            active.removeAll(keepingCapacity: true)
-        }
-        for event in sorted {
-            let start = max(day, event.start)
-            let end = min(dayEnd, event.end)
-            guard end > start else { continue }
-            let startComponents = calendar.dateComponents([.hour, .minute], from: start)
-            let startMinute = (startComponents.hour ?? 0) * 60 + (startComponents.minute ?? 0)
-            let endComponents = calendar.dateComponents([.hour, .minute], from: end)
-            let endMinute = end == dayEnd ? 24 * 60 : (endComponents.hour ?? 0) * 60 + (endComponents.minute ?? 0)
-            if startMinute >= groupEnd && !group.isEmpty { flush() }
-            active.removeAll { $0.end <= startMinute }
-            let used = Set(active.map(\.lane))
-            var lane = 0
-            while used.contains(lane) { lane += 1 }
-            group.append(Slot(event: event, start: startMinute, end: endMinute, lane: lane))
-            active.append((endMinute, lane))
-            groupEnd = max(groupEnd, endMinute)
-        }
-        if !group.isEmpty { flush() }
-        return result
-    }
-}
-
-private struct CalendarEventBlock: View {
-    let event: AgendaEvent
-    let compact: Bool
-    @State private var editing = false
+/// A day in the week's header: "Thu 26". Today's date sits in an accent circle, the selected day in a grey one.
+/// While the week is dimmed (Calendar not connected) the days are drawn the same but are not a control, so they stay
+/// legible instead of drawing as a disabled button.
+private struct CalendarDayHeader: View {
+    let day: Date
+    let isToday: Bool
+    let isSelected: Bool
+    var selectable = true
+    let select: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sHalf) {
-            Text(event.title)
-                .textRole(.caption, lineBox: false)
-                .lineLimit(compact ? 1 : 2)
-            if !compact {
-                Text(event.start, format: .dateTime.hour().minute())
+        if selectable {
+            Button(action: select) { label }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue(isToday ? "Today" : "")
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .help("Show \(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
+        } else {
+            label
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
+                .accessibilityValue(isToday ? "Today" : "")
+        }
+    }
+
+    private var label: some View {
+        HStack(spacing: Space.s1) {
+            Text(day, format: .dateTime.weekday(.abbreviated))
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(isToday ? Theme.accentText : Theme.inkMuted)
+            Text(day, format: .dateTime.day())
+                .textRole(.label, lineBox: false)
+                .fontWeight(isToday || isSelected ? .semibold : .regular)
+                .monospacedDigit()
+                .foregroundStyle(isToday ? Theme.inkOnAccent : Theme.ink)
+                .frame(minWidth: Metrics.controlSm, minHeight: Metrics.controlSm)
+                .padding(.horizontal, Space.sHalf)
+                .background {
+                    if isToday {
+                        Capsule().fill(Theme.accent)
+                    } else if isSelected {
+                        Capsule().fill(Theme.fillStrong)
+                    }
+                }
+        }
+        .frame(maxWidth: .infinity, minHeight: Space.s8 + Space.s1)
+        .contentShape(Rectangle())
+    }
+}
+
+/// One event: tinted in its calendar's colour with a leading bar in the full colour, the title, and its start
+/// time when the block has room for a second line.
+private struct CalendarEventBlock: View {
+    let event: AgendaEvent
+    let lines: Int
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: event.title)
+                .font(.system(size: TextRole.caption.size, weight: .semibold))
+                .lineLimit(max(1, lines - (lines > 1 ? 1 : 0)))
+            if lines > 1, !event.isAllDay {
+                Text(verbatim: AgendaTime.start(of: event))
                     .textRole(.caption, lineBox: false)
+                    .monospacedDigit()
                     .lineLimit(1)
             }
         }
         .foregroundStyle(Theme.ink)
-        .frame(maxWidth: .infinity, maxHeight: compact ? nil : .infinity, alignment: .topLeading)
-        .padding(Space.s1)
-        .background(Theme.surfaceRaised)
+        .padding(.leading, Metrics.ruleWidth + Space.s1)
+        .padding(.trailing, Space.s1)
+        .padding(.vertical, Space.sHalf)
+        .frame(maxWidth: .infinity, maxHeight: lines == 1 && event.isAllDay ? nil : .infinity, alignment: .topLeading)
+        .background(event.color.opacity(colorScheme == .dark ? 0.32 : 0.2))
         .overlay(alignment: .leading) { event.color.frame(width: Metrics.ruleWidth) }
-        .overlay {
-            RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                .strokeBorder(Theme.border, lineWidth: Metrics.borderWidth)
-        }
         .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityAction(named: "Edit Event") { editing = true }
-        .onTapGesture(count: 2) { editing = true }
-        .contextMenu { Button("Edit Event…") { editing = true } }
-        .help("Double-click to edit")
-        .sheet(isPresented: $editing) { EventEditorView(event: event) }
+        .contentShape(Rectangle())
+        .help(AgendaTime.tooltip(event, editable: true))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(AgendaTime.spoken(event))
+        .editsEvent(event)
+    }
+}
+
+/// Every hour's hairline across one day.
+private struct HourLines: View {
+    var body: some View {
+        Canvas { context, size in
+            for hour in 0...24 {
+                let rect = CGRect(x: 0, y: CalendarGrid.y(minute: hour * 60), width: size.width, height: 1)
+                context.fill(Path(rect), with: .color(Theme.separator))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// A 1 pt grid rule.
+private struct GridLine: View {
+    let axis: Axis
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.separator)
+            .frame(width: axis == .vertical ? Metrics.borderWidth : nil)
+            .frame(height: axis == .horizontal ? Metrics.borderWidth : nil)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct GridWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+private struct ViewportHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+extension View {
+    /// Lays a row out at the hours' width (once measured), leading-aligned.
+    fileprivate func alignedToGrid(_ width: CGFloat?) -> some View {
+        frame(width: width).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The current time across today's column: an accent line with a dot on the day's leading edge.
+private struct NowLine: View {
+    let width: CGFloat
+    private static let dot: CGFloat = 7
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Circle().fill(Theme.accent).frame(width: Self.dot, height: Self.dot)
+            Rectangle().fill(Theme.accent).frame(height: Metrics.markStroke)
+        }
+        .frame(width: width + Self.dot / 2)
+        .offset(x: -Self.dot / 2, y: -Self.dot / 2)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

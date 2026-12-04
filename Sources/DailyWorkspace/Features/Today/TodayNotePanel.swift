@@ -44,54 +44,74 @@ struct TodayNotePreview: Equatable {
     }
 }
 
-/// Today's note: its resolved path, a short read-only preview, and Open (or Create when it does not exist yet,
-/// through `AppModel.openToday(create:)`). A refusal from the resolver says why and where to fix it.
+/// Today's note: a rendered, read-only preview of its first lines, its resolved path whole in a quiet status line
+/// (and the tooltip), and Open (or Create when it does not exist yet, through `AppModel.openToday(create:)`). With
+/// no usable vault it says what is missing and offers the one control that adds it; a refusal from the resolver
+/// says why and where to fix it.
 struct TodayNotePanel: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var document: NoteDocument
 
-    let location: TodayNoteLocation
+    /// Where today's note lives; nil while there is no usable vault.
+    let location: TodayNoteLocation?
+    let vaultState: VaultSession.State
     /// Bumped after a capture so a preview read from disk is read again.
     let revision: Int
 
     @State private var diskPreview: Result<TodayNotePreview, VaultError>?
 
     var body: some View {
-        Panel("Today's note") {
+        TodaySection("Today's note") {
             if case .resolved(_, let exists) = location {
-                Button(exists ? "Open note" : "Create note") { model.openToday(create: !exists, navigate: true) }
-                    .buttonStyle(.text)
-                    .accessibilityLabel(exists ? "Open today's note" : "Create today's note")
+                TodayLink(
+                    exists ? "Open note" : "Create note",
+                    accessibilityLabel: exists ? "Open today's note" : "Create today's note"
+                ) { model.openToday(create: !exists, navigate: true) }
             }
         } content: {
             switch location {
+            case nil:
+                TodayVaultConnect(state: vaultState)
             case .refused(let reason):
                 ReasonNote(reason, tone: .attention, next: "Set where daily notes go in Settings → Vault")
+                    .padding(.vertical, Space.s1)
             case .resolved(let path, let exists):
-                Text(verbatim: path)
-                    .font(TextRole.caption.font.monospaced())
-                    .foregroundStyle(Theme.inkMuted)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityLabel("Path \(path)")
-                if exists {
-                    preview(path: path)
-                } else {
-                    Text("Today's note does not exist yet.")
-                        .textRole(.bodySmall, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
+                Group {
+                    if exists {
+                        preview(path: path)
+                    } else {
+                        Text("Today's note does not exist yet.")
+                            .textRole(.bodySmall, lineBox: false)
+                            .foregroundStyle(Theme.inkMuted)
+                    }
                 }
+                .padding(.top, Space.s1)
+                .help(path)
+                pathLine(path)
             }
         }
         .task(id: diskKey) { loadFromDisk() }
     }
 
+    /// The vault-relative path, whole: monospaced, selectable, wrapped rather than cut.
+    private func pathLine(_ path: String) -> some View {
+        Text(verbatim: path)
+            .textRole(.caption, lineBox: false)
+            .fontDesign(.monospaced)
+            .foregroundStyle(Theme.inkMuted)
+            .textSelection(.enabled)
+            .fixedSize(horizontal: false, vertical: true)
+            .help(path)
+            .accessibilityLabel("Path")
+            .accessibilityValue(path)
+    }
+
     @ViewBuilder private func preview(path: String) -> some View {
         if document.relativePath == path {
-            PreviewBox(preview: TodayNotePreview(text: document.text))
+            TodayNotePreviewView(preview: TodayNotePreview(text: document.text))
         } else {
             switch diskPreview {
-            case .success(let preview): PreviewBox(preview: preview)
+            case .success(let preview): TodayNotePreviewView(preview: preview)
             case .failure(let error):
                 ReasonNote(error.localizedDescription, tone: .danger)
             case nil: EmptyView()
@@ -121,29 +141,68 @@ struct TodayNotePanel: View {
     }
 }
 
-/// The preview lines on the muted surface, plain and selectable.
-private struct PreviewBox: View {
+/// The preview lines rendered as block Markdown by the shared `MarkdownBlocksView`, as Notes renders the whole note:
+/// checkbox lines are static glyphs, never tasks, and only web links stay clickable. A note when only the first
+/// lines are shown.
+private struct TodayNotePreviewView: View {
     let preview: TodayNotePreview
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s2) {
             if preview.lines.isEmpty {
-                Text("No note text to preview.").foregroundStyle(Theme.inkMuted)
+                Text("No note text to preview.")
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
             } else {
-                Text(verbatim: preview.lines.joined(separator: "\n"))
-                    .foregroundStyle(Theme.inkBody)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+                MarkdownBlocksView(preview.lines.joined(separator: "\n"), webLinksOnly: true)
                 if preview.isTruncated {
-                    Text("Preview · first \(TodayNotePreview.lineLimit) lines").foregroundStyle(Theme.inkMuted)
+                    Text("Showing the first \(TodayNotePreview.lineLimit) lines")
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
                 }
             }
         }
-        .textRole(.bodySmall, lineBox: false)
-        .padding(Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .mutedSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Preview of today's note")
+    }
+}
+
+/// No usable vault: what is missing, then the one control that adds it. A secondary button: Capture is Today's one
+/// accent action.
+struct TodayVaultConnect: View {
+    @EnvironmentObject private var model: AppModel
+    let state: VaultSession.State
+
+    var body: some View {
+        EmptyState(title, description: description, systemImage: "folder", tone: tone) {
+            Button(AppCommand.chooseVault.title) { model.chooseVault() }.buttonStyle(.secondary)
+        }
+    }
+
+    private var tone: Tone? {
+        switch state {
+        case .notConfigured, .available: return nil
+        case .needsReauthorization: return .attention
+        case .unavailable: return .danger
+        }
+    }
+
+    private var title: String {
+        switch state {
+        case .notConfigured, .available: return "No vault selected"
+        case .needsReauthorization: return "Vault access needed"
+        case .unavailable: return "Vault unavailable"
+        }
+    }
+
+    private var description: String {
+        switch state {
+        case .notConfigured, .available:
+            return "Choose your Obsidian vault to see today's note. Local tasks and the agenda work without it."
+        case .needsReauthorization:
+            return "macOS no longer lets the app open the vault. Choose the folder again to restore access."
+        case .unavailable(let why): return why
+        }
     }
 }

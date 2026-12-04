@@ -38,41 +38,22 @@ enum TodayDue {
         items(dueToday: store.dueOn(day, includeDone: true), overdue: store.overdue(before: day), on: day)
     }
 
-    /// The badge tone follows the owner's native status, without inferring a new status.
+    /// The badge tone follows the owner's native status, without inferring a new status: quiet, as on Open Loops.
     static func tone(for loop: OpenLoop) -> Tone {
         LoopTone.tone(for: loop)
     }
 
-    /// The owner's name, for the source tag.
+    /// The owner's name, for the source caption.
     static func sourceName(_ authority: LoopAuthority) -> String { authority.ownerName }
 
-    /// "Scheduled 09:30" for an item due today with a time, "Deadline Nov 10" for an overdue one, nil for an item
-    /// due today without a time.
-    static func when(_ item: TodayDueItem, on day: LocalDay, calendar: Calendar = .current) -> String? {
+    /// The line under a due row's title, the same as the item's row on Open Loops: its dates in words and
+    /// "overdue" or "today" in its tone. "Due Nov 24 · overdue", "Due Nov 26, 10:00 AM · today". The owner is named
+    /// in the row's trailing caption, as on Open Loops.
+    static func meta(_ item: TodayDueItem, on day: LocalDay, calendar: Calendar = .current) -> LoopMetaLine {
         let loop = item.loop
-        let dated: [(label: String, date: LoopDate)] = [
-            loop.scheduled.map { ("Scheduled", $0) },
-            loop.deadline.map { ("Due", $0) },
-        ].compactMap { $0 }.filter { $0.date.isActive }
-        if item.isOverdue {
-            guard let latest = dated.filter({ $0.date.localDay < day }).max(by: { $0.date.localDay < $1.date.localDay })
-            else { return nil }
-            let date = latest.date.localDay.date(in: calendar) ?? Date()
-            let dayText = date.formatted(.dateTime.month(.abbreviated).day())
-            return [latest.label, dayText, time(of: latest.date, calendar: calendar)].compactMap { $0 }
-                .joined(separator: " ")
-        }
-        guard let todays = dated.first(where: { $0.date.localDay == day && $0.date.hour != nil }),
-            let time = time(of: todays.date, calendar: calendar)
-        else { return nil }
-        return "\(todays.label) \(time)"
-    }
-
-    private static func time(of date: LoopDate, calendar: Calendar) -> String? {
-        guard let hour = date.hour else { return nil }
-        let components = DateComponents(
-            year: date.year, month: date.month, day: date.day, hour: hour, minute: date.minute ?? 0)
-        return calendar.date(from: components)?.formatted(date: .omitted, time: .shortened)
+        return LoopMetaLine(
+            dates: loop.dateWords(today: day, calendar: calendar),
+            timing: item.isOverdue ? LoopTiming.overdue : loop.timing(today: day), sourceDates: loop.dateLines)
     }
 
     /// Why an owner of dated items could not be read completely, so "nothing due" never hides an unreadable
@@ -121,22 +102,41 @@ struct TodayStat: Identifiable, Equatable {
     let term: String
     let value: String
     var comparison: String?
+    /// The screen that lists what the count counts; the tile opens it.
+    var destination: AppSection?
 
     var id: String { term }
 }
 
 extension TodayDue {
     /// The four tiles: today's event count (only while Calendar is readable; otherwise no number, so an unreadable
-    /// calendar never reads as an empty day), then `OpenLoopsStore.counts(on:)` unchanged.
-    static func stats(counts: OpenLoopCounts, events: Int?) -> [TodayStat] {
+    /// calendar never reads as an empty day), the due-today and overdue counts from `OpenLoopsStore.counts(on:)`,
+    /// then what needs you: the same number as the Open Loops sidebar badge (`OpenLoopsStore.needsYouCount`). When
+    /// that count cannot be exact (a source unread, failed or capped) the tile shows "—" and says why
+    /// (`OpenLoopsStore.needsYouGap`), never a bare lower bound.
+    static func stats(counts: OpenLoopCounts, needsYou: Int?, needsYouGap: String?, events: Int?) -> [TodayStat] {
         let eventTile =
-            events.map { TodayStat(term: "Events today", value: $0.formatted()) }
-            ?? TodayStat(term: "Events today", value: "—", comparison: "Calendar not connected")
+            events.map { TodayStat(term: "Events today", value: $0.formatted(), destination: .calendar) }
+            ?? TodayStat(
+                term: "Events today", value: "—", comparison: PermissionPrompt.Kind.calendar.notConnectedTitle,
+                destination: .calendar)
+        let needsYouTile =
+            needsYou.map { TodayStat(term: "Needs you", value: $0.formatted(), destination: .openLoops) }
+            ?? TodayStat(
+                term: "Needs you", value: "—", comparison: needsYouGap ?? "Sources not read yet",
+                destination: .openLoops)
         return [
             eventTile,
-            TodayStat(term: "Due today", value: counts.dueToday.formatted()),
-            TodayStat(term: "Overdue", value: counts.overdue.formatted()),
-            TodayStat(term: "Open loops", value: counts.open.formatted()),
+            TodayStat(term: "Due today", value: counts.dueToday.formatted(), destination: .openLoops),
+            TodayStat(term: "Overdue", value: counts.overdue.formatted(), destination: .openLoops),
+            needsYouTile,
         ]
+    }
+
+    /// The tiles for `day` from the store; `events` is nil while Calendar cannot be read.
+    static func stats(from store: OpenLoopsStore, on day: LocalDay, events: Int?) -> [TodayStat] {
+        stats(
+            counts: store.counts(on: day), needsYou: store.needsYouCount, needsYouGap: store.needsYouGap,
+            events: events)
     }
 }

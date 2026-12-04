@@ -76,6 +76,43 @@ final class ProjectsStoreTests: XCTestCase {
         XCTAssertNil(luuna.selectedProject)
     }
 
+    func testWholeGoalReadsTheUncutGoalWithoutChangingTheBoundedHubs() async throws {
+        let goal = Array(repeating: "Every action goes back to the system that owns it.", count: 20)
+            .joined(separator: " ")
+        let hub = "---\ntype: project\n---\n# Long\n\n\(goal)\n"
+        try write(hub, to: root.appendingPathComponent("01-projects/long/long.md"))
+        let store = makeStore()
+        await store.refresh()
+
+        let long = try XCTUnwrap(store.hubs?.value.first { $0.slug == "long" })
+        let bounded = try XCTUnwrap(long.purpose)
+        XCTAssertTrue(ProjectGoalText.wasCut(bounded), "The reader bounds the goal every screen sees")
+        let whole = await store.wholeGoal(of: long)
+        XCTAssertEqual(whole, goal)
+        XCTAssertEqual(store.hubs?.value.first { $0.slug == "long" }?.purpose, bounded, "Hubs keep the bound")
+
+        let excluded = ProjectHubParser.hub(text: hub, path: "_private/long.md")
+        let outside = ProjectHubParser.hub(text: hub, path: "../long.md")
+        let none = await store.wholeGoal(of: excluded)
+        let escaped = await store.wholeGoal(of: outside)
+        XCTAssertNil(none, "An excluded path is never read")
+        XCTAssertNil(escaped, "A path outside the vault is never read")
+
+        // The hub swapped for a symbolic link after the scan, or moved under a nested repository: not read.
+        let swapped = root.appendingPathComponent("01-projects/long/long.md")
+        try FileManager.default.removeItem(at: swapped)
+        try FileManager.default.createSymbolicLink(
+            at: swapped, withDestinationURL: root.appendingPathComponent("01-projects/long/elsewhere.md"))
+        try write(hub, to: root.appendingPathComponent("01-projects/long/elsewhere.md"))
+        let linked = await store.wholeGoal(of: long)
+        XCTAssertNil(linked, "A symbolic link is never followed")
+        try FileManager.default.removeItem(at: swapped)
+        try write(hub, to: swapped)
+        try write("", to: root.appendingPathComponent("01-projects/long/.git/HEAD"))
+        let nested = await store.wholeGoal(of: long)
+        XCTAssertNil(nested, "A note inside a nested repository is never read")
+    }
+
     func testEditsNeedASelectionAndAFullPath() async {
         let store = makeStore()
         await store.refresh()

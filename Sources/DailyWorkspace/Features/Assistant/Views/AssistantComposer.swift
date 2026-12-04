@@ -1,7 +1,10 @@
 import AppKit
+import DailyCore
 import SwiftUI
 
-/// The question field and its configurable Ask shortcut. Disabled while an answer or draft is running.
+/// The question composer: a multi-line field that grows with the question (up to `maxLines`), then dictation,
+/// spoken replies, the selected model and Ask inside it, and one quiet line saying where questions are sent.
+/// Disabled while an answer or draft is running. The configurable Ask shortcut sends; Return adds a line.
 struct AssistantComposer: View {
     @EnvironmentObject private var assistant: AssistantSession
     @EnvironmentObject private var preferences: Preferences
@@ -15,96 +18,40 @@ struct AssistantComposer: View {
     @State private var lastSeenTurn: UUID?
     var autoFocus = false
 
+    /// The field grows to this many lines, then scrolls.
+    static let maxLines = 6
+    private static let fieldRadius: CGFloat = 10
+    /// The editor's text inset inside the field (the text view adds its own line padding horizontally).
+    private static let editorInset = EdgeInsets(
+        top: Space.s2Half, leading: Space.s1Half, bottom: Space.s1Half, trailing: Space.s1Half)
+    /// Where the editor's first glyph sits, for the placeholder and the measuring copy.
+    private static let textInset = EdgeInsets(
+        top: Space.s2Half, leading: Space.s1Half + 5, bottom: Space.s1Half, trailing: Space.s1Half + 5)
+
     var body: some View {
         let submitShortcut = KeyboardShortcutCatalog.binding(for: "assistant.submit", preferences: preferences)
-        VStack(alignment: .leading, spacing: Space.s2) {
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $text)
-                    .font(TextRole.body.font)
-                    .foregroundStyle(assistant.isStreaming ? Theme.inkDisabled : Theme.ink)
-                    .scrollContentBackground(.hidden)
-                    .focused($focused)
-                    .onAppear { if autoFocus { focused = true } }
-                    .disabled(assistant.isStreaming)
-                    .padding(.horizontal, Space.s2)
-                    .padding(.vertical, Space.s2)
-                    .accessibilityLabel("Question")
-                if text.isEmpty {
-                    Text("Ask about a project, what is due, or a note… Type / for commands.")
-                        .textRole(.body, lineBox: false)
-                        .foregroundStyle(assistant.isStreaming ? Theme.inkDisabled : Theme.inkMuted)
-                        .padding(.horizontal, Space.s3 - 1)
-                        .padding(.vertical, Space.s2)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
+        VStack(alignment: .leading, spacing: Space.s1Half) {
+            VStack(alignment: .leading, spacing: 0) {
+                editor
+                controls(submitShortcut)
             }
-            .frame(height: 88)
-            .fieldSurface(focused: focused, enabled: !assistant.isStreaming)
+            .background(
+                RoundedRectangle(cornerRadius: Self.fieldRadius, style: .continuous)
+                    .fill(assistant.isStreaming ? Theme.surfaceDisabled : Theme.field)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: Self.fieldRadius, style: .continuous)
+                    .strokeBorder(focused ? Theme.focusRing : Theme.borderStrong, lineWidth: Metrics.borderWidth)
+            }
             if let command = AssistantCommand.parse(text)?.command {
                 Text("\(command.usage): \(command.summary)")
                     .textRole(.caption, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
+                    .padding(.horizontal, Space.s1)
                     .accessibilityLabel("Command \(command.title). \(command.summary)")
             }
-            HStack(spacing: Space.s3) {
-                commandsMenu
-                Button(voice.isListening || voice.isRequestingPermission ? "Stop dictation" : "Dictate question") {
-                    if voice.isListening || voice.isRequestingPermission {
-                        voice.stopDictation()
-                    } else {
-                        dictationDraft = AssistantVoiceService.Draft()
-                        voice.startDictation()
-                    }
-                }
-                .disabled(assistant.isStreaming || !assistant.isEnabled)
-                .accessibilityLabel(
-                    voice.isListening || voice.isRequestingPermission
-                        ? "Stop on-device dictation" : "Start on-device dictation")
-                Toggle(
-                    "Speak finished replies",
-                    isOn: Binding(
-                        get: { voice.speaksReplies },
-                        set: { voice.setSpeaksReplies($0) }
-                    )
-                )
-                .toggleStyle(.checkbox)
-                .disabled(!assistant.isEnabled)
-            }
-            Text("Microphone dictation stays on device. Review and press Ask to send. Spoken replies use macOS speech.")
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            if voice.isListening {
-                Text("Listening on this Mac… Tap Stop dictation to turn off the microphone.")
-                    .textRole(.caption, lineBox: false)
-                    .accessibilityAddTraits(.updatesFrequently)
-            } else if voice.isRequestingPermission {
-                Text("Waiting for microphone and Speech Recognition permission…")
-                    .textRole(.caption, lineBox: false)
-            }
-            if let error = voice.error {
-                Text(error)
-                    .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .accessibilityLabel(error)
-            }
-            HStack(spacing: Space.s3) {
-                Text(
-                    "Questions and the sources read to answer them are sent to "
-                        + (preferences.assistantProvider == .openRouter
-                            ? "OpenRouter and its selected model provider." : "Anthropic.")
-                )
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: Space.s3)
-                if let submitShortcut { Kbd(KeyboardShortcutCatalog.label(for: submitShortcut)) }
-                Button("Ask", action: send)
-                    .buttonStyle(.primary)
-                    .keyboardShortcut(submitShortcut?.menuShortcut)
-                    .disabled(!canSend)
-            }
+            voiceStatus
+            disclosure(submitShortcut)
         }
         .onAppear { lastSeenTurn = assistant.turns.last?.id }
         .onDisappear { voice.stop() }
@@ -128,9 +75,159 @@ struct AssistantComposer: View {
         }
     }
 
+    /// The field: an invisible copy of the text sets its height (one line up to `maxLines`), the editor fills it.
+    private var editor: some View {
+        Text(verbatim: Self.measured(text))
+            .font(TextRole.body.font)
+            .lineLimit(Self.maxLines)
+            .padding(Self.textInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .opacity(0)
+            .accessibilityHidden(true)
+            .overlay(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    TextEditor(text: $text)
+                        .font(TextRole.body.font)
+                        .foregroundStyle(assistant.isStreaming ? Theme.inkDisabled : Theme.ink)
+                        .scrollContentBackground(.hidden)
+                        .scrollIndicators(Self.overflows(text) ? .automatic : .never)
+                        .focused($focused)
+                        .onAppear { if autoFocus { focused = true } }
+                        .onChange(of: navigation.assistantComposerFocus) { focused = true }
+                        .disabled(assistant.isStreaming)
+                        .padding(Self.editorInset)
+                        .accessibilityLabel("Question")
+                    if text.isEmpty {
+                        Text("Ask about a project, what is due, or a note… Type / for commands.")
+                            .textRole(.body, lineBox: false)
+                            .foregroundStyle(assistant.isStreaming ? Theme.inkDisabled : Theme.inkMuted)
+                            .lineLimit(1)
+                            .padding(Self.textInset)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+            }
+    }
+
+    /// Dictation and spoken replies on the leading side; the selected model and Ask on the trailing side.
+    private func controls(_ submitShortcut: ShortcutBinding?) -> some View {
+        HStack(spacing: Space.s1) {
+            commandsMenu
+            let listening = voice.isListening || voice.isRequestingPermission
+            Button {
+                if listening {
+                    voice.stopDictation()
+                } else {
+                    dictationDraft = AssistantVoiceService.Draft()
+                    voice.startDictation()
+                }
+            } label: {
+                Label(listening ? "Stop dictation" : "Dictate question", systemImage: listening ? "mic.fill" : "mic")
+                    .labelStyle(.iconOnly)
+                    .foregroundStyle(listening ? Theme.info : Theme.inkMuted)
+                    .frame(width: Metrics.controlSm, height: Metrics.controlSm)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(assistant.isStreaming || !assistant.isEnabled)
+            .help(
+                listening
+                    ? "Stop dictation and turn off the microphone"
+                    : "Dictate a question. Dictation stays on this Mac; review the text, then ask."
+            )
+            .accessibilityLabel(listening ? "Stop on-device dictation" : "Start on-device dictation")
+            Toggle(
+                isOn: Binding(
+                    get: { voice.speaksReplies },
+                    set: { voice.setSpeaksReplies($0) }
+                )
+            ) {
+                Label(
+                    "Speak finished replies",
+                    systemImage: voice.speaksReplies ? "speaker.wave.2.fill" : "speaker.slash")
+            }
+            .toggleStyle(SpeakRepliesToggleStyle())
+            .disabled(!assistant.isEnabled)
+            .help("Speak finished replies aloud with macOS speech")
+            Spacer(minLength: Space.s2)
+            Text(verbatim: AssistantComposer.modelName(preferences))
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .help(
+                    "\(preferences.assistantProvider.title) · \(AssistantComposer.modelName(preferences)). "
+                        + "Change it in Settings → AI."
+                )
+                .accessibilityLabel(
+                    Text("Model: \(preferences.assistantProvider.title) \(AssistantComposer.modelName(preferences))"))
+            Button(action: send) {
+                Image(systemName: "arrow.up")
+                    .font(TextRole.caption.font.weight(.bold))
+                    .frame(width: 12, height: 12)
+            }
+            .buttonStyle(.primary)
+            .buttonBorderShape(.circle)
+            .controlSize(.regular)
+            .keyboardShortcut(submitShortcut?.menuShortcut)
+            .disabled(!canSend)
+            .help(submitShortcut.map { "Ask (\(KeyboardShortcutCatalog.label(for: $0)))" } ?? "Ask")
+            .accessibilityLabel("Ask")
+        }
+        .padding(.leading, Space.s1)
+        .padding(.trailing, Space.s1Half)
+        .padding(.bottom, Space.s1Half)
+    }
+
+    @ViewBuilder private var voiceStatus: some View {
+        if voice.isListening {
+            Text("Listening on this Mac. Click the microphone again to stop.")
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkBody)
+                .accessibilityAddTraits(.updatesFrequently)
+        } else if voice.isRequestingPermission {
+            Text("Waiting for microphone and Speech Recognition permission…")
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkBody)
+        }
+        if let error = voice.error {
+            Text(error)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(error)
+        }
+    }
+
+    /// Where questions go, in one quiet line (the whole sentence on hover), and the Ask shortcut.
+    private func disclosure(_ submitShortcut: ShortcutBinding?) -> some View {
+        let full = Self.disclosure(for: preferences.assistantProvider)
+        return HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+            ViewThatFits(in: .horizontal) {
+                Text(full).fixedSize()
+                Text(Self.shortDisclosure(for: preferences.assistantProvider))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .help(full + " " + Self.readOnlyNote)
+            .accessibilityLabel(full)
+            Spacer(minLength: 0)
+            if let submitShortcut {
+                Text("\(KeyboardShortcutCatalog.label(for: submitShortcut)) to ask")
+                    .fixedSize()
+                    .accessibilityHidden(true)
+            }
+        }
+        .textRole(.caption, lineBox: false)
+        .foregroundStyle(Theme.inkMuted)
+        .padding(.horizontal, Space.s1)
+    }
+
     /// The vault commands (`/today`, `/capture` …): picking one starts the question with it.
     private var commandsMenu: some View {
-        Menu("Commands") {
+        Menu {
             ForEach(AssistantCommand.all) { command in
                 Button {
                     text = command.argument == nil ? "/\(command.name)" : "/\(command.name) "
@@ -139,9 +236,16 @@ struct AssistantComposer: View {
                     Label("\(command.usage) · \(command.title)", systemImage: command.symbol)
                 }
             }
+        } label: {
+            Label("Commands", systemImage: "slash.circle")
+                .labelStyle(.iconOnly)
+                .foregroundStyle(Theme.inkMuted)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
         .fixedSize()
         .disabled(assistant.isStreaming)
+        .help("Vault commands")
         .accessibilityLabel("Vault commands")
     }
 
@@ -154,5 +258,63 @@ struct AssistantComposer: View {
         assistant.send(text, pageFocus: AssistantPageFocus.current(section: navigation.section, model: model))
         // The draft is kept when the question was not sent (no key, or the Assistant is off).
         if assistant.isStreaming { text = "" }
+    }
+
+}
+
+extension AssistantComposer {
+    // MARK: Text
+
+    /// The full disclosure: what is sent, and to whom.
+    static func disclosure(for provider: AssistantProvider) -> String {
+        "Questions and the sources read to answer them are sent to "
+            + (provider == .openRouter ? "OpenRouter and its selected model provider." : "Anthropic.")
+    }
+
+    /// What the Assistant's lookups can do, after the disclosure on hover.
+    static let readOnlyNote =
+        "Vault changes follow Settings → AI → Agent; anything not auto-applied waits for your review."
+
+    /// The disclosure when the full sentence does not fit on one line.
+    static func shortDisclosure(for provider: AssistantProvider) -> String {
+        provider == .openRouter ? "Sent to OpenRouter and its model provider" : "Sent to Anthropic"
+    }
+
+    /// The model questions go to: the one chosen in Settings, or the provider's default.
+    static func modelName(_ preferences: Preferences) -> String {
+        let chosen = preferences.selectedAssistantModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !chosen.isEmpty { return chosen }
+        return preferences.assistantProvider == .anthropic
+            ? AssistantSession.defaultModel : WorkspaceSettings.defaultOpenRouterModel
+    }
+
+    /// The text the field measures: a space for an empty field, and a trailing space after a final line break
+    /// so the new empty line counts.
+    static func measured(_ text: String) -> String {
+        if text.isEmpty { return " " }
+        return text.hasSuffix("\n") ? text + " " : text
+    }
+
+    /// Whether the question is probably longer than the field shows (so its scroller is offered).
+    static func overflows(_ text: String) -> Bool {
+        text.filter(\.isNewline).count >= maxLines || text.count > maxLines * 60
+    }
+}
+
+/// Spoken replies as a quiet icon toggle: the speaker when on, the struck-out speaker when off, with its state
+/// for VoiceOver.
+private struct SpeakRepliesToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+                .labelStyle(.iconOnly)
+                .foregroundStyle(configuration.isOn ? Theme.ink : Theme.inkMuted)
+                .frame(width: Metrics.controlSm, height: Metrics.controlSm)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(configuration.isOn ? "On" : "Off"))
     }
 }

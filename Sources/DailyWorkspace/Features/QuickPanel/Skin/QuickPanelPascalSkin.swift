@@ -66,6 +66,9 @@ struct QuickPanelPascalSkin: View {
                         VStack(spacing: 12) {
                             if controller.workspacePath != nil {
                                 QuickPanelWorkspacePageView(controller: controller) { documentTable }
+                            } else if route == .daily {
+                                QuickPanelDailyView(controller: controller, daily: controller.daily)
+                                    .padding(.top, 6)
                             } else if route == .monitor {
                                 QuickPanelMonitorView(controller: controller, monitor: controller.monitor)
                                     .frame(height: max(240, documentHeight * 0.54))

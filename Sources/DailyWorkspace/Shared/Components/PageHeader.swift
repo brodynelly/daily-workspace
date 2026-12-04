@@ -13,22 +13,20 @@ struct Crumb: Identifiable {
     }
 }
 
-/// The opening of a screen: a large Outfit title with its actions in the same row, then one sentence that
-/// says what the screen is for. Optional breadcrumbs sit above the title (only where a real hierarchy
-/// exists) and an optional meta line sits under the sentence. No card, no instructions.
+/// An in-content title, only where it adds information the window title does not carry (Today's date, the
+/// name of the record a detail column shows). The screen's own name is the window title (`screenTitle`), and
+/// the screen's actions are toolbar items (`screenToolbar`), so most screens have no `PageHeader`.
+/// No description sentence: what a screen is for lives in `AppSection.description` (palette and Help).
+/// Optional breadcrumbs sit above the title, an optional meta line under it, and actions trail it only when
+/// they act on what this title names (not on the whole screen).
 struct PageHeader<Actions: View>: View {
     let title: String
-    var description: String?
     var meta: String?
     var breadcrumbs: [Crumb] = []
     @ViewBuilder var actions: Actions
 
-    init(
-        title: String, description: String? = nil, meta: String? = nil, breadcrumbs: [Crumb] = [],
-        @ViewBuilder actions: () -> Actions
-    ) {
+    init(title: String, meta: String? = nil, breadcrumbs: [Crumb] = [], @ViewBuilder actions: () -> Actions) {
         self.title = title
-        self.description = description
         self.meta = meta
         self.breadcrumbs = breadcrumbs
         self.actions = actions()
@@ -37,10 +35,10 @@ struct PageHeader<Actions: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.sHalf) {
             if !breadcrumbs.isEmpty {
-                Breadcrumbs(items: breadcrumbs).padding(.bottom, Space.s2 - Space.sHalf)
+                Breadcrumbs(items: breadcrumbs).padding(.bottom, Space.s1)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(alignment: .center, spacing: Space.s4) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.s4) {
                     heading.fixedSize()
                     Spacer(minLength: 0)
                     HStack(spacing: Space.s2) { actions }.fixedSize()
@@ -50,35 +48,27 @@ struct PageHeader<Actions: View>: View {
                     ChipFlow { actions }
                 }
             }
-            if let description {
-                Text(description)
-                    .textRole(.body)
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(maxWidth: Metrics.measure, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             if let meta {
                 Text(meta)
                     .textRole(.bodySmall)
                     .foregroundStyle(Theme.inkMuted)
                     .monospacedDigit()
-                    .padding(.top, Space.s1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+
     private var heading: some View {
         Text(title)
             .textRole(.pageTitle)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
     }
-
 }
 
 extension PageHeader where Actions == EmptyView {
-    init(title: String, description: String? = nil, meta: String? = nil, breadcrumbs: [Crumb] = []) {
-        self.init(title: title, description: description, meta: meta, breadcrumbs: breadcrumbs) { EmptyView() }
+    init(title: String, meta: String? = nil, breadcrumbs: [Crumb] = []) {
+        self.init(title: title, meta: meta, breadcrumbs: breadcrumbs) { EmptyView() }
     }
 }
 
@@ -87,7 +77,7 @@ struct Breadcrumbs: View {
     let items: [Crumb]
 
     var body: some View {
-        HStack(spacing: Space.s2Half) {
+        HStack(spacing: Space.s2) {
             ForEach(Array(items.enumerated()), id: \.element.id) { index, crumb in
                 if index > 0 { Text(verbatim: "/").foregroundStyle(Theme.inkMuted).accessibilityHidden(true) }
                 if index == items.count - 1 || crumb.action == nil {
@@ -97,40 +87,61 @@ struct Breadcrumbs: View {
                 }
             }
         }
-        .textRole(.body, lineBox: false)
+        .textRole(.bodySmall, lineBox: false)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Breadcrumb")
     }
 }
 
-/// The content column of one screen: Luuna's page padding (20 top, 32 sides and bottom), left-aligned,
-/// capped at the 1200 pt content width, with 20 pt between the header and each block.
-/// `scrolls: false` is for screens that manage their own scrolling (the editor, the Assistant): the
-/// column then fills the height.
+/// The content column of one screen, inside the detail column: the page padding, then the blocks 20 pt apart.
+///
+/// - `regular` (the default): a centred column up to `Metrics.contentMaxWidth`. Dashboards and forms (Today,
+///   Open Loops, Settings).
+/// - `fill`: the whole width. List/detail screens and grids (Projects, Notes, Calendar).
+/// - `reading`: a centred readable measure (`Metrics.readingWidth`). Prose and conversations.
+///
+/// `scrolls: false` is for screens that manage their own scrolling (the editor, the Assistant): the column then
+/// fills the height and its content decides what scrolls.
 struct Page<Content: View>: View {
+    enum Width { case regular, fill, reading }
+
+    var width: Width = .regular
     var scrolls = true
     @ViewBuilder var content: Content
 
-    init(scrolls: Bool = true, @ViewBuilder content: () -> Content) {
+    init(width: Width = .regular, scrolls: Bool = true, @ViewBuilder content: () -> Content) {
+        self.width = width
         self.scrolls = scrolls
         self.content = content()
     }
 
     var body: some View {
         if scrolls {
-            ScrollView {
-                column.frame(maxWidth: .infinity, alignment: .leading)
-            }
+            ScrollView { column }
         } else {
-            column
-                .frame(maxHeight: .infinity, alignment: .top)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // Both height bounds: the column takes exactly the height offered, so its content (an editor, a
+            // transcript) is laid out to fit instead of reporting its whole length.
+            column.frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
     }
 
+    /// Both width bounds are always given, so the column is never wider than offered (content that reports a
+    /// larger width, such as an editor, is laid out to the column instead of pushing it off-centre).
     private var column: some View {
         VStack(alignment: .leading, spacing: Space.s5) { content }
+            .frame(
+                minWidth: 0, maxWidth: maxWidth, minHeight: scrolls ? nil : 0, maxHeight: scrolls ? nil : .infinity,
+                alignment: .topLeading
+            )
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .top)
             .padding(Metrics.pagePadding)
-            .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)
+    }
+
+    private var maxWidth: CGFloat {
+        switch width {
+        case .regular: return Metrics.contentMaxWidth
+        case .fill: return .infinity
+        case .reading: return Metrics.readingWidth
+        }
     }
 }

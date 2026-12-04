@@ -4,7 +4,7 @@ import DailyCore
 extension QuickPanelController {
     func handleKey(_ event: NSEvent) -> Bool {
         // A focused commit message, filter or file editor on the workspace page owns typing, repeats included.
-        if let handled = handleWorkspaceTextKey(
+        if let handled = handleTextFieldKey(
             keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
             modifiers: event.modifierFlags)
         {
@@ -60,8 +60,9 @@ extension QuickPanelController {
             return handled
         }
         if let handled =
-            handleWorkspaceTextKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
+            handleTextFieldKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
             ?? handleWorkspaceTabKey(keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
+            ?? handleDailyKey(keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
         {
             return handled
         }

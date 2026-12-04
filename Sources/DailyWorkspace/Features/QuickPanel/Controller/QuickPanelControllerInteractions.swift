@@ -304,6 +304,7 @@ extension QuickPanelController {
         music.setVisible(isVisible && route == .music)
         if route == .music && isVisible { reloadMusic() }
         if route == .calendar { loadCalendar() }
+        if route == .daily { loadDaily() }
         updateRows()
     }
 
@@ -320,6 +321,7 @@ extension QuickPanelController {
         if currentRoute == .attention { Task { await attention.refresh() } }
         if currentRoute == .agents { Task { await model?.luunaWork.refresh() } }
         if currentRoute == .calendar { loadCalendar() }
+        if currentRoute == .daily { loadDaily() }
         if currentRoute == .music { reloadMusic() }
     }
 }

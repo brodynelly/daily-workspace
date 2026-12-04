@@ -55,15 +55,13 @@ struct FeedView: View {
 
     var body: some View {
         Page {
-            PageHeader(title: AppSection.feed.title, description: AppSection.feed.description, meta: meta) {
-                headerActions
-            }
             feedback
             FeedCatchUpPanel(changes: model.vaultChanges)
             stories
             sources
         }
-        .navigationTitle(AppSection.feed.title)
+        .screenTitle(AppSection.feed.title, subtitle: meta)
+        .screenToolbar { headerActions }
         .task {
             if feed.needsRefresh { await feed.refresh() }
         }
@@ -85,13 +83,11 @@ struct FeedView: View {
         } label: {
             Label(feed.isRefreshing ? "Refreshing" : "Refresh", systemImage: "arrow.clockwise")
         }
-        .buttonStyle(.workspace(.secondary, size: .large))
         .disabled(feed.isRefreshing)
         .help("Fetch every source again")
         Button(action: brief) {
             Label("Brief me", systemImage: "sparkles")
         }
-        .buttonStyle(.workspace(.primary, size: .large))
         .disabled(unreadNews.isEmpty || assistant.isStreaming)
         .help(briefHelp)
     }

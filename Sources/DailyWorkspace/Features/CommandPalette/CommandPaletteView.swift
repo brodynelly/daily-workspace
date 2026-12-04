@@ -1,8 +1,40 @@
 import SwiftUI
 
-/// ⌘K palette over the command registry (Luuna's palette overlay): the search field on the fill at the top,
-/// the matching commands grouped into "Go to" and "Actions" with each shortcut as key caps on the right, the
-/// selection on the accent ground, and the keys in a hint line. ↑↓ move, ↩ runs, esc closes.
+/// The palette's results: the matching commands in registry order, grouped into "Go to" (every screen) and
+/// "Actions". Each row keeps its index in the flat list, which ↑/↓ move through and ↩ runs.
+struct PaletteSection: Identifiable, Equatable {
+    struct Row: Equatable {
+        let index: Int
+        let command: AppCommand
+    }
+
+    let title: String
+    let rows: [Row]
+    var id: String { title }
+
+    /// The enabled commands whose palette title contains `query` (all of them when it is empty), in registry order.
+    static func matching(
+        _ query: String, in commands: [AppCommand] = AppCommand.paletteCommands, isEnabled: (AppCommand) -> Bool
+    ) -> [AppCommand] {
+        commands.filter { command in
+            isEnabled(command) && (query.isEmpty || command.paletteTitle.localizedCaseInsensitiveContains(query))
+        }
+    }
+
+    /// `commands` grouped for display, empty groups left out.
+    static func sections(for commands: [AppCommand]) -> [PaletteSection] {
+        let indexed = commands.enumerated().map { Row(index: $0.offset, command: $0.element) }
+        let screens = indexed.filter { if case .go = $0.command { return true } else { return false } }
+        let actions = indexed.filter { if case .go = $0.command { return false } else { return true } }
+        return [PaletteSection(title: "Go to", rows: screens), PaletteSection(title: "Actions", rows: actions)]
+            .filter { !$0.rows.isEmpty }
+    }
+}
+
+/// ⌘K palette over the command registry, laid out like Spotlight: a large search field, the matching commands
+/// in a native list under "Go to" and "Actions" headers with each shortcut trailing as a menu writes it, and the
+/// keys in a quiet line at the bottom. ↑↓ move, ↩ runs, esc closes; the pointer selects on hover and runs on
+/// click.
 struct CommandPaletteView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var document: NoteDocument
@@ -19,35 +51,22 @@ struct CommandPaletteView: View {
 
     /// The matching commands in registry order: every screen first, then the actions.
     private var commands: [AppCommand] {
-        AppCommand.paletteCommands.filter { command in
-            runner.isEnabled(command)
-                && (query.isEmpty || command.paletteTitle.localizedCaseInsensitiveContains(query))
-        }
+        let runner = runner
+        return PaletteSection.matching(query, isEnabled: runner.isEnabled)
     }
 
-    private struct PaletteSection: Identifiable {
-        let title: String
-        let rows: [(index: Int, command: AppCommand)]
-        var id: String { title }
-    }
-
-    private var groups: [PaletteSection] {
-        let indexed = Array(commands.enumerated()).map { (index: $0.offset, command: $0.element) }
-        let screens = indexed.filter { if case .go = $0.command { return true } else { return false } }
-        let actions = indexed.filter { if case .go = $0.command { return false } else { return true } }
-        return [PaletteSection(title: "Go to", rows: screens), PaletteSection(title: "Actions", rows: actions)]
-            .filter { !$0.rows.isEmpty }
-    }
+    static let width: CGFloat = 640
+    static let height: CGFloat = 460
 
     var body: some View {
         VStack(spacing: 0) {
             searchField
-            Hairline()
+            Divider()
             results
-            Hairline()
+            Divider()
             hint
         }
-        .frame(width: Self.width, height: 460)
+        .frame(width: Self.width, height: Self.height)
         .background(Theme.surfaceOverlay)
         .presentationBackground(Theme.surfaceOverlay)
         .onAppear { searchFocused = true }
@@ -55,69 +74,71 @@ struct CommandPaletteView: View {
         .onExitCommand { dismiss() }
     }
 
-    /// `--palette-width`.
-    private static let width: CGFloat = 600
-
     private var searchField: some View {
-        HStack(spacing: Space.s2) {
+        HStack(spacing: Space.s3) {
             Image(systemName: "magnifyingglass")
-                .iconRole(.inline)
+                .iconRole(.leading)
                 .foregroundStyle(Theme.inkMuted)
                 .accessibilityHidden(true)
-            TextField(
-                "Search commands", text: $query,
-                prompt: Text("Type a command or screen…").foregroundStyle(Theme.inkMuted)
-            )
-            .textFieldStyle(.plain)
-            .font(TextRole.body.font)
-            .foregroundStyle(Theme.ink)
-            .focused($searchFocused)
-            .onSubmit(runSelection)
-            .onKeyPress(.downArrow) {
-                move(by: 1)
-                return .handled
-            }
-            .onKeyPress(.upArrow) {
-                move(by: -1)
-                return .handled
-            }
-            .onKeyPress(.escape) {
-                dismiss()
-                return .handled
-            }
+            TextField("Search commands", text: $query, prompt: Text("Go to a screen or run a command"))
+                .textFieldStyle(.plain)
+                .iconRole(.leading)
+                .foregroundStyle(Theme.ink)
+                .focused($searchFocused)
+                .onSubmit(runSelection)
+                .onKeyPress(.downArrow) {
+                    move(by: 1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    move(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    dismiss()
+                    return .handled
+                }
         }
-        .padding(.horizontal, Space.s3)
-        .frame(height: Metrics.controlLg)
-        .surface(Theme.fill)
-        .padding(Space.s3)
+        .padding(.horizontal, Space.s4)
+        .frame(height: 52)
     }
 
     private var results: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.s1) {
-                    ForEach(groups) { group in
-                        Text(group.title)
-                            .textRole(.overline, lineBox: false)
-                            .foregroundStyle(Theme.inkMuted)
-                            .padding(EdgeInsets(top: Space.s2, leading: Space.s2Half, bottom: 0, trailing: 0))
-                            .accessibilityAddTraits(.isHeader)
+        let commands = commands
+        return ScrollViewReader { proxy in
+            List {
+                ForEach(PaletteSection.sections(for: commands)) { group in
+                    Section {
                         ForEach(group.rows, id: \.command.id) { row in
                             PaletteRow(command: row.command, selected: selection == row.index) {
                                 execute(row.command)
                             }
                             .id(row.index)
                             .onHover { if $0 { selection = row.index } }
+                            .listRowInsets(EdgeInsets(top: 0, leading: Space.s2, bottom: 0, trailing: Space.s2))
+                            .listRowSeparator(.hidden)
                         }
-                    }
-                    if commands.isEmpty {
-                        Text("No matching commands")
-                            .textRole(.label, lineBox: false)
+                    } header: {
+                        Text(group.title)
+                            .font(.subheadline.weight(.semibold))
                             .foregroundStyle(Theme.inkMuted)
-                            .padding(Space.s4)
+                            .padding(.leading, Space.s2Half)
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
-                .padding(Space.s1)
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.defaultMinListRowHeight, Metrics.controlLg)
+            .overlay(alignment: .topLeading) {
+                if commands.isEmpty {
+                    EmptyState(
+                        "No matching commands", description: "Try a screen name, such as Notes, or an action.",
+                        systemImage: "magnifyingglass"
+                    )
+                    .padding(.horizontal, Space.s4)
+                    .padding(.top, Space.s2)
+                }
             }
             .onChange(of: selection) { _, value in proxy.scrollTo(value) }
         }
@@ -125,19 +146,21 @@ struct CommandPaletteView: View {
 
     private var hint: some View {
         HStack(spacing: Space.s4) {
-            keyHint(["↑", "↓"], "to move")
-            keyHint(["↩"], "to run")
-            keyHint(["esc"], "to close")
+            keyHint("↑↓", "Move")
+            keyHint("↩", "Run")
+            keyHint("esc", "Close")
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, Space.s3)
+        .font(TextRole.caption.font)
+        .foregroundStyle(Theme.inkMuted)
+        .padding(.horizontal, Space.s4)
         .padding(.vertical, Space.s2)
     }
 
-    private func keyHint(_ keys: [String], _ action: String) -> some View {
+    private func keyHint(_ keys: String, _ action: String) -> some View {
         HStack(spacing: Space.s1) {
-            ForEach(keys, id: \.self) { Kbd($0) }
-            Text(action).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
+            Text(verbatim: keys).fontWeight(.semibold)
+            Text(action)
         }
         .accessibilityElement(children: .combine)
     }
@@ -159,8 +182,8 @@ struct CommandPaletteView: View {
     }
 }
 
-/// One command: its symbol, its title, and its shortcut as key caps on the right. Selected (by the keys or
-/// the pointer) it sits on the accent's soft ground in full ink; nothing else moves.
+/// One command: its symbol, its title, and its shortcut trailing as menus write it. The selected row (by the keys
+/// or the pointer) is filled with the accent, as Spotlight and menus highlight theirs.
 private struct PaletteRow: View {
     @EnvironmentObject private var preferences: Preferences
     let command: AppCommand
@@ -168,31 +191,37 @@ private struct PaletteRow: View {
     let action: () -> Void
 
     var body: some View {
+        let shortcut = command.configuredLabel(using: preferences)
         Button(action: action) {
             HStack(spacing: Space.s3) {
                 Image(systemName: command.symbol)
                     .iconRole(.inline)
-                    .foregroundStyle(selected ? Theme.accentText : Theme.inkMuted)
-                    .frame(width: Metrics.iconSize)
+                    .foregroundStyle(selected ? Theme.inkOnAccent : Theme.inkMuted)
+                    .frame(width: Space.s5)
                     .accessibilityHidden(true)
                 Text(rowTitle)
-                    .textRole(.label, lineBox: false)
-                    .fontWeight(.regular)
-                    .foregroundStyle(selected ? Theme.ink : Theme.inkBody)
+                    .font(TextRole.body.font)
+                    .foregroundStyle(selected ? Theme.inkOnAccent : Theme.ink)
+                    .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if !command.configuredLabel(using: preferences).isEmpty {
-                    Kbd(command.configuredLabel(using: preferences))
+                if !shortcut.isEmpty {
+                    Text(verbatim: shortcut)
+                        .font(TextRole.body.font)
+                        .foregroundStyle(selected ? Theme.inkOnAccent.opacity(0.85) : Theme.inkMuted)
+                        .fixedSize()
                 }
             }
             .padding(.horizontal, Space.s2Half)
-            .padding(.vertical, Space.s1Half)
-            .frame(minHeight: Metrics.controlMd)
-            .surface(selected ? Theme.accentSoft : .clear)
+            .frame(minHeight: Metrics.controlLg)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                    .fill(selected ? Theme.accent : .clear)
+            )
             .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(command.paletteTitle)
-        .accessibilityValue(command.configuredLabel(using: preferences))
+        .accessibilityValue(shortcut)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 

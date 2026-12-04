@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A form field (Luuna `label` wrapping a field): the label text above the control, an optional muted hint
-/// under it. The label is the control's accessible name.
+/// A form field: the label (label role) above the control, an optional muted hint under it. The label is the
+/// control's accessible name.
 struct LabeledField<Content: View>: View {
     let label: String
     var hint: String?
@@ -14,7 +14,7 @@ struct LabeledField<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s1Half) {
+        VStack(alignment: .leading, spacing: Space.s1) {
             Text(label)
                 .textRole(.label, lineBox: false)
                 .foregroundStyle(Theme.ink)
@@ -31,35 +31,29 @@ struct LabeledField<Content: View>: View {
     }
 }
 
-/// The field chrome (Mantine TextInput metrics) for a `.plain` text field: the field ground, a strong 3:1
-/// edge that turns to the focus ring while focused, 8 pt radius and body text. Disabled uses the disabled
-/// ground and ink, never opacity.
+/// A text field in the native macOS bezel (`.roundedBorder`): the system focus ring, disabled look, Increase
+/// Contrast and control size, with body text (or the mono role for paths, URLs and ids). `focused` is kept for
+/// existing call sites; the system draws focus itself.
 struct FieldChrome: ViewModifier {
     var focused: Bool
     var monospaced = false
-    @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         content
-            .textFieldStyle(.plain)
+            .textFieldStyle(.roundedBorder)
             .font(monospaced ? TextRole.mono.font : TextRole.body.font)
-            .foregroundStyle(isEnabled ? Theme.ink : Theme.inkDisabled)
-            .padding(.horizontal, Space.s3)
-            .padding(.vertical, Space.s1Half)
-            .frame(minHeight: Metrics.controlMd)
-            .fieldSurface(focused: focused, enabled: isEnabled)
     }
 }
 
 extension View {
-    /// Draws Luuna's field chrome around a text field; pass the field's focus state.
+    /// Draws the native text field bezel around a text field; `focused` is accepted for existing call sites.
     func fieldChrome(focused: Bool, monospaced: Bool = false) -> some View {
         modifier(FieldChrome(focused: focused, monospaced: monospaced))
     }
 }
 
-/// The end of a form (Luuna `.form-footer`): a muted hint on the left and the actions on the right, the
-/// primary last. The actions keep the right edge even when the hint wraps.
+/// The end of a form: a muted hint on the left and the actions on the right, the primary last. The actions keep
+/// the right edge even when the hint wraps.
 struct FormFooter<Actions: View>: View {
     var hint: String?
     @ViewBuilder var actions: Actions

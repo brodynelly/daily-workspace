@@ -1,123 +1,223 @@
 import DailyCore
 import SwiftUI
 
-/// Projects: vault hubs retain their purpose and context; bound Luuna projects show native read-only work.
-/// The app changes only its own associations.json when linking or unlinking.
+/// Projects: a list of project names beside the selected project's detail. The project notes in `01-projects`
+/// keep their purpose and context; a bound Luuna project shows its native work read-only. The app changes only
+/// its own associations.json when a checkout or a Luuna project is linked or unlinked.
+///
+/// The window title is the selected project, so the detail repeats no title. When the window is too narrow for
+/// both columns, the list folds away while a project is shown and a toolbar toggle brings it back
+/// (`ProjectsLayout`).
 struct ProjectsView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var projects: ProjectsStore
     @EnvironmentObject private var vaultSession: VaultSession
     @State private var query = ""
+    @State private var width: CGFloat = 0
+    @State private var listRequested = false
 
-    private static let minimumDetailWidth: CGFloat = 440
+    private var layout: ProjectsLayout {
+        ProjectsLayout(width: width, hasSelection: projects.detail != nil, listRequested: listRequested)
+    }
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(title: AppSection.projects.title, description: AppSection.projects.description) {
-                Button {
-                    Task { await projects.refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
-                }
-                .buttonStyle(.workspace(.secondary, size: .large))
-                .disabled(projects.isRefreshing)
-                .help("Read the project hubs again")
+        content
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                width = $0
             }
-            content
+            .screenTitle(projects.detail?.hub.title ?? AppSection.projects.title)
+            .screenToolbar { toolbarItems }
+            .task {
+                if projects.hubs == nil { await projects.refresh() }
+            }
+    }
+
+    @ViewBuilder private var toolbarItems: some View {
+        if layout.offersListToggle {
+            Toggle(isOn: $listRequested) {
+                Label("Project list", systemImage: "list.bullet")
+            }
+            .help("Show or hide the project list")
         }
-        .navigationTitle(AppSection.projects.title)
-        .task {
-            if projects.hubs == nil { await projects.refresh() }
+        if let hub = projects.detail?.hub {
+            Button {
+                model.openNote(hub.path)
+            } label: {
+                Label("Open in Notes", systemImage: "doc.text")
+            }
+            .help("Open \(hub.path) in Notes")
+        }
+        if vaultSession.vault != nil {
+            Button {
+                Task { await projects.refresh() }
+            } label: {
+                Label("Refresh", systemImage: "arrow.clockwise")
+            }
+            .disabled(projects.isRefreshing)
+            .help("Read the projects in 01-projects again")
         }
     }
 
     @ViewBuilder private var content: some View {
         if vaultSession.vault == nil {
-            EmptyState(
-                "No vault chosen", description: "Projects are read from the hubs in your vault's 01-projects folder.",
-                systemImage: AppSection.projects.symbol, boxed: true
-            ) {
-                Button("Choose Vault…") { model.chooseVault() }.buttonStyle(.primary)
-            }
-        } else if let hubs = projects.hubs, hubs.value.isEmpty {
-            if hubs.state.isReadable {
+            Page(width: .fill) {
                 EmptyState(
-                    "No project hubs",
-                    description: "No Markdown file in 01-projects has type: project in its frontmatter.",
-                    systemImage: AppSection.projects.symbol, boxed: true)
-            } else {
-                EmptyState(
-                    "Projects could not be read", description: ProjectRail.status(of: hubs).text,
-                    systemImage: AppSection.projects.symbol, boxed: true)
-            }
-        } else if projects.hubs == nil {
-            EmptyState("Reading projects…", systemImage: AppSection.projects.symbol, boxed: true)
-        } else {
-            GeometryReader { geometry in
-                if projects.detail == nil {
-                    ProjectRail(query: $query, browsing: true)
-                } else if geometry.size.width >= ProjectRail.width + Self.minimumDetailWidth + Space.s5 {
-                    HStack(alignment: .top, spacing: Space.s5) {
-                        ProjectRail(query: $query).frame(width: ProjectRail.width)
-                        ScrollView { ProjectDetailCard() }.id(projects.selectedSlug)
-                    }
-                } else {
-                    ScrollView { ProjectDetailCard() }.id(projects.selectedSlug)
+                    "No vault chosen",
+                    description:
+                        "Projects are read from the 01-projects folder of your vault. Choose the vault to see them.",
+                    systemImage: AppSection.projects.symbol
+                ) {
+                    Button(AppCommand.chooseVault.title) { model.chooseVault() }.buttonStyle(.primary)
                 }
             }
+        } else if let hubs = projects.hubs, hubs.value.isEmpty {
+            Page(width: .fill) { Self.emptyState(hubs) }
+        } else if projects.hubs == nil {
+            Page(width: .fill) { EmptyState("Reading projects…", systemImage: AppSection.projects.symbol) }
+        } else {
+            split
+        }
+    }
+
+    /// No project note was found, or the folder could not be read: never shown as "nothing to do".
+    @ViewBuilder static func emptyState(_ hubs: SourceObservation<[ProjectHub]>) -> some View {
+        if hubs.state.isReadable {
+            EmptyState(
+                "No projects",
+                description: "No Markdown file in 01-projects has type: project in its frontmatter.",
+                systemImage: AppSection.projects.symbol)
+        } else {
+            let status = ProjectList.status(of: hubs)
+            EmptyState(
+                "Projects could not be read", description: status.text, systemImage: AppSection.projects.symbol,
+                tone: status.tone)
+        }
+    }
+
+    private var split: some View {
+        HStack(spacing: 0) {
+            if layout.showsList {
+                ProjectList(query: $query)
+                    .frame(width: ProjectsLayout.listWidth)
+                Divider()
+            }
+            Page(width: .fill) { ProjectDetailCard() }
+                .id(projects.selectedSlug)
+                .frame(minWidth: 0, maxWidth: .infinity)
         }
     }
 }
 
-/// The rail: a filter field, hub read state and compact hub identity rows.
-struct ProjectRail: View {
-    static let width: CGFloat = 280
+/// Whether the project list shows beside the detail. Both fit from `listWidth + detailMinWidth` of room. Below
+/// that, the list shows only while nothing is selected or the person asked for it with the toolbar toggle, so
+/// the detail keeps the whole width at 860 and 760 pt windows.
+struct ProjectsLayout: Equatable {
+    static let listWidth: CGFloat = Metrics.sidebarWidth
+    static let detailMinWidth: CGFloat = 440
 
+    /// The screen's width; 0 before the first layout (treated as roomy).
+    let width: CGFloat
+    let hasSelection: Bool
+    /// The toolbar's Project list toggle.
+    let listRequested: Bool
+
+    var listFits: Bool { width <= 0 || width >= Self.listWidth + 1 + Self.detailMinWidth }
+    var showsList: Bool { listFits || !hasSelection || listRequested }
+    /// The toolbar offers the list toggle only while the list can fold away.
+    var offersListToggle: Bool { !listFits && hasSelection }
+}
+
+/// The list column: a filter field, the native list of project names with when each was last updated (each note's
+/// path is the tooltip and the accessibility value), and the 01-projects read state at its foot.
+struct ProjectList: View {
     @Binding var query: String
-    var browsing = false
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var projects: ProjectsStore
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
+        VStack(spacing: 0) {
             SearchField("Filter projects", text: $query)
-            if let hubs = projects.hubs { ObservedSourceLine(status: Self.status(of: hubs)) }
+                .padding(.horizontal, Space.s3)
+                .padding(.top, Space.s3)
+                .padding(.bottom, Space.s1)
             if shown.isEmpty {
                 EmptyState("No project matches “\(query)”")
+                    .padding(.horizontal, Space.s3)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else {
-                ScrollView {
-                    if browsing {
-                        LazyVGrid(
-                            columns: [GridItem(.adaptive(minimum: Self.width), spacing: Space.s3)], spacing: Space.s3
-                        ) {
-                            ForEach(shown) { hub in
-                                row(hub, divider: false).cardSurface()
-                            }
-                        }
-                        .padding(Metrics.borderWidth)
-                    } else {
-                        let firstID = shown.first?.id
-                        LazyVStack(spacing: 0) {
-                            ForEach(shown) { hub in row(hub, divider: hub.id != firstID) }
-                        }
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                        .cardSurface()
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Project hubs")
+                list
+            }
+            if let hubs = projects.hubs {
+                Divider()
+                ObservedSourceLine(status: Self.status(of: hubs))
+                    .padding(.horizontal, Space.s3)
+                    .padding(.vertical, Space.s2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    private func row(_ hub: ProjectHub, divider: Bool) -> some View {
-        ProjectRailRow(hub: hub, selected: projects.selectedSlug == hub.slug, divider: divider) {
-            projects.select(hub.slug)
+    private var list: some View {
+        List(selection: selection) {
+            ForEach(shown) { hub in
+                VStack(alignment: .leading, spacing: Space.sHalf) {
+                    Text(verbatim: hub.title)
+                        .lineLimit(2)
+                    if let updated = Self.updated(hub) {
+                        Text(updated)
+                            .textRole(.caption, lineBox: false)
+                            .foregroundStyle(Theme.inkMuted)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.vertical, Space.sHalf)
+                .accessibilityElement(children: .combine)
+                .tag(hub.slug)
+                .help(hub.path)
+                .accessibilityValue(Text(verbatim: hub.path))
+                .contextMenu { menu(hub) }
+                .listRowSeparator(.hidden)
+            }
         }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .accessibilityLabel("Projects")
+    }
+
+    @ViewBuilder private func menu(_ hub: ProjectHub) -> some View {
+        Button("Open in Notes") { model.openNote(hub.path) }
+        if let root = projects.vaultRoot {
+            Button("Show in Finder") { _ = PathActions.reveal(root.appendingPathComponent(hub.path)) }
+        }
+        Button("Copy path") { PathActions.copy(hub.path) }
+    }
+
+    private var selection: Binding<String?> {
+        Binding(get: { projects.selectedSlug }, set: { projects.select($0) })
+    }
+
+    /// When the project's newest note (or, without notes, its project note) was last saved, as a quiet second line
+    /// ("Updated yesterday"), so the active projects stand out while scanning the list. A file date, never a status.
+    static func updated(_ hub: ProjectHub, now: Date = Date()) -> String? {
+        updated(modified: hub.latestNoteModified ?? hub.modified, now: now)
+    }
+
+    /// "Updated today", "Updated yesterday", "Updated 3 weeks ago"; nil without a date.
+    static func updated(modified: Date?, now: Date) -> String? {
+        guard let date = modified else { return nil }
+        if Calendar.current.isDate(date, inSameDayAs: now) { return "Updated today" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .full
+        let words = formatter.localizedString(for: date, relativeTo: now)
+        return "Updated \(words)"
     }
 
     static func status(of hubs: SourceObservation<[ProjectHub]>) -> ObservedSource {
         let count = hubs.value.count
-        return ObservedSource("01-projects", observation: hubs, summary: count == 1 ? "1 hub" : "\(count) hubs")
+        return ObservedSource("01-projects", observation: hubs, summary: count == 1 ? "1 project" : "\(count) projects")
     }
 
     private var shown: [ProjectHub] {
@@ -128,48 +228,5 @@ struct ProjectRail: View {
             [hub.title, hub.slug, hub.folder, hub.projectKey].contains { $0.localizedCaseInsensitiveContains(text) }
                 || hub.tags.contains { $0.localizedCaseInsensitiveContains(text) }
         }
-    }
-
-}
-
-/// One hub on the rail. The selected row carries the accent (selection); hover changes only the background.
-private struct ProjectRailRow: View {
-    let hub: ProjectHub
-    let selected: Bool
-    let divider: Bool
-    let action: () -> Void
-
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-                VStack(alignment: .leading, spacing: Space.sHalf) {
-                    Text(verbatim: hub.title)
-                        .textRole(selected ? .bodyStrong : .body, lineBox: false)
-                        .foregroundStyle(selected ? Theme.accentText : Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: hub.folder)
-                        .font(TextRole.caption.font.monospaced())
-                        .foregroundStyle(Theme.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if selected {
-                    Image(systemName: "checkmark")
-                        .foregroundStyle(Theme.accentText)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, Space.s3)
-            .padding(.vertical, Space.s2)
-            .frame(maxWidth: .infinity, minHeight: Metrics.rowHeight, alignment: .leading)
-            .background(selected ? Theme.accentSoft : hovered ? Theme.fill : .clear)
-            .overlay(alignment: .top) { if divider { Hairline() } }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

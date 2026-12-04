@@ -99,7 +99,7 @@ final class MailOpenLoopReaderTests: XCTestCase {
         XCTAssertTrue(observation.value.isEmpty)
     }
 
-    func testFlaggedAndUnreadImportantPreserveNativeStatusAndMailIDs() {
+    func testFlaggedAndUnreadImportantReportMailsOwnWordsAndKeepMailIDs() {
         let rows = [
             ["<first@example.test>", "Flagged subject", "flagged status: true"],
             ["<second@example.test>", "Important subject", "read status: false"],
@@ -111,8 +111,9 @@ final class MailOpenLoopReaderTests: XCTestCase {
         XCTAssertEqual(observation.state, .populated)
         XCTAssertEqual(observation.value.map(\.id), ["mail:<first@example.test>", "mail:<second@example.test>"])
         XCTAssertEqual(observation.value.map(\.title), ["Flagged subject", "Important subject"])
+        XCTAssertEqual(observation.value.map(\.nativeStatus), ["Flagged", "Unread"])
         XCTAssertEqual(
-            observation.value.map(\.nativeStatus), ["flagged status: true", "read status: false"])
+            observation.value.map(\.nativeStatus), [MailOpenLoopReader.flaggedStatus, MailOpenLoopReader.unreadStatus])
         XCTAssertTrue(
             observation.value.allSatisfy { $0.authority == .mail && !$0.isDoneInSource && $0.observedAt == now })
         XCTAssertTrue(observation.value.allSatisfy { $0.sourcePath == nil && $0.project == nil })
@@ -148,7 +149,7 @@ final class MailOpenLoopReaderTests: XCTestCase {
 
         XCTAssertEqual(observation.state, .populated)
         XCTAssertEqual(observation.value.count, 1)
-        XCTAssertEqual(observation.value.first?.nativeStatus, "flagged status: true")
+        XCTAssertEqual(observation.value.first?.nativeStatus, MailOpenLoopReader.flaggedStatus)
     }
 
     func testOutputCapsMarkIncompleteRatherThanClaimingFullRead() {
@@ -161,5 +162,45 @@ final class MailOpenLoopReaderTests: XCTestCase {
 
         guard case .partial = observation.state else { return XCTFail("Expected partial capped Mail read") }
         XCTAssertEqual(observation.value.count, MailOpenLoopReader.maximumRows)
+        XCTAssertEqual(observation.state.issues, [MailOpenLoopReader.cappedIssue])
+        XCTAssertTrue(MailOpenLoopReader.isCapped(observation))
+    }
+
+    func testAReadThatStoppedAtTheScriptsCapIsCappedAndASmallerIncompleteReadIsNot() {
+        let full = (1...MailOpenLoopReader.maximumRows).map { ["id-\($0)", "Subject \($0)", "read status: false"] }
+        let stopped = MailOpenLoopReader(
+            enabled: true, responseSource: StubMailResponseSource(.data(rows: full, incomplete: true))
+        ).readLoops(now: now)
+        XCTAssertTrue(MailOpenLoopReader.isCapped(stopped), "The script stops at 100 rows and says so")
+
+        let complete = MailOpenLoopReader(
+            enabled: true, responseSource: StubMailResponseSource(.data(rows: full, incomplete: false))
+        ).readLoops(now: now)
+        XCTAssertEqual(complete.state, .populated, "Exactly 100 messages, read completely, is an exact count")
+        XCTAssertFalse(MailOpenLoopReader.isCapped(complete))
+
+        let short = MailOpenLoopReader(
+            enabled: true,
+            responseSource: StubMailResponseSource(.data(rows: Array(full.prefix(3)), incomplete: true))
+        ).readLoops(now: now)
+        XCTAssertEqual(short.state.issues.map(\.message), ["Mail returned a limited or incomplete read."])
+        XCTAssertFalse(MailOpenLoopReader.isCapped(short))
+    }
+
+    func testOnlyTheScriptsMarkersAreAcceptedNeverTheWordsTheyBecome() {
+        let rows = [
+            ["id-one", "Marker", MailOpenLoopReader.appleScriptUnread],
+            ["id-two", "Word", MailOpenLoopReader.unreadStatus],
+            ["id-three", "Other word", MailOpenLoopReader.flaggedStatus],
+        ]
+        let observation = MailOpenLoopReader(
+            enabled: true, responseSource: StubMailResponseSource(.data(rows: rows, incomplete: false))
+        ).readLoops(now: now)
+
+        XCTAssertEqual(observation.value.map(\.id), ["mail:id-one"])
+        XCTAssertEqual(observation.state.issues.map(\.message), ["Mail returned invalid message metadata."])
+        XCTAssertEqual(
+            Set(MailOpenLoopReader.nativeStatuses.keys),
+            [MailOpenLoopReader.appleScriptFlagged, MailOpenLoopReader.appleScriptUnread])
     }
 }
