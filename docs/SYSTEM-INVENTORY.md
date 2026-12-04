@@ -48,7 +48,7 @@ T00 B and E were separately approved on 2026-11-13 for user-reviewed Markdown ca
 | **Open Loops** | A source strip (each source's state and its one fix), then "Needs you" (local tasks, Reminders, flagged Mail), then unread Mail grouped by subject (presentation only, never a status). Each row keeps its source, native status, observed time and owner action. Native Luuna tickets appear in Projects. | Tasks, Reminders |
 | **Notes** | Note list (Today, Recent, Projects, search results) beside the editor, preview, backlinks in the window inspector, vault search in the list (⇧⌘F, also ⌘K) under the exclusion policy | Notes, Search |
 | **Calendar** | EventKit week grid and day agenda, user-initiated event editing; without access the grid stays laid out under a bar that names the fix | Calendar |
-| **Assistant** | A chat with read-only grounded model tools over permitted sources; app-owned restart drafts; cited, explicitly reviewed Markdown note drafts; conversation details in the window inspector. Mail and Org excluded. | AI Chat |
+| **Assistant** | A chat with cited answers over permitted sources, restart drafts, vault changes under the selected approval policy, saved chats, memory and user-created routines; conversation details in the window inspector. Mail and Org excluded. | AI Chat |
 
 The main window is a native macOS shell ([proposals/native-ui-overhaul.md](proposals/native-ui-overhaul.md)): a sidebar of the seven screens with Settings and the vault line at the bottom, the unified window toolbar and one inspector column. It changes no owner, status or write gate. The sidebar badge on Open Loops appears only when its count is exact; a source that is not read yet, failed, refused or capped hides it rather than showing a wrong number.
 
@@ -79,7 +79,7 @@ The `?` shortcut or the Ask AI toolbar toggle opens a contextual right-side Assi
 | Source observations | Opted-in Mail metadata, native Luuna project/tickets/board/Home, EventKit items, `tasks.json` | `OpenLoopsStore` owns local/Reminders/Mail; `LuunaStore` and `LuunaWorkStore` own CLI projections, scoped to selected runtime/project. Mail clears on opt-out or failed permission recheck. | Activation/explicit refresh and vault/connection changes; last success retained for non-Mail sources. |
 | Associations *(built)* | Hub ↔ checkouts ↔ optional Luuna project | App registry in `~/.config/daily-workspace/`; host access and tokens stored separately | Explicit user edits to app-owned association only. |
 | **Restart ledger** *(the loop)* | Accepted restart records with source hashes | App store in `~/.config/daily-workspace/` | Append on acceptance |
-| Chat transcript | Current conversation | In memory, **append-only** (thinking blocks replayed unchanged) | Cleared by the user |
+| Chat transcript | Current conversation | Append-only transcript with an optional AES-GCM sealed archive and Keychain key | Saved around each question when enabled. Expires under the selected retention policy or on explicit deletion. |
 
 There is no vector store in phase 1. About 2,700 notes with lexical search plus `read_note` is enough. Revisit if answer quality says otherwise.
 
@@ -89,7 +89,7 @@ There is no vector store in phase 1. About 2,700 notes with lexical search plus 
 - Guardrails: at most 8 tool rounds per turn (1–20), a per-request output-token cap, a 300-second stream idle timeout (adaptive thinking can pause output for minutes), Stop cancels. `refusal`, `max_tokens` and `model_context_window_exceeded` stop reasons are checked before any tool runs.
 - Runtime layer (2026-11-26, see [AGENT-RUNTIME.md](AGENT-RUNTIME.md)): limits live in `assistantRuntime` in `settings.json` (Settings → AI → Runtime), clamped on load. Transient model failures retry with the Anthropic SDK policy (2 retries, `min(0.5·2ⁿ, 8)` s with jitter, server `retry-after`/`x-should-retry` honored, never after anything streamed). Each tool call has a deadline (30 s) reported to the model as "unknown, not empty", and each result a size budget (100,000 bytes) with a narrowing hint. Tools can be turned off but never added; a tool change starts a new conversation. Content-free run events (`AgentRunEvent`) feed observers, the run summary and one public log line of counts and timings. Token usage is shown per answer.
 - Human-on-the-loop: Brody asks; the Assistant answers with record IDs and paths it can cite.
-- **Human-in-the-loop: every persistent change.** The Assistant has **no write tools**. Brody may accept a restart-record draft into the app ledger, or use a cited Assistant answer as an editable Markdown draft: select the exact eligible path, inspect the full before/after and separately confirm the conflict-checked vault save. Capture suggestions likewise go through an explicit destination and review.
+- **Vault approval and human review.** The Assistant submits eligible Markdown changes to the review queue. The selected policy governs automatic creates and appends. Edits, links and embeds, and proposals above the run cap always await review. Users also confirm cited drafts in Notes and choose whether to accept app-owned restart records.
 - Prompt-cache order: tools (fixed, sorted) → system (app rules + vault `AGENTS.md`) → messages. Volatile data (today's date, observations) goes after the last cache breakpoint. Mid-conversation operator notes are appended as system messages, never by editing earlier turns.
 
 ## 7. Tools
@@ -135,7 +135,7 @@ T15 read-only boundary: bound-project `lu runs --project <p> --json` and selecte
 
 ## 9. Agents
 
-There is one Assistant agent plus deterministic adapters. There is no gateway or multi-agent setup: the tools are read-only and the job is one conversation. Revisit only if a specialist (for example a restart-record drafter run in batch) proves its worth.
+The interactive Assistant uses deterministic source adapters and a reviewed vault write queue. User-created routines use a sibling Assistant session with the same tool and approval policy, one run at a time while the app is open.
 
 ## 10. Evaluation and safety
 
@@ -170,5 +170,5 @@ There is one Assistant agent plus deterministic adapters. There is no gateway or
 
 - Long-term relationship between `tasks.json` and the external owners (proposal pending).
 - `VaultIndex` keeps all note text in memory; fine at about 2,700 notes, revisit if the vault grows a lot.
-- Chat transcripts are not persisted: the owner chose memory-only conversation state.
+- Saved chat retention and Keychain/error handling have follow-up verification items in the [reliability audit](audits/2026-11-28.md).
 - A stray `2026-11-12.md` sits in the vault root from the template bug. Brody decides whether to delete it; the app never deletes vault files.

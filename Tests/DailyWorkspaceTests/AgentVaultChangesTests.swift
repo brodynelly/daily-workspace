@@ -259,6 +259,39 @@ final class AgentVaultChangesTests: XCTestCase {
     }
 }
 
+extension AgentVaultChangesTests {
+    func testUnreadableQueuePreservesHistoryAndCanRecoverBeforeProposing() throws {
+        settings.writeApproval = .review
+        let original = makeChanges()
+        _ = try original.propose(.create(path: "00-inbox/first.md", text: "first"), summary: "", run: chat)
+        let saved = try Data(contentsOf: store.url)
+        let journal = try Data(contentsOf: store.journalURL)
+        let damaged = Data("unreadable queue".utf8)
+        try damaged.write(to: store.url)
+        let reopened = makeChanges()
+        let request = VaultChangeRequest.create(path: "00-inbox/new.md", text: "new")
+        let note = root.appendingPathComponent("00-inbox/new.md")
+
+        for approval in [AgentSettings.WriteApproval.review, .autoApplyFolders] {
+            settings.writeApproval = approval
+            XCTAssertThrowsError(try reopened.propose(request, summary: "", run: chat))
+            XCTAssertEqual(try Data(contentsOf: store.url), damaged)
+            XCTAssertEqual(try Data(contentsOf: store.journalURL), journal)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: note.path))
+        }
+
+        try saved.write(to: store.url)
+        settings.writeApproval = .review
+        _ = try reopened.propose(request, summary: "", run: chat)
+        XCTAssertEqual(Set(reopened.pending.map(\.path)), ["00-inbox/first.md", "00-inbox/new.md"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: note.path))
+        let id = try XCTUnwrap(reopened.pending.first { $0.path == "00-inbox/new.md" }?.id)
+        try reopened.apply(id)
+        XCTAssertEqual(try contents(of: note), "new\n")
+        XCTAssertNil(reopened.storageError)
+    }
+}
+
 @MainActor
 private final class FakeOpenNote: OpenNoteEditing {
     var relativePath: String?

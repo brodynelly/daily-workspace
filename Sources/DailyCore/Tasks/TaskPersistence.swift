@@ -22,8 +22,12 @@ public struct TaskPersistence {
     }
 
     public func load() throws -> TaskList {
-        guard FileManager.default.fileExists(atPath: url.path) else { return TaskList() }
-        let data = try Data(contentsOf: url)
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return TaskList()
+        }
         do {
             return try decoder.decode(TaskList.self, from: data)
         } catch {

@@ -28,6 +28,23 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.capture("idea", to: .note), .rejected("Choose a vault to capture notes."))
     }
 
+    func testCapturePreservesExistingTasksAfterALoadFailure() {
+        let persistence = InMemoryTaskPersistence()
+        persistence.stored.add(title: "Existing task", due: nil)
+        persistence.loadError = TestFailure("could not read tasks")
+        let model = AppModel(dependencies: .test(tasks: persistence))
+
+        guard case .rejected = model.capture("New task", to: .task) else { return XCTFail("expected rejection") }
+        XCTAssertNotNil(model.tasks.loadError)
+        XCTAssertEqual(persistence.saveCount, 0)
+        XCTAssertEqual(persistence.stored.items.map(\.title), ["Existing task"])
+
+        persistence.loadError = nil
+        let reopened = AppModel(dependencies: .test(tasks: persistence))
+        XCTAssertEqual(reopened.capture("New task", to: .task), .captured)
+        XCTAssertEqual(Set(persistence.stored.items.map(\.title)), ["Existing task", "New task"])
+    }
+
     func testCaptureTaskIsDueToday() {
         XCTAssertEqual(model.capture("  Buy milk ", to: .task), .captured)
         XCTAssertEqual(model.tasks.tasks.dueToday(model.today).map(\.title), ["Buy milk"])

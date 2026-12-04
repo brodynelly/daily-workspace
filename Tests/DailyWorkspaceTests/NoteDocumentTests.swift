@@ -51,6 +51,59 @@ final class NoteDocumentTests: XCTestCase {
         XCTAssertEqual(document.saveState, .clean)
     }
 
+    func testKeepMineRefusesAnEditMadeWhileRecoveryIsBeingWritten() throws {
+        document.userEdited("mine\n")
+        try write("theirs\n", to: noteURL)
+        document.checkExternalChange()
+        let url = try XCTUnwrap(noteURL)
+        recovery.afterStash = { try write("newer\n", to: url) }
+
+        document.resolveConflictByKeepingMine()
+
+        XCTAssertEqual(document.saveState, .conflict)
+        XCTAssertEqual(document.text, "mine\n")
+        XCTAssertEqual(recovery.stashed.map(\.text), ["theirs\n"])
+        XCTAssertEqual(try contents(of: url), "newer\n")
+
+        recovery.afterStash = nil
+        document.resolveConflictByKeepingMine()
+        XCTAssertEqual(recovery.stashed.map(\.text), ["theirs\n", "newer\n"])
+        XCTAssertEqual(try contents(of: url), "mine\n")
+    }
+
+    func testAReviewedNormalizationOnlyEditWritesTheExactBytes() throws {
+        let composed = "caf\u{e9}\n"
+        let decomposed = "cafe\u{301}\n"
+        document.userEdited(composed)
+        document.saveNow()
+        let snapshot = try XCTUnwrap(try NoteVault(root: root).currentSnapshot(of: noteURL))
+
+        try document.applyReviewed(decomposed, expecting: snapshot)
+
+        XCTAssertEqual(try Data(contentsOf: noteURL), Data(decomposed.utf8))
+        XCTAssertEqual(document.saveState, .clean)
+    }
+
+    func testKeepMineWritesTheDiscardedBytesToTheRealRecoveryStore() throws {
+        let folder = try makeTemporaryVault(self)
+        let recoveryFolder = folder.appendingPathComponent("recovery")
+        let editor = NoteDocument(recovery: RecoveryStore(folder: recoveryFolder), autosaveDelay: .seconds(60))
+        editor.attach(NoteVault(root: root))
+        try editor.open(relativePath: "note.md", createIfMissing: false, initialText: "")
+        editor.userEdited("local\n")
+        let external = Data("cafe\u{301}\r\n".utf8)
+        try external.write(to: noteURL)
+        editor.checkExternalChange()
+
+        editor.resolveConflictByKeepingMine()
+
+        XCTAssertEqual(editor.saveState, .clean)
+        XCTAssertEqual(try contents(of: noteURL), "local\n")
+        let copies = try FileManager.default.contentsOfDirectory(at: recoveryFolder, includingPropertiesForKeys: nil)
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try Data(contentsOf: XCTUnwrap(copies.first)), external)
+    }
+
     func testReloadDoesNotDiscardLocalTextWhenRecoveryFails() throws {
         document.userEdited("mine\n")
         try write("theirs\n", to: noteURL)

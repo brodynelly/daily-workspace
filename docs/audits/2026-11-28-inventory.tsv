@@ -1,0 +1,461 @@
+area	baseline_path	bytes	baseline_blob_sha1	coverage
+Root and development configuration	.claude/plugins/.claude-plugin/marketplace.json	220	3f708b202b0252b60c062fec2395b49f9cc2b202	parsed JSON and development integration
+Vendored TAC tooling	.claude/plugins/tac-final/.claude-plugin/icon.png	64285	aec970d36f5de5f0455a313f47475e58d3419bda	binary/encoded asset integrity or signature only
+Vendored TAC tooling	.claude/plugins/tac-final/.claude-plugin/plugin.json	1025	f46ad08c88b9561367e6946fc24943024ae5d048	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/README.md	17986	8605fde6b1f5eed66cb08d7b95acac0137c0b408	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/builder.md	1791	751527cd2b9cfafbe7438f891afa4744c4c913a7	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/documenter.md	1220	ec2f8f9812fdacb674d8dd99aa0e15eb56b6e514	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/expertise-curator.md	4070	15aed061046a604ae37854e1b35b89b8dba3f3f5	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/planner.md	1954	7cbde7c51dfc9388b39818b91b1cae1ee7c35792	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/reviewer.md	1917	7d7368ef8c6184c1d9a8a33dc8f9bd35dcc2d715	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/scout.md	1771	902d81029da6bba14c2e50ce212f2d309bcf772a	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/agents/tester.md	1774	809696c755db243945e55678aa2233c7a2f76fdb	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/README.md	1769	458b939048e106cf5857b1d90d4f05e10f24211d	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/adw-not-auto-invoked/graders/skill-not-used.md	163	c0cf767746321b67f96b462284489289d18ef21f	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/adw-not-auto-invoked/prompt.md	266	6958f68529ebf3901233238148e473482046c66b	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/assess-triggers/graders/skill-used.md	141	0f51884a2528845c680ab9e7bbb92a4d2709d13c	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/assess-triggers/prompt.md	297	717520252f637279c45a3393c0203af1348dbee9	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-ask-triggers/graders/skill-used.md	141	4296c5fde8d55ef12983b25c4b86140e2881e2ff	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-ask-triggers/prompt.md	226	4e94186439ea448934eaf655536c1cad7a4a06ef	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-quality/graders/cites-and-hedges.md	807	425d520dde6e528af029694cbf37c12229cea3ea	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-quality/prompt.md	281	feed614aa0bf25c0c098ac966e87bae865604bc5	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-triggers/graders/skill-used.md	141	4296c5fde8d55ef12983b25c4b86140e2881e2ff	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/expert-triggers/prompt.md	261	8b26046c80d477833e440654dbd35ff4500f06d3	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/guide-triggers/graders/recommends-setup.md	279	8c02e76bc04b80f7cd6fe16c02fb40f7a5e28426	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/guide-triggers/graders/skill-used.md	139	b391b98e5375497c536397d4e3b76c6b98b5d32e	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/guide-triggers/prompt.md	231	051122d9111f5bec9000222db485e6f6668d48ff	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/no-trigger-unrelated/graders/skill-not-used.md	154	c22b967a99426b7b529dcac73f059dbcc8e90879	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/no-trigger-unrelated/prompt.md	239	3a0bef83bd7b11e2c6979b80c3aab913958c84c3	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/plan-triggers/graders/skill-used.md	137	5a8e70e2a1157df2ea246665539a942f57ffeaad	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/plan-triggers/prompt.md	288	8ec2d5a2f936f03cefd5d43e96dc81e3600fd4c1	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/prime-triggers/graders/skill-used.md	139	784a529eee87c4e538fab7cfe005212df36eea03	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/prime-triggers/prompt.md	265	54d39840c52cba5914b78c8a790805aa691f260a	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/prompt-triggers/graders/skill-used.md	141	1b25b226ac94dd5ae9b6b339383301fe4533a5fc	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/prompt-triggers/prompt.md	289	22cd3296f55f75966ce35f17b6fb94ba590425aa	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/retro-not-auto-invoked/graders/skill-not-used.md	165	2590899aea64d5a7be439dac9569c9d71957d5cf	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/retro-not-auto-invoked/prompt.md	267	c57bf4ab111aced76c12c713a23892e835a5612e	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/review-triggers/graders/skill-used.md	141	041ef2a664704b4dd5be4c1723c82d0a03ea7ce9	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/review-triggers/prompt.md	274	c7a075e9505c48bd3907d5cc8b4e9637f26809b1	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/ship-not-auto-invoked/graders/skill-not-used.md	164	6784016de15907fb904ae66a895fa3cf59677843	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/ship-not-auto-invoked/prompt.md	206	5b12e6c04ae1652213cd7b00c74f897d25fb247c	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/test-triggers/graders/skill-used.md	137	9b76157d03b867cba5485bde6dc25195e61afe7a	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/evals/test-triggers/prompt.md	217	3cf0fc62352cae6a886f0a61df5c98a0506bc89c	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/hooks/hooks.json	1323	22730652ca748ec28f33ddc6da8d63aa7086b7db	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/hooks/scripts/guard.sh	6225	0f1dfd991f2ad616f51508f6b8f00b372a9eb6ba	shell syntax and tooling structure
+Vendored TAC tooling	.claude/plugins/tac-final/hooks/scripts/log-event.sh	2582	f5324e6241cbdc87ea6148c7feeaae6b2d657c91	shell syntax and tooling structure
+Vendored TAC tooling	.claude/plugins/tac-final/output-styles/tac.md	1663	d4e5ae42e9246af8e5eca03faac9e87ccfe6ecd6	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/adw/SKILL.md	7673	d1a29d92e67cffbcfbedf254f2eb4cebac4f9a29	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/adw/assets/github-action-adw.yml	8699	2f8ec7bebb4131cb00a8fd9c623f69f2a3297a3b	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/adw/references/headless.md	8120	e0544cc8705019741dbeb347852a7aa19b4c4670	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/adw/scripts/adw.sh	18434	b7e125fa3bd25c0776cd6ccfedb9e7047962ee0f	shell syntax and tooling structure
+Vendored TAC tooling	.claude/plugins/tac-final/skills/agent/SKILL.md	3511	f7fd00b432e899583d49c7058c8d4a21c5df83c6	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/agent/assets/subagent-template.md	726	3747e45dd667f9ac938ad91033627392a659d423	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/agent/references/governance.md	4275	f3c8ecad78aac7a1e0695534c95470bb1e3ee499	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/agent/references/model-and-tools.md	1432	e0880fe3cbd121faca06815224115417156307d6	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/agent/references/sdk-agents.md	2876	2a2c2365e6e22702923ca5f2157fa7397e639aff	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/assess/SKILL.md	5013	a31cb7775cf13a22d7cdcde6a3284275069070d8	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/document/SKILL.md	2276	8a180c52207cd10019f8e9369f5071a029f1a152	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/expert/SKILL.md	7649	53fadbdc324056a405d59fec98d1add2e3fe12fd	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/expert/assets/expert-evals-template.yaml	1722	d318fccaf720f1b65d493b6ecdd25db9e00c4a73	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/expert/assets/expertise-template.yaml	1767	ba4e4b5135350316f738fd5d9ba35f19fa3967ae	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/expert/references/expertise-format.md	4081	e53521d2b724d9ec99e8230e9780e0e40cbe5c48	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/expert/references/luuna-suite-ownership.md	2436	0e0ea6afed7f27d56ebc05357cc49b75604e7f1f	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/SKILL.md	6320	61a31175a5c0796d53197c2e893fbfdc1db60fc1	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/agentic-layer.md	4310	9c4d4e96e4cb28ebc1fb90f71cddeb07263f7513	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/context-engineering.md	2826	8d6a945c88b55730b5590af06c04f8a46af368c7	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/conventions.md	8596	6386192d4584ade1d2ffd7eb658c03d9c9ee86ad	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/doctrine.md	4528	ee390e52c2b89b5b171465c57447922c53790c37	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/prior-art.md	5608	88a29e1e961d9bbc511afecf4232092881acc67d	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/guide/references/workflows.md	6251	16d79ab8e9d9941593c5ef689c4032e54b698245	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/implement/SKILL.md	2227	dd44c6f425260f5712cd3ffe41a17bac863dc833	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/orchestrate/SKILL.md	7342	37e9978e9230308054908bb3830d5d341c64a806	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/orchestrate/references/worktree-environments.md	1903	ff2544530635e018ca1ede349961b7c78ac911a8	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/plan/SKILL.md	3983	9bae6890f6033462d0bcb15e24d01c940e38e15c	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/plan/assets/bug.md	1025	227c9139f0cda82d2e67c34ee5f1d68b5d1ed21d	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/plan/assets/chore.md	678	8c116f46841254c387a0f4888f7fc5ba0ee4b46e	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/plan/assets/feature.md	1426	6a6db0802a44414dd180d66c1e83d8bdac5b9975	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/plan/assets/patch.md	725	ef1eaeee47b6863c2fba0e09a8450525f3b5faf4	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/prime/SKILL.md	2614	fa72c07ddfa7a448ea64c4fc1af6afb3dc3f5bd3	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/prompt/SKILL.md	3539	2295f7c35892c158794829b20b2e9d9094ea99fa	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/prompt/references/sections.md	1908	bd7ba4bfbbd9ba10d8488dd73411fc34908180e0	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/prompt/references/seven-levels.md	2276	a632cf54a181eb7b80b14f791456d169e4687ef2	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/retro/SKILL.md	7615	c9e24fd807e64469eac1c685b0922c5dd61f210d	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/review/SKILL.md	2830	418b22352c3ec77dc7e5d8c3fbc9beecfb142863	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/setup/SKILL.md	4788	f303bb488bfbd8d56b261487bb62cb05fd5e0b6b	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/setup/assets/claude-md-template.md	491	5b41f73ad6baefcf4ab4f165cc94d5b44082f63c	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/setup/scripts/detect-project.sh	6106	423b8446b22ece9e3b13a052324ff95aa9ef7b67	shell syntax and tooling structure
+Vendored TAC tooling	.claude/plugins/tac-final/skills/ship/SKILL.md	3361	7b4e6032ccd41aeba383bb7f0b41d61d4546ab44	tooling structure and reference only
+Vendored TAC tooling	.claude/plugins/tac-final/skills/test/SKILL.md	2799	9010c2b7a1a3d9f2a25f715955057245fa546120	tooling structure and reference only
+Root and development configuration	.claude/settings.json	217	78621d40aaafe9f5d688c575e62ba46c0cc95b16	configuration, policy or integration reference
+Root and development configuration	.claude/skills/install-app/SKILL.md	1638	25b8a69e9a1690a0c9304c85e4af00cae1b11739	configuration, policy or integration reference
+Root and development configuration	.codex/environments/environment.toml	136	466afc02febc010db7b2ef445edbcc8802f94f5c	configuration, policy or integration reference
+Root and development configuration	.github/workflows/ci.yml	1484	da7df14310ff218e6abb562f48d347735110c405	configuration, policy or integration reference
+Root and development configuration	.gitignore	92	9c708ac57dbca17df41ad04dc281bc94f84871fa	configuration, policy or integration reference
+Root and development configuration	.swift-format	2771	59d5f20cd189dd1cd3015f83f7f5461c7d68d8f8	configuration, policy or integration reference
+Root and development configuration	.swiftlint.yml	697	bfa24b52250977a872151b03740e969bb8fc15b0	configuration, policy or integration reference
+Root and development configuration	AGENTS.md	19811	5ae80f8d4426b5cf8bb610b4a065b8ce0bb38022	configuration, policy or integration reference
+Root and development configuration	CHANGELOG.md	16649	4fce1a15e1e161e57c54d3fb785420314b1876c2	configuration, policy or integration reference
+Root and development configuration	CLAUDE.md	11	43c994c2d3617f947bcb5adf1933e21dabe46bb5	configuration, policy or integration reference
+Root and development configuration	CONTRIBUTING.md	4416	ec1aede69bf71d9c9d59c0d85ea20be366c7421d	configuration, policy or integration reference
+Root and development configuration	LICENSE	1085	2893eeba5c32b84fa96369a28cd1eb0e8a212c90	configuration, policy or integration reference
+Root and development configuration	Package.swift	1326	c804637766a89e4cd127a74fb2a18cfe608716d5	configuration, policy or integration reference
+Root and development configuration	README.md	19670	08a7ae75a7059396f69c85a7b1207bec6067c388	configuration, policy or integration reference
+Bundled resources	Resources/Fonts/OFL.txt	4389	723cd447edee83ed3bb07c3343f478d352aa7440	resource usage and packaging
+Bundled resources	Resources/Fonts/Outfit-latin-ext.woff2	14808	c54ceec800d486b63e4812d54f0d62d83eeacd4f	binary/encoded asset integrity or signature only
+Bundled resources	Resources/Fonts/Outfit-latin.woff2	32292	85e3332e6d9430f3c6b158843ceb6d3f95743f8a	binary/encoded asset integrity or signature only
+Bundled resources	Resources/Fonts/VGA-LICENSE.txt	20129	e05367b5125776eaa92ca1b0da9169d3844dc33e	resource usage and packaging
+Bundled resources	Resources/Fonts/VGA-THIRD-PARTY.txt	402	b624775d0885956e3fef73b35e17f29fd2776fa1	resource usage and packaging
+Bundled resources	Resources/Info.plist	2176	b829769f1eef90906d1d1e7e748e33330ee7640a	parsed plist and seven usage strings
+Bundled resources	Resources/Shortcuts/index.json	1362	1f235b536248caffa1a810c7a202b46435f911b0	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/kitty.json	3540	ca5f25af630cc6d7a72b56effb9e76c940544f2b	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/lazygit.json	5349	4678a2232ef5f4271da44906f6e850edf9810807	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/neovim.json	24314	702e879355988389e86c03f2abcc0bccdb3e4801	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/raycast.json	811	aabfbbe19ed144a832a2a8a11f2a53f3244f857c	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/rex.json	4649	ac06c8cc00263a0bbc83b3e678ba89d0a514d73f	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/scripts.json	1346	5ac54f8d8dd3bdba370675a8b5379c455d89c2b6	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/sketchybar.json	2908	563cad9a8400623bc5e2ea2291f6fb423a30d7ca	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/skhd.json	3054	27c622ac05c2167068c2affcdcd44b6d4f29e3c0	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/vimrc.json	1469	e1064afccf1f6c1ef114efa02d13900af4542ce4	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/vscode.json	1359	13aab4b9541f63cc9563c8db3fe70cb94a28f062	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/yabai.json	1151	41ecae1d376e913e1a4f7365d2b21c3a3a3f9253	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/yazi.json	7418	7c8e04bb44168a999476d4933a1bab31e99cd68b	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/Shortcuts/zshrc.json	1632	048e12a6b51e5f21e6e2372a6d9c4c50fdb1458e	parsed JSON and shortcut catalog parity
+Bundled resources	Resources/VGA.ttf.base64	35319	f1248551bd6e2bd861b970318ff2c0a47d23f568	binary/encoded asset integrity or signature only
+Bundled resources	Resources/music.js	4190	a413790b199634b36f437fa044ffae0d827da547	JS syntax and built-in synthetic fixture
+Control CLI	Sources/DailyControl/main.swift	10100	f0596c91733d3d64a5024cc087c6e2a45ca459f6	structure and caller/test mapping
+DailyCore/Agent	Sources/DailyCore/Agent/AgentFiles.swift	3583	919d06fdc6aa031fc18beb341202f4e0dab87d53	structure and caller/test mapping
+DailyCore/Agent	Sources/DailyCore/Agent/AgentMemory.swift	9910	79a02eb71e0266dd06baf8d87cd8b1da94b0daa7	structure and caller/test mapping
+DailyCore/Agent	Sources/DailyCore/Agent/AgentRoutine.swift	4858	93de855b7bad39aedbd8e57f28c12d66b9830a78	structure and caller/test mapping
+DailyCore/Agent	Sources/DailyCore/Agent/VaultChange.swift	9033	98b7de1e381aa6424bc86b4dad9067ec7e42250e	structure and caller/test mapping
+DailyCore/Caret	Sources/DailyCore/Caret/CaretAnimator.swift	5187	0e59b0f41e8cb7f6d3ea1d5f3ff4413e1fb3d75d	structure and caller/test mapping
+DailyCore/Caret	Sources/DailyCore/Caret/CaretPreset.swift	1515	9e46042fba1021e3c122068ab048d6e97622775c	structure and caller/test mapping
+DailyCore/Caret	Sources/DailyCore/Caret/CriticallyDampedSpring.swift	1287	8fe8b557e825c06b4c38cc938ef89953d1d49b3d	structure and caller/test mapping
+DailyCore/dates	Sources/DailyCore/LocalDay.swift	1027	ea9088a9def7d0f906769929a2710bf96c604140	structure and caller/test mapping
+DailyCore/Loops	Sources/DailyCore/Loops/JSONValue.swift	5409	8fec1a6682e5ab108a5bf145e9dcf21375b5b12a	structure and caller/test mapping
+DailyCore/Loops	Sources/DailyCore/Loops/OpenLoop.swift	8202	1d3b95033deaa3d148d24f19f5c65947037c630a	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/AssociationRegistry.swift	7085	ba5f2a20c275a3080a1bdee13149de5a4a7f228b	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/LuunaBoardModels.swift	13053	f30cf1ae485f3597dc2f1f51b0dbe3a491ee028d	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/LuunaModels.swift	10084	4e7a2294265675d1be42f110f2dd0e220397079f	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/LuunaObservation.swift	4945	751306d61f38e1b83ea2e4946c7143921d3abce7	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/LuunaOrigin.swift	6657	1235197287909ff73fab2b013990deb81e0a56a6	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/LuunaRunModels.swift	3609	6e44c52c78816ef550f88ef1292e508fa1dbef36	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/ProjectAssociation.swift	3390	a07263db7b4571defc721b5a5511426361c9bc4d	structure and caller/test mapping
+DailyCore/Luuna	Sources/DailyCore/Luuna/WorkspaceDirectory+Luuna.swift	432	96f2244eff01bb16196cd4b2354663d87deaaed1	structure and caller/test mapping
+DailyCore/Projects	Sources/DailyCore/Projects/Frontmatter.swift	3255	e466e732e71ba6450535a79498a1857d57a0b650	structure and caller/test mapping
+DailyCore/Projects	Sources/DailyCore/Projects/MarkdownOutline.swift	5771	fd957c9af9214394726425490f8019a788c459ae	structure and caller/test mapping
+DailyCore/Projects	Sources/DailyCore/Projects/ProjectHub.swift	3243	3a6294c5e3cc43a5091b839c53b8548c46df4209	structure and caller/test mapping
+DailyCore/Projects	Sources/DailyCore/Projects/ProjectHubReader.swift	11651	cd044e88f28dee660ff0f9269f5fda6e40ea85ef	structure and caller/test mapping
+DailyCore/QuickPanel	Sources/DailyCore/QuickPanel/QuickPanelSearch.swift	4118	49f3520eafea1f51d6595a4ffb931019f6d9c193	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/AgentSettings.swift	5515	b6b6512aba7455f4487898705348cb27ec75e800	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/AssistantRuntimeSettings.swift	5370	e9045d1f0e9c712779c24f1db6d5fb53fffc8b5d	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/RestartLedger.swift	7724	a2dc520c0e9ea74a6a088d831a0471e9d430c1bf	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/ShortcutBinding.swift	3113	f09015e5429338b487f8101e2a323498bfed6efb	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/WorkspaceDirectory+Ledger.swift	235	424d7aefe0e998687054dd063862f5210dcc190b	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/WorkspaceDirectory.swift	2469	cb743a68736f62c304684d429830855b8f2f9ab0	structure and caller/test mapping
+DailyCore/Storage	Sources/DailyCore/Storage/WorkspaceSettings.swift	9531	00a509464516bda4983555710720638a733e3c23	structure and caller/test mapping
+DailyCore/Tasks	Sources/DailyCore/Tasks/TaskList.swift	3372	86f5c966b9a3983b9665791a47d9b3d8939b5089	structure and caller/test mapping
+DailyCore/Tasks	Sources/DailyCore/Tasks/TaskPersistence.swift	1252	692c364d3c02026178435a9a7089b6f115f6379f	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/DailyNoteTemplate.swift	3960	9155ee883836f9a88750cec8f93ff031ac3b775a	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/MomentFormat.swift	11679	182871625d89e30232d8ea78ace0d5f6bd2cd484	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/NoteVault.swift	8328	83311e5972e0652fba2d7a00837565f0eac1be1f	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/ObsidianDailyNotes.swift	5665	64d0e748e9783541b9c73fac04613a36a0a48303	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/VaultIndex.swift	3314	7766f982156f057ed4810f049b543db279175826	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/VaultIndexScope.swift	1690	63a67269e397295b79a2012d1004136bdd960a12	structure and caller/test mapping
+DailyCore/Vault	Sources/DailyCore/Vault/VaultScope.swift	6987	eadd0d83f0db121f64bbf74ec716724e12104990	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppCommand.swift	6073	90c23827e892088751b4270d1cce6bb3bcdae376	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppModel+Agent.swift	2751	0578640baf1b5f31ca4aa4957d03743608fab7eb	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppModel+Assistant.swift	4755	7d30917a44c215ab4188c6159fed08c1e343372b	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppModel+Dependencies.swift	4145	9f0ebc9d95baa771eb36696ebdbb03510f75a8c8	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppModel+Sources.swift	9073	ddb52f9a8efbdf385e69ed34682d34befd788dfb	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppModel.swift	17081	50af94f76723fcbc48fb26e8f0bc3b0fc8498c1d	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/AppSection.swift	3226	e96c08e228edbabe8fb6fcb4ac0b5f9936db67d4	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/DailyWorkspaceApp.swift	1343	7247aa5f95c0447910e3b9f0436cd6c1f1f83c99	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/KeyboardShortcutCatalog.swift	16060	c5ba7f43696d5b61a703109c29181901d70b057f	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/MainWindowKeyboardMonitor.swift	1309	4011684be751dbf1ca602f5ed6de798a9d50affe	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/MainWindowShortcutRouter.swift	3694	acb3546768c7e33a1490c5dc2c31ec482200892e	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/Preferences.swift	8709	6ce6e5376be5353532c7612203e4771cce0a7e6c	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/RootView.swift	12404	930e0879a6b9e1001cc649c32717c763eaaa597f	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/ShortcutBinding+AppKit.swift	4514	0a9d75ec747415592ca976927fabb2fd1295b77d	structure and caller/test mapping
+App composition	Sources/DailyWorkspace/App/WorkspaceAppDelegate.swift	7042	30915bc76c1ec6437fa540959cc4e98f530bf03d	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/AgentCapabilities.swift	2558	c0b635c26a6b0a4f45a497c3ee62d37242380d09	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/AgentChangesView.swift	7577	dbd4575bbcfbb9b494e0804ebcda77707774ca7c	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/AgentWorkspace.swift	3176	a0895d713b5c28c4a284c3193dd0806a1c0ca038	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/ConversationArchive.swift	12329	f3971ab78df6c18f396d4dbf40bd53709f193d76	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/RoutineScheduler.swift	6488	049b7c0ba63e3e3783c0a84e858db5be7f3669e0	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/VaultChanges.swift	19213	3fb1d20a77e493a37f60124858f131bf837e1342	structure and caller/test mapping
+App/Agent	Sources/DailyWorkspace/Features/Agent/WorkspaceAgent.swift	1433	e4ab612f8ce34d73e9b53bc331b00e2b1f395c81	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AgentRuntime.swift	8152	3f6f063e415cc62306f814f881b9e6dcaf79bdba	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AgentStream.swift	7457	740eba51f706c8936059e690fd3eed90d7c1078d	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AgentStreamAccumulator.swift	5014	76054fa13efcb920e41c79e4d97a7c170920302e	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AgentUsage.swift	2874	83570fcbe2d101391178ac2d698901e611f67ac7	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AnthropicClient.swift	15408	b6dbbb9477ee0746450ebac9431c14b68db96adc	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantComposer.swift	6782	8a038eb9318be0692c4b60d5d48e7bd3fb5028ff	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantInspector.swift	5206	1df719b49cdaec6a520449f32a56822dc6446651	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantKey.swift	3868	cf424dfdae7aece69c07588c4e5d2b349b5c933a	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantPageFocus.swift	3393	a28842b4aa1f99724b88a0dae9dce0f32aad49be	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantPrompt.swift	12413	152d056b970432af5b30cafb7a4af7e35de4c79c	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantRail.swift	9250	bd2268d21a84c3f271f3e590fbeb1516db490c5c	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantSession+Durable.swift	1904	5578fdac66f9fc5e4ca002520cf21a1325967cf8	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantSession+Loop.swift	10311	85ea38cf72e7bc6825f7e04dbe79ca0e5f1e0b90	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantSession+Runtime.swift	8113	465011cf0e4ac812d6d52ae0ffaeff6d975564db	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantSession.swift	17880	0f23d5d7db0428f7c0364b22532bc78e19b1353a	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantToolRunner+Agent.swift	3292	347d6e9ae8ad9584344dd24bc64ae31142fffd09	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantToolRunner.swift	15640	0bebc1581cdb5f69552da86ead1c382241ca03d9	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantTools.swift	14471	434dedc9318c6b5060f52158501562501c504139	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantTranscript.swift	11142	e56903de62af9626f59c64c92e5e06d031f090fb	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantView.swift	8851	ee0c3ab762cafdb8ba97358c9c76fe2b3e4a02d2	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/AssistantVoiceService.swift	11071	b5bdb542fb55a7b39bdbe207b8b39e228f267ace	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/JSONValue.swift	4610	64904d9fc6a1fff8739e9c11e95cf770b964568d	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/OpenRouterClient.swift	3829	cac4dfb689f3a0d08b4c4ec08741154db8ce7c3d	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/RestartPanel.swift	7566	686f6960d08769807a19951077fccce047debc74	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/RestartRecords.swift	6988	8dec62b571ac3ee6aabb610ce8ca2bf6b2b9a5e9	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/RestartReviewSheet.swift	9868	cf622d7891de8321658d099a7efd2cc4c65501fb	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/RetryingAgentTransport.swift	4457	30131b38731655a9656e902af41cb930bfbe0ac0	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/ToolCallsView.swift	6702	d438592835c1704b35646e3381665e5fe8540be0	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/VaultReadPolicy.swift	3430	988d7e39bec04dca6646d6a525370700d7412057	structure and caller/test mapping
+App/Assistant	Sources/DailyWorkspace/Features/Assistant/WorkspaceAssistantContext.swift	17795	1c5d6406920ad8539f0578d69f5af247a047ba41	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/AgendaList.swift	3418	545298dee0a24e524cc530c9599c78fd0bd81b39	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/CalendarMonthRail.swift	5959	1ff2e91a88e0bea205b7617de87209d5927efe7d	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/CalendarService.swift	5279	0da4c9b58099dfa27a3c3658824b39f23d59d4bb	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/CalendarStore.swift	4820	2200cd53f25b945a9d99bd295d9b160ce2c153dc	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/CalendarView.swift	4740	2b9578bb01e5da24f8dd356cd9223dcc99226cc5	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/CalendarWeekView.swift	9487	f87cb67dcd1be3be47beea4fdd182bd648a38b1f	structure and caller/test mapping
+App/Calendar	Sources/DailyWorkspace/Features/Calendar/EventEditorView.swift	5458	321fa9658becace59e4cfea204f84d8ca315f667	structure and caller/test mapping
+App/Capture	Sources/DailyWorkspace/Features/Capture/CaptureForm.swift	7965	0b785f87a63dac6d5e3a8bd0e613eb14e0c55c6f	structure and caller/test mapping
+App/Capture	Sources/DailyWorkspace/Features/Capture/CaptureMenu.swift	4111	2476303d15cb6ba28fd5e79fef8995427599a72e	structure and caller/test mapping
+App/Capture	Sources/DailyWorkspace/Features/Capture/GlobalCaptureShortcut.swift	3730	4d4150ffdbaeb51ba2b125bf655f1e1c4ec1ece2	structure and caller/test mapping
+App/CommandPalette	Sources/DailyWorkspace/Features/CommandPalette/CommandPaletteView.swift	8253	f90308362651326fb74d1e24c9d7098b753bd884	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaCLIReader.swift	10567	8a911afad8ce8a4a5c3fd963f9649aa7a2cb01d0	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaProjectPanel.swift	13779	7a0dbe449a5640d63257d4d7cc77b8098504fd3f	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaRunFollower.swift	5989	76ffe5c302b45448fb9f7091beb7f35bb8d59d3d	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaRuntimeReading.swift	2114	02eddc65e0cc74e41da56a620623a3ec058aa68f	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaSettingsView.swift	3235	f85e9de4dc546d26ee63c32e180cdb4b560560c1	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaStatusWords.swift	4566	204c2ba73a9543c47cac15d05323daaa17bc1573	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaStore.swift	9336	3e3fcd24fdd38479fde629ac16ffc0ce72ac20c0	structure and caller/test mapping
+App/Luuna	Sources/DailyWorkspace/Features/Luuna/LuunaWorkStore.swift	10139	44ac0d048ccec79cfa5632552ed91cb7365ad712	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/BacklinksView.swift	1751	cc26a9fe59d0f8c16187aaddd5fc8069277e0306	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/ConflictBanner.swift	1853	1d4cb17db1ea44126273d738b69dfd071fcfa351	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/Editor/CaretPreset+Display.swift	983	3b3bc0548c6600e379c1aff5ae0567c0a4b88b49	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/Editor/CaretTextView.swift	8980	c444833654eebaf5d8716deb7e84ff0276552ef6	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/Editor/MarkdownEditor.swift	8826	40cdebd42254c5b44ebcc4b6a52c66e9e556e56b	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/NoteDocument.swift	10070	7608894da48ed00d29e915f143838532c55005b7	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/NoteEditorPane.swift	2656	c44a1a4e1fa70c07f2cfed955d376ea9d80ce82e	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/NotePreviewView.swift	1009	3ff3d69679681110c25c1b96cdcd5193d5f3042f	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/NotesView.swift	6700	0ac96e7a602548c3aee212b0d810719742719e05	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/RecoveryStore.swift	995	9515f47645bd678dce37d6cf8b549b35621f85c1	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/SaveStatusLabel.swift	1231	026f1f9cb81e27f65f2b76b900bbee429010bd9b	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/VaultNoteReview.swift	4821	125b6cc4c25e9d236712b86e28b6b8c67f112398	structure and caller/test mapping
+App/Notes	Sources/DailyWorkspace/Features/Notes/VaultNoteReviewSheet.swift	6507	ab010d9851470b5d385e3b65607067ecf5faa814	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/LoopComposer.swift	4570	934840ad179fec7ebf4accd42941a17e1ad3410b	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/LoopTone.swift	1039	ba32d52254c6f5bcefb2af8d8c5e599a160041e1	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/MailOpenLoopReader.swift	9279	c1af9af088b33b21fed558c19bdced821cff3f73	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/ObservedSource.swift	4981	d5cd831eca63d79f5346a36fb439d908f0496371	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/OpenLoop+SourceLink.swift	909	d07e21f0f8e5b0395f0b597a332ef54cf1f0bf27	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/OpenLoopRow.swift	5636	60aa0e102707dce5f0fbdf18da79387514d1401d	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/OpenLoopsFilter.swift	2754	fb8039cb1f823823e95acaa902436620bf64a407	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/OpenLoopsStore.swift	14507	eb072f6a9a6b70fc74ea9612b280ee35bc52f77c	structure and caller/test mapping
+App/OpenLoops	Sources/DailyWorkspace/Features/OpenLoops/OpenLoopsView.swift	7572	af22f207806dee9337f4405f578b57c17a042ee8	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ChipFlow.swift	2224	768c653455338fc10f0a51a7059f1a01e8ec5b61	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ProjectDetailCard.swift	5306	7318b094554b2b88ea51ea0b104cfa3123bed33e	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ProjectRepositoriesPanel.swift	5891	b3731b6369ae2d4a7cd950efc0d52c99b590662d	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ProjectRestartSection.swift	238	5d2398c4eb6bd609caf62b95d917dc92a13bd68f	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ProjectsStore.swift	11172	e36137766b8ca828f0589e698b091b9dd9545b54	structure and caller/test mapping
+App/Projects	Sources/DailyWorkspace/Features/Projects/ProjectsView.swift	7444	4fc535ac9dca8e09b931fa1f0ba510bdc36d951d	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/KittyQuickAccessBorder.swift	10879	08cd7e0d1839d1c2049a52c12c2108fedfee4abb	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelAIChats.swift	4821	2a69911e96943638086369c0ec87871ff6052c78	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelAIList.swift	3670	17c3a554e4e58261242231dcde38e4d5579f6bab	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelAIPage.swift	14487	a2ac00c2af90619be35b5ec24eacf0c8077af208	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelAIPopup.swift	15400	0a2f8f0f222c9eee26df6828c80a6f81f7de158a	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelAttention.swift	13498	4534f706c42902ef661e39e375d57d25c8b4b828	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelCalendar.swift	3186	3239747ef6408593bfdc96948d14b399e2a4946b	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelCommandPalette.swift	13137	369e742cbe993c61b0d35352de4ebea80a05df5f	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelCommandRunner.swift	15623	12e454d6548fa1ea907c7382353c8bc2b0f999fd	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControlConfiguration.swift	2735	dc68bd2933702c4c6faa6744b0595ff92c803824	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControlServer.swift	15614	d173044c03af8396f106da0f0e92c3c53175a9bc	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelController.swift	16392	a58f18c2ee8a1978e5225aee1b659446a240cf67	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerInteractions.swift	12796	e1c75283889ca3119e6154d0f7af68d0b8515557	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerKeyboard.swift	13138	ff1a4487c4c9258d0ceb2903ad25d6e47cd3e49b	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerMenus.swift	4800	8593173d948cb0cb5a0891a11455bb4e6236b872	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerPlacement.swift	1815	9905263b9f70e413af3e755ae625dee035014802	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerRows.swift	5746	a318568e535e7727aac6c2eacf44b171c04d868f	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelControllerVimKeys.swift	9108	2e6a3c9966ea8b3df73148341b4f98f7cde6c7f8	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelDataActions.swift	9594	df30e23753975e097b1615e10e27e486b7721eef	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelDataProvider.swift	18063	dcfa6239ce4ede277b038bd4412c4f68c24fa2d1	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelDataProviderParsing.swift	10534	8251f8a6ede66269632721420398f377dcc9c125	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelFixtureTransport.swift	1233	3306a8101ac0ffaefbfb1e158b036a19456b9ef0	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelFont.swift	999	9e06d8b5e6a9bd72c661a7d4037f729ae4c22ad4	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelGitHub.swift	9381	a2074e8e202ca34135caa22cd2e1a3c267879969	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelGitHubOperations.swift	7517	114485b3bd7b1189e3c49c741f42d2e09b385e3a	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelGitModels.swift	8857	c8f7fcc6603e9d9fe2d0a43b0b996a675a1e4d20	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelHarness.swift	8560	a3809ed6af4812ac6c94653aa7ad25e47415919c	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelHarnessDiscovery.swift	8293	d56ff540d6df01ecf11dabb6e1597adb372f2800	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelHarnessView.swift	5157	be0e22c260b49d34cc3ea95218cd20114e11ed27	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelIntegrations.swift	7786	cdc56b45ad75b4cc765bb42455067209e87774b5	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelKeyCaps.swift	2241	53628e6cf30150c7d917434f6e873e71a961f408	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMarkdown.swift	7658	29621aed8c40539bd9ff173ae518761f3c607e60	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelModelCatalog.swift	2250	cbf207016a4d98f90fc698469f8ceb4e4701a70e	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMonitor.swift	13242	705261b7ac3994aaa387ca26e69a334926b96a60	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMonitorSampler.swift	7746	58f2f0a589630d6ecb2823369359282bc85529e7	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMonitorViews.swift	8379	8070e4a4be582c2566e0819fa646ef38cfb974b7	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMusic.swift	13548	4617d8965a8946cdd0810e2ece224f10391720be	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelMusicBridge.swift	5838	9aafac6b3d6d64d01bdaeb79f58ec2688916794b	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelPascalSkin.swift	9100	351a9c6a99e869d58fb481b498231bbf62e81e07	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelPascalSkinDetails.swift	14840	8547b2dbe60d2ca9636b2cd7c51490c6d72118c0	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelRex.swift	4047	f578793e5df81988930ac64c43348096bf38be44	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelRoute+Detail.swift	1336	82181b0c77cfd18511bef38ab4cf8f0b47dcc4e2	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelStatsBar.swift	2718	61273c46a68b64c68ef01fdd31fb9632f77e6cb7	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelSystemActions.swift	7691	a03b4c93b39610dfd4dcd6bfd88556d74c5ef261	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelWorkspaceInsights.swift	13497	8cc0359d486bd81cc79cb3e3a636c2fc9b84de60	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelWorkspacePage.swift	3608	e19ab38e7275672873760ab5f6ca3d07e2d258be	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelWorkspaceTabViews.swift	12762	6a1a2b2988bad7ad1139d54ec3db583a105fef71	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelWorkspaceTabs.swift	13542	39624b29f7cf36bb92c1ba5018858d33661b779f	structure and caller/test mapping
+App/QuickPanel	Sources/DailyWorkspace/Features/QuickPanel/QuickPanelZoom.swift	1658	5e54980ec2d0f4710c6c1f55bb770097276d0279	structure and caller/test mapping
+App/Reminders	Sources/DailyWorkspace/Features/Reminders/ReminderStore.swift	2571	57a5d9b772bb8b498c31d11d2e67349a6df89de9	structure and caller/test mapping
+App/Reminders	Sources/DailyWorkspace/Features/Reminders/RemindersService.swift	2430	40a450f2b258e1041ded1c8eb1df0c3b15a98d31	structure and caller/test mapping
+App/Search	Sources/DailyWorkspace/Features/Search/SearchView.swift	3896	461a07ad74ddbd3da9d3d394fdc8e1d34ba6dc66	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/AIAgentSettingsSection.swift	9600	50a15824a4bde53cef31f9b615849fc7aa89c264	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/AIRuntimeSettingsSection.swift	4432	253874b8652c1711129ebfa1ee11d524d307e8d3	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/AISettingsView.swift	6137	3e0d7924a81cd872b4dd690be836706a5606daba	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/EditorSettingsView.swift	1294	4a2404c9b6fedf6ee8fd5be189d4bc3a6eb882c4	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/KeyboardShortcutsSettingsView.swift	8400	deb2bb08a8725022598fff2b0e3b4286842e4bbb	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/PermissionsSettingsView.swift	6817	d6b6127836a752719771cb5db652f95468775939	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/SettingsView.swift	6313	91749058de066cf7aca831c087b365984611f7ca	structure and caller/test mapping
+App/Settings	Sources/DailyWorkspace/Features/Settings/VaultSettingsView.swift	6996	e53e467744970ea3f8f19a8e2d07b44bca635352	structure and caller/test mapping
+App/Tasks	Sources/DailyWorkspace/Features/Tasks/TaskEditSheet.swift	1767	aabb708153862a932552d9e62a4b8ebdc026c896	structure and caller/test mapping
+App/Tasks	Sources/DailyWorkspace/Features/Tasks/TaskRow.swift	2948	9ecd2142ffa4ed37296fa1d921087336de8e64ac	structure and caller/test mapping
+App/Tasks	Sources/DailyWorkspace/Features/Tasks/TaskStore.swift	3359	fb8e75e2bdb6c6a102ea5ad9a7dbe782a60c46f0	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayAgendaSection.swift	4402	1d3883728780c172b3a4f1787f9c8cea58483df2	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayCapture.swift	5051	3cbbaa317b8fc9e8f6077c6b762131c7cfceafb9	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayDue.swift	6913	582fcd842d1a13956fe0046a7668263ea0581d7a	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayDueSection.swift	3416	5e525aeeb2cbab7742cbb20009530ba3bf5e767c	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayNotePanel.swift	6352	428e700f25fe272b147d841e50660db0dcdfba69	structure and caller/test mapping
+App/Today	Sources/DailyWorkspace/Features/Today/TodayView.swift	8012	119c5c382072358d26ec62e64a13745beb3fcf28	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/APIKeyStore.swift	2593	6f081d0bd242572cb00cd8a87d058304d69334e7	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/BoxedTextField.swift	2099	0237520804d69d36b1ea958de2e4f872d8ad21b9	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Buttons.swift	7869	65dbad29dad65216f617b38fbccb3932ed279402	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Feedback.swift	5443	5f0ceca46fc442eb88a1adcf80bfe26ce6ab95cc	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Fields.swift	3729	5734cc030955c81f5d4e91d5607e2cd7b0bf8d5f	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/FormFields.swift	3483	9413e65de98be9ff4536f1a8c0c00aecada08f28	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/InfoBanner.swift	398	fbd0ff35c45b40b3db99761917b32a3624b4a95d	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/NoteLabel.swift	1320	0ad5678c448b16f5598eb5760020a52179711d94	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/PageHeader.swift	5007	02625550e01353620858afe4125e5cc14bcb2362	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Panel.swift	4267	a62302f05f5bd36795ca5c1e36fef8a4c86323b3	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/PermissionEmptyState.swift	2210	9d90c3e5c9623f30b512ecd7c4dc0fac7e2ee80e	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/PermissionPrompt.swift	3120	351708c3c737de5098effa4010522b7339b02ba4	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Records.swift	5617	e2e36e2ce66c7875c4049bb38bf602647d30dcda	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/SettingsRow.swift	2352	060ae2789a4069a9b1c96e324add11c01ec720f7	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/ShortId.swift	2590	1b34b5b0fc740cf275df46c91fee37d2825122f0	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Stats.swift	6319	b7310890d583821196c33c93b75deac5829f597e	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/StatusBadge.swift	2841	496ab22e2fb94e5d79dd5563ca3a6a7a5e059139	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/StreamingDots.swift	1268	287981f45019cf6b8b18d82dbb06a0b0554bff9b	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/Tone.swift	4849	f4e258eba12a629adeb021ed271e4d6cfbe0a71d	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Components/VaultStatusView.swift	1784	75901a4e4bdf009c2dbffaf935ba0ed575202c7c	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Logging/Log.swift	1186	2fe12d9a67c88840045be12dd6ec4739ab99bbc5	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Shell/ShellParts.swift	4022	12d58ef635b756374bf17bbf0b7d4d8af3cc38ff	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Theme/BundledFonts.swift	2898	079de5b339383634b12598e23541562482704013	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Theme/ColorTokens.swift	7805	1394a60579b323a2179e6a5326a8da2632d7528d	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Theme/Theme.swift	6468	f892cd50d87b7466da3eb082b9412f68048b0ca5	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Theme/Typography.swift	4319	d6e2445363f94659200c43d031f18a25166ad443	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Theme/WorkspaceTheme.swift	3543	b4eb2d2592cb8aaaa9a83475f89f2cd20a785927	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Vault/VaultSession+Status.swift	1112	4eb24cbbc5b1eb2ffe25156faf77d2cbc4d0916d	structure and caller/test mapping
+App/Shared	Sources/DailyWorkspace/Shared/Vault/VaultSession.swift	4064	ac3cbff1d2d578109422e5180ff1f83539bb645c	structure and caller/test mapping
+Tests/DailyCoreTests	Tests/DailyCoreTests/AgentStorageTests.swift	9144	2e6bebbee09edf2fb5a6cc603427c84e4c160010	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/AssistantRuntimeSettingsTests.swift	2684	ed16a4da1cd0650b0534cafcf4eccdf1d15337e4	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/DailyCoreTests.swift	14348	be4d1603f4e1916737288d1cd501d57f86b9156d	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/DailyNoteTests.swift	12266	4ec89e5acf2316448faafdd387706612252a967c	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/LoopFixtures.swift	1847	0a02dd7aad8630bdd0b3cf915e1861f8b445c55d	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/LuunaBoardModelsTests.swift	9955	03f002b7e1aeb563b0c1c58dc8921cd1294bee83	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/LuunaRunModelsTests.swift	2577	85dbd38bc6b50df1ab406e53dddebeac04b9ddf5	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/LuunaTests.swift	18510	4754a26658413f6580ff5440aee8ae6b4178b272	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/ProjectHubTests.swift	10462	99e68b920f95bab62ba89a9adbe9380e1785783f	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/QuickPanelSearchTests.swift	4588	bfdb0f60a01463f885966e176d682c01c93d6318	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/RestartLedgerTests.swift	4636	94e64d2e8082e98c7ec135516e3b3003c99e4c83	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/ShortcutSettingsTests.swift	2285	e5678e5d4e8d0b56f3c269def81e22bb3e493f18	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/StorageTests.swift	7127	180484077d8706fe6380f530a96eaa48593785b6	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/VaultIndexTests.swift	1885	a944ea05defbfedd0894d62040c45b2d4bc21496	suite/test declarations and CI baseline
+Tests/DailyCoreTests	Tests/DailyCoreTests/VaultScopeTests.swift	4500	8384e5086515fbe16e06f8b0bc6d6a79e98b1533	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AgentDurableSessionTests.swift	16058	9c8bdbed856cded56254eb5c0d4754af8c2d39ce	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AgentVaultChangesTests.swift	14220	b43aa5fccc7ae2fd5ca29b16974f78ac8ed12b19	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AnthropicClientTests.swift	11421	c4f3118f0a88e287d6e3196050a16ba250bf91f8	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AppModelTests.swift	4092	6ffcc6fd7423439016d82483d79953214719e5ff	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantFakes.swift	7920	4a0e4c6337df47fb6bd92443bc427d49af98dfa1	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantGoldenNativeTicketTests.swift	6943	6626cc0d7c41392a09394c7095d4d6be06eb0995	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantGoldenQuestionsTests.swift	13886	0c3092343b55ba0ff2d2e6a6b09f0ed2a398ea30	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantGoldenSetTests.swift	8294	64ca4df6ac36653e95d29cdd71022100b06576ee	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantPageFocusTests.swift	8539	2d1290691eb56da2186974c2f96f73487da0a608	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantProjectInventoryTests.swift	13518	6547978c20b9e854945352c204238f8edbd5c748	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantRuntimeTests.swift	17986	6ae262404ba9837e51a78a303fc3eecd994881b1	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantSessionTests.swift	15267	9bb99b858f5c50823b3f988f8de323cd57c4dfbb	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantSettingsTests.swift	6085	72c1e9f3b4d1f12f4b3dc03143defef39d87916c	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantToolTests.swift	10977	6672223035c6fe47b38f56c519ee10d208a292f2	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantVoiceServiceTests.swift	2840	df9bf27c00f5be6ea3501eb4c53e77518c00e299	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/AssistantWiringTests.swift	14088	e52fd1bef3f673d12568e77c26aa226f2eec284f	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/DesignSystemTests.swift	8605	b9dd4af3b29fa209229e2de28abaafc35dfdaf0e	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/EventKitServiceTests.swift	12597	367a1cac8980ff9fe8b6729e772ed9ed261f23fc	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/Fakes.swift	9353	3562d42f1a5590bc09b4fd30c38d1f5f1e35e0f3	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/InlineSettingsNavigationTests.swift	1437	78a234a3e929191603e52ba8dfee2a4bba9cc2c8	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/KeyboardShortcutCatalogTests.swift	14565	100570d1d46389ffad0ad6176fdc6b9b3fcc1d89	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/KeychainStartupTests.swift	6426	1b201c80f5c43f30a31856d41fa4968369fe05e9	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaCLIFollowTests.swift	2443	f4bbfc493d42b7f33cbdd1a2a81ff66003f1217f	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaCLIReaderTests.swift	17360	2d2bbd2126facddcd377b28e9599b0e79ad6eb1f	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaClientTests.swift	7285	0706f63db9c00b2df15868770e7140d8e9c4174e	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaFakes.swift	5504	fd75a3a0fe33431fa989f4a3d46d8a582b5ab06b	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaRunFollowerTests.swift	7292	be3f404ed83cb6b8ff7fca35ea3c3fc3ff1e2247	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/LuunaWorkStoreTests.swift	14382	60056d577bf3c6048ccfaa0444b9d1b1a4f2db1c	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/MailOpenLoopReaderTests.swift	7240	47e34f53cc0f00a6e410c817c5df5c7aa6cce27f	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/NoteDocumentTests.swift	4600	2c4c86b706e0befe654b2c5d8f30a6576a5bd147	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/OpenLoopsMailTests.swift	8736	b0fa747684e60e4de5943251e072888c29ebe4b0	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/OpenLoopsStoreTests.swift	5759	a15138a1ba7152ae7d8ff224b111f9d078feab0c	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/OpenLoopsViewTests.swift	10169	0b682e174c82a8348c982870395d795ab92e5b2b	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/OpenRouterClientTests.swift	9526	a0bf43b1bc2f157b635190ce60021029f470289f	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/PreferencesTests.swift	4542	a4e3d43a2930575c09581b699ea421d19f1c8172	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/ProjectsStoreTests.swift	15744	93cbc3f90e54b2b107b8a575d1d3188844ec96f1	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelAIChatsTests.swift	3445	956588e49c5e71b10f0afbcebd919f43f33301b0	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelAIPopupTests.swift	5840	d8842507c037a83b91c84c745d9f01cbe02b25b1	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelAttentionTests.swift	11561	f984fda093cbb7a86a5dedbef63d0a1e667c693d	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelCommandPaletteTests.swift	4113	cd857a1fb7780605d3d99bbd9cc2d23f3f11cf1a	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelCommandRunnerTests.swift	8606	8aed89380ea68d551d471111e28e264bb99d6bc9	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelControlTests.swift	10357	94abec86b92de5cf4e400a1747f47b97b9233972	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelDataActionsTests.swift	6374	767f78143baeab1eb5ee3863edd5b0f9f93610b8	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelDataProviderTests.swift	8917	9f0bcb43616cbf238106026324479663bb174f79	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelIntegrationsTests.swift	11567	68a04633fcf7f5aa1c659a37029c07eac4d1e759	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelMusicTests.swift	13984	ae47de172b195a70e98dd99bdecb6cbcb77d6824	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelParitySafetyTests.swift	4931	0efe19cc3dfbf931ad59add04ca54e86030dc6db	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelRexTests.swift	5262	b6ab86ca606acb70579f540dcb9995cb54235a04	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelStreamingRunnerTests.swift	1964	73502e94afcdbfe4cf68e2338870796298f43377	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelSystemTests.swift	8667	25475753c513ca80721537c8387ac0d00cffe85d	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelUIIntegrationTests.swift	17361	6579ce4701bbdfc5e9800cef475324eeb18b9003	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelVimKeysTests.swift	4376	d66f4effca203e3106e00ecd7974dd7e84c4e871	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelWorkspacePageTests.swift	3883	e1a776f4301dc53f48d598c1b50d57e8439c770b	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/QuickPanelWorkspaceTabsTests.swift	12600	ce83a83d3a839f9c7b7ceb09a8303a227f693e5c	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/TaskStoreTests.swift	2489	dffb64a475334f09b2671e348d5ff314b63648e5	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/TodayNoteTests.swift	5890	841dc0057b1877d690452da081224636a903c8fc	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/TodayScreenTests.swift	7331	877db736f4ad9511047e68f46d16f3990ddb9a16	suite/test declarations and CI baseline
+Tests/DailyWorkspaceTests	Tests/DailyWorkspaceTests/VaultNoteReviewTests.swift	7088	93cbea4f557492d5476b7cd95c718c7e5cf853cb	suite/test declarations and CI baseline
+Tests/Fixtures	Tests/Fixtures/vault/00-inbox/automation/generated.md	80	b33524c460720a8d03cd8d42afdbc46a95d99997	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/00-inbox/remarkable/raw.md	31	187437936e85eb8733127f0568d357c25b688ef7	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/atlas/atlas.md	300	5a64772de6e53ea059e8a958d430d0813730c6d6	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/atlas/index-board.md	81	aea8fa1a513576462d467eafabd9cf6580f89ab5	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/atlas/notes/project-state.md	196	20146e5091315125fb307011794cb0907cf31c6e	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/atlas/notes/restart.md	208	de58c43a93f51728183dcd6b60700da4b3d6997f	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/atlas/notes/run.md	179	60d8707406bc49b361c32924842691c8de9a6b65	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/01-projects/nested/notes.md	32	89d51418feb1ad2b934a075a06aa4307bff244a4	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/04-archive/old.md	57	4f972399773e8f087d3ff30d6ae57091ed1d886c	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/_private/secret.md	34	5045e3155b22a94a6ab62cc726447684e91ff60b	synthetic vault corpus and exclusion/golden checks
+Tests/Fixtures	Tests/Fixtures/vault/templates/template.md	36	69aaf83b43e95ff99707abd78fcc22cdbf078eb7	synthetic vault corpus and exclusion/golden checks
+Project documentation	docs/AGENT-RUNTIME.md	5465	f514084cb9ad6bb85b4fb30774e6bcaf75306e4d	contract and references
+Project documentation	docs/ARCHITECTURE.md	21639	71bbf0628c183e86a880b42e4cf96610d59ab7bc	contract and references
+Project documentation	docs/ASSISTANT-EVAL.md	6264	c266f870cd608273ab6c83d07786f2a08568e765	contract and references
+Project documentation	docs/DURABLE-AGENT.md	5843	4f09ead019515a33a31631cbe12c15c1111ddb77	contract and references
+Project documentation	docs/RESEARCH.md	2340	c657e93baaffdaf1390f468e6fb2b25c5a92255a	contract and references
+Project documentation	docs/SYSTEM-INVENTORY.md	23134	85541aa93881165ff3510b80b01dad79bfe5bdb8	contract and references
+Project documentation	docs/TESTING.md	19045	0fb13c56fb85e900e4f1cbd6e95d7f559befb899	contract and references
+Project documentation	docs/archive/orchestration-spec.md	20024	7a24482754814d6cbe9591fce0b0a162076a5ca2	historical reference and local link checks
+Project documentation	docs/archive/plan.html	18400	a050f652590f168810ebd6d6765c3be13f2fb083	historical reference and local link checks
+Project documentation	docs/handoff/daily-workspace-consolidation-handoff.md	26400	fbdab07eff76d359c2022def2caec064a900ec14	contract and references
+Project documentation	docs/proposals/write-adapters.md	14595	7210222e72657c0b9be9b23fe7191c7f365188a4	contract and references
+Root and development configuration	justfile	1134	1f2346e00a6280fcbfc6521ea86833f22844fac1	configuration, policy or integration reference
+Build and install scripts	scripts/build_and_run.sh	1450	a079521d7ded4c358b7c261c98668141364bfb63	shell syntax and execution-path review
+Build and install scripts	scripts/bundle.sh	1266	7e15eed9496d5f6f0a71f5574974851eed90b20a	shell syntax and execution-path review
+Build and install scripts	scripts/install_app.sh	2397	a3ddb3a8a5b13e4267d30ca4b3dabeacc9dc74c8	shell syntax and execution-path review
+Build and install scripts	scripts/install_daily_cli.sh	1519	0d3e3147cd5c515295cabff535c2f268257962e1	shell syntax and execution-path review

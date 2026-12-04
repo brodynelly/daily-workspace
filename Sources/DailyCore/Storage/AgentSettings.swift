@@ -10,7 +10,7 @@ public struct AgentSettings: Codable, Equatable, Sendable {
         case review
         /// New notes and appends inside `autoApplyFolders` apply at once; edits and everything else wait.
         case autoApplyFolders = "auto-folders"
-        /// New notes, appends and edits anywhere in scope apply at once.
+        /// Eligible new notes and appends anywhere in scope apply at once. Edits always wait for review.
         case autoApplyAll = "auto-all"
     }
 
