@@ -1,7 +1,8 @@
 import DailyCore
 import SwiftUI
 
-/// The Open Loops list: "Needs you" first, then unread mail folded by subject (each group collapsed with its count),
+/// The Open Loops list: "Needs you" first, split by when it is due (`NeedsYouGroup`: overdue, today, upcoming, no
+/// date, flagged mail), then unread mail folded by subject (each group collapsed with its count),
 /// then other and done items. A native list, so rows select, hover and take the keyboard: Space completes or reopens
 /// the selected local task (or opens a mail group), Return or a double-click edits a local task (or opens a group),
 /// and Delete asks to delete a local task. Space on a reminder asks before completing it, never completes it on its
@@ -36,7 +37,10 @@ struct OpenLoopsList: View {
                         .foregroundStyle(Theme.inkMuted)
                         .selectionDisabled()
                 }
-                ForEach(sections.needsYou) { row($0) }
+                ForEach(NeedsYouGroup.groups(sections.needsYou, today: today)) { group in
+                    BucketLabel(group: group, mailCapped: mailCapped)
+                    ForEach(group.loops) { row($0) }
+                }
             } header: {
                 SectionLabel("Needs you", count: count(sections.needsYou, flaggedMailListed: true))
             }
@@ -214,6 +218,33 @@ private struct SectionLabel: View {
             Text(title).textRole(.overline, lineBox: false).foregroundStyle(Theme.inkBody)
             Text(verbatim: count).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted).monospacedDigit()
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The label over one "Needs you" bucket ("Overdue 1", "Today 2"): a quiet, unselectable line in the list, so the
+/// arrow keys move between items and skip it. VoiceOver reads it as a heading.
+private struct BucketLabel: View {
+    let group: NeedsYouGroup
+    let mailCapped: Bool
+
+    var body: some View {
+        let capped = mailCapped && group.bucket == .flaggedMail
+        HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
+            Text(group.bucket.title)
+                .textRole(.caption, lineBox: false)
+                .fontWeight(.semibold)
+                .foregroundStyle(Theme.inkMuted)
+            Text(verbatim: "\(group.loops.count)" + (capped ? "+" : ""))
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .monospacedDigit()
+        }
+        .padding(.top, Space.s2)
+        .padding(.leading, OpenLoopsList.groupIndent)
+        .selectionDisabled()
+        .listRowSeparator(.hidden)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

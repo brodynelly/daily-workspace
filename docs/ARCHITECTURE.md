@@ -224,20 +224,25 @@ How each screen is built. Its views, store and service are under `Features/<Feat
 strip beside it (under it when narrow). `TodayColumns` puts Agenda beside Due today, then Today's note beside
 Capture, stacked when narrow, and `TodayBlockersSection` (from Luuna) follows; all are built from `TodaySection`
 and `TodayRows` (TodayLayout.swift). Capture is the view's one accent action, so the vault and Calendar connect
-states use secondary buttons; the no-vault state sits in the Today's note section, where the note would be. The note
+states use secondary buttons. Each count tile is a quiet button that opens the screen listing what it counts
+(`TodayStat.destination`: Calendar, or Open Loops). The agenda reads against the clock (`AgendaTiming`, re-read each
+minute): past events in the muted ink, the current one "Now" with an accent dot, the next one "Next · in 25 min";
+all-day events get neither; the no-vault state sits in the Today's note section, where the note would be. The note
 preview renders the first 12 lines with the shared `MarkdownBlocksView` (as Notes does, so code fences and rules read
 the same), draws checkbox lines as static glyphs, never as tasks, and makes only http and https links clickable
-(`webLinksOnly`). Due rows use Open Loops' date line (`LoopMetaLine`) with the owner as a trailing
+(`webLinksOnly`). Due rows use Open Loops' row anatomy: a leading checkbox for local tasks (reminders are
+completed only on Open Loops, which asks first), Open Loops' date line (`LoopMetaLine`) and the owner as a trailing
 caption; agenda rows (`AgendaEventRow`) are read-only. The fourth count is Needs you: the Open Loops sidebar badge's
 number (`OpenLoopsStore.needsYouCount`), or "—" with the reason from `needsYouGap` whenever the badge is hidden.
 Project blockers carry their Luuna tone and mark.
 
-**Projects** (`Page(.fill)`). `ProjectList` shows project names only (the path is in the tooltip and accessibility
-value) with the shared `SearchField` beside `ProjectDetailCard`: the facts in one term column
-(`ProjectFact`, `FactRow`; the project note path whole), the goal (`ProjectGoalText`, the first paragraph with Show
-more and Show less), `ProjectRepositoriesPanel` (checkouts added only through the folders-only `NSOpenPanel` sheet,
-paths with Show in Finder and Copy path), `ProjectRestartSection` ("Where you left off") and, for a bound project,
-`LuunaProjectPanel` with `LuunaProjectWork` (board lanes and tickets; a ticket opens in place). `ProjectsLayout`
+**Projects** (`Page(.fill)`). `ProjectList` shows project names with a quiet "Updated yesterday" line from the newest
+note's file date (`ProjectList.updated`; the path is in the tooltip and accessibility value) with the shared `SearchField` beside `ProjectDetailCard`, which is resume-first: the goal (`ProjectGoalText`, the
+first paragraph with Show more and Show less), `ProjectRestartSection` ("Where you left off"), Decisions and
+unknowns, for a bound project `LuunaProjectPanel` with `LuunaProjectWork` (board lanes and tickets; a ticket opens in
+place), `ProjectRepositoriesPanel` (checkouts added only through the folders-only `NSOpenPanel` sheet, paths with
+Show in Finder and Copy path), and last the Details panel: the facts in one term column (`ProjectFact`, `FactRow`;
+the project note path whole). `ProjectsLayout`
 folds the list away while a project is selected once a 240 pt list and a 440 pt detail no longer fit; the toolbar's
 Project list toggle brings it back. Toolbar: Project list, Open in Notes and Refresh (hidden without a vault).
 Native Luuna values (ticket status, agent run state, component status) show verbatim beside a presentation tone from
@@ -259,6 +264,9 @@ Assistant's project tool reads them.
   flagged mail; Unread mail; Other; Done) and unread mail grouped by subject (words with digits masked, Re:/Fwd:
   dropped, case ignored). Grouping never decides a status or a section. Subject groups are plain rows with a
   chevron, their messages indented under them, so every row keeps the same leading edge.
+- `NeedsYouGroup`: "Needs you" split by the owner's own dates into Overdue, Today, Upcoming, No date and Flagged
+  mail, drawn as unselectable captions with counts inside the one Needs you section (order inside a bucket kept;
+  the arrow keys skip the captions). Presentation only.
 - `OpenLoopsList`: a native `List` with keyboard triage. Space completes or reopens a local task or toggles a mail
   group, and asks before completing a reminder in Apple Reminders; Return or a double-click edits a local task or
   toggles a group; Delete asks to delete a local task. Checkboxes appear only on rows that can complete; Mail rows
@@ -323,7 +331,9 @@ still lists every citation whole) and a quiet per-answer More menu (`AnswerMoreM
 answer…" appears only when the answer read a Markdown note and starts the Notes review. Answers render block
 Markdown through `MarkdownBlocksView` (headings, lists, task glyphs, quotes, fenced code, rules), in the transcript and
 the AI inspector; a streaming answer draws its finished lines as blocks and the line still being written inline, with
-the caret. Presentation only: the text sent, kept and drafted is unchanged. `AssistantComposer` is pinned at the bottom: a field that grows from 1 to 6 lines, dictation, spoken
+the caret. Presentation only: the text sent, kept and drafted is unchanged. While the conversation is empty,
+`AssistantSuggestions` offers starter questions ("Try asking"; two in the AI inspector); choosing one only fills and
+focuses the question field (`AppNavigation.assistantComposerFocus`), never sends. `AssistantComposer` is pinned at the bottom: a field that grows from 1 to 6 lines, dictation, spoken
 replies, the model name, a round Ask button and the provider disclosure as one quiet line. Toolbar: New
 conversation, Stop (while streaming, ⌘.) and Details, bound to `inspectorToggle(.conversationDetails)`:
 `AssistantDetailsInspector` shows `AssistantRail` (This conversation, Read in this conversation, Agent runs, Where

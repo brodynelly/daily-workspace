@@ -129,8 +129,8 @@ struct ProjectsLayout: Equatable {
     var offersListToggle: Bool { !listFits && hasSelection }
 }
 
-/// The list column: a filter field, the native list of project names (each note's path is the tooltip and the
-/// accessibility value), and the 01-projects read state at its foot.
+/// The list column: a filter field, the native list of project names with when each was last updated (each note's
+/// path is the tooltip and the accessibility value), and the 01-projects read state at its foot.
 struct ProjectList: View {
     @Binding var query: String
     @EnvironmentObject private var model: AppModel
@@ -162,14 +162,23 @@ struct ProjectList: View {
     private var list: some View {
         List(selection: selection) {
             ForEach(shown) { hub in
-                Text(verbatim: hub.title)
-                    .lineLimit(2)
-                    .padding(.vertical, Space.sHalf)
-                    .tag(hub.slug)
-                    .help(hub.path)
-                    .accessibilityValue(Text(verbatim: hub.path))
-                    .contextMenu { menu(hub) }
-                    .listRowSeparator(.hidden)
+                VStack(alignment: .leading, spacing: Space.sHalf) {
+                    Text(verbatim: hub.title)
+                        .lineLimit(2)
+                    if let updated = Self.updated(hub) {
+                        Text(updated)
+                            .textRole(.caption, lineBox: false)
+                            .foregroundStyle(Theme.inkMuted)
+                            .lineLimit(1)
+                    }
+                }
+                .padding(.vertical, Space.sHalf)
+                .accessibilityElement(children: .combine)
+                .tag(hub.slug)
+                .help(hub.path)
+                .accessibilityValue(Text(verbatim: hub.path))
+                .contextMenu { menu(hub) }
+                .listRowSeparator(.hidden)
             }
         }
         .listStyle(.inset)
@@ -187,6 +196,23 @@ struct ProjectList: View {
 
     private var selection: Binding<String?> {
         Binding(get: { projects.selectedSlug }, set: { projects.select($0) })
+    }
+
+    /// When the project's newest note (or, without notes, its project note) was last saved, as a quiet second line
+    /// ("Updated yesterday"), so the active projects stand out while scanning the list. A file date, never a status.
+    static func updated(_ hub: ProjectHub, now: Date = Date()) -> String? {
+        updated(modified: hub.latestNoteModified ?? hub.modified, now: now)
+    }
+
+    /// "Updated today", "Updated yesterday", "Updated 3 weeks ago"; nil without a date.
+    static func updated(modified: Date?, now: Date) -> String? {
+        guard let date = modified else { return nil }
+        if Calendar.current.isDate(date, inSameDayAs: now) { return "Updated today" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .full
+        let words = formatter.localizedString(for: date, relativeTo: now)
+        return "Updated \(words)"
     }
 
     static func status(of hubs: SourceObservation<[ProjectHub]>) -> ObservedSource {

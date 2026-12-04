@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+- **Easier to scan, from a review of comparable apps** (see `docs/proposals/ui-research-improvements.md`). **Today:** past events dim and the agenda marks "Now" and "Next · in 25 min"; the counts open Calendar or Open Loops; due tasks have a checkbox like Open Loops. **Open Loops:** "Needs you" is split into Overdue, Today, Upcoming, No date and Flagged mail. **Projects:** the detail leads with the goal and where you left off, with the facts under Details at the end, and the list shows when each project was last updated. **Assistant:** an empty conversation suggests questions to start from; choosing one fills the field without sending.
+
 - **Native macOS main window** (see `docs/proposals/native-ui-overhaul.md`). It replaces the Luuna-port shell described under Added below: the 56 pt top bar, the hand-drawn 240 pt sidebar, the Outfit headings, the description sentence on every page and the stat tiles are gone. The Quick Panel is unchanged.
   - A native sidebar with Settings and the vault line at the bottom, and a badge on Open Loops only when its count is exact. The window toolbar holds the screen's title, **Go to… ⌘K**, the screen's own actions, **Ask AI** and **Capture**; in a narrow window the screen's actions fold into one More menu. The AI sidebar and the screens' own panels (Backlinks, the Assistant's Details) share one window inspector.
   - The system font on the macOS type scale, native buttons, lists, search fields and grouped Settings forms, and one compact empty or permission state per view. Luuna's colours and meaning rules stay: every state is a colour, a mark and words, green only for verified states, and one accent action per view.

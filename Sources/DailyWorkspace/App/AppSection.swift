@@ -105,6 +105,8 @@ final class AppNavigation: ObservableObject {
         didSet { if screenInspector != nil, showingAssistantPanel { showingAssistantPanel = false } }
     }
     @Published var assistantDraft = ""
+    /// Bumped to move keyboard focus to the Assistant's question field (after a suggested question fills it).
+    @Published var assistantComposerFocus = 0
     /// A turn the conversation details asked the Assistant transcript to scroll to.
     @Published var assistantReveal: UUID?
     @Published var notesMode: NotesMode = .editor

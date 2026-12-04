@@ -87,6 +87,7 @@ struct AssistantComposer: View {
                         .scrollIndicators(Self.overflows(text) ? .automatic : .never)
                         .focused($focused)
                         .onAppear { if autoFocus { focused = true } }
+                        .onChange(of: navigation.assistantComposerFocus) { focused = true }
                         .disabled(assistant.isStreaming)
                         .padding(Self.editorInset)
                         .accessibilityLabel("Question")

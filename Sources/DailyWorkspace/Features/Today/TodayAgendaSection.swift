@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Today's events as list rows (time, calendar colour, title, calendar), or the Calendar connect state while access
-/// is not allowed. Events are shown only once the calendar service holds today, never another day's agenda. Rows
+/// is not allowed. Events that are over are drawn quieter; the current one says "Now" and the next one how soon it
+/// starts (`AgendaTiming`), so the day reads against the clock at a glance. Events are shown only once the calendar service holds today, never another day's agenda. Rows
 /// here are read-only; events are edited on the Calendar screen.
 struct TodayAgendaSection: View {
     @EnvironmentObject private var model: AppModel
@@ -19,9 +20,15 @@ struct TodayAgendaSection: View {
                         .foregroundStyle(Theme.inkMuted)
                         .padding(.vertical, Space.s2)
                 } else {
-                    TodayRows(events) { AgendaEventRow(event: $0, style: .list, editable: false) }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityLabel("Today's events")
+                    // Re-read the clock each minute, so "Now" and "Next · in 5 min" stay true while the page is open.
+                    TimelineView(.everyMinute) { context in
+                        let timings = AgendaTiming.classify(events, now: context.date)
+                        TodayRows(events) {
+                            AgendaEventRow(event: $0, style: .list, editable: false, timing: timings[$0.id])
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Today's events")
                 }
                 if let updated {
                     Text(updated)

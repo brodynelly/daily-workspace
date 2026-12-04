@@ -46,9 +46,9 @@ struct TodayDueSection: View {
     }
 }
 
-/// One due item, laid out as its row on Open Loops: the title with when it is due under it ("Due Nov 24 ·
-/// overdue", the same date line), then the owner's name, its native status (quiet) and the one action its owner
-/// allows here.
+/// One due item, laid out as its row on Open Loops: a checkbox where its owner accepts completion here (local
+/// tasks), the title with when it is due under it ("Due Nov 24 · overdue", the same date line), then the owner's
+/// name and its native status (quiet). One row anatomy on both screens, so a due item reads the same wherever it is.
 private struct DueRow: View {
     @EnvironmentObject private var openLoops: OpenLoopsStore
     @EnvironmentObject private var tasks: TaskStore
@@ -58,15 +58,15 @@ private struct DueRow: View {
 
     private var loop: OpenLoop { item.loop }
 
-    /// Wide enough for "Complete" or "Reopen" in the small control size, so every row's badge lines up.
-    private static let actionColumn: CGFloat = 76
-
     var body: some View {
-        HStack(alignment: .center, spacing: Space.s3) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            checkbox
+                .frame(width: OpenLoopRow.leadingColumn)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             VStack(alignment: .leading, spacing: Space.sHalf) {
                 Text(verbatim: loop.title)
                     .textRole(.body, lineBox: false)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 let meta = TodayDue.meta(item, on: day)
                 if !meta.isEmpty { meta.textRole(.bodySmall, lineBox: false) }
@@ -77,23 +77,29 @@ private struct DueRow: View {
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize()
             StatusBadge(loop.nativeStatus, tone: TodayDue.tone(for: loop))
-            action.frame(width: Self.actionColumn, alignment: .trailing)
         }
         .padding(.vertical, Space.s2)
         .accessibilityElement(children: .contain)
     }
 
-    @ViewBuilder private var action: some View {
-        switch loop.authority {
-        case .local:
-            if let task = openLoops.task(for: loop) {
-                Button(task.isCompleted ? "Reopen" : "Complete") { tasks.toggle(task) }
-                    .buttonStyle(.secondary)
-                    .controlSize(.small)
-                    .accessibilityLabel(task.isCompleted ? "Reopen \(loop.title)" : "Complete \(loop.title)")
+    /// Complete or reopen a local task through `TaskStore`. Reminders keep an empty column here: they are completed
+    /// on Open Loops, which asks first because the write goes to Apple Reminders.
+    @ViewBuilder private var checkbox: some View {
+        if loop.authority == .local, let task = openLoops.task(for: loop) {
+            let label = task.isCompleted ? "Reopen \(loop.title)" : "Complete \(loop.title)"
+            Button {
+                tasks.toggle(task)
+            } label: {
+                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(task.isCompleted ? Theme.inkMuted : Theme.inkBody)
+                    .contentShape(Rectangle())
             }
-        case .reminders, .luuna, .mail:
-            Color.clear.frame(height: 0)
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+        } else {
+            Color.clear.frame(height: 1)
         }
     }
 }

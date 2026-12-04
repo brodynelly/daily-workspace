@@ -27,7 +27,7 @@ struct TodayContent: View {
 
     var body: some View {
         let day = model.today
-        TodayHeader(title: Self.title(for: day), stats: stats(day: day))
+        TodayHeader(title: Self.title(for: day), stats: stats(day: day)) { model.navigation.section = $0 }
         TodayColumns {
             TodayAgendaSection()
             TodayDueSection(day: day)

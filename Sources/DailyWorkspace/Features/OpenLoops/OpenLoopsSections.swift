@@ -127,3 +127,49 @@ struct MailSubjectGroup: Identifiable, Equatable {
         return lead + ellipsis + trail
     }
 }
+
+/// "Needs you" split by when it is due, from the owner's own dates, as Things' Today and Reminders' Scheduled
+/// list do: overdue, today, upcoming, then undated items, then flagged mail (which has no dates). Presentation
+/// only: a bucket never changes an item's status, and items keep the order they were given inside each bucket.
+struct NeedsYouGroup: Identifiable, Equatable {
+    enum Bucket: Int, CaseIterable, Comparable {
+        case overdue, today, upcoming, noDate, flaggedMail
+
+        var title: String {
+            switch self {
+            case .overdue: return "Overdue"
+            case .today: return "Today"
+            case .upcoming: return "Upcoming"
+            case .noDate: return "No date"
+            case .flaggedMail: return "Flagged mail"
+            }
+        }
+
+        static func < (lhs: Bucket, rhs: Bucket) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    let bucket: Bucket
+    let loops: [OpenLoop]
+
+    var id: Bucket { bucket }
+
+    /// The non-empty buckets of `needsYou`, in bucket order, read against `today`.
+    @MainActor static func groups(_ needsYou: [OpenLoop], today: LocalDay) -> [NeedsYouGroup] {
+        var members: [Bucket: [OpenLoop]] = [:]
+        for loop in needsYou { members[bucket(of: loop, today: today), default: []].append(loop) }
+        return Bucket.allCases.compactMap { bucket in
+            members[bucket].map { NeedsYouGroup(bucket: bucket, loops: $0) }
+        }
+    }
+
+    /// Mail is flagged mail; a local task or reminder goes by its own dates: overdue when all of them are past,
+    /// today when one is today, upcoming when one is later, and no date when it has none.
+    @MainActor static func bucket(of loop: OpenLoop, today: LocalDay) -> Bucket {
+        if loop.authority == .mail { return .flaggedMail }
+        switch loop.timing(today: today) {
+        case LoopTiming.overdue?: return .overdue
+        case LoopTiming.today?: return .today
+        default: return OpenLoopsStore.ownDays(of: loop).isEmpty ? .noDate : .upcoming
+        }
+    }
+}

@@ -43,6 +43,13 @@ struct AgendaEventRow: View {
     let event: AgendaEvent
     var style = Style.list
     var editable = true
+    /// Where the event sits against the clock (Today's agenda only): a past event is drawn quieter, the current
+    /// one says "Now" and the next one says how soon it starts.
+    var timing: AgendaTiming?
+
+    private var isPast: Bool { timing == .past }
+    /// The title's and start time's ink: quieter once the event is over.
+    private var primaryInk: Color { isPast ? Theme.inkMuted : Theme.ink }
 
     /// Wide enough for "12:00 PM" in the small body size.
     private static let timeColumn: CGFloat = 60
@@ -59,7 +66,7 @@ struct AgendaEventRow: View {
         .contentShape(Rectangle())
         .help(AgendaTime.tooltip(event, editable: editable))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(AgendaTime.spoken(event))
+        .accessibilityLabel(AgendaTime.spoken(event) + (timing.map { ", \($0.spoken)" } ?? ""))
         .editsEvent(event, enabled: editable)
     }
 
@@ -68,7 +75,7 @@ struct AgendaEventRow: View {
             VStack(alignment: .trailing, spacing: Space.sHalf) {
                 Text(verbatim: AgendaTime.start(of: event))
                     .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(Theme.ink)
+                    .foregroundStyle(primaryInk)
                 if let end = AgendaTime.end(of: event) {
                     Text(verbatim: end)
                         .textRole(.caption, lineBox: false)
@@ -95,7 +102,7 @@ struct AgendaEventRow: View {
         VStack(alignment: .leading, spacing: Space.sHalf) {
             Text(verbatim: event.title)
                 .textRole(role, lineBox: false)
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(primaryInk)
                 .fixedSize(horizontal: false, vertical: true)
             if let detail {
                 Text(verbatim: detail)
@@ -104,10 +111,12 @@ struct AgendaEventRow: View {
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let timing, let label = timing.label { AgendaTimingLabel(timing: timing, label: label) }
         }
         .padding(.leading, Metrics.ruleWidth + Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .leading) { CalendarColorBar(color: event.color) }
+        // A past event's bar keeps its calendar's colour at half strength, so the calendar stays recognisable.
+        .overlay(alignment: .leading) { CalendarColorBar(color: event.color).opacity(isPast ? 0.5 : 1) }
     }
 }
 
@@ -116,6 +125,30 @@ extension AgendaTime {
     static func location(of event: AgendaEvent) -> String? {
         guard let location = event.location, !location.isEmpty else { return nil }
         return location
+    }
+}
+
+/// "Now" with a filled dot in the accent (as the Calendar grid's current-time line), or "Next · in 25 min" in the
+/// body ink. The words carry the meaning; the dot only marks it. Read by the row's accessibility label.
+private struct AgendaTimingLabel: View {
+    let timing: AgendaTiming
+    let label: String
+
+    var body: some View {
+        HStack(spacing: Space.s1) {
+            if timing == .now {
+                Circle()
+                    .fill(Theme.accentText)
+                    .frame(width: Space.s1Half, height: Space.s1Half)
+            }
+            Text(verbatim: label)
+                .textRole(.caption, lineBox: false)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+        }
+        .foregroundStyle(timing == .now ? Theme.accentText : Theme.inkBody)
+        .padding(.top, Space.sHalf)
+        .accessibilityHidden(true)
     }
 }
 

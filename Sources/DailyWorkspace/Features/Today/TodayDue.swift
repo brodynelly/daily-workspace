@@ -102,6 +102,8 @@ struct TodayStat: Identifiable, Equatable {
     let term: String
     let value: String
     var comparison: String?
+    /// The screen that lists what the count counts; the tile opens it.
+    var destination: AppSection?
 
     var id: String { term }
 }
@@ -114,16 +116,19 @@ extension TodayDue {
     /// (`OpenLoopsStore.needsYouGap`), never a bare lower bound.
     static func stats(counts: OpenLoopCounts, needsYou: Int?, needsYouGap: String?, events: Int?) -> [TodayStat] {
         let eventTile =
-            events.map { TodayStat(term: "Events today", value: $0.formatted()) }
+            events.map { TodayStat(term: "Events today", value: $0.formatted(), destination: .calendar) }
             ?? TodayStat(
-                term: "Events today", value: "—", comparison: PermissionPrompt.Kind.calendar.notConnectedTitle)
+                term: "Events today", value: "—", comparison: PermissionPrompt.Kind.calendar.notConnectedTitle,
+                destination: .calendar)
         let needsYouTile =
-            needsYou.map { TodayStat(term: "Needs you", value: $0.formatted()) }
-            ?? TodayStat(term: "Needs you", value: "—", comparison: needsYouGap ?? "Sources not read yet")
+            needsYou.map { TodayStat(term: "Needs you", value: $0.formatted(), destination: .openLoops) }
+            ?? TodayStat(
+                term: "Needs you", value: "—", comparison: needsYouGap ?? "Sources not read yet",
+                destination: .openLoops)
         return [
             eventTile,
-            TodayStat(term: "Due today", value: counts.dueToday.formatted()),
-            TodayStat(term: "Overdue", value: counts.overdue.formatted()),
+            TodayStat(term: "Due today", value: counts.dueToday.formatted(), destination: .openLoops),
+            TodayStat(term: "Overdue", value: counts.overdue.formatted(), destination: .openLoops),
             needsYouTile,
         ]
     }

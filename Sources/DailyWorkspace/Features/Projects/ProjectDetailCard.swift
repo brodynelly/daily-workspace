@@ -1,9 +1,11 @@
 import DailyCore
 import SwiftUI
 
-/// The selected project: its facts (the project note's path whole), its goal, decisions, repositories, where you
-/// left off, and its read-only Luuna binding and native work. No in-content title: the window title is the
-/// project. Associations are the only edits available here.
+/// The selected project, resume-first: its goal, then where you left off (the reviewed restart record), its
+/// decisions, its read-only Luuna binding and native work, its repositories, and last its facts (the project note's
+/// path whole). Picking a project back up is this screen's job, so the record that says what to do next comes before
+/// the metadata, as Linear puts a project's description and latest update above its properties. No in-content title:
+/// the window title is the project. Associations are the only edits available here.
 struct ProjectDetailCard: View {
     @EnvironmentObject private var projects: ProjectsStore
 
@@ -21,16 +23,14 @@ struct ProjectDetailCard: View {
     private func content(_ detail: ProjectDetail) -> some View {
         let hub = detail.hub
         return VStack(alignment: .leading, spacing: Space.s5) {
-            VStack(alignment: .leading, spacing: Space.s4) {
-                facts(hub)
-                if let purpose = hub.purpose, !purpose.isEmpty {
-                    ProjectGoalText(hub: hub, goal: purpose)
-                }
+            if let purpose = hub.purpose, !purpose.isEmpty {
+                ProjectGoalText(hub: hub, goal: purpose)
             }
-            if !hub.decisions.isEmpty { decisions(hub.decisions) }
-            ProjectRepositoriesPanel(detail: detail)
             ProjectRestartSection(slug: hub.slug)
+            if !hub.decisions.isEmpty { decisions(hub.decisions) }
             LuunaProjectPanel(association: detail.association)
+            ProjectRepositoriesPanel(detail: detail)
+            Panel("Details", variant: .subpanel) { facts(hub) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
