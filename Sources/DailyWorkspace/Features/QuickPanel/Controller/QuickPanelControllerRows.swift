@@ -32,13 +32,8 @@ extension QuickPanelController {
         }
     }
     private func sourceRows() -> [QuickPanelDataRow] {
+        if let rows = agentRouteRows() { return rows }
         switch currentRoute {
-        case .agents:
-            let existing =
-                query.isEmpty
-                ? dataProvider.snapshot.rows(for: .agents)
-                : dataProvider.snapshot.searchRows(for: .agents)
-            return existing + nativeRunRows()
 
         case .attention:
             return attentionRows()
@@ -70,6 +65,30 @@ extension QuickPanelController {
                 ? dataProvider.snapshot.rows(for: currentRoute, shortcutTool: shortcutTool)
                 : dataProvider.snapshot.searchRows(for: currentRoute, shortcutTool: shortcutTool)
         }
+    }
+
+    /// Routes that show agent sessions; nil for every other route.
+    private func agentRouteRows() -> [QuickPanelDataRow]? {
+        if sessionPage != nil, workspacePath == nil { return sessionBoardRows() }
+        switch currentRoute {
+        case .agents:
+            return agentRows() + nativeRunRows()
+        case .home where workspacePath == nil:
+            let snapshot = dataProvider.snapshot
+            if query.isEmpty { return agentRows() + snapshot.sessions + snapshot.desktop }
+            return agentRows() + snapshot.searchRows(for: .home).filter { $0.group != "Agents" }
+        case .usage:
+            return QuickPanelAgentSessionRows.usageRows(agentSessions.usage)
+        default:
+            return nil
+        }
+    }
+
+    /// Every agent session (store, Claude registry) plus Kitty agent tabs no session claims.
+    func agentRows() -> [QuickPanelDataRow] {
+        QuickPanelAgentSessionRows.rows(
+            snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents,
+            home: dataProvider.home.path)
     }
 
     private func nativeRunRows() -> [QuickPanelDataRow] {
@@ -114,20 +133,27 @@ extension QuickPanelController {
                 group: "Attention · \(item.agent.kindLabel)", badge: item.agent.reason,
                 status: item.agent.status)
         }
-        guard source.isEmpty else { return source }
+        // Agent sessions asking for you, minus any Kitty window SketchyBar already lists (it has a preview).
+        let sketchyWindows = Set(attention.rows.map(\.agent.id))
+        let sessions = QuickPanelAgentSessionRows.attentionRows(
+            sessionAttention.sessions, live: agentSessions.snapshot, excludingKittyWindows: sketchyWindows,
+            home: dataProvider.home.path)
+        let coverage = QuickPanelAgentSessionRows.attentionCoverage(
+            snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents)
+        guard source.isEmpty, sessions.isEmpty else { return source + sessions + coverage }
         let message: String
         switch attention.sourceState {
         case .notRead: message = "Loading attention inventory"
-        case .missing: message = "Attention inventory missing"
-        case .unavailable: message = "Attention inventory unreadable"
-        case .invalid: message = "Attention inventory invalid"
-        case .empty, .populated: message = "No agents asking for attention"
+        case .missing, .unavailable, .invalid, .empty, .populated: message = "No agents asking for attention"
         }
+        let sketchyBar =
+            attention.sourceState == .missing || attention.sourceState == .unavailable
+                || attention.sourceState == .invalid ? "OpenCode via SketchyBar unreadable" : "OpenCode via SketchyBar"
         return [
             .init(
-                id: "attention-status", title: message, detail: "SketchyBar agent inventory",
-                group: "Attention")
-        ]
+                id: "attention-status", title: message,
+                detail: "Watching Claude sessions (live) and \(sketchyBar)", group: "Attention")
+        ] + coverage
     }
 
 }

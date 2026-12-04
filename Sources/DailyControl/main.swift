@@ -66,7 +66,7 @@ private func commandRequest(_ args: [String]) throws -> [String: String] {
         guard args.count == 2,
             [
                 "home", "agents", "sessions", "files", "projects", "workspaces", "ssh", "tmux", "shortcuts",
-                "attention", "system", "music", "calendar", "daily",
+                "attention", "system", "music", "calendar", "daily", "usage",
             ].contains(args[1])
         else { throw ControlFailure.usage }
         return ["action": command, "view": args[1]]

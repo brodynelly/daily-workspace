@@ -27,7 +27,10 @@ extension QuickPanelController {
     }
 
     func openWorkspaceDetail(for row: QuickPanelDataRow, path: String) {
-        navigationHistory.append(.init(route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath))
+        navigationHistory.append(
+            .init(
+                route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath, sessionPage: sessionPage)
+        )
         workspacePath = path
         var rows: [QuickPanelDataRow] = []
         if let action = row.action {
