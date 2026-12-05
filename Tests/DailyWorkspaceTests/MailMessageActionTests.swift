@@ -47,4 +47,22 @@ final class MailMessageActionTests: XCTestCase {
         XCTAssertEqual(MailMessageRunner.handlerCall(.reply).handler, "replymessage")
         XCTAssertTrue(MailMessageAction.reply.doneWords.contains("Send it from there"))
     }
+
+    func testSplitInboxAndSearchKeepMatchingMail() {
+        let unread = message(MailOpenLoopReader.unreadStatus, id: "one@example.com")
+        let flagged = OpenLoop(
+            authority: .gmail, nativeID: "g1", title: "Café invoice", kind: "message",
+            nativeStatus: GmailOpenLoopReader.starredStatus, isDoneInSource: false, observedAt: Date())
+        var filter = OpenLoopsFilter()
+        filter.mailSplit = .unread
+        XCTAssertEqual(filter.apply(to: [unread, flagged]).map(\.id), [unread.id])
+        filter.mailSplit = .flagged
+        XCTAssertEqual(filter.apply(to: [unread, flagged]).map(\.id), [flagged.id])
+        filter.mailSplit = .all
+        filter.query = "cafe INV"
+        XCTAssertEqual(filter.apply(to: [unread, flagged]).map(\.id), [flagged.id])
+        XCTAssertTrue(filter.isDefault, "The split and search show in their own bar, not the filter line")
+        let counts = MailTriageBar.counts(of: [unread, flagged])
+        XCTAssertEqual(counts, [.all: 2, .unread: 1, .flagged: 1])
+    }
 }

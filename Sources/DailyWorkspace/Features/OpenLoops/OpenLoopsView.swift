@@ -59,6 +59,7 @@ struct OpenLoopsView: View {
                 OpenLoopsSourceStrip(summaries: summaries, perform: perform)
             }
             feedback
+            if screen == .mail { mailTriageBar }
             if let summary = filter.summary { filterLine(summary) }
             if sections.isEmpty {
                 emptyList
@@ -245,6 +246,12 @@ extension OpenLoopsView {
                 .controlSize(.small)
             }
         }
+    }
+
+    private var mailTriageBar: some View {
+        var unsplit = filter
+        unsplit.mailSplit = .all
+        return MailTriageBar(filter: $filter, counts: MailTriageBar.counts(of: unsplit.apply(to: shown)))
     }
 
     private func filterLine(_ summary: String) -> some View {

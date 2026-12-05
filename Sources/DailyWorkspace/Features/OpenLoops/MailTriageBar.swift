@@ -1,0 +1,68 @@
+import DailyCore
+import SwiftUI
+
+/// The Mail screen's split inbox: every message, only unread, or only flagged and starred, as Mail and Gmail state it.
+enum MailSplit: String, CaseIterable, Hashable, Sendable {
+    case all, unread, flagged
+
+    var title: String {
+        switch self {
+        case .all: return "Inbox"
+        case .unread: return "Unread"
+        case .flagged: return "Flagged"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .all: return "Every unread or flagged message that was read"
+        case .unread: return "Messages Mail or Gmail reports as unread"
+        case .flagged: return "Messages flagged in Mail or starred in Gmail"
+        }
+    }
+
+    /// Whether `loop` belongs in this split. Rows that are not mail pass every split.
+    func keeps(_ loop: OpenLoop) -> Bool {
+        guard loop.authority.isMail else { return true }
+        switch self {
+        case .all: return true
+        case .unread: return loop.nativeStatus == MailOpenLoopReader.unreadStatus
+        case .flagged: return MailMessageAction.isFlagged(loop)
+        }
+    }
+}
+
+/// The split tabs and search above the Mail list. ⌘F moves to the search field; Esc clears it.
+struct MailTriageBar: View {
+    @Binding var filter: OpenLoopsFilter
+    /// How many messages each split holds before the split is applied, so the tabs can show counts.
+    let counts: [MailSplit: Int]
+
+    @State private var focusRequest = 0
+
+    var body: some View {
+        HStack(spacing: Space.s3) {
+            PillTabs(
+                options: MailSplit.allCases, selection: $filter.mailSplit,
+                title: { split in counts[split].map { "\(split.title) \($0)" } ?? split.title },
+                help: \.help)
+            SearchField(
+                "Search subjects", text: $filter.query, accessibilityLabel: "Search Mail subjects",
+                focusRequest: focusRequest
+            )
+            .background {
+                Button("Search Mail") { focusRequest += 1 }
+                    .keyboardShortcut("f", modifiers: .command)
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// Each split's size among `loops` (already filtered by everything but the split).
+    static func counts(of loops: [OpenLoop]) -> [MailSplit: Int] {
+        let mail = loops.filter { $0.authority.isMail }
+        let sizes = MailSplit.allCases.map { split in (split, mail.filter(split.keeps).count) }
+        return Dictionary(uniqueKeysWithValues: sizes)
+    }
+}

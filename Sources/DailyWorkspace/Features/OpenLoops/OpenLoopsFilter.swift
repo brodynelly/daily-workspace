@@ -33,13 +33,24 @@ struct OpenLoopsFilter: Equatable, Sendable {
     /// A project slug as the owner states it; nil for every project.
     var project: String?
     var showDone = false
+    /// The Mail screen's split inbox. It is shown by its own tabs, so it is not part of `summary` or `isDefault`.
+    var mailSplit: MailSplit = .all
+    /// The Mail screen's search: words that must all appear in the subject or project, case and accents ignored.
+    var query = ""
 
     /// `loops` in their given order, keeping only those that pass every filter.
     func apply(to loops: [OpenLoop]) -> [OpenLoop] {
-        loops.filter { loop in
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return loops.filter { loop in
             (source.authority.map { loop.authority == $0 } ?? true)
                 && (project.map { loop.project == $0 } ?? true)
                 && (showDone || !loop.isDoneInSource)
+                && mailSplit.keeps(loop)
+                && words.allSatisfy { word in
+                    [loop.title, loop.project ?? ""].contains {
+                        $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                    }
+                }
         }
     }
 
@@ -49,7 +60,12 @@ struct OpenLoopsFilter: Equatable, Sendable {
     }
 
     /// True when nothing is filtered out except done items.
-    var isDefault: Bool { self == OpenLoopsFilter() }
+    var isDefault: Bool {
+        var plain = self
+        plain.mailSplit = .all
+        plain.query = ""
+        return plain == OpenLoopsFilter()
+    }
 
     /// What a changed filter shows, in words ("Mail, project:alpha, done items included"); nil for the default.
     var summary: String? {
