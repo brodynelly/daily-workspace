@@ -31,7 +31,7 @@ struct GmailSettingsSection: View {
                     EmptyView()
                 case .signingIn:
                     Button("Cancel sign-in") { gmail.cancelSignIn() }
-                case .connected:
+                case _ where gmail.disconnecting, .connected:
                     Button("Disconnect Gmail", role: .destructive) { gmail.disconnect() }
                 case .signedOut, .failed:
                     Button("Connect Gmail…") { Task { await gmail.connect() } }

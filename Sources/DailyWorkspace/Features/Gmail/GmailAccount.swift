@@ -34,6 +34,8 @@ final class GmailAccount: ObservableObject {
     /// Moves on whenever the account or client changes, so a token or address fetched for the old one is dropped.
     private var accountGeneration = 0
     private var address: String?
+    /// True while a disconnect could not remove the token: reads and actions treat Gmail as not connected.
+    private(set) var disconnecting = false
 
     init(
         store: AccountKeyStore = KeychainAPIKeyStore(service: keyService),
@@ -49,7 +51,8 @@ final class GmailAccount: ObservableObject {
 
     /// Reads what the Keychain holds, to show the right state in Settings.
     func reload() {
-        guard state != .signingIn else { return }
+        // A disconnect the Keychain refused keeps saying so until it finishes.
+        guard state != .signingIn, !disconnecting else { return }
         if (try? clientID())?.isEmpty ?? true {
             state = .needsClient
         } else {
@@ -116,6 +119,7 @@ final class GmailAccount: ObservableObject {
             guard attempt == signInAttempt else { return }
             guard let refresh = tokens.refresh else { throw GmailOAuth.Failure.token("no refresh token") }
             try store.account("refresh-token").save(refresh)
+            disconnecting = false
             forgetAccount()
             self.tokens = tokens
             state = .connected
@@ -141,9 +145,16 @@ final class GmailAccount: ObservableObject {
     /// Forgets the account here (the Keychain token) and asks Google to revoke it.
     func disconnect() {
         let refresh = try? refreshToken()
-        try? store.account("refresh-token").save("")
+        // Until the Keychain lets go of the token, nothing here uses it, even if it is still stored.
+        disconnecting = true
         forgetAccount()
-        reload()
+        do {
+            try store.account("refresh-token").save("")
+            disconnecting = false
+            reload()
+        } catch {
+            state = .failed("Disconnect did not finish: the Keychain kept the sign-in. Try Disconnect again.")
+        }
         onChange?()
         guard let refresh, !refresh.isEmpty, let revoke = URL(string: "https://oauth2.googleapis.com/revoke") else {
             return
@@ -261,5 +272,7 @@ final class GmailAccount: ObservableObject {
     }
 
     private func clientID() throws -> String? { try store.account("client-id").read() }
-    private func refreshToken() throws -> String? { try store.account("refresh-token").read() }
+    private func refreshToken() throws -> String? {
+        disconnecting ? nil : try store.account("refresh-token").read()
+    }
 }
