@@ -164,6 +164,11 @@ final class OpenLoopsLayoutTests: XCTestCase {
         XCTAssertEqual(mailRead.state, "1 flagged, 2 unread")
         XCTAssertEqual(summary(.mail, observation(.empty)).state, "Nothing flagged or unread")
         for item in [local, mailRead] { XCTAssertNotEqual(item.tone, .success) }
+
+        let starred = OpenLoop(
+            authority: .gmail, nativeID: "g1", title: "Invoice", kind: "message",
+            nativeStatus: GmailOpenLoopReader.starredStatus, isDoneInSource: false, observedAt: now)
+        XCTAssertEqual(summary(.gmail, observation(.populated, [starred])).state, "1 starred")
     }
 
     func testASourceThatIsNotConnectedSaysSoAndOffersItsOneFix() {

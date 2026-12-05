@@ -26,6 +26,8 @@ final class OpenLoopsStore: ObservableObject {
 
     /// Bumped by every refresh and every vault change. A file read started under an older value is discarded.
     private(set) var generation = 0
+    /// Counts Gmail reads, so only the newest one publishes.
+    private var gmailGeneration = 0
     /// Also invalidated by consent changes, without discarding unrelated file and Reminders reads.
     private var mailGeneration = 0
     /// Synchronously revoked on opt-out, even if the detached read has not started yet.
@@ -163,11 +165,17 @@ final class OpenLoopsStore: ObservableObject {
     /// Reads Gmail when an account is connected. Without one, Gmail is "not connected" (unauthorized), never empty.
     func refreshGmail() async {
         guard let gmailRead else {
+            gmailGeneration += 1
             observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
             rebuild()
             return
         }
-        observations[.gmail] = await gmailRead()
+        // A read that a newer refresh or a disconnect overtook never publishes: it could restore old subjects.
+        gmailGeneration += 1
+        let expected = gmailGeneration
+        let observation = await gmailRead()
+        guard expected == gmailGeneration else { return }
+        observations[.gmail] = observation
         rebuild()
     }
 }

@@ -210,7 +210,11 @@ final class GmailLoopback: @unchecked Sendable {
         }
     }
 
-    func stop() { listener.cancel() }
+    /// Stops listening and ends a pending `request()` with `CancellationError`.
+    func stop() {
+        listener.cancel()
+        finish(.failure(CancellationError()))
+    }
 
     private func serve(_ connection: NWConnection) {
         connection.start(queue: queue)

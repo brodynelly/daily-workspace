@@ -99,6 +99,8 @@ final class GmailAccount: ObservableObject {
             state = .connected
             NSApp.activate()
             onChange?()
+        } catch is CancellationError {
+            // Cancel sign-in already put the account back as it was.
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -107,6 +109,7 @@ final class GmailAccount: ObservableObject {
     func cancelSignIn() {
         loopback?.stop()
         loopback = nil
+        state = .signedOut
         reload()
     }
 
