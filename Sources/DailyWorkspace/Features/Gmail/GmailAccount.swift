@@ -65,6 +65,8 @@ final class GmailAccount: ObservableObject {
         do {
             // A token belongs to the client that issued it: a new client needs a new sign-in.
             if changed {
+                // A sign-in still waiting on Google belongs to the old client: end it so it saves nothing.
+                if state == .signingIn { cancelSignIn() }
                 try store.account("refresh-token").save("")
                 forgetAccount()
             }
