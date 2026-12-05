@@ -80,7 +80,7 @@ final class LuunaAgentRoundRecoveryTests: XCTestCase {
         XCTAssertEqual(workspace.base.requests, [.create(path: "00-inbox/idea.md", text: "An idea")])
         XCTAssertEqual(host.messages("history").first?.object["turn_id"] as? String, "t1")
         let kept = session.transcript.map { message in
-            (message.role, message.content.map { String(decoding: $0, as: UTF8.self) }.joined())
+            (message.role, message.content.compactMap { String(bytes: $0, encoding: .utf8) }.joined())
         }
         XCTAssertTrue(kept.contains { $0.0 == .assistant && $0.1.contains("toolu_w") }, "the round with the write")
         XCTAssertTrue(kept.contains { $0.0 == .user && $0.1.contains("tool_result") }, "and its result")
