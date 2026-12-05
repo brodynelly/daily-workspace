@@ -44,6 +44,13 @@ struct CalendarView: View {
             }
         }
         .background(Theme.surface)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(characters: CharacterSet(charactersIn: CalendarKey.characters)) { press in
+            guard press.modifiers.isEmpty, let key = CalendarKey(press.characters) else { return .ignored }
+            handle(key)
+            return .handled
+        }
         .screenTitle(AppSection.calendar.title)
         .screenToolbar { toolbarItems }
         .sheet(isPresented: $creating) { EventEditorView(event: nil) }
@@ -83,7 +90,7 @@ struct CalendarView: View {
         .keyboardShortcut(
             KeyboardShortcutCatalog.binding(for: "calendar.previousWeek", preferences: preferences)?.menuShortcut)
         Button("Today") { calendar.show(day: Date()) }
-            .help("Show today")
+            .help("Show today (t). j and k move a day, n and p a week, c adds an event")
             .disabled(Calendar.current.isDateInToday(calendar.selectedDay))
         Button {
             move(by: 7)
@@ -150,6 +157,14 @@ struct CalendarView: View {
     private func shortcutHelp(_ title: String, id: String) -> String {
         guard let binding = KeyboardShortcutCatalog.binding(for: id, preferences: preferences) else { return title }
         return "\(title) (\(KeyboardShortcutCatalog.label(for: binding)))"
+    }
+
+    private func handle(_ key: CalendarKey) {
+        switch key {
+        case .move(let days): move(by: days)
+        case .today: calendar.show(day: Date())
+        case .newEvent: if CalendarAccess.offersNewEvent(calendar.status) { creating = true }
+        }
     }
 
     private func move(by days: Int) {
