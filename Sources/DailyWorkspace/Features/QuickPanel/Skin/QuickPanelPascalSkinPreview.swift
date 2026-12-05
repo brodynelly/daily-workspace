@@ -4,121 +4,50 @@ import SwiftUI
 extension QuickPanelPascalSkin {
     // MARK: Preview Card
 
+    /// The selected item's detail: its title, a secondary description and tags (Raycast's list detail). Its
+    /// actions are in the footer.
     var preview: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: PascalMetrics.rowSpacing) {
             if let text = controller.attentionPreview {
                 Text(text)
-                    .panelMonoFont(12)
+                    .panelText(.code)
                     .foregroundStyle(Ink.primary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 8) {
-                    previewPillButton("Focus agent ↵", accent: true) { controller.activateSelected() }
-                    previewPillButton("Dismiss ⌘⌫", destructive: true) { controller.activateSelected(remove: true) }
-                }
             } else if route == .calendar, let snapshot = controller.calendarSnapshot {
                 QuickPanelCalendar(snapshot: snapshot) {
                     controller.open(.calendar)
                     controller.model?.navigation.showSettings(tab: .permissions)
                 }
-                previewPillButton("Open Calendar in Daily Workspace", accent: true) {
-                    controller.open(.calendar)
-                }
+                previewButton("Open Calendar in Daily Workspace") { controller.open(.calendar) }
             } else if music, let error = controller.music.errorMessage {
-                Text("Music Access Error")
-                    .panelFont(13, weight: .semibold)
+                Text("Music access error")
+                    .panelText(.title)
                     .foregroundStyle(Ink.notice)
                 Text(error)
-                    .panelFont(12.5)
-                    .foregroundStyle(Ink.footer)
+                    .panelText(.subtitle)
+                    .foregroundStyle(Ink.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else if let row = controller.rows.indices.contains(controller.selectedIndex)
                 ? controller.rows[controller.selectedIndex] : nil
             {
-                Text(row.title)
-                    .panelFont(14, weight: .semibold)
-                    .foregroundStyle(Ink.title)
-                if !row.detail.isEmpty {
-                    Text(row.detail)
-                        .panelFont(13)
-                        .foregroundStyle(Ink.footer)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                HStack(spacing: 8) {
-                    if !row.group.isEmpty { QuickPanelBadgePill(text: row.group) }
-                    if !row.status.isEmpty {
-                        QuickPanelBadgePill(
-                            text: row.status,
-                            tint: badgeTint(for: row, hasAttention: row.status == "attention"),
-                            background: row.status == "attention" ? Ink.coral.opacity(0.14) : Ink.header
-                        )
-                    }
-                    if !row.keys.isEmpty && !row.id.hasPrefix("agent:") { rowKeyCaps(row.keys) }
-                }
-                if let runID = row.nativeRunID, let model = controller.model,
-                    model.luunaWork.selectedRunID == runID
-                {
-                    let work = model.luunaWork
-                    if let detail = work.selectedRun.value {
-                        Text("Run state: \(detail.state.rawValue)")
-                            .panelFont(12)
-                            .foregroundStyle(Ink.meta)
-                    }
-                    if work.follower.isFollowing {
-                        Text("Following run events…")
-                            .panelFont(12)
-                            .foregroundStyle(Ink.cyan)
-                    }
-                    let eventState = LuunaStatusWords.describe(
-                        work.follower.events.state, origin: model.luuna.origin
-                    ).text
-                    Text("Events: \(eventState)")
-                        .panelFont(12)
-                        .foregroundStyle(Ink.meta)
-                    if let events = work.follower.events.value {
-                        ForEach(events.suffix(12), id: \.sequence) { event in
-                            Text(verbatim: "#\(event.sequence) \(event.fields["type"]?.stringValue ?? "event")")
-                                .panelMonoFont(11)
-                                .foregroundStyle(Ink.meta)
-                            if let chunk = event.fields["payload"]?["chunk"]?.stringValue {
-                                Text(verbatim: String(chunk.prefix(2_000)))
-                                    .panelMonoFont(11.5)
-                                    .foregroundStyle(Ink.primary)
-                                    .textSelection(.enabled)
-                            }
-                        }
-                    }
-                }
-                HStack(spacing: 8) {
-                    if row.nativeRunID != nil || row.action != nil || route == .system || route == .music
-                        || route == .attention
-                    {
-                        previewPillButton("Open selection ↵", accent: true) { controller.activateSelected() }
-                    }
-                    if row.alternate != nil {
-                        previewPillButton("Workspace actions ⌘↵") { controller.activateSelected(alternate: true) }
-                    }
-                    if row.remove != nil || controller.attentionIdentities[row.id] != nil {
-                        previewPillButton("Dismiss / Close ⌘⌫", destructive: true) {
-                            controller.activateSelected(remove: true)
-                        }
-                    }
-                }
+                rowDetail(row)
             } else {
                 Text(route.title)
-                    .panelFont(14, weight: .semibold)
+                    .panelText(.title)
                     .foregroundStyle(Ink.title)
                 Text(route.detail)
-                    .panelFont(13)
-                    .foregroundStyle(Ink.footer)
+                    .panelText(.subtitle)
+                    .foregroundStyle(Ink.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if route == .attention {
-                previewPillButton("All agents") { controller.navigate(to: .agents) }
+                previewButton("All agents") { controller.navigate(to: .agents) }
             }
             if music {
                 Text(controller.music.summary)
-                    .panelFont(12)
-                    .foregroundStyle(Ink.meta)
+                    .panelText(.callout)
+                    .foregroundStyle(Ink.tertiary)
             }
             Spacer(minLength: 0)
         }
@@ -126,75 +55,88 @@ extension QuickPanelPascalSkin {
         .accessibilityLabel("\(route.title) preview")
     }
 
-    private func previewPillButton(
-        _ title: String, accent: Bool = false, destructive: Bool = false, action: @escaping () -> Void
-    ) -> some View {
+    @ViewBuilder
+    private func rowDetail(_ row: QuickPanelDataRow) -> some View {
+        Text(row.title)
+            .panelText(.title)
+            .foregroundStyle(Ink.title)
+            .fixedSize(horizontal: false, vertical: true)
+        if !row.detail.isEmpty {
+            Text(row.detail)
+                .panelText(.subtitle)
+                .foregroundStyle(Ink.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        if !row.group.isEmpty || !row.status.isEmpty {
+            HStack(spacing: 6) {
+                if !row.group.isEmpty { QuickPanelBadgePill(text: row.group) }
+                if !row.status.isEmpty {
+                    let attention = route == .attention && controller.attentionIdentities[row.id] != nil
+                    QuickPanelBadgePill(
+                        text: row.status, tint: badgeTint(for: row, hasAttention: attention),
+                        background: badgeGround(for: row, hasAttention: attention))
+                }
+            }
+        }
+        if let runID = row.nativeRunID, let model = controller.model, model.luunaWork.selectedRunID == runID {
+            runEvents(model)
+        }
+    }
+
+    /// The selected Luuna run's state and its latest events, as the runtime reports them.
+    @ViewBuilder
+    private func runEvents(_ model: AppModel) -> some View {
+        let work = model.luunaWork
+        QuickPanelHairline()
+            .padding(.vertical, 2)
+        if let detail = work.selectedRun.value {
+            Text("Run state: \(detail.state.rawValue)")
+                .panelText(.callout)
+                .foregroundStyle(Ink.secondary)
+        }
+        if work.follower.isFollowing {
+            Text("Following run events…")
+                .panelText(.callout)
+                .foregroundStyle(Ink.cyan)
+        }
+        let eventState = LuunaStatusWords.describe(work.follower.events.state, origin: model.luuna.origin).text
+        Text("Events: \(eventState)")
+            .panelText(.callout)
+            .foregroundStyle(Ink.secondary)
+        if let events = work.follower.events.value {
+            ForEach(events.suffix(12), id: \.sequence) { event in
+                Text(verbatim: "#\(event.sequence) \(event.fields["type"]?.stringValue ?? "event")")
+                    .panelText(.codeSmall)
+                    .foregroundStyle(Ink.tertiary)
+                if let chunk = event.fields["payload"]?["chunk"]?.stringValue {
+                    Text(verbatim: String(chunk.prefix(2_000)))
+                        .panelText(.code)
+                        .foregroundStyle(Ink.primary)
+                        .textSelection(.enabled)
+                }
+            }
+        }
+    }
+
+    private func previewButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .panelFont(12, weight: .medium)
-                .foregroundStyle(destructive ? Ink.coral : (accent ? Ink.title : Ink.footer))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
+                .panelText(.callout, weight: .medium)
+                .foregroundStyle(Ink.primary)
+                .padding(.horizontal, PascalMetrics.rowPadding)
+                .frame(height: PascalMetrics.controlSize)
                 .background(
-                    Capsule().fill(
-                        destructive ? Ink.coral.opacity(0.14) : (accent ? Ink.activePill : Ink.header)
-                    )
+                    RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                        .fill(Ink.header)
                 )
-                .overlay(
-                    Capsule().strokeBorder(
-                        destructive ? Ink.coral.opacity(0.3) : Ink.subtleRule, lineWidth: 0.5
-                    )
-                )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
-
-    var command: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Ink.inactiveTitle)
-                TextField("Type to search \(route.title)", text: $controller.query)
-                    .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onTapGesture { controller.focusSearch() }
-                    .accessibilityLabel("Search \(route.title)")
-            }
-            Text(statusLine)
-                .panelFont(11.5)
-                .foregroundStyle(statusIsNormal ? Ink.meta : Ink.notice)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityLabel("Search and command pane")
-        .onAppear { DispatchQueue.main.async { searchFocused = controller.focusedPane == "command" } }
-    }
-
-    var statusLine: String {
-        controller.error
-            ?? (music
-                ? controller.music.summary
-                : "\(controller.rows.count) \(controller.rows.count == 1 ? "item" : "items") · \(route.title)")
-    }
-
-    var statusIsNormal: Bool {
-        controller.error == nil && (!music || controller.music.errorMessage == nil)
-    }
-
-    var footer: some View {
-        HStack(spacing: 14) {
-            let hints = controller.vimHints
-            ForEach(hints.indices, id: \.self) { index in
-                QuickPanelKeyCaps(keys: hints[index].0, label: hints[index].1)
-            }
-        }
-        .panelFont(11)
-        .lineLimit(1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(controller.vimHints.map { "\($0.0) \($0.1)" }.joined(separator: ", "))
-    }
 }
 
-/// Interactive 36pt frosted row with smooth hover and selection fill (`8pt` continuous corner radius).
+/// One selectable list row: `PascalMetrics.rowHeight` tall, its content padded by `rowPadding`, with the
+/// `selection` fill (dimmed while another pane has focus) and a weaker `hover` fill, both `rowCornerRadius`.
 @MainActor
 struct QuickPanelFrostedRow<Content: View>: View {
     let selected: Bool
@@ -211,15 +153,15 @@ struct QuickPanelFrostedRow<Content: View>: View {
 
     var body: some View {
         content
-            .padding(.horizontal, 8)
+            .padding(.horizontal, PascalMetrics.rowPadding)
             .frame(height: PascalMetrics.rowHeight)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
                     .fill(
                         selected
-                            ? (focused ? Ink.selection : Ink.selection.opacity(0.55))
-                            : (hovered ? Ink.pane : .clear)
+                            ? (focused ? Ink.selection : Ink.selection.opacity(0.5))
+                            : (hovered ? Ink.hover : .clear)
                     )
             )
             .contentShape(Rectangle())

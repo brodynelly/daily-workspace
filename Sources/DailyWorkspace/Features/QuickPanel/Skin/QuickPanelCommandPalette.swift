@@ -10,6 +10,8 @@ struct QuickPanelPaletteItem: Identifiable {
     let symbol: String
     var keys = ""
     var group = "Actions"
+    /// Shows a checkmark: the current choice in a group of options (Interface Size).
+    var checked = false
     let perform: @MainActor () -> Void
 }
 
@@ -72,15 +74,6 @@ extension QuickPanelController {
             .init(id: "aiChat", title: "AI Chat", symbol: "sparkles", keys: "⌘J") { [weak self] in
                 self?.toggleAIPopup()
             },
-            .init(id: "zoomIn", title: "Zoom In", symbol: "plus.magnifyingglass", keys: "⌘+") { [weak self] in
-                self?.zoom(by: 1)
-            },
-            .init(id: "zoomOut", title: "Zoom Out", symbol: "minus.magnifyingglass", keys: "⌘-") { [weak self] in
-                self?.zoom(by: -1)
-            },
-            .init(id: "actualSize", title: "Actual Size", symbol: "1.magnifyingglass", keys: "⌘0") { [weak self] in
-                self?.resetZoom()
-            },
             .init(id: "refresh", title: "Refresh", symbol: "arrow.clockwise", keys: "r") { [weak self] in
                 self?.refresh()
             },
@@ -96,6 +89,7 @@ extension QuickPanelController {
                 self?.hide(restoreFocus: true)
             },
         ]
+        items += appearancePaletteItems
         if let section = currentRoute.workspaceSection {
             items.append(
                 .init(
@@ -109,6 +103,30 @@ extension QuickPanelController {
                 symbol: "bubble.left.and.text.bubble.right",
                 group: "Daily Workspace"
             ) { [weak self] in self?.open(.assistant) })
+        return items
+    }
+
+    /// Raycast-style Interface Size choices (the current one checked), then the per-view zoom.
+    private var appearancePaletteItems: [QuickPanelPaletteItem] {
+        let current = interfaceSize
+        var items = QuickPanelInterfaceSize.allCases.map { size in
+            QuickPanelPaletteItem(
+                id: "interfaceSize:\(size.rawValue)", title: "Interface Size: \(size.title)",
+                symbol: "textformat.size", group: "Appearance",
+                checked: size == current
+            ) { [weak self] in self?.setInterfaceSize(size) }
+        }
+        items += [
+            .init(
+                id: "zoomIn", title: "Zoom In", symbol: "plus.magnifyingglass", keys: "⌘+", group: "Appearance"
+            ) { [weak self] in self?.zoom(by: 1) },
+            .init(
+                id: "zoomOut", title: "Zoom Out", symbol: "minus.magnifyingglass", keys: "⌘-", group: "Appearance"
+            ) { [weak self] in self?.zoom(by: -1) },
+            .init(
+                id: "actualSize", title: "Actual Size", symbol: "1.magnifyingglass", keys: "⌘0", group: "Appearance"
+            ) { [weak self] in self?.resetZoom() },
+        ]
         return items
     }
 
@@ -191,113 +209,141 @@ extension QuickPanelController {
     }
 }
 
-/// The command/menu popup overlaid in the frosted panel's elevated glass style.
+/// The ⌘K / menu popup as a Raycast action panel: a compact popover that anchors itself bottom-trailing above the
+/// footer action bar. The skin presents this view at the panel's full size over a light scrim; everything outside
+/// the popover stays transparent to clicks so a tap on the scrim closes it.
 @MainActor
 struct QuickPanelCommandPaletteOverlay: View {
     @ObservedObject var controller: QuickPanelController
     @ObservedObject var palette: QuickPanelCommandPalette
-    private typealias Ink = QuickPanelPascalSkin.Ink
+    private typealias Ink = PascalInk
 
-    private var displayTitle: String {
-        palette.title.capitalized
+    /// Action-panel proportions. Rows are fixed height, so the popover sizes to its content without measuring.
+    enum Layout {
+        static let width: CGFloat = 400
+        static let maxHeightFraction: CGFloat = 0.6
+        static let searchHeight: CGFloat = 44
+        static let rowHeight = PascalMetrics.menuRowHeight
+        static let labelHeight: CGFloat = 26
+        static let emptyHeight: CGFloat = 56
+        /// Popover edge to a row's selection fill.
+        static let listInset: CGFloat = 6
+        /// Selection fill to a row's icon; `listInset + rowPadding` is where every column starts.
+        static let rowPadding: CGFloat = 8
+        static var contentInset: CGFloat { listInset + rowPadding }
+
+        static func listHeight(for items: [QuickPanelPaletteItem]) -> CGFloat {
+            guard !items.isEmpty else { return emptyHeight }
+            let groups = items.indices.filter { $0 == 0 || items[$0 - 1].group != items[$0].group }.count
+            return CGFloat(items.count) * rowHeight + CGFloat(groups) * labelHeight + 2 * listInset
+        }
+    }
+
+    private var placeholder: String {
+        switch palette.title {
+        case "COMMAND": "Search for actions…"
+        case "MENU": "Search menus…"
+        default: "Search \(palette.title.capitalized) menu…"
+        }
     }
 
     var body: some View {
-        let items = controller.visiblePaletteItems
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Text(displayTitle)
-                    .panelFont(16, weight: .semibold)
-                    .foregroundStyle(Ink.title)
-                Spacer(minLength: 8)
-                QuickPanelCircleButton(systemName: "xmark", label: "Close") {
-                    controller.toggleCommandPalette()
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(Ink.inactiveTitle)
-                Text(palette.query.isEmpty ? "Type a command or panel…" : palette.query)
-                    .panelFont(14)
-                    .foregroundStyle(palette.query.isEmpty ? Ink.empty : Ink.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 12)
-            }
-            .padding(.horizontal, 12)
-            .frame(height: PascalMetrics.searchHeight)
-            .background(Capsule().fill(Ink.pane))
-            .overlay(Capsule().strokeBorder(Ink.activeRule, lineWidth: 1))
-            .padding(.horizontal, 16)
-            .padding(.bottom, 10)
-
-            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
-
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            if index == 0 || items[index - 1].group != item.group {
-                                Text(item.group)
-                                    .panelFont(12, weight: .semibold)
-                                    .foregroundStyle(Ink.meta)
-                                    .padding(.horizontal, 10)
-                                    .padding(.top, index == 0 ? 4 : 12)
-                                    .padding(.bottom, 4)
-                            }
-                            PaletteRow(item: item, selected: index == palette.selectedIndex) {
-                                controller.toggleCommandPalette()
-                                item.perform()
-                            }
-                            .id(item.id)
-                        }
-                        if items.isEmpty {
-                            Text("No matching command")
-                                .panelFont(14)
-                                .foregroundStyle(Ink.empty)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 14)
-                        }
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 8)
-                }
-                .onChange(of: palette.selectedIndex) { _, index in
-                    if items.indices.contains(index) { proxy.scrollTo(items[index].id) }
-                }
-            }
-
-            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
-
-            HStack(spacing: 16) {
-                QuickPanelKeyCaps(keys: "↑ ↓", label: "move")
-                QuickPanelKeyCaps(keys: "↵", label: "run")
-                QuickPanelKeyCaps(keys: "esc", label: "close")
-                Spacer(minLength: 0)
-            }
-            .panelFont(11)
-            .padding(.horizontal, 16)
-            .frame(height: 36)
+        GeometryReader { geometry in
+            let items = controller.visiblePaletteItems
+            let bottom = PascalMetrics.footerHeight + 8
+            let available = max(Layout.searchHeight + Layout.emptyHeight, geometry.size.height - bottom - 16)
+            let maxHeight = min(available, max(geometry.size.height * Layout.maxHeightFraction, 200))
+            let listHeight = min(Layout.listHeight(for: items), maxHeight - Layout.searchHeight - 0.5)
+            popover(items: items, listHeight: max(listHeight, Layout.rowHeight))
+                .frame(width: min(Layout.width, max(0, geometry.size.width - 2 * PascalMetrics.listInset)))
+                .padding(.trailing, PascalMetrics.listInset)
+                .padding(.bottom, bottom)
+                .frame(width: geometry.size.width, height: geometry.size.height, alignment: .bottomTrailing)
         }
-        .frame(maxWidth: 580, maxHeight: 480)
-        .background(
-            RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
-                .fill(Ink.titleBox)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
-                .strokeBorder(Ink.idleRule, lineWidth: 0.5)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous))
+    }
+
+    private func popover(items: [QuickPanelPaletteItem], listHeight: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
+        return VStack(alignment: .leading, spacing: 0) {
+            searchField
+            QuickPanelHairline()
+            list(items)
+                .frame(height: listHeight)
+        }
+        .background(shape.fill(Ink.titleBox))
+        .overlay(shape.strokeBorder(Ink.idleRule, lineWidth: 0.5))
+        .clipShape(shape)
+        .contentShape(shape)
         .onTapGesture {}
-        .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
+        .shadow(color: .black.opacity(0.22), radius: 2, y: 1)
+        .shadow(color: .black.opacity(0.45), radius: 28, y: 14)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Quick panel commands")
+        .accessibilityLabel("Quick panel \(palette.title.lowercased()) actions")
+    }
+
+    private var searchField: some View {
+        HStack(spacing: 0) {
+            Rectangle()
+                .fill(Ink.primary)
+                .frame(width: 1.5, height: PanelText.body.size + 2)
+                .opacity(palette.query.isEmpty ? 1 : 0)
+                .accessibilityHidden(true)
+            Text(palette.query.isEmpty ? placeholder : palette.query)
+                .panelText(.body)
+                .foregroundStyle(palette.query.isEmpty ? Ink.tertiary : Ink.primary)
+                .lineLimit(1)
+                .padding(.leading, palette.query.isEmpty ? 2 : 0)
+            if !palette.query.isEmpty {
+                Rectangle()
+                    .fill(Ink.primary)
+                    .frame(width: 1.5, height: PanelText.body.size + 2)
+                    .padding(.leading, 1)
+                    .accessibilityHidden(true)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Layout.contentInset)
+        .frame(height: Layout.searchHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(palette.query.isEmpty ? placeholder : "Search: \(palette.query)")
+    }
+
+    private func list(_ items: [QuickPanelPaletteItem]) -> some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        if index == 0 || items[index - 1].group != item.group {
+                            Text(item.group)
+                                .panelText(.section)
+                                .foregroundStyle(Ink.secondary)
+                                .lineLimit(1)
+                                .padding(.horizontal, Layout.rowPadding)
+                                .padding(.bottom, 5)
+                                .frame(height: Layout.labelHeight, alignment: .bottomLeading)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        PaletteRow(item: item, selected: index == palette.selectedIndex) {
+                            controller.toggleCommandPalette()
+                            item.perform()
+                        }
+                        .id(item.id)
+                    }
+                    if items.isEmpty {
+                        Text("No matching command")
+                            .panelText(.subtitle)
+                            .foregroundStyle(Ink.tertiary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: Layout.emptyHeight - 2 * Layout.listInset)
+                    }
+                }
+                .padding(Layout.listInset)
+            }
+            .scrollIndicators(.never)
+            .onChange(of: palette.selectedIndex) { _, index in
+                if items.indices.contains(index) { proxy.scrollTo(items[index].id) }
+            }
+        }
     }
 }
 
@@ -309,32 +355,41 @@ private struct PaletteRow: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
-    private typealias Ink = QuickPanelPascalSkin.Ink
+    private typealias Ink = PascalInk
+    private typealias Layout = QuickPanelCommandPaletteOverlay.Layout
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: PascalMetrics.rowSpacing) {
             Image(systemName: item.symbol)
-                .font(.system(size: 13, weight: .medium))
-                .frame(width: 20)
-                .foregroundStyle(selected ? Ink.cyan : Ink.inactiveTitle)
+                .panelIcon(.inline)
+                .foregroundStyle(selected ? Ink.primary : Ink.secondary)
+                .frame(width: QuickPanelPascalSkin.rowLeadingColumn)
+                .accessibilityHidden(true)
             Text(item.title)
-                .panelFont(14)
+                .panelText(.body)
+                .foregroundStyle(selected ? Ink.title : Ink.primary)
                 .lineLimit(1)
-                .foregroundStyle(selected ? Ink.title : Ink.footer)
-            Spacer(minLength: 16)
+            Spacer(minLength: 12)
+            if item.checked {
+                Image(systemName: "checkmark")
+                    .panelIcon(.small)
+                    .foregroundStyle(Ink.secondary)
+                    .accessibilityLabel("Current")
+            }
             if !item.keys.isEmpty { QuickPanelKeyCaps(keys: item.keys) }
         }
-        .padding(.horizontal, 10)
-        .frame(height: PascalMetrics.rowHeight)
+        .padding(.horizontal, Layout.rowPadding)
+        .frame(height: Layout.rowHeight)
         .background(
             RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                .fill(selected ? Ink.selection : (hovered ? Ink.pane : .clear))
+                .fill(selected ? Ink.selection : (hovered ? Ink.hover : .clear))
         )
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture(perform: action)
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: selected)
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? [.isSelected, .isButton] : .isButton)
     }
 }

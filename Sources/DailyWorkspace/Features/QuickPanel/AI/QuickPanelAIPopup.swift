@@ -24,9 +24,9 @@ final class QuickPanelAIPopup: ObservableObject {
     @Published private(set) var models: [QuickPanelModelOption] = []
     @Published private(set) var modelsStatus: String?
     @Published var notice: String?
-    /// The question the conversation is scrolled to (⌘[ / ⌘] or a click in QUESTIONS).
+    /// The question the conversation is scrolled to (j / k in Chat, or a click on a question).
     @Published var focusedTurn: Int?
-    /// Earlier chats this app run, newest first, and the selected CHATS row (0 is the current chat).
+    /// Earlier chats, newest first, and the selected Chats row (0 is the current chat).
     @Published var chats: [AssistantConversation] = []
     @Published var chatIndex = 0
     private var modelsProvider: AssistantProvider?
@@ -70,6 +70,8 @@ struct QuickPanelAIAction: Identifiable {
     let symbol: String
     var keys = ""
     var destructive = false
+    /// The `/` command a slash row runs (`/new`, `/note <text>`), shown in SF Mono before the title.
+    var command = ""
     let perform: @MainActor () -> Void
 }
 
@@ -156,7 +158,7 @@ extension QuickPanelController {
         let panelCommands = commands.compactMap { name, id -> QuickPanelAIAction? in
             guard typed.isEmpty || name.hasPrefix(typed), let action = byID[id] else { return nil }
             return QuickPanelAIAction(
-                id: "slash:\(name)", title: "/\(name)  \(action.title)", symbol: action.symbol, keys: action.keys
+                id: "slash:\(name)", title: action.title, symbol: action.symbol, keys: action.keys, command: "/\(name)"
             ) { [weak self] in
                 self?.model?.navigation.assistantDraft = ""
                 action.perform()
@@ -168,7 +170,7 @@ extension QuickPanelController {
     /// A vault command: one that takes text puts `/name ` in the field to type after; one that doesn't runs now.
     private func vaultCommandAction(_ command: AssistantCommand) -> QuickPanelAIAction {
         QuickPanelAIAction(
-            id: "vault:\(command.name)", title: "\(command.usage)  \(command.title)", symbol: command.symbol
+            id: "vault:\(command.name)", title: command.title, symbol: command.symbol, command: command.usage
         ) { [weak self] in
             guard let self, let model = self.model else { return }
             if command.argument == nil {
@@ -329,7 +331,7 @@ extension QuickPanelController {
         return true
     }
 
-    /// ⌃h left to QUESTIONS, ⌃l right to the chat, ⌃k up to the chat, ⌃j down to ASK.
+    /// ⌃h left to Chats, ⌃l right to Chat, ⌃k up to Chat, ⌃j down to Ask.
     private static let sectionMoves: [String: (QuickPanelAIPopup.Section) -> QuickPanelAIPopup.Section] = [
         "h": { _ in .chats },
         "l": { $0 == .chats ? .conversation : $0 },
@@ -337,8 +339,8 @@ extension QuickPanelController {
         "j": { _ in .ask },
     ]
 
-    /// CHATS and AI CHAT: in AI CHAT j/k step through questions, g/G jump to the ends, Return reads the selected
-    /// answer, and any other letter starts typing in ASK.
+    /// Chats and Chat: in Chat j/k step through questions, g/G jump to the ends, Return reads the selected answer,
+    /// and any other letter starts typing in Ask.
     private func handleAIReadingKey(keyCode: UInt16, key: String, modifiers: NSEvent.ModifierFlags) -> Bool {
         if aiPopup.section == .chats, let handled = handleAIChatsKey(keyCode: keyCode, key: key) { return handled }
         let count = model?.assistant.turns.count ?? 0

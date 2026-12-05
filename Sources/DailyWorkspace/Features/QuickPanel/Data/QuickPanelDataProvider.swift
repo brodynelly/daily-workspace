@@ -110,13 +110,14 @@ func quickPanelTypedDirectoryRow(_ query: String, for route: QuickPanelRoute) ->
 enum QuickPanelDataChange { case shortcuts, palette }
 enum QuickPanelDataRefreshState { case idle, loading, ready }
 
-/// Inject the fixed-argv runner in tests; no command is executed by constructing a row.
+/// Inject the fixed-argv runner in tests, or install finished rows with `replaceSnapshot`; building a row runs nothing.
 @MainActor
 final class QuickPanelDataProvider: ObservableObject {
     typealias Run = @Sendable (URL, [String], [String: String]) async throws -> QuickPanelCommandOutput
 
     @Published var snapshot = QuickPanelDataSnapshot()
     @Published private(set) var refreshState: QuickPanelDataRefreshState = .idle
+    func replaceSnapshot(_ value: QuickPanelDataSnapshot) { (snapshot, refreshState) = (value, .ready) }
     private let run: Run
     private let desktopDiscovery: @MainActor () -> [QuickPanelDataRow]
     private let rexExecutable: URL?

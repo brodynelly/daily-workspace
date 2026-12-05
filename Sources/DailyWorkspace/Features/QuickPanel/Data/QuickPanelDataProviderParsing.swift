@@ -38,7 +38,8 @@ extension QuickPanelDataProvider {
                 id: "session:\(name)", title: name,
                 detail: short(item["path"] as? String ?? ""), group: "Sessions", action: .gotoSession(name))
             let tabs = max(0, (item["tabs"] as? Int) ?? 0)
-            row.badge = "\(tabs) tabs" + ((item["current"] as? Bool) == true ? " · current" : "")
+            let current = (item["current"] as? Bool) == true ? " · current" : ""
+            row.badge = "\(tabs) \(tabs == 1 ? "tab" : "tabs")" + current
             row.status = item["agent_status"] as? String ?? ""
             row.keys = keyString(item["keys"])
             row.path = item["path"] as? String ?? ""

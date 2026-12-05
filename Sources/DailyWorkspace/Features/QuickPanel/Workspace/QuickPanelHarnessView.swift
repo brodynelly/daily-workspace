@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// The workspace page's Harness tab: agent configuration files grouped by root, beside the selected file in SF Mono
+/// (or its editor). Keys are in `QuickPanelWorkspaceTabs`.
 @MainActor
 struct QuickPanelHarnessView: View {
     @ObservedObject var harness: QuickPanelHarness
@@ -9,19 +11,22 @@ struct QuickPanelHarnessView: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: PascalMetrics.cardSpacing) {
             GeometryReader { geometry in
-                HStack(alignment: .top, spacing: 12) {
+                HStack(alignment: .top, spacing: PascalMetrics.cardSpacing) {
                     QuickPanelFrameBox(
-                        title: "Agent config", trailing: harness.loading ? "scanning" : "\(harness.visibleFiles.count)",
-                        active: !harness.editing
+                        title: "Agent config",
+                        trailing: harness.loading ? "Scanning…" : "\(harness.visibleFiles.count)",
+                        active: !harness.editing, flush: true
                     ) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            if harness.filtering || !harness.filter.isEmpty { filterField.disabled(harness.editing) }
+                        VStack(alignment: .leading, spacing: 4) {
+                            if harness.filtering || !harness.filter.isEmpty {
+                                filterField.disabled(harness.editing).padding(.horizontal, 4)
+                            }
                             fileList
                         }
                     }
-                    .frame(width: max(240, geometry.size.width * 0.36))
+                    .frame(width: max(260, geometry.size.width * 0.36))
                     QuickPanelFrameBox(title: contentTitle, trailing: contentTrailing, active: harness.editing) {
                         contentView
                     }
@@ -33,14 +38,14 @@ struct QuickPanelHarnessView: View {
                         QuickPanelStatusDot(status: "attention")
                     }
                     Text(notice)
-                        .panelFont(12)
-                        .foregroundStyle(harness.noticeIsError ? Ink.coral : Ink.cyan)
+                        .panelText(.callout)
+                        .foregroundStyle(harness.noticeIsError ? Ink.coral : Ink.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
             }
         }
-        .panelFont(12)
+        .panelText(.callout)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Agent harness")
     }
@@ -49,27 +54,27 @@ struct QuickPanelHarnessView: View {
 
     private var contentTrailing: String {
         guard let file = harness.selectedFile else { return "" }
-        if harness.editing { return harness.isDirty ? "editing · modified" : "editing" }
-        if !file.editable { return "read-only" }
+        if harness.editing { return harness.isDirty ? "Editing · modified" : "Editing" }
+        if !file.editable { return "Read-only" }
         return file.size >= 1024 ? "\(file.size / 1024) KB" : "\(file.size) B"
     }
 
     private var filterField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 11))
-                .foregroundStyle(harness.filtering ? Ink.primary : Ink.inactiveTitle)
+                .panelIcon(.small)
+                .foregroundStyle(harness.filtering ? Ink.primary : Ink.tertiary)
             ZStack(alignment: .leading) {
                 if harness.filter.isEmpty {
-                    Text("filter")
-                        .panelFont(12.5)
-                        .foregroundStyle(Ink.empty)
+                    Text("Filter")
+                        .panelText(.subtitle)
+                        .foregroundStyle(Ink.tertiary)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                 }
                 TextField("", text: Binding(get: { harness.filter }, set: harness.setFilter))
                     .textFieldStyle(.plain)
-                    .panelFont(12.5)
+                    .panelText(.subtitle)
                     .foregroundStyle(Ink.primary)
                     .focused($filterFocused)
                     .disabled(!harness.filtering)
@@ -82,19 +87,24 @@ struct QuickPanelHarnessView: View {
                     harness.filtering = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(Ink.meta)
+                        .panelIcon(.small)
+                        .foregroundStyle(Ink.tertiary)
                 }
                 .buttonStyle(.plain)
                 .help("Clear filter")
                 .accessibilityLabel("Clear harness filter")
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 8)
         .frame(height: 28)
-        .background(Capsule().fill(Ink.pane))
-        .overlay(Capsule().strokeBorder(harness.filtering ? Ink.activeRule : Ink.searchRule, lineWidth: 1))
-        .contentShape(Capsule())
+        .background(
+            RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous).fill(Ink.hover)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                .strokeBorder(harness.filtering ? Ink.activeRule : Ink.subtleRule, lineWidth: 0.5)
+        )
+        .contentShape(Rectangle())
         .onTapGesture {
             onPointerInteract?()
             if !harness.filtering { harness.filtering = true }
@@ -109,25 +119,15 @@ struct QuickPanelHarnessView: View {
         let files = harness.visibleFiles
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(files.enumerated()), id: \.element.id) { index, file in
                         if index == 0 || files[index - 1].group != file.group {
-                            Text(file.group)
-                                .panelFont(11, weight: .semibold)
-                                .foregroundStyle(Ink.meta)
-                                .padding(.horizontal, 6)
-                                .padding(.top, index == 0 ? 2 : 10)
-                                .padding(.bottom, 2)
-                        }
-                        Text(file.name)
-                            .panelMonoFont(11.5)
-                            .foregroundStyle(file.editable ? Ink.primary : Ink.context)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
+                            QuickPanelSectionHeader(
+                                title: file.group, context: "\(files[index...].prefix { $0.group == file.group }.count)"
+                            )
                             .padding(.horizontal, 8)
-                            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                            .pascalSelection(index == harness.selected)
-                            .contentShape(Rectangle())
+                        }
+                        fileRow(file, selected: index == harness.selected)
                             .onTapGesture {
                                 onPointerInteract?()
                                 if harness.filtering { harness.filtering = false }
@@ -143,10 +143,37 @@ struct QuickPanelHarnessView: View {
             }
             .overlay {
                 if files.isEmpty {
-                    Text(emptyText).panelFont(12.5).foregroundStyle(Ink.empty)
+                    Text(emptyText).panelText(.callout).foregroundStyle(Ink.tertiary)
                 }
             }
         }
+    }
+
+    /// A 32 pt row: the file name, its folder within the group, and a lock on read-only files.
+    private func fileRow(_ file: QuickPanelHarnessFile, selected: Bool) -> some View {
+        let folder = (file.name as NSString).deletingLastPathComponent
+        return HStack(spacing: 8) {
+            Text((file.name as NSString).lastPathComponent)
+                .panelText(.body)
+                .foregroundStyle(file.editable ? Ink.primary : Ink.secondary)
+                .layoutPriority(1)
+            Text(folder)
+                .panelText(.subtitle)
+                .foregroundStyle(Ink.tertiary)
+                .truncationMode(.middle)
+            Spacer(minLength: 0)
+            if !file.editable {
+                Image(systemName: "lock")
+                    .panelIcon(.small)
+                    .foregroundStyle(Ink.tertiary)
+                    .accessibilityLabel("Read-only")
+            }
+        }
+        .lineLimit(1)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: PascalMetrics.playlistRowHeight, alignment: .leading)
+        .pascalSelection(selected)
+        .contentShape(Rectangle())
     }
 
     private var emptyText: String {
@@ -158,7 +185,7 @@ struct QuickPanelHarnessView: View {
         if harness.editing {
             VStack(alignment: .leading, spacing: 8) {
                 TextEditor(text: $harness.buffer)
-                    .panelMonoFont(12)
+                    .panelText(.code)
                     .scrollContentBackground(.hidden)
                     .padding(8)
                     .background(
@@ -173,23 +200,11 @@ struct QuickPanelHarnessView: View {
                     .focused($editorFocused)
                     .onAppear { DispatchQueue.main.async { editorFocused = true } }
                     .accessibilityLabel("Edit \(contentTitle)")
-                HStack(spacing: 10) {
-                    Button {
-                        onPointerInteract?()
-                        harness.save()
-                    } label: {
-                        QuickPanelKeyCaps(keys: "⌘S", label: "save")
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        onPointerInteract?()
+                HStack(spacing: 12) {
+                    button("⌘S", "Save") { harness.save() }
+                    button("esc", harness.confirmDiscard ? "Discard" : (harness.isDirty ? "Cancel" : "Done")) {
                         harness.escapeEdit()
-                    } label: {
-                        QuickPanelKeyCaps(
-                            keys: "esc",
-                            label: harness.confirmDiscard ? "discard" : (harness.isDirty ? "cancel" : "done"))
                     }
-                    .buttonStyle(.plain)
                     Spacer(minLength: 0)
                 }
             }
@@ -199,38 +214,31 @@ struct QuickPanelHarnessView: View {
                     lines: content.split(separator: "\n", omittingEmptySubsequences: false).prefix(5_000).enumerated()
                         .map { .init(id: $0.offset, text: String($0.element)) },
                     scroll: harness.previewScroll, plain: true)
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     if harness.selectedFile?.editable == true {
-                        Button {
-                            onPointerInteract?()
-                            harness.beginEdit()
-                        } label: {
-                            QuickPanelKeyCaps(keys: "e", label: "edit")
-                        }
-                        .buttonStyle(.plain)
+                        button("e", "Edit") { harness.beginEdit() }
                     }
-                    Button {
-                        onPointerInteract?()
-                        harness.openSelectedExternally()
-                    } label: {
-                        QuickPanelKeyCaps(keys: "o", label: "open")
-                    }
-                    .buttonStyle(.plain)
-                    Button {
-                        onPointerInteract?()
-                        harness.copySelectedPath()
-                    } label: {
-                        QuickPanelKeyCaps(keys: "y", label: "copy path")
-                    }
-                    .buttonStyle(.plain)
+                    button("o", "Open") { harness.openSelectedExternally() }
+                    button("y", "Copy path") { harness.copySelectedPath() }
                     Spacer(minLength: 0)
                 }
             }
         } else {
             Text(harness.contentNote ?? "")
-                .panelFont(12.5)
-                .foregroundStyle(Ink.empty)
+                .panelText(.subtitle)
+                .foregroundStyle(Ink.tertiary)
+                .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private func button(_ keys: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button {
+            onPointerInteract?()
+            action()
+        } label: {
+            QuickPanelKeyCaps(keys: keys, label: label)
+        }
+        .buttonStyle(.plain)
     }
 }
