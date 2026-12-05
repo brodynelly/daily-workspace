@@ -7,8 +7,11 @@ public enum VaultError: Error, Equatable, LocalizedError {
     case alreadyExists
     case outsideVault
     case invalidTemplate(String)
-    /// The daily note would go in the vault root, which only an explicit custom setting may choose.
+    /// The daily note would go in the vault root, which no daily-note setting may choose.
     case dailyNoteFolderUnset
+    /// The daily note would go somewhere `VaultScope.standard` leaves out (the vault-relative path), which no vault
+    /// write may reach.
+    case dailyNoteOutOfScope(String)
     case io(String)
 
     public var errorDescription: String? {
@@ -20,6 +23,9 @@ public enum VaultError: Error, Equatable, LocalizedError {
         case .outsideVault: return "That path is outside the selected vault."
         case .invalidTemplate(let why): return "The daily-note template is invalid (\(why))."
         case .dailyNoteFolderUnset: return "Set where daily notes go in Settings → Vault."
+        case .dailyNoteOutOfScope(let path):
+            return
+                "The daily note would be at \(path), which Daily Workspace never writes to. Choose another daily-notes folder or file name in Settings → Vault."
         case .io(let message): return message
         }
     }
@@ -100,7 +106,15 @@ public struct NoteVault {
         FileManager.default.fileExists(atPath: url.path)
     }
 
+    /// `url` checked again against `resolve`'s rules (symbolic links included) just before a file operation, so a
+    /// folder that became a link after the note was opened cannot carry a read or a write outside the vault.
+    private func contained(_ url: URL) throws -> URL {
+        guard let relative = relativePath(of: url) else { throw VaultError.outsideVault }
+        return try resolve(relativePath: relative)
+    }
+
     public func currentSnapshot(of url: URL) throws -> FileSnapshot? {
+        let url = try contained(url)
         guard exists(url) else { return nil }
         let data = try Data(contentsOf: url)
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
@@ -108,9 +122,10 @@ public struct NoteVault {
     }
 
     public func load(_ url: URL) throws -> LoadedNote {
+        let url = try contained(url)
         let data: Data
         do { data = try Data(contentsOf: url) } catch { throw VaultError.io(error.localizedDescription) }
-        guard let text = String(data: data, encoding: .utf8) else { throw VaultError.notUTF8 }
+        guard let text = Self.decode(data) else { throw VaultError.notUTF8 }
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         return LoadedNote(text: text, snapshot: FileSnapshot(data: data, modified: modified))
     }
@@ -118,7 +133,7 @@ public struct NoteVault {
     /// Create a new note. Fails rather than replacing an existing file. Reviewed captures require an
     /// existing parent so a missing folder cannot be silently recreated.
     public func create(_ url: URL, initialText: String, requireExistingParent: Bool = false) throws -> LoadedNote {
-        _ = try resolve(relativePath: relativePath(of: url) ?? "")
+        let url = try contained(url)
         let parent = url.deletingLastPathComponent()
         var isDirectory: ObjCBool = false
         if requireExistingParent,
@@ -161,11 +176,22 @@ public struct NoteVault {
 
     /// Atomic save that only proceeds if the file on disk still matches what was loaded.
     public func save(_ text: String, to url: URL, expecting expected: FileSnapshot) throws -> FileSnapshot {
+        let url = try contained(url)
         guard let current = try currentSnapshot(of: url) else { throw VaultError.missing }
         guard current == expected else { throw VaultError.conflict }
         let data = Data(text.utf8)
         do { try data.write(to: url, options: .atomic) } catch { throw VaultError.io(error.localizedDescription) }
         let modified = (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         return FileSnapshot(data: data, modified: modified)
+    }
+
+    /// `data` as text that encodes back to exactly the same bytes, or nil when it is not valid UTF-8.
+    /// `String(data:encoding:)` and `String(bytes:encoding:)` drop a leading byte-order mark, so a save would lose
+    /// it; decoding keeps it as U+FEFF, and the round-trip check refuses anything the decoder would have repaired.
+    /// (`String(validating:as:)` also keeps it, but needs macOS 15.)
+    static func decode(_ data: Data) -> String? {
+        // swiftlint:disable:next optional_data_string_conversion
+        let text = String(decoding: data, as: UTF8.self)
+        return text.utf8.elementsEqual(data) ? text : nil
     }
 }

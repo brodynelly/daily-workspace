@@ -126,6 +126,8 @@ struct MarkdownEditor: NSViewRepresentable {
     @Binding var text: String
     /// Identifies the open document so undo history resets when a different note loads.
     var documentID: URL?
+    /// False for a note opened read-only: the text can be selected and copied, never typed into.
+    var isEditable = true
     var preset: CaretPreset
     var reduceMotion: Bool
 
@@ -174,6 +176,7 @@ struct MarkdownEditor: NSViewRepresentable {
 
         tv.caretPreset = preset
         tv.systemReduceMotion = reduceMotion
+        tv.isEditable = isEditable
         tv.string = text
         MarkdownStyler.apply(to: tv)
 
@@ -188,6 +191,7 @@ struct MarkdownEditor: NSViewRepresentable {
         context.coordinator.parent = self
         tv.caretPreset = preset
         tv.systemReduceMotion = reduceMotion
+        if tv.isEditable != isEditable { tv.isEditable = isEditable }
 
         let switchedDocument = context.coordinator.documentID != documentID
         if switchedDocument || (!context.coordinator.isEditing && !tv.string.utf8.elementsEqual(text.utf8)) {

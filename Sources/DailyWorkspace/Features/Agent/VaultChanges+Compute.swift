@@ -37,14 +37,38 @@ extension VaultChanges {
         guard let base else { throw ToolFailure("There is no note at \(path). Use create_note for a new note.") }
         let target = matchingLineEndings(old, of: base)
         guard !target.isEmpty else { throw ToolFailure("old_text must not be empty.") }
-        let count = base.components(separatedBy: target).count - 1
-        guard count == 1 else {
+        let matches = literalMatches(of: target, in: base)
+        guard matches.count == 1 else {
             throw ToolFailure(
-                count == 0
+                matches.isEmpty
                     ? "old_text was not found in \(path). Read the note again and copy the text exactly."
-                    : "old_text appears \(count) times in \(path). Include more surrounding text so it is unique.")
+                    : "old_text appears \(matches.count) times in \(path). Include more surrounding text so it is unique."
+            )
         }
-        return base.replacingOccurrences(of: target, with: matchingLineEndings(new, of: base))
+        var result = base
+        result.replaceSubrange(matches[0], with: matchingLineEndings(new, of: base))
+        return result
+    }
+
+    /// Where `target`'s exact UTF-8 bytes occur in `text`, without overlaps, each starting and ending on a
+    /// character boundary. Foundation's search treats canonically equivalent spellings as equal (a precomposed é
+    /// and an e with a combining accent), which would let an exact edit replace bytes it was not given.
+    static func literalMatches(of target: String, in text: String) -> [Range<String.Index>] {
+        let haystack = Data(text.utf8)
+        let needle = Data(target.utf8)
+        var matches: [Range<String.Index>] = []
+        var from = haystack.startIndex
+        while !needle.isEmpty, let found = haystack.range(of: needle, in: from..<haystack.endIndex) {
+            let lower = text.utf8.index(text.utf8.startIndex, offsetBy: found.lowerBound)
+            let upper = text.utf8.index(lower, offsetBy: needle.count)
+            if lower.samePosition(in: text) != nil, upper.samePosition(in: text) != nil {
+                matches.append(lower..<upper)
+                from = found.upperBound
+            } else {
+                from = found.lowerBound + 1
+            }
+        }
+        return matches
     }
 
     /// A new snapshot note, or the whole of an earlier snapshot replaced. A note without the snapshot marker is

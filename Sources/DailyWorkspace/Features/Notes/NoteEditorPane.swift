@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The open note. The editor is the page: it fills the width and height, its text in a centred readable column
-/// (`ReadableColumn`), with the preview beside it when shown. Above it, the conflict banner or a status message;
-/// below it, a quiet status bar with the note's whole vault-relative path, its length and its save status.
+/// (`ReadableColumn`), with the preview beside it when shown. Above it, the conflict banner or a status message, and
+/// why a note opens read-only; below it, a quiet status bar with the note's whole vault-relative path, its length
+/// and its save status.
 struct NoteEditorPane: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var preferences: Preferences
@@ -17,12 +18,17 @@ struct NoteEditorPane: View {
                 NoteMessageBar(message: message)
                 Divider()
             }
+            if let reason = document.readOnlyReason {
+                NoteMessageBar(message: reason, systemImage: "lock")
+                Divider()
+            }
             // An HStack, not an HSplitView: a split view at the top edge is extended under the toolbar, which would
             // hide the note's first lines behind it.
             HStack(spacing: 0) {
                 MarkdownEditor(
                     text: Binding(get: { document.text }, set: { document.userEdited($0) }),
                     documentID: document.url,
+                    isEditable: !document.isReadOnly,
                     preset: preferences.caretPreset,
                     reduceMotion: model.systemReduceMotion
                 )
@@ -35,7 +41,9 @@ struct NoteEditorPane: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            NoteStatusBar(path: document.relativePath ?? "", characters: document.text.count, state: document.saveState)
+            NoteStatusBar(
+                path: document.relativePath ?? "", characters: document.text.count, state: document.saveState,
+                readOnly: document.isReadOnly)
         }
     }
 }
@@ -44,10 +52,11 @@ struct NoteEditorPane: View {
 /// quiet line above the editor.
 struct NoteMessageBar: View {
     let message: String
+    var systemImage = "info.circle"
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-            Image(systemName: "info.circle")
+            Image(systemName: systemImage)
                 .foregroundStyle(Theme.inkMuted)
                 .accessibilityHidden(true)
             Text(message)
@@ -65,11 +74,12 @@ struct NoteMessageBar: View {
 }
 
 /// The editor's status bar: the note's path whole (selectable, wrapping rather than cut, and the tooltip), its
-/// character count in tabular figures, and its save status.
+/// character count in tabular figures, and its save status ("Read only" for a note that cannot be saved).
 struct NoteStatusBar: View {
     let path: String
     let characters: Int
     let state: NoteDocument.SaveState
+    var readOnly = false
 
     var body: some View {
         // One line when the whole path fits beside the count and status; otherwise the path gets its own line.
@@ -106,7 +116,11 @@ struct NoteStatusBar: View {
         Text(Self.characterCount(characters))
             .monospacedDigit()
             .fixedSize()
-        SaveStatusLabel(state: state)
+        if readOnly {
+            Text("Read only").fixedSize()
+        } else {
+            SaveStatusLabel(state: state)
+        }
     }
 
     static func characterCount(_ count: Int) -> String {

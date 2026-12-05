@@ -146,6 +146,34 @@ final class TodayNoteTests: XCTestCase {
         XCTAssertEqual(model.document.text, "# \(LocalDay(Date()))\n\n", "Custom notes start with the header")
     }
 
+    func testAnExcludedCustomFolderRefusesOpenAndCaptureAndCreatesNothing() throws {
+        let model = makeModel { $0.dailyFolder = "_daily" }
+        let refusal = VaultError.dailyNoteOutOfScope("_daily/\(try today("YYYY-MM-DD")).md").localizedDescription
+
+        model.openToday()
+        XCTAssertEqual(model.document.message, refusal)
+        XCTAssertNil(model.document.relativePath)
+        XCTAssertEqual(model.capture("idea", to: .note), .rejected(refusal))
+
+        XCTAssertEqual(try rootEntries(), [], "Nothing may be created outside the write scope")
+    }
+
+    func testAnExcludedObsidianFolderRefusesOpenAndCaptureAndCreatesNothing() throws {
+        try write(
+            #"{"folder": "04-archive/daily", "format": "YYYY-MM-DD"}"#,
+            to: root.appendingPathComponent(".obsidian/daily-notes.json"))
+        let model = makeModel()
+        let path = "04-archive/daily/\(try today("YYYY-MM-DD")).md"
+        let refusal = VaultError.dailyNoteOutOfScope(path).localizedDescription
+
+        model.openToday()
+        XCTAssertEqual(model.document.message, refusal)
+        XCTAssertNil(model.document.relativePath)
+        XCTAssertEqual(model.capture("idea", to: .note), .rejected(refusal))
+
+        XCTAssertEqual(try rootEntries(), [".obsidian"], "Nothing may be created outside the write scope")
+    }
+
     func testDailyNoteSourceIsSaved() {
         let store = InMemorySettings()
         let preferences = Preferences(store: store)

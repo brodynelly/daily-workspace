@@ -17,7 +17,7 @@ private final class SleepLog: @unchecked Sendable {
 
 /// An `AssistantContext` whose note read never finishes in time.
 private final class SlowAssistantContext: AssistantContext, @unchecked Sendable {
-    func searchNotes(query: String, limit: Int) async throws -> [ToolNoteHit] { [] }
+    func searchNotes(query: String, limit: Int) async throws -> ToolNoteSearch { .init(hits: [], incomplete: false) }
 
     func readNote(path: String, maxBytes: Int) async throws -> ToolNote {
         try? await Task.sleep(nanoseconds: 5_000_000_000)

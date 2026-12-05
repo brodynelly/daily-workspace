@@ -92,7 +92,7 @@ final class AssistantWiringTests: XCTestCase {
         let refusal = await refusal { _ = try await context.readNote(path: "org/inbox.org", maxBytes: 1_000) }
         XCTAssertTrue(refusal?.contains("not a Markdown note") == true)
         XCTAssertFalse(refusal?.contains("UNIQUE_ORG_SECRET") == true)
-        let hits = try await context.searchNotes(query: "UNIQUE_ORG_SECRET", limit: 10)
+        let hits = try await context.searchNotes(query: "UNIQUE_ORG_SECRET", limit: 10).hits
         XCTAssertTrue(hits.isEmpty)
         XCTAssertFalse(CitationRow.opensInNotes("org/inbox.org"))
     }
@@ -107,16 +107,16 @@ final class AssistantWiringTests: XCTestCase {
         }
         let context = try vaultContext(makeModel())
 
-        let hits = try await context.searchNotes(query: "zebra", limit: 10)
+        let hits = try await context.searchNotes(query: "zebra", limit: 10).hits
         XCTAssertEqual(hits.map(\.path), ["01-projects/alpha/zebra.md", "02-areas/notes.md"])
         XCTAssertEqual(hits.first?.snippet, "The zebra plan.")
 
         // The index is cached until a refresh, then rebuilt.
         try write("zebra again", to: root.appendingPathComponent("03-resources/new.md"))
-        let cached = try await context.searchNotes(query: "zebra", limit: 10)
+        let cached = try await context.searchNotes(query: "zebra", limit: 10).hits
         XCTAssertEqual(cached.count, 2)
         context.invalidateNotes()
-        let rebuilt = try await context.searchNotes(query: "zebra", limit: 10)
+        let rebuilt = try await context.searchNotes(query: "zebra", limit: 10).hits
         XCTAssertEqual(rebuilt.count, 3)
     }
 

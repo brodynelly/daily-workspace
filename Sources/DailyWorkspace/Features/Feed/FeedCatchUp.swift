@@ -19,10 +19,13 @@ struct CatchUpItem: Identifiable, Equatable {
 }
 
 enum FeedCatchUp {
-    /// Projects to pick up again, then reviews and overdue loops waiting on the person. Zero counts add nothing,
-    /// so an unread or unavailable source never reads as "all clear" here.
+    /// Projects to pick up again, then reviews and overdue loops waiting on the person. `overdue` is per source
+    /// (`OpenLoopCounts.overdueBySource`); each source gets its own item, in screen order, opening the screen that
+    /// lists it (`AppSection.loopAuthorities`). Zero counts add nothing, so an unread or unavailable source never
+    /// reads as "all clear" here.
     static func items(
-        projects: [ProjectActivity], pendingReviews: Int, overdue: Int, now: Date, calendar: Calendar = .current
+        projects: [ProjectActivity], pendingReviews: Int, overdue: [LoopAuthority: Int], now: Date,
+        calendar: Calendar = .current
     ) -> [CatchUpItem] {
         var items: [CatchUpItem] = []
         if pendingReviews > 0 {
@@ -33,13 +36,17 @@ enum FeedCatchUp {
                     detail: "Accept, reject or undo each one on the Assistant screen.", source: "Assistant changes",
                     action: .go(.assistant)))
         }
-        if overdue > 0 {
-            let title = overdue == 1 ? "1 open loop is overdue" : "\(overdue) open loops are overdue"
-            items.append(
-                CatchUpItem(
-                    id: "overdue", symbol: "exclamationmark.circle", title: title,
-                    detail: "Pick one to finish, reschedule or let go.", source: "Open Loops",
-                    action: .go(.openLoops)))
+        for screen in AppSection.allCases {
+            for authority in screen.loopAuthorities ?? [] {
+                guard let count = overdue[authority], count > 0 else { continue }
+                let noun = Self.noun(for: authority)
+                items.append(
+                    CatchUpItem(
+                        id: "overdue:\(authority.rawValue)", symbol: "exclamationmark.circle",
+                        title: count == 1 ? "1 \(noun) is overdue" : "\(count) \(noun)s are overdue",
+                        detail: "Pick one to finish, reschedule or let go.", source: screen.title,
+                        action: .go(screen)))
+            }
         }
         for project in ProjectActivity.resumable(projects, now: now) {
             guard let last = project.lastActivity else { continue }
@@ -52,6 +59,15 @@ enum FeedCatchUp {
                     source: project.path, action: .openProject(slug: project.slug)))
         }
         return items
+    }
+
+    private static func noun(for authority: LoopAuthority) -> String {
+        switch authority {
+        case .local: return "task"
+        case .reminders: return "reminder"
+        case .luuna: return "ticket"
+        case .mail: return "message"
+        }
     }
 }
 

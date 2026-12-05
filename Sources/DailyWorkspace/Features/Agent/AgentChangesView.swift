@@ -28,7 +28,11 @@ struct AgentChangesView: View {
         .padding(Space.s5)
         .frame(minWidth: 820, minHeight: 520)
         .background(Theme.surfaceOverlay)
-        .onAppear { selection = selection ?? changes.pending.first?.id ?? changes.history.first?.id }
+        .onAppear {
+            // A change written just before a quit shows as applied, not waiting, whenever this list opens.
+            changes.reconcile()
+            selection = selection ?? changes.pending.first?.id ?? changes.history.first?.id
+        }
     }
 
     private var list: some View {
@@ -54,7 +58,11 @@ struct AgentChangesView: View {
         } label: {
             VStack(alignment: .leading, spacing: Space.s1) {
                 HStack(spacing: Space.s2) {
-                    StatusBadge(Self.statusText(change), tone: Self.tone(change))
+                    if changes.needsRecovery[change.id] != nil {
+                        StatusBadge("Check note", tone: .attention)
+                    } else {
+                        StatusBadge(Self.statusText(change), tone: Self.tone(change))
+                    }
                     Text(verbatim: Self.counts(change)).textRole(.caption, lineBox: false)
                 }
                 Text(verbatim: change.path).textRole(.bodySmall, lineBox: false).lineLimit(2)
@@ -85,6 +93,7 @@ struct AgentChangesView: View {
                         .foregroundStyle(Theme.inkBody)
                 }
                 if let failure = change.failure { ReasonNote(failure, tone: .danger) }
+                if let recovery = changes.needsRecovery[change.id] { ReasonNote(recovery, tone: .attention) }
                 AgentDiffView(diff: LineDiff(before: change.before ?? "", after: change.after))
                 actions(change)
             }
@@ -96,9 +105,13 @@ struct AgentChangesView: View {
     @ViewBuilder private func actions(_ change: VaultChange) -> some View {
         HStack {
             Button("Open note") { openNote(change.path) }.buttonStyle(.secondary)
-                .disabled(change.status != .applied && change.before == nil)
+                .disabled(change.status != .applied && change.before == nil && changes.needsRecovery[change.id] == nil)
             Spacer()
             switch change.status {
+            case .pending where changes.needsRecovery[change.id] != nil:
+                // Applying would fail on a note that changed; the person decides once they have compared it.
+                Button("Reject") { changes.reject(change.id) }.buttonStyle(.secondary)
+                Button("Check again") { changes.reconcile() }.buttonStyle(.secondary)
             case .pending:
                 Button("Reject") { changes.reject(change.id) }.buttonStyle(.secondary)
                 Button("Apply to vault") { act { try changes.apply(change.id) } }.buttonStyle(.primary)

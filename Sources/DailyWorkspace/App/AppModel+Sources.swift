@@ -55,6 +55,7 @@ extension AppModel {
     private func applyVaultRoot(_ root: URL?) {
         openLoops.setVaultRoot(root)
         projects.setVaultRoot(root)
+        vaultChanges.reconcile()
     }
 
     /// A binding is explicit and authority-scoped: an ID from another origin must never be queried here.
@@ -70,9 +71,9 @@ extension AppModel {
 
     // MARK: Luuna
 
-    /// Validate and save a Luuna runtime origin and token, then reconnect. `token` nil keeps the saved token; an
-    /// empty token removes it from the Keychain. Returns why it was refused, or nil once saved and reconnected.
-    /// Nothing is saved for an origin that is not an HTTP loopback address.
+    /// Validate and save a Luuna runtime origin and token, then reconnect. `token` nil keeps the token saved for
+    /// that origin; an empty token removes it from the Keychain. Returns why it was refused, or nil once saved and
+    /// reconnected. Nothing is saved for an origin that is not an HTTP loopback address.
     func connectLuuna(origin text: String, token: String?) -> String? {
         let origin: LuunaOrigin
         do {
@@ -98,16 +99,19 @@ extension AppModel {
 
     /// A Keychain service may wait for its security daemon even with interaction disabled. Never
     /// let that wait block the app's main window or private control socket during cold launch.
-    func loadLuunaCredentialsInBackground() {
+    func loadLuunaCredentialsInBackground(for saved: LuunaSettings.Saved) {
         let keys = luunaSettings.keys
-        let origin = luuna.origin
+        let origin = saved.origin
+        let originIsSaved = saved.originIsSaved
         let generation = luunaCredentialGeneration
         Task.detached { [weak self] in
             let token: String?
             let notice: String?
             do {
-                token = try keys.read()
-                notice = nil
+                let read = try LuunaSettings.token(
+                    for: LuunaSettings.Saved(origin: origin, originIsSaved: originIsSaved), keys: keys)
+                token = read.token
+                notice = read.unmatched ? LuunaSettings.unmatchedTokenNotice : nil
             } catch {
                 token = nil
                 notice = "The Luuna token could not be read from the Keychain."
@@ -135,48 +139,74 @@ extension AppModel {
     }
 }
 
-/// The saved Luuna connection: the origin in `luuna-host.json` (app folder) and the bearer token in the Keychain.
-/// The token is never written to a file.
+/// The saved Luuna connection: the origin in `luuna-host.json` (app folder) and one bearer token per origin in the
+/// Keychain (`account(for:)`). The token is never written to a file.
 struct LuunaSettings {
     struct Saved {
         var origin: LuunaOrigin
         var token: String?
         /// Something the user should know: a host file moved aside or unreadable, or an unreadable token.
         var notice: String?
+        /// True only when `origin` was read from `luuna-host.json`. Only then does the token kept before tokens
+        /// were keyed by origin belong to it; a missing, corrupt or unreadable file leaves that token unmatched.
+        var originIsSaved = false
     }
 
     struct Failure: Error {
         let message: String
     }
 
-    let host: LuunaHostAccessStore
-    let keys: APIKeyStore
+    /// Shown while the token kept before tokens were keyed by origin has no saved runtime URL to belong to.
+    static let unmatchedTokenNotice = "The saved Luuna token could not be matched to a runtime URL. Enter it again."
+    /// Where an unmatched old token is kept on the next save. Never read, never an origin's account.
+    static let unmatchedAccount = "unmatched"
 
-    init(directory: WorkspaceDirectory, keys: APIKeyStore) {
+    let host: LuunaHostAccessStore
+    /// The Luuna Keychain service. Its own account holds the single token kept before tokens were keyed by origin,
+    /// which belongs to the origin saved in `luuna-host.json`, if any; `save` moves it out first.
+    let keys: AccountKeyStore
+
+    init(directory: WorkspaceDirectory, keys: AccountKeyStore) {
         host = LuunaHostAccessStore(directory: directory)
         self.keys = keys
     }
+
+    /// The Keychain account that holds `origin`'s token.
+    static func account(for origin: LuunaOrigin) -> String { origin.description }
 
     /// The saved origin (the standard origin when none is saved or it cannot be read) and token.
     func load() -> Saved {
         var saved = loadHost()
         do {
-            saved.token = try keys.read()
+            let read = try Self.token(for: saved, keys: keys)
+            saved.token = read.token
+            if read.unmatched { saved.notice = Self.joined(saved.notice, Self.unmatchedTokenNotice) }
         } catch {
             Log.luuna.error("Luuna token could not be read: \(Log.code(error), privacy: .public)")
-            saved.notice = [saved.notice, "The Luuna token could not be read from the Keychain."]
-                .compactMap { $0 }.joined(separator: " ")
+            saved.notice = Self.joined(saved.notice, "The Luuna token could not be read from the Keychain.")
         }
         return saved
+    }
+
+    /// `saved.origin`'s token. Until the next save moves it, the token kept before tokens were keyed by origin stands
+    /// for the origin saved in `luuna-host.json` only; without one it is `unmatched` and lent to no origin. Reads
+    /// only, so launch can run it off the main actor.
+    static func token(for saved: Saved, keys: AccountKeyStore) throws -> (token: String?, unmatched: Bool) {
+        if let token = try keys.account(account(for: saved.origin)).read() { return (token, false) }
+        guard let legacy = try keys.read() else { return (nil, false) }
+        return saved.originIsSaved ? (legacy, false) : (nil, true)
     }
 
     /// Local host metadata is quick to read; the Keychain credential is loaded separately on launch.
     func loadHost() -> Saved {
         var notices: [String] = []
-        var origin = LuunaOrigin.standard
+        var saved = Saved(origin: .standard)
         do {
             let load = try host.load()
-            if let access = load.value { origin = access.origin }
+            if let access = load.value {
+                saved.origin = access.origin
+                saved.originIsSaved = true
+            }
             if load.movedAside != nil {
                 notices.append("The saved Luuna runtime URL could not be read and was moved aside.")
             }
@@ -186,11 +216,30 @@ struct LuunaSettings {
             )
             notices.append("The saved Luuna runtime URL could not be read: \(error.localizedDescription)")
         }
-        return Saved(origin: origin, token: nil, notice: notices.isEmpty ? nil : notices.joined(separator: " "))
+        saved.notice = notices.isEmpty ? nil : notices.joined(separator: " ")
+        return saved
     }
 
-    /// Saves `origin`, then the token: nil keeps the saved one, empty removes it. Returns the token now in effect.
+    /// Saves `origin`'s token (nil keeps the one saved for that origin, empty removes it), and only then makes
+    /// `origin` the saved host, so a refused token never leaves `origin` paired with another origin's token.
+    /// Returns the token now in effect.
     func save(origin: LuunaOrigin, token: String?) -> Result<String?, Failure> {
+        let effective: String?
+        do {
+            try moveLegacyToken()
+            let tokens = keys.account(Self.account(for: origin))
+            if let token {
+                let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
+                try tokens.save(trimmed)
+                effective = trimmed.isEmpty ? nil : trimmed
+            } else {
+                effective = try tokens.read()
+            }
+        } catch {
+            Log.luuna.error("Luuna token could not be stored: \(Log.code(error), privacy: .public)")
+            return .failure(
+                Failure(message: "The token could not be stored in the Keychain: \(error.localizedDescription)"))
+        }
         do {
             try host.save(LuunaHostAccess(origin: origin))
         } catch {
@@ -199,15 +248,21 @@ struct LuunaSettings {
             )
             return .failure(Failure(message: "The runtime URL could not be saved: \(error.localizedDescription)"))
         }
-        do {
-            guard let token else { return .success(try keys.read()) }
-            let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
-            try keys.save(trimmed)
-            return .success(trimmed.isEmpty ? nil : trimmed)
-        } catch {
-            Log.luuna.error("Luuna token could not be stored: \(Log.code(error), privacy: .public)")
-            return .failure(
-                Failure(message: "The token could not be stored in the Keychain: \(error.localizedDescription)"))
-        }
+        return .success(effective)
+    }
+
+    /// Moves the token kept before tokens were keyed by origin out of the service's own account, before the host
+    /// can change: to the account of the origin saved in `luuna-host.json` (unless it already holds a newer one),
+    /// or, with no saved origin to match, to `unmatchedAccount`, kept but never read.
+    private func moveLegacyToken() throws {
+        guard let legacy = try keys.read() else { return }
+        let owner = (try? host.load())?.value?.origin
+        let target = keys.account(owner.map(Self.account(for:)) ?? Self.unmatchedAccount)
+        if try target.read() == nil { try target.save(legacy) }
+        try keys.save("")
+    }
+
+    private static func joined(_ notice: String?, _ addition: String) -> String {
+        [notice, addition].compactMap { $0 }.joined(separator: " ")
     }
 }

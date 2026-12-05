@@ -50,7 +50,9 @@ final class SnapshotWorkspace {
         reminders.authorization = options.remindersAuthorized ? .authorized : .notRequested
         reminders.reminders = options.reminderEntries
         let luunaKeys = FakeKeyStore()
-        if options.luunaConnected { luunaKeys.key = "snapshot-fixture-token" }
+        if options.luunaConnected {
+            luunaKeys.fake(LuunaSettings.account(for: .standard)).key = "snapshot-fixture-token"
+        }
         let assistantKeys = FakeKeyStore()
         if options.assistantConnected { assistantKeys.key = "sk-ant-snapshot-fixture" }
 

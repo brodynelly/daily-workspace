@@ -11,7 +11,7 @@ final class QuickPanelBoardTests: XCTestCase {
         QuickPanelController, AppModel
     ) {
         let keys = FakeKeyStore()
-        keys.key = "fixture-token"
+        keys.fake(LuunaSettings.account(for: .standard)).key = "fixture-token"
         let model = AppModel(
             dependencies: .test(luunaReader: SnapshotLuuna.reader(), luunaWorkReader: work, luunaKeys: keys))
         await model.luuna.refresh()

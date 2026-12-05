@@ -183,7 +183,8 @@ final class AgentVaultChangesTests: XCTestCase {
         XCTAssertThrowsError(try changes.apply(id))
         XCTAssertFalse(FileManager.default.fileExists(atPath: other.appendingPathComponent("01-projects/new.md").path))
         _ = try changes.propose(.create(path: "01-projects/new.md", text: "From B"), summary: "", run: chat)
-        XCTAssertEqual(changes.pending.filter { $0.path == "01-projects/new.md" }.count, 1, "B's change is its own")
+        let inB = changes.pending.filter { $0.path == "01-projects/new.md" && $0.id != id }
+        XCTAssertEqual(inB.map(\.vault), [VaultChanges.identity(of: NoteVault(root: other))], "B's change is its own")
     }
 
     func testAMergedChangeStaysInReview() throws {

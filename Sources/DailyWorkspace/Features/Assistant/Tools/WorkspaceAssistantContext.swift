@@ -48,12 +48,17 @@ final class WorkspaceAssistantContext: AssistantContext {
 
     // MARK: Notes
 
-    func searchNotes(query: String, limit: Int) async throws -> [ToolNoteHit] {
+    func searchNotes(query: String, limit: Int) async throws -> ToolNoteSearch {
         let root = try requireVault()
-        let notes = await index(root: root)
-        return await Task.detached(priority: .userInitiated) {
+        let index = await scopedIndex(root: root)
+        if index.notes.isEmpty, !index.isComplete {
+            throw ToolFailure("The vault could not be read right now, so search results are unknown, not empty.")
+        }
+        let notes = index.notes
+        let hits = await Task.detached(priority: .userInitiated) {
             NoteSearch.hits(for: query, in: notes, limit: limit)
         }.value
+        return ToolNoteSearch(hits: hits, incomplete: !index.isComplete)
     }
 
     func readNote(path: String, maxBytes: Int) async throws -> ToolNote {
@@ -97,7 +102,18 @@ final class WorkspaceAssistantContext: AssistantContext {
             throw ToolFailure("\(allowed.path) could not be opened.")
         }
         defer { try? handle.close() }
-        let data = (try? handle.read(upToCount: maxBytes + 1)) ?? Data()
+        return try note(allowed.path, maxBytes: maxBytes) { try handle.read(upToCount: $0) }
+    }
+
+    /// The note at `path` from one `read` of up to the given number of bytes, which returns nil at the end of the
+    /// file. Nil is an empty note; a thrown error is a failed read, never an empty note.
+    nonisolated static func note(_ path: String, maxBytes: Int, read: (Int) throws -> Data?) throws -> ToolNote {
+        let data: Data
+        do {
+            data = try read(maxBytes + 1) ?? Data()
+        } catch {
+            throw ToolFailure("\(path) could not be read, so its text is unknown, not empty.")
+        }
         let truncated = data.count > maxBytes
         var bytes = Data(data.prefix(maxBytes))
         var text = String(data: bytes, encoding: .utf8)
@@ -108,8 +124,8 @@ final class WorkspaceAssistantContext: AssistantContext {
             dropped += 1
             text = String(data: bytes, encoding: .utf8)
         }
-        guard let text else { throw ToolFailure("\(allowed.path) is not UTF-8 text, so it was not read.") }
-        return ToolNote(path: allowed.path, text: text, truncated: truncated)
+        guard let text else { throw ToolFailure("\(path) is not UTF-8 text, so it was not read.") }
+        return ToolNote(path: path, text: text, truncated: truncated)
     }
 
     // MARK: Open loops

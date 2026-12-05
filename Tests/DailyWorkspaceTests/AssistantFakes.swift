@@ -47,6 +47,8 @@ final class FakeAssistantContext: AssistantContext, @unchecked Sendable {
     private let lock = NSLock()
     private var recorded: [String] = []
     var hits = [ToolNoteHit(path: "01-projects/alpha/hub.md", title: "Alpha", snippet: "Alpha hub")]
+    /// Whether `searchNotes` reports that part of the vault could not be read.
+    var searchIncomplete = false
     var note = ToolNote(path: "01-projects/alpha/hub.md", text: "# Alpha\nShip the beta.", truncated: false)
     var rows = [
         ToolLoopRow(
@@ -67,9 +69,9 @@ final class FakeAssistantContext: AssistantContext, @unchecked Sendable {
         if let failure { throw failure }
     }
 
-    func searchNotes(query: String, limit: Int) async throws -> [ToolNoteHit] {
+    func searchNotes(query: String, limit: Int) async throws -> ToolNoteSearch {
         try record("search_notes(\(query), \(limit))")
-        return hits
+        return ToolNoteSearch(hits: hits, incomplete: searchIncomplete)
     }
 
     func readNote(path: String, maxBytes: Int) async throws -> ToolNote {

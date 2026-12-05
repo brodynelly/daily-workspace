@@ -76,6 +76,16 @@ final class VaultNoteReviewTests: XCTestCase {
         XCTAssertEqual(try contents(of: root.appendingPathComponent(path)), draft)
     }
 
+    func testReplacingWithACRLFDraftAddsNoExtraLine() throws {
+        let path = "00-inbox/windows.md"
+        let draft = "# Title\r\nLine\r\n"
+        let review = try VaultNoteReview.prepare(
+            model: model, path: path, draft: draft, mode: .replace, requirement: .new)
+        XCTAssertEqual(review.after, draft)
+        try review.commit(model: model)
+        XCTAssertEqual(try Data(contentsOf: root.appendingPathComponent(path)), Data(draft.utf8))
+    }
+
     func testExternalEditAfterPreviewRefusesSaveWithoutLosingEitherVersion() throws {
         let url = root.appendingPathComponent("00-inbox/existing.md")
         try write("original\n", to: url)

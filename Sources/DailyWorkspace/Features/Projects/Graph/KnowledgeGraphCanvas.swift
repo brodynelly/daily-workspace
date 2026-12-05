@@ -27,6 +27,8 @@ struct KnowledgeGraphCanvas: View {
     @State private var running = false
     /// Set once the person pans, zooms or drags; until then the view keeps the whole graph framed.
     @State private var userMoved = false
+    /// The query's hits and shown nodes, searched once per graph and query rather than on every redraw.
+    @State private var searchCache = KnowledgeGraphSearchCache()
 
     static let zoomRange: ClosedRange<CGFloat> = 0.3...3
 
@@ -76,8 +78,9 @@ struct KnowledgeGraphCanvas: View {
     private func draw(_ layout: ForceLayout, in context: inout GraphicsContext, size: CGSize) {
         let focus = hovered ?? selection
         let lit = focus.map { graph.neighbours(of: $0).union([$0]) }
-        let shown = graph.matching(query)
-        let hits = graph.hits(query)
+        let search = searchCache.search(query, in: graph)
+        let shown = search.shown
+        let hits = search.hits
         let point = { (id: String) in layout.positions[id].map { self.screen($0, size: size) } }
         let groups = GraphStyle.groups(of: graph)
 

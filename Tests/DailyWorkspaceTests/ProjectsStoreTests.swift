@@ -261,19 +261,20 @@ final class AppModelLuunaTests: XCTestCase {
         XCTAssertNil(model.connectLuuna(origin: " http://localhost:5000 ", token: "secret"))
 
         let origin = try LuunaOrigin(validating: "http://localhost:5000")
+        let tokens = keys.fake(LuunaSettings.account(for: origin))
         XCTAssertEqual(try LuunaHostAccessStore(directory: directory).load().value?.origin, origin)
-        XCTAssertEqual(keys.key, "secret")
+        XCTAssertEqual(tokens.key, "secret")
         XCTAssertEqual(model.luuna.origin, origin)
         XCTAssertTrue(model.luuna.hasToken)
         XCTAssertGreaterThan(model.luuna.generation, before)
         XCTAssertFalse(try contents(of: directory.luunaHostURL).contains("secret"), "The token never reaches a file")
 
         XCTAssertNil(model.connectLuuna(origin: "http://localhost:5000", token: nil), "nil keeps the saved token")
-        XCTAssertEqual(keys.key, "secret")
+        XCTAssertEqual(tokens.key, "secret")
         XCTAssertTrue(model.luuna.hasToken)
 
         XCTAssertNil(model.connectLuuna(origin: "http://localhost:5000", token: ""))
-        XCTAssertNil(keys.key, "An empty token removes it")
+        XCTAssertNil(tokens.key, "An empty token removes it")
         XCTAssertFalse(model.luuna.hasToken)
     }
 
@@ -294,7 +295,7 @@ final class AppModelLuunaTests: XCTestCase {
     }
 
     func testGlobalHomeRefreshesWithoutVaultOrSelectedHub() async throws {
-        keys.key = "saved-token"
+        keys.fake(LuunaSettings.account(for: .standard)).key = "saved-token"
         let home: LuunaHome = try fixture(
             #"{"projects":[{"id":"p","name":"Native project","repositories":[]}],"blockers":[]}"#)
         workReader.set("homeAll", .success(home))
@@ -310,7 +311,7 @@ final class AppModelLuunaTests: XCTestCase {
     }
 
     func testBindingTracksProjectSelectionAndVaultSwitchWithoutTouchingLocalTasks() async throws {
-        keys.key = "saved-token"
+        keys.fake(LuunaSettings.account(for: .standard)).key = "saved-token"
         let tasks = InMemoryTaskPersistence()
         let model = makeModel(tasks: tasks)
         let first = try makeTemporaryVault(self)
@@ -346,7 +347,7 @@ final class AppModelLuunaTests: XCTestCase {
     }
 
     func testForeignBindingAndSettingsChangesClearAuthorityScopedWork() async throws {
-        keys.key = "first-token"
+        keys.fake(LuunaSettings.account(for: .standard)).key = "first-token"
         let root = try makeTemporaryVault(self)
         try LoopVaultFixture.populate(root)
         let model = makeModel()

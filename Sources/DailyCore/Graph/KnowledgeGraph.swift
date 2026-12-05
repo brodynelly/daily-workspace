@@ -96,35 +96,61 @@ public struct KnowledgeGraph: Equatable, Sendable {
         }
     }
 
-    /// The nodes a search shows: those whose label or search text contains every word of `query` (case and
-    /// diacritics ignored), plus their neighbours so each match keeps its context. Nil for an empty query, which
-    /// shows everything.
-    public func matching(_ query: String) -> Set<String>? {
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !words.isEmpty else { return nil }
-        let hits = nodes.filter { node in
-            let haystack = (node.label + " " + node.group + " " + node.searchText)
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            return words.allSatisfy {
-                haystack.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))
-            }
-        }.map(\.id)
-        var shown = Set(hits)
-        for id in hits { shown.formUnion(neighbours(of: id)) }
-        return shown
+    /// A search's result: the direct hits and the nodes it shows.
+    public struct Search: Equatable, Sendable {
+        /// The nodes whose label, group or search text contains every word of the query, for highlighting.
+        public let hits: Set<String>
+        /// The hits plus their neighbours, so each match keeps its context; nil for an empty query, which shows
+        /// everything.
+        public let shown: Set<String>?
     }
 
-    /// The direct hits of `query` (without neighbours), for highlighting.
-    public func hits(_ query: String) -> Set<String> {
-        guard let shown = matching(query) else { return [] }
-        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
-        return shown.filter { id in
-            guard let node = node(id) else { return false }
-            let haystack = (node.label + " " + node.group + " " + node.searchText)
-                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-            return words.allSatisfy {
-                haystack.contains($0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil))
-            }
+    /// Searches once: the direct hits of `query` (case and diacritics ignored), then their neighbours in a single
+    /// pass over the edges.
+    public func search(_ query: String) -> Search {
+        let words = query.split(whereSeparator: \.isWhitespace).map { Self.folded(String($0)) }
+        guard !words.isEmpty else { return Search(hits: [], shown: nil) }
+        var hits = Set<String>()
+        for node in nodes {
+            let haystack = Self.folded(node.label + " " + node.group + " " + node.searchText)
+            if words.allSatisfy({ haystack.contains($0) }) { hits.insert(node.id) }
         }
+        var shown = hits
+        for edge in edges {
+            if hits.contains(edge.from) { shown.insert(edge.to) }
+            if hits.contains(edge.to) { shown.insert(edge.from) }
+        }
+        return Search(hits: hits, shown: shown)
+    }
+
+    /// The nodes a search shows (`Search.shown`).
+    public func matching(_ query: String) -> Set<String>? { search(query).shown }
+
+    /// The direct hits of `query` (`Search.hits`).
+    public func hits(_ query: String) -> Set<String> { search(query).hits }
+
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    }
+}
+
+/// The last `KnowledgeGraph.search`, reused while the graph and query are unchanged: a canvas redraws many times a
+/// second while its layout glides, and a search scans every node and edge.
+public final class KnowledgeGraphSearchCache {
+    private struct Entry {
+        let graph: KnowledgeGraph
+        let query: String
+        let result: KnowledgeGraph.Search
+    }
+
+    private var last: Entry?
+
+    public init() {}
+
+    public func search(_ query: String, in graph: KnowledgeGraph) -> KnowledgeGraph.Search {
+        if let last, last.query == query, last.graph == graph { return last.result }
+        let result = graph.search(query)
+        last = Entry(graph: graph, query: query, result: result)
+        return result
     }
 }

@@ -16,6 +16,50 @@ final class TaskStoreTests: XCTestCase {
         XCTAssertEqual(store.message, "Tasks could not be saved: disk full")
     }
 
+    func testAFailedEditKeepsTheSheetFieldsAndTheReasonUntilItSaves() throws {
+        let persistence = InMemoryTaskPersistence()
+        let store = TaskStore(makePersistence: { persistence })
+        store.add(title: "Pay rent", due: nil)
+        let task = try XCTUnwrap(store.tasks.items.first)
+        var form = TaskEditForm(task)
+        form.title = "Pay rent and water plants"
+        form.hasDue = true
+        form.link = "01-projects/home.md"
+        persistence.failSaves = true
+
+        XCTAssertFalse(form.save(task.id, to: store), "The sheet stays open")
+        XCTAssertEqual(form.title, "Pay rent and water plants")
+        XCTAssertTrue(form.hasDue)
+        XCTAssertEqual(form.link, "01-projects/home.md")
+        XCTAssertEqual(form.error, "Tasks could not be saved: disk full")
+        XCTAssertEqual(store.tasks.items.map(\.title), ["Pay rent"])
+
+        persistence.failSaves = false
+        XCTAssertTrue(form.save(task.id, to: store), "The sheet closes once the edit is on disk")
+        XCTAssertNil(form.error)
+        let saved = try XCTUnwrap(persistence.stored.items.first)
+        XCTAssertEqual(saved.title, "Pay rent and water plants")
+        XCTAssertEqual(saved.noteLink, "01-projects/home.md")
+        XCTAssertNotNil(saved.due)
+    }
+
+    func testSavingATaskDeletedWhileTheSheetWasOpenKeepsTheSheetAndSaysWhy() throws {
+        let persistence = InMemoryTaskPersistence()
+        let store = TaskStore(makePersistence: { persistence })
+        store.add(title: "Pay rent", due: nil)
+        let task = try XCTUnwrap(store.tasks.items.first)
+        var form = TaskEditForm(task)
+        form.title = "Pay rent today"
+        store.delete(task)
+        let saves = persistence.saveCount
+
+        XCTAssertFalse(form.save(task.id, to: store), "The sheet stays open")
+        XCTAssertEqual(form.error, "This task no longer exists.")
+        XCTAssertEqual(form.title, "Pay rent today")
+        XCTAssertEqual(persistence.saveCount, saves)
+        XCTAssertTrue(persistence.stored.items.isEmpty)
+    }
+
     func testUndoDeletePersistsTheRestoredTask() throws {
         let persistence = InMemoryTaskPersistence()
         let store = TaskStore(makePersistence: { persistence })

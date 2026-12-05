@@ -8,7 +8,6 @@ struct AIAgentSettingsSection: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var model: AppModel
     @State private var folders = ""
-    @State private var confirmingDelete = false
 
     var body: some View {
         Section {
@@ -84,23 +83,35 @@ struct AIAgentSettingsSection: View {
                 Text("\(preferences.agent.conversationRetentionDays) days").font(TextRole.mono.font)
             }
         }
-        SettingsRow(
-            "Chat history",
-            description: "\(model.conversationArchive.conversations.count) saved"
-                + (model.conversationArchive.unreadable > 0
-                    ? ", \(model.conversationArchive.unreadable) unreadable" : "")
-        ) {
-            Button("Delete all history", role: .destructive) { confirmingDelete = true }
-                .buttonStyle(.secondary)
-                .confirmationDialog("Delete every saved conversation?", isPresented: $confirmingDelete) {
-                    Button("Delete all", role: .destructive) { model.conversationArchive.deleteAll() }
-                }
-        }
+        ChatHistorySettings(archive: model.conversationArchive)
     }
 
     private func saveFolders() {
         preferences.agent.autoApplyFolders = folders.split(separator: ",").map(String.init)
         folders = preferences.agent.autoApplyFolders.joined(separator: ", ")
+    }
+}
+
+/// Saved chats and Delete all history. Observes the archive, so the count, what a partial Delete all history left
+/// and a failed save or deletion show as they happen; Delete all history can be chosen again after a partial failure.
+struct ChatHistorySettings: View {
+    @ObservedObject var archive: ConversationArchive
+    @State private var confirmingDelete = false
+
+    var body: some View {
+        SettingsRow(
+            "Chat history",
+            description: "\(archive.conversations.count) saved"
+                + (archive.unreadable > 0 ? ", \(archive.unreadable) unreadable" : "")
+        ) {
+            Button("Delete all history", role: .destructive) { confirmingDelete = true }
+                .buttonStyle(.secondary)
+                .confirmationDialog("Delete every saved conversation?", isPresented: $confirmingDelete) {
+                    Button("Delete all", role: .destructive) { archive.deleteAll() }
+                }
+        }
+        if let error = archive.deleteAllError { ReasonNote(error, tone: .danger) }
+        if let error = archive.storageError { ReasonNote(error, tone: .danger) }
     }
 }
 

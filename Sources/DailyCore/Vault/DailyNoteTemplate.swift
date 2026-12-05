@@ -50,8 +50,8 @@ public struct DailyNoteResolution: Equatable {
     }
 }
 
-/// Decides where today's daily note lives. Never resolves a note in the vault root unless the user chose the
-/// custom setting with an empty folder: with the Obsidian source, a root path is refused instead.
+/// Decides where today's daily note lives. Never resolves a note in the vault root or outside
+/// `VaultScope.standard`, whichever source the path comes from: such a path is refused instead.
 public struct DailyNoteResolver {
     public var source: DailyNoteSource
     public var custom: DailyNoteTemplate
@@ -64,13 +64,14 @@ public struct DailyNoteResolver {
     }
 
     /// Reads `.obsidian/daily-notes.json` (never writes). Throws `VaultError.dailyNoteFolderUnset` when the
-    /// note would land in the vault root without the user having chosen that, and `invalidTemplate` for a
-    /// setting that cannot be rendered safely.
+    /// note would land in the vault root, `dailyNoteOutOfScope` when it would land where no vault write may go
+    /// (`checkDestination`), custom setting included, and `invalidTemplate` for a setting that cannot be rendered
+    /// safely.
     public func resolve(in vault: NoteVault, for date: Date) throws -> DailyNoteResolution {
         let resolution: DailyNoteResolution
         switch source {
         case .custom:
-            return DailyNoteResolution(
+            resolution = DailyNoteResolution(
                 path: try custom.relativePath(for: date, formatter: formatter), templatePath: nil, origin: .custom)
         case .obsidian:
             if let settings = try ObsidianDailyNotes.load(from: vault) {
@@ -83,7 +84,17 @@ public struct DailyNoteResolver {
                     origin: .customFallback)
             }
         }
-        guard resolution.path.contains("/") else { throw VaultError.dailyNoteFolderUnset }
+        try Self.checkDestination(resolution.path)
         return resolution
+    }
+
+    /// Refuses a daily-note path that no setting may choose, decided from the path alone (no vault needed): the
+    /// vault root, or anywhere `VaultScope.standard` leaves out (archive, templates, generated automation, raw
+    /// ingest, hidden and `_`-prefixed folders, generated boards), because every vault write keeps that scope.
+    public static func checkDestination(_ path: String) throws {
+        guard path.contains("/") else { throw VaultError.dailyNoteFolderUnset }
+        guard VaultScope.standard.exclusion(forPath: path, isDirectory: false) == nil else {
+            throw VaultError.dailyNoteOutOfScope(path)
+        }
     }
 }

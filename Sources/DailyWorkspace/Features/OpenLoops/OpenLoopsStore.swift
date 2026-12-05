@@ -193,10 +193,11 @@ extension OpenLoopsStore {
     func counts(on day: LocalDay, authorities: [LoopAuthority]? = nil) -> OpenLoopCounts {
         let included: (OpenLoop) -> Bool = { loop in authorities.map { $0.contains(loop.authority) } ?? true }
         let open = loops.filter { !$0.isDoneInSource && included($0) }
+        let late = overdue(before: day).filter(included)
         return OpenLoopCounts(
-            open: open.count, dueToday: dueOn(day).filter(included).count,
-            overdue: overdue(before: day).filter(included).count,
-            bySource: Dictionary(grouping: open, by: \.authority).mapValues(\.count))
+            open: open.count, dueToday: dueOn(day).filter(included).count, overdue: late.count,
+            bySource: Dictionary(grouping: open, by: \.authority).mapValues(\.count),
+            overdueBySource: Dictionary(grouping: late, by: \.authority).mapValues(\.count))
     }
 
     /// The local task behind a `.local` loop, for `TaskStore` actions.
@@ -324,6 +325,8 @@ struct OpenLoopCounts: Equatable {
     var overdue: Int
     /// Open (not done) loops per source; a source with none is absent.
     var bySource: [LoopAuthority: Int]
+    /// Overdue loops per source; a source with none is absent.
+    var overdueBySource: [LoopAuthority: Int] = [:]
 
     func count(_ authority: LoopAuthority) -> Int { bySource[authority] ?? 0 }
 }

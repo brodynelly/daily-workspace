@@ -9,6 +9,12 @@ struct ToolNoteHit: Codable, Equatable, Sendable {
     var snippet: String
 }
 
+/// Notes matching a search. `incomplete` when part of the vault could not be read, so other notes may match.
+struct ToolNoteSearch: Codable, Equatable, Sendable {
+    var hits: [ToolNoteHit]
+    var incomplete: Bool
+}
+
 struct ToolNote: Codable, Equatable, Sendable {
     var path: String
     var text: String

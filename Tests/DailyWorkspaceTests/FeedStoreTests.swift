@@ -274,14 +274,15 @@ final class FeedPresentationTests: XCTestCase {
         ]
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
-        let items = FeedCatchUp.items(projects: projects, pendingReviews: 2, overdue: 1, now: now, calendar: utc)
-        XCTAssertEqual(items.map(\.id), ["reviews", "overdue", "project:app"])
+        let items = FeedCatchUp.items(
+            projects: projects, pendingReviews: 2, overdue: [.local: 1], now: now, calendar: utc)
+        XCTAssertEqual(items.map(\.id), ["reviews", "overdue:local", "project:app"])
         XCTAssertEqual(items[0].title, "2 Assistant changes wait for your review")
-        XCTAssertEqual(items[1].title, "1 open loop is overdue")
+        XCTAssertEqual(items[1].title, "1 task is overdue")
         XCTAssertEqual(items[2].action, .openProject(slug: "app"))
         XCTAssertEqual(items[2].source, "01-projects/app/app.md")
         XCTAssertTrue(items[2].detail.hasPrefix("Last touched 8 days ago"))
-        XCTAssertEqual(FeedCatchUp.items(projects: [], pendingReviews: 0, overdue: 0, now: now), [])
+        XCTAssertEqual(FeedCatchUp.items(projects: [], pendingReviews: 0, overdue: [:], now: now), [])
     }
 
     @MainActor

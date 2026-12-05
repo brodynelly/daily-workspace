@@ -14,7 +14,11 @@ final class ConversationArchive: ObservableObject {
     @Published private(set) var conversations: [AssistantConversation] = []
     /// Files that could not be opened (a lost key or a damaged file); they are left in place.
     @Published private(set) var unreadable = 0
+    /// The last save or single delete that failed; cleared by the next one that succeeds.
     @Published private(set) var storageError: String?
+    /// What the last Delete all history left on this Mac (files or the key). It stays until a Delete all history
+    /// succeeds, whatever else is saved or deleted meanwhile.
+    @Published private(set) var deleteAllError: String?
     /// When Delete all history last ran. Conversations archived before it are gone, including copies other views
     /// hold in memory, which must drop them rather than reopen and save them again.
     private(set) var clearedAt: Date?
@@ -122,24 +126,89 @@ final class ConversationArchive: ObservableObject {
         conversations.first { $0.id == id }
     }
 
-    func delete(_ id: UUID) {
-        try? FileManager.default.removeItem(at: url(for: id))
+    /// Delete one saved conversation. Its row goes only once its file is gone (a missing file counts as gone);
+    /// otherwise the row stays and `storageError` says so, so Delete can be tried again. Returns whether it is gone.
+    @discardableResult
+    func delete(_ id: UUID) -> Bool {
+        guard Self.remove(url(for: id)) else {
+            Log.assistant.error("A saved conversation could not be deleted")
+            storageError = "A saved chat could not be deleted, so it is still on this Mac. Try deleting it again."
+            return false
+        }
         conversations.removeAll { $0.id == id }
+        storageError = nil
+        return true
     }
 
-    /// Delete every saved conversation and the key that sealed them.
-    func deleteAll() {
-        if let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) {
-            for name in names where name.hasSuffix("." + Self.fileExtension) {
-                try? FileManager.default.removeItem(at: folder.appendingPathComponent(name))
-            }
+    /// Delete every saved conversation and the key that sealed them. Conversations started before now count as
+    /// deleted at once (`wasDeleted`), but a row goes only once its file is gone: files or a key that could not be
+    /// removed stay listed and are reported in `deleteAllError`, so Delete all history can be tried again. Returns
+    /// whether everything is gone.
+    @discardableResult
+    func deleteAll() -> Bool {
+        var names: Set<String> = []
+        var listed = true
+        do {
+            names = Set(
+                try FileManager.default.contentsOfDirectory(atPath: folder.path)
+                    .filter { $0.hasSuffix("." + Self.fileExtension) })
+        } catch {
+            listed = Self.isMissing(error)
         }
-        try? keyStore.save("")
+        // Listed chats are deleted by name too, so a folder that can't be listed still loses what it can.
+        names.formUnion(conversations.map { url(for: $0.id).lastPathComponent })
+        let left = names.sorted().filter { !Self.remove(folder.appendingPathComponent($0)) }
+        var keyRemoved = true
+        do {
+            try keyStore.save("")
+        } catch {
+            keyRemoved = false
+        }
+        let leftIDs = Set(left.compactMap { UUID(uuidString: String($0.dropLast(Self.fileExtension.count + 1))) })
         cipher = nil
-        conversations = []
-        unreadable = 0
+        conversations = conversations.filter { leftIDs.contains($0.id) }
+        unreadable = left.count - conversations.count
         clearedAt = now()
+        let complete = listed && left.isEmpty && keyRemoved
+        if complete {
+            storageError = nil
+            deleteAllError = nil
+        } else {
+            Log.assistant.error(
+                "Delete all left \(left.count, privacy: .public) files, key kept \(!keyRemoved, privacy: .public)")
+            deleteAllError = Self.deleteAllFailure(files: left.count, keyLeft: !keyRemoved, listed: listed)
+        }
         onDeleteAll?()
+        return complete
+    }
+
+    /// What Delete all history could not delete, and that it can be tried again.
+    private static func deleteAllFailure(files: Int, keyLeft: Bool, listed: Bool) -> String {
+        var reasons: [String] = []
+        if !listed {
+            reasons.append("The chat history folder could not be read, so some chats may still be on this Mac.")
+        }
+        if files == 1 { reasons.append("1 saved chat could not be deleted.") }
+        if files > 1 { reasons.append("\(files) saved chats could not be deleted.") }
+        if keyLeft { reasons.append("The history key could not be removed from the Keychain.") }
+        return (reasons + ["Choose Delete all history to try again."]).joined(separator: " ")
+    }
+
+    /// Remove the file at `url`. True when it is gone afterwards; a file that was already missing counts as gone.
+    private nonisolated static func remove(_ url: URL) -> Bool {
+        do {
+            try FileManager.default.removeItem(at: url)
+            return true
+        } catch {
+            return isMissing(error)
+        }
+    }
+
+    private nonisolated static func isMissing(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSPOSIXErrorDomain { return error.code == Int(ENOENT) }
+        return error.domain == NSCocoaErrorDomain
+            && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code)
     }
 
     private func url(for id: UUID) -> URL {

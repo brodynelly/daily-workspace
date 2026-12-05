@@ -70,15 +70,16 @@ final class VaultScopeTests: XCTestCase {
         XCTAssertFalse(traversal.isComplete)
     }
 
-    func testScopedIndexIsOptInAndReportsUnreadableNotes() throws {
+    func testScopedIndexAppliesItsScopeAndReportsUnreadableNotes() throws {
         let vault = try FixtureVault()
         try vault.write("a.md", "alpha")
         try vault.write("04-archive/b.md", "archived")
         try vault.write("p/x-board.md", "board")
         try Data([0xff, 0xfe]).write(to: vault.root.appendingPathComponent("bad.md"))
 
-        let unscoped = try VaultIndex.scan(root: vault.root)
-        XCTAssertEqual(unscoped.map(\.path), ["04-archive/b.md", "a.md", "p/x-board.md"], "scan(root:) is unchanged")
+        let browse = VaultIndex.scan(root: vault.root, scope: .browse)
+        XCTAssertEqual(browse.notes.map(\.path), ["04-archive/b.md", "a.md", "p/x-board.md"])
+        XCTAssertEqual(browse.unreadableNotes, ["bad.md"])
 
         let scoped = VaultIndex.scan(root: vault.root, scope: .standard)
         XCTAssertEqual(scoped.notes.map(\.path), ["a.md"])

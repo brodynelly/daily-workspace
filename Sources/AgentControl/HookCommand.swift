@@ -32,21 +32,24 @@ enum HookCommand {
 
     static func record(_ outcome: IngestOutcome, paths: AgentPaths) {
         let now = Clock.nowMilliseconds()
+        let resolvesOnly = outcome.resolvesAttentionOnly == true
         // Skip a pure resolution only when nothing is spooled: a spooled attention event for this session
         // would otherwise be drained later, after its resolution was dropped.
-        if outcome.resolvesAttentionOnly == true, Spool.count(paths.spool) == 0,
-            !awaitsUser(outcome.patch, paths: paths)
-        {
+        if resolvesOnly, Spool.count(paths.spool) == 0, !awaitsUser(outcome.patch, paths: paths) {
             return
         }
         do {
             let store = try AgentStore(paths: paths, busyTimeoutMilliseconds: 250)
-            Spool.drain(paths.spool, into: store, nowMs: now)
-            try store.apply(outcome.patch, nowMs: now)
-            try? store.recordHeartbeat(
-                agent: outcome.patch.agent, channel: outcome.channel, adapterVersion: outcome.adapterVersion,
-                event: outcome.event, nowMs: now)
-            AgentStore.postChange()
+            let drained = Spool.drain(paths.spool, into: store, nowMs: now)
+            // Something still queued may be this session's own prompt, so a resolution waits behind it.
+            if resolvesOnly, Spool.count(paths.spool) > 0 {
+                Spool.write(outcome, to: paths.spool)
+                if drained > 0 { AgentStore.postChange() }
+                return
+            }
+            // A resolution changes this session only if it is still in attention (enforced by the UPDATE).
+            let wrote = try store.apply(outcome, nowMs: now)
+            if wrote || drained > 0 { AgentStore.postChange() }
             if let transcript = outcome.catchUpTranscript {
                 _ = LogScanner(store: store, paths: paths).scan(
                     transcript: transcript, agent: outcome.patch.agent, budget: .hook())

@@ -46,6 +46,10 @@ final class AssistantSession: ObservableObject {
     var workspace: AgentWorkspace?
     /// Identifies this conversation's saved file; a new one starts with every `clear()`.
     private(set) var conversationID = UUID()
+    /// A chat restored into another context, exactly as it was saved, until the next question continues it under
+    /// a new `conversationID`. Until then it is what `archivedConversation()` hands out, so neither a follow-up nor
+    /// a copy filed elsewhere ever overwrites its saved transcript (tool calls and thinking included).
+    private(set) var reopenedInOtherContext: AssistantConversation?
     /// `chat`, or `routine: <name>` for a routine's own session.
     var origin = "chat"
     /// Saves the conversation: called with the question when it starts (so a crash shows it interrupted) and with
@@ -156,6 +160,10 @@ final class AssistantSession: ObservableObject {
         error = nil
         guard let key = readKey() else { return }
         begin(question: question)
+        if reopenedInOtherContext != nil {
+            reopenedInOtherContext = nil
+            conversationID = UUID()
+        }
         let generation = generation
         let base = transcript
         let askedAt = configuration.now()
@@ -208,6 +216,7 @@ final class AssistantSession: ObservableObject {
         attachment = nil
         generation += 1
         conversationID = UUID()
+        reopenedInOtherContext = nil
         transcript = []
         turns = []
         conversationUsage = AgentUsage()
@@ -216,7 +225,8 @@ final class AssistantSession: ObservableObject {
     }
 
     /// Show an earlier conversation again. Its transcript is replayed unchanged only for the same provider,
-    /// model and system prompt; otherwise the answers stay visible and the next question starts fresh context.
+    /// model and system prompt; otherwise the answers stay visible, and the next question starts fresh context as
+    /// a new saved conversation, leaving the original one intact and reopenable.
     /// Returns whether the model context was restored.
     @discardableResult
     func restore(_ conversation: AssistantConversation) -> Bool {
@@ -227,6 +237,7 @@ final class AssistantSession: ObservableObject {
             conversation.provider == configuration.provider && conversation.model == configuration.model
             && conversation.contextFingerprint == contextFingerprint
         transcript = sameContext ? conversation.transcript : []
+        reopenedInOtherContext = sameContext ? nil : conversation
         return sameContext
     }
 

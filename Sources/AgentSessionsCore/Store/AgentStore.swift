@@ -79,6 +79,11 @@ public final class AgentStore {
     }
 
     func applyInTransaction(_ patch: SessionPatch, nowMs: Int64) throws {
+        try updateDetails(patch, nowMs: nowMs)
+        try updateState(patch, nowMs: nowMs)
+    }
+
+    private func updateDetails(_ patch: SessionPatch, nowMs: Int64) throws {
         let key: [SQLiteValue] = [.text(patch.agent.rawValue), .text(patch.sessionID)]
         // `updated_ms` is the session's last activity: event time for hooks and adapters, the newest
         // logged response for logs (set in `commit`), never the time a scan happened to run.
@@ -106,21 +111,6 @@ public final class AgentStore {
                 .optional(patch.model), .optional(patch.contextWindow), .optional(location),
                 .optional(patch.startedMs), .optional(activity),
             ] + key)
-        guard let state = patch.state else { return }
-        let ended = state == .ended
-        try database.prepare(
-            """
-            UPDATE session SET state = ?, native_state = ?, reason = ?, state_source = ?, state_at_us = ?,
-                ended_ms = CASE WHEN ? THEN COALESCE(ended_ms, ?) ELSE NULL END,
-                end_reason = CASE WHEN ? THEN ? ELSE NULL END
-            WHERE agent = ? AND session_id = ? AND state_at_us <= ?
-            """
-        ).run(
-            [
-                .text(state.rawValue), .optional(patch.nativeState), .optional(patch.reason),
-                .text(patch.stateSource), .int(patch.stateAtMicros), .int(ended ? 1 : 0), .int(nowMs),
-                .int(ended ? 1 : 0), .optional(patch.endReason),
-            ] + key + [.int(patch.stateAtMicros)])
     }
 
     private func upsertHost(_ host: HostIdentity, agent: AgentKind, nowMs: Int64) throws {
@@ -324,5 +314,60 @@ public final class AgentStore {
     public func markHostExited(_ hostKey: String, nowMs: Int64) throws {
         try database.prepare("UPDATE host SET exited_ms = COALESCE(exited_ms, ?) WHERE host_key = ?")
             .run([.int(nowMs), .text(hostKey)])
+    }
+}
+
+// MARK: Session state
+
+extension AgentStore {
+    /// Applies a hook or adapter outcome and counts it in its channel's heartbeat. A `PostToolUse`
+    /// (`resolvesAttentionOnly`) changes only its own session, and only while that session is in `attention`;
+    /// otherwise it writes nothing and returns false.
+    @discardableResult
+    public func apply(_ outcome: IngestOutcome, nowMs: Int64) throws -> Bool {
+        if outcome.resolvesAttentionOnly == true {
+            guard try resolveAttention(outcome.patch, nowMs: nowMs) else { return false }
+        } else {
+            try apply(outcome.patch, nowMs: nowMs)
+        }
+        try? recordHeartbeat(
+            agent: outcome.patch.agent, channel: outcome.channel, adapterVersion: outcome.adapterVersion,
+            event: outcome.event, nowMs: nowMs)
+        return true
+    }
+
+    /// Applies `patch` only if its session is still in `attention`. The condition is part of the state UPDATE
+    /// itself, so no other writer can change the session between a check and the write.
+    func resolveAttention(_ patch: SessionPatch, nowMs: Int64) throws -> Bool {
+        try database.transaction {
+            guard try updateState(patch, nowMs: nowMs, onlyFrom: .attention) else { return false }
+            try updateDetails(patch, nowMs: nowMs)
+            return true
+        }
+    }
+
+    /// Returns whether the session's state changed. `onlyFrom` limits the change to a session in that state
+    /// (`state` is NOT NULL, so a nil `onlyFrom` matches every row).
+    @discardableResult
+    private func updateState(_ patch: SessionPatch, nowMs: Int64, onlyFrom required: SessionState? = nil) throws
+        -> Bool
+    {
+        guard let state = patch.state else { return false }
+        let key: [SQLiteValue] = [.text(patch.agent.rawValue), .text(patch.sessionID)]
+        let ended = state == .ended
+        try database.prepare(
+            """
+            UPDATE session SET state = ?, native_state = ?, reason = ?, state_source = ?, state_at_us = ?,
+                ended_ms = CASE WHEN ? THEN COALESCE(ended_ms, ?) ELSE NULL END,
+                end_reason = CASE WHEN ? THEN ? ELSE NULL END
+            WHERE agent = ? AND session_id = ? AND state_at_us <= ? AND state = COALESCE(?, state)
+            """
+        ).run(
+            [
+                .text(state.rawValue), .optional(patch.nativeState), .optional(patch.reason),
+                .text(patch.stateSource), .int(patch.stateAtMicros), .int(ended ? 1 : 0), .int(nowMs),
+                .int(ended ? 1 : 0), .optional(patch.endReason),
+            ] + key + [.int(patch.stateAtMicros), .optional(required?.rawValue)])
+        return database.changes > 0
     }
 }

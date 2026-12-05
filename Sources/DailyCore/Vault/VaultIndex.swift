@@ -7,31 +7,9 @@ public struct IndexedNote: Identifiable, Equatable, Sendable {
     public var title: String { URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent }
 }
 
-/// A bounded, read-only snapshot. Hidden folders and symlinks are never traversed.
+/// Search and backlinks over notes read by `VaultIndex.scan(root:scope:)`, which applies the exclusion policy
+/// before reading any content.
 public enum VaultIndex {
-    public static func scan(root: URL) throws -> [IndexedNote] {
-        let keys: [URLResourceKey] = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey]
-        guard
-            let iterator = FileManager.default.enumerator(
-                at: root, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles])
-        else { return [] }
-        let vault = NoteVault(root: root)
-        var notes: [IndexedNote] = []
-        for case let url as URL in iterator {
-            let values = try url.resourceValues(forKeys: Set(keys))
-            if values.isSymbolicLink == true {
-                iterator.skipDescendants()
-                continue
-            }
-            guard values.isRegularFile == true, url.pathExtension.lowercased() == "md",
-                (values.fileSize ?? 0) <= 2_000_000, let path = vault.relativePath(of: url),
-                let text = try? String(contentsOf: url, encoding: .utf8)
-            else { continue }
-            notes.append(IndexedNote(path: path, text: text))
-        }
-        return notes.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-    }
-
     public static func search(_ query: String, in notes: [IndexedNote]) -> [IndexedNote] {
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
         return notes.filter { note in

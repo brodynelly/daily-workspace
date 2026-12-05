@@ -13,8 +13,8 @@ struct FeedCatchUpPanel: View {
 
     var body: some View {
         let items = FeedCatchUp.items(
-            projects: model.projectActivity, pendingReviews: changes.pending.count, overdue: loops.counts.overdue,
-            now: Date())
+            projects: model.projectActivity, pendingReviews: changes.pending.count,
+            overdue: loops.counts.overdueBySource, now: Date())
         Panel("Catch up", description: "From your own workspace, then one habit for today.") {
             if !items.isEmpty { StatusBadge("\(items.count)", tone: .attention) }
         } content: {

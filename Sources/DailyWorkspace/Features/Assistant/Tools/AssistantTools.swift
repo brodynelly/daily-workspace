@@ -5,9 +5,11 @@ import Foundation
 /// applies the vault exclusion policy and path containment before reading anything. Errors are shown to the
 /// model as plain messages, so they must not contain note text.
 protocol AssistantContext: Sendable {
-    /// Lexical search over notes that are not excluded. At most `limit` hits.
-    func searchNotes(query: String, limit: Int) async throws -> [ToolNoteHit]
-    /// One note by vault-relative path, cut to at most `maxBytes` of UTF-8.
+    /// Lexical search over notes that are not excluded. At most `limit` hits, marked incomplete when part of the
+    /// vault could not be read; throws when none of it could.
+    func searchNotes(query: String, limit: Int) async throws -> ToolNoteSearch
+    /// One note by vault-relative path, cut to at most `maxBytes` of UTF-8. A read error throws; it is never an
+    /// empty note.
     func readNote(path: String, maxBytes: Int) async throws -> ToolNote
     /// Federated open-loop rows, filtered when a filter is given. Statuses are the owner's, verbatim.
     func openLoops(source: String?, project: String?, status: String?) async throws -> [ToolLoopRow]

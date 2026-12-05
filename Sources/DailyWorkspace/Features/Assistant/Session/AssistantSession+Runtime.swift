@@ -43,9 +43,12 @@ extension AssistantSession {
     }
 
     /// The current conversation, kept in memory so the Quick Panel can list it with earlier chats.
-    /// Nil while a turn is running or when nothing has been asked.
+    /// Nil while a turn is running or when nothing has been asked. A chat reopened in another context comes back
+    /// exactly as it was saved (its own id, context and transcript) until a follow-up continues it as a new one.
     func archivedConversation(now: Date = Date()) -> AssistantConversation? {
-        guard !isStreaming, !turns.isEmpty else { return nil }
+        guard !isStreaming else { return nil }
+        if let reopenedInOtherContext { return reopenedInOtherContext }
+        guard !turns.isEmpty else { return nil }
         return snapshot(now: now, running: nil)
     }
 

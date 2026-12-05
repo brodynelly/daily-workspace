@@ -210,11 +210,44 @@ final class ObsidianDailyNotesTests: XCTestCase {
         XCTAssertEqual(try fallback.resolve(in: vault, for: thursday).path, "Daily/2026-11-12.md")
         XCTAssertEqual(try fallback.resolve(in: vault, for: thursday).origin, .customFallback)
 
-        let explicitRoot = DailyNoteResolver(source: .custom, custom: DailyNoteTemplate(), formatter: format)
-        XCTAssertEqual(try explicitRoot.resolve(in: vault, for: thursday).path, "2026-11-12.md", "Chosen by the user")
+        let customRoot = DailyNoteResolver(source: .custom, custom: DailyNoteTemplate(), formatter: format)
+        XCTAssertThrowsError(try customRoot.resolve(in: vault, for: thursday), "Custom passes the same folder check") {
+            XCTAssertEqual($0 as? VaultError, .dailyNoteFolderUnset)
+        }
+        let customSubfolder = DailyNoteResolver(
+            source: .custom, custom: DailyNoteTemplate(filename: "YYYY/YYYY-MM-DD"), formatter: format)
+        XCTAssertEqual(try customSubfolder.resolve(in: vault, for: thursday).path, "2026/2026-11-12.md")
 
         try writeConfig("{}")
         XCTAssertThrowsError(try noFolder.resolve(in: vault, for: thursday), "Obsidian's own root default") {
+            XCTAssertEqual($0 as? VaultError, .dailyNoteFolderUnset)
+        }
+        XCTAssertEqual(vaultFiles(), [".obsidian", ".obsidian/daily-notes.json"])
+    }
+
+    func testResolverRefusesADestinationOutsideTheWriteScope() throws {
+        let excludedCustom = [
+            ("_daily", "YYYY-MM-DD", "_daily/2026-11-12.md"),
+            ("templates", "YYYY-MM-DD", "templates/2026-11-12.md"),
+            ("Daily", "YYYY-MM-DD-[board]", "Daily/2026-11-12-board.md"),
+        ]
+        for (folder, filename, path) in excludedCustom {
+            let resolver = DailyNoteResolver(
+                source: .custom, custom: DailyNoteTemplate(folder: folder, filename: filename), formatter: format)
+            XCTAssertThrowsError(try resolver.resolve(in: vault, for: thursday), path) {
+                XCTAssertEqual($0 as? VaultError, .dailyNoteOutOfScope(path))
+            }
+        }
+
+        try writeConfig(#"{"folder": "04-archive/daily", "format": "YYYY-MM-DD"}"#)
+        let obsidian = DailyNoteResolver(
+            source: .obsidian, custom: DailyNoteTemplate(folder: "Daily"), formatter: format)
+        XCTAssertThrowsError(try obsidian.resolve(in: vault, for: thursday)) {
+            XCTAssertEqual($0 as? VaultError, .dailyNoteOutOfScope("04-archive/daily/2026-11-12.md"))
+        }
+
+        XCTAssertNoThrow(try DailyNoteResolver.checkDestination("Daily/2026-11-12.md"))
+        XCTAssertThrowsError(try DailyNoteResolver.checkDestination("2026-11-12.md"), "the settings preview check") {
             XCTAssertEqual($0 as? VaultError, .dailyNoteFolderUnset)
         }
         XCTAssertEqual(vaultFiles(), [".obsidian", ".obsidian/daily-notes.json"])

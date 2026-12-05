@@ -16,7 +16,7 @@ final class VaultIndexTests: XCTestCase {
         for (path, text) in files {
             try text.write(to: root.appendingPathComponent(path), atomically: true, encoding: .utf8)
         }
-        let notes = try VaultIndex.scan(root: root)
+        let notes = VaultIndex.scan(root: root, scope: .standard).notes
         XCTAssertEqual(notes.count, 5)
         XCTAssertEqual(VaultIndex.search("TODAY unique", in: notes).map(\.path), ["Journal/Today.md"])
         XCTAssertEqual(
@@ -31,6 +31,9 @@ final class VaultIndexTests: XCTestCase {
         try Data([0xff, 0xfe]).write(to: root.appendingPathComponent("bad.md"))
         try FileManager.default.createSymbolicLink(
             at: root.appendingPathComponent("outside.md"), withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
-        XCTAssertTrue(try VaultIndex.scan(root: root).isEmpty)
+        let index = VaultIndex.scan(root: root, scope: .standard)
+        XCTAssertTrue(index.notes.isEmpty)
+        XCTAssertEqual(index.unreadableNotes, ["bad.md"])
+        XCTAssertEqual(index.traversal.skipped(.symlink), 1)
     }
 }

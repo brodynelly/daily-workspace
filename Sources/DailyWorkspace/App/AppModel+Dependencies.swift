@@ -19,8 +19,8 @@ extension AppModel {
         var luunaWorkReader: any LuunaWorkReading
         /// Read-only Atlas memory, Beacon prompts and intent CLI projections.
         var luunaKnowledgeReader: any LuunaKnowledgeReading
-        /// The Luuna bearer token (Keychain service `app.dailyworkspace.luuna`).
-        var luunaKeyStore: APIKeyStore
+        /// The Luuna bearer token, one account per runtime origin (Keychain service `app.dailyworkspace.luuna`).
+        var luunaKeyStore: AccountKeyStore
         /// Anthropic Messages transport and credential. Nothing is sent while the Assistant is disabled.
         var agentTransport: AgentTransport
         var assistantKeyStore: APIKeyStore

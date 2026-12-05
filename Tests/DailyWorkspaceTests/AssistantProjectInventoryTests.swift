@@ -97,7 +97,7 @@ final class AssistantProjectInventoryTests: XCTestCase {
                 ToolCitation(kind: .path, value: "01-projects/alpha/alpha.md"),
                 ToolCitation(kind: .path, value: "01-projects/beta/beta.md"),
             ])
-        let hits = try await context.searchNotes(query: "home", limit: 8)
+        let hits = try await context.searchNotes(query: "home", limit: 8).hits
         XCTAssertEqual(hits.first?.path, "home.md")
         let home = try await context.readNote(path: "home.md", maxBytes: 1_000)
         XCTAssertTrue(home.text.contains("01-projects/index.md"))

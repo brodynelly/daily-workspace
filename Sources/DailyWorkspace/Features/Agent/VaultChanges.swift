@@ -17,6 +17,9 @@ final class VaultChanges: ObservableObject {
     @Published private(set) var changes: [VaultChange] = []
     /// Set when the queue or journal could not be read or saved.
     @Published private(set) var storageError: String?
+    /// Waiting changes whose note now holds neither the text they were computed against nor the text they write,
+    /// with why. A person decides what happens to each; worked out by `reconcile()`, never saved.
+    @Published private(set) var needsRecovery: [UUID: String] = [:]
 
     /// Called after a change reaches disk (applied or undone), e.g. to refresh the note index.
     var onWrite: (() -> Void)?
@@ -29,7 +32,7 @@ final class VaultChanges: ObservableObject {
     private let scope: VaultScope
     private let now: () -> Date
     /// Changes applied without review per run, against `maxAutoWritesPerRun`.
-    private var autoApplied: [UUID: Int] = [:]
+    private(set) var autoApplied: [UUID: Int] = [:]
 
     init(
         store: VaultChangeStore, vault: @escaping () -> NoteVault?, editor: (any OpenNoteEditing)?,
@@ -49,6 +52,7 @@ final class VaultChanges: ObservableObject {
             changes = try store.load()
             needsHistoryReload = false
             storageError = nil
+            reconcile()
         } catch {
             needsHistoryReload = true
             Log.assistant.error("The vault change queue could not be read: \(Log.code(error), privacy: .public)")
@@ -83,12 +87,7 @@ final class VaultChanges: ObservableObject {
             throw ToolFailure("\(allowed.path) is open in Notes with unsaved edits. Try again after Brody saves it.")
         }
         let onDisk = try vault.exists(allowed.url) ? load(vault, allowed.url) : nil
-        let vaultID = Self.identity(of: vault)
-        var queued = pending.first { $0.path == allowed.path && $0.vault == vaultID }
-        if let stale = queued, !Self.sameBytes(stale.before, onDisk) {
-            fail(stale.id, reason: "The note changed in the vault after this change was proposed.")
-            queued = nil
-        }
+        let queued = waiting(at: allowed.path, in: vault, onDisk: onDisk)
         let base = queued?.after ?? onDisk
         let (kind, after) = try Self.compute(request, base: base, path: allowed.path)
         guard after.utf8.count <= limits.maxNoteBytes else {
@@ -109,7 +108,7 @@ final class VaultChanges: ObservableObject {
         } else {
             var created = VaultChange(
                 kind: kind, path: allowed.path, before: onDisk, after: after, summary: summary, origin: run.origin,
-                conversationID: run.conversationID, vault: vaultID, createdAt: now())
+                conversationID: run.conversationID, vault: Self.identity(of: vault), createdAt: now())
             created.createsFolder = createsFolder
             change = created
             event = .proposed
@@ -140,11 +139,15 @@ final class VaultChanges: ObservableObject {
     // MARK: Review actions
 
     /// Write a pending change. Refused, and marked failed, when the note no longer matches what it was computed
-    /// against. `actor` is `user` for a review click and `policy` for an automatic apply.
+    /// against. Refused and left waiting while its vault is not the selected, reachable one. `actor` is `user` for
+    /// a review click and `policy` for an automatic apply.
     func apply(_ id: UUID, actor: String = "user") throws {
         guard var change = changes.first(where: { $0.id == id }), change.status == .pending else {
             throw VaultError.io("This change is no longer waiting for review.")
         }
+        // Another vault being selected says nothing about the change, so it keeps waiting for its own.
+        let selected = try selectedVault(for: change)
+        if settle(change, in: selected, actor: actor) { return }
         do {
             let (vault, allowed) = try target(change.path, for: change)
             try write(
@@ -231,6 +234,7 @@ final class VaultChanges: ObservableObject {
     // MARK: Bookkeeping
 
     private func upsert(_ change: VaultChange) {
+        if change.status != .pending { needsRecovery[change.id] = nil }
         if let index = changes.firstIndex(where: { $0.id == change.id }) {
             changes[index] = change
         } else {
@@ -292,10 +296,7 @@ final class VaultChanges: ObservableObject {
 }
 
 extension VaultChanges {
-    // MARK: Policy
-
-    /// The run origin of a "Snapshot to vault" proposal; such changes always wait for review.
-    static let snapshotOrigin = "luuna snapshot"
+    // MARK: Targets
 
     /// An exact, visible, in-scope Markdown path whose folder exists and is not the vault root, or, for a change
     /// carrying `createsFolder`, whose missing folder has that name inside an existing folder that is not the root.
@@ -303,9 +304,12 @@ extension VaultChanges {
     private func target(_ path: String, for change: VaultChange? = nil, createsFolder: String? = nil) throws -> (
         NoteVault, VaultReadPolicy.Allowed
     ) {
-        guard let vault = vault() else { throw ToolFailure("No vault is selected and authorized.") }
-        if let change, change.vault != Self.identity(of: vault) {
-            throw ToolFailure("This change was proposed in another vault. Select that vault to apply or undo it.")
+        let vault: NoteVault
+        if let change {
+            vault = try selectedVault(for: change)
+        } else {
+            guard let selected = self.vault() else { throw ToolFailure("No vault is selected and authorized.") }
+            vault = selected
         }
         let allowed: VaultReadPolicy.Allowed
         do {
@@ -328,29 +332,67 @@ extension VaultChanges {
         return (vault, allowed)
     }
 
-    private static func isFolder(_ url: URL) -> Bool {
-        var isFolder: ObjCBool = false
-        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
+    // MARK: Recovery
+
+    /// Settle the selected vault's waiting changes against their notes, for a quit between writing a note and
+    /// saving the queue: a note that already holds a change's `after` text marks it applied, one still at `before`
+    /// keeps it waiting, and anything else is listed in `needsRecovery`, never resolved here. Only the selected
+    /// vault's changes are listed; another vault's are checked again once it is selected.
+    func reconcile() {
+        needsRecovery = [:]
+        guard !needsHistoryReload, let vault = vault(), Self.isFolder(vault.root) else { return }
+        let vaultID = Self.identity(of: vault)
+        for change in pending where change.vault == vaultID { settle(change, in: vault) }
     }
 
-    /// Why `change` must wait for review, or nil when the policy applies it now.
-    func reviewReason(_ change: VaultChange, run: AgentRunContext, limits: AgentSettings) -> String? {
-        let added = LineDiff(before: change.before ?? "", after: change.after).lines.compactMap { line -> String? in
-            if case .added(let text) = line { return text }
+    /// True when the note already holds `change`, which is then recorded as applied, with the journal's time and
+    /// actor when its `applied` line was written before the quit, otherwise journaled by `actor`: `recovery` when
+    /// found while reconciling, or whoever applies it now. A note that can't be read leaves it as it is.
+    @discardableResult
+    private func settle(_ change: VaultChange, in vault: NoteVault, actor: String = "recovery") -> Bool {
+        guard let allowed = try? target(change.path, for: change).1,
+            let state = try? Self.noteState(of: change, at: allowed, in: vault)
+        else { return false }
+        needsRecovery[change.id] = state == .neither ? Self.recoveryReason : nil
+        guard state == .after else { return false }
+        let journaled = store.appliedEntry(for: change)
+        var applied = change
+        applied.status = .applied
+        applied.autoApplied = (journaled?.actor ?? actor) == "policy"
+        applied.appliedAt = journaled?.at ?? now()
+        applied.updatedAt = now()
+        upsert(applied)
+        if journaled == nil { record(applied, .applied, actor: actor) }
+        persist()
+        return true
+    }
+
+    /// The change already waiting for the note at `path`, unless the note shows it was applied before a quit, or
+    /// changed since it was proposed (that change is marked failed).
+    private func waiting(at path: String, in vault: NoteVault, onDisk: String?) -> VaultChange? {
+        let vaultID = Self.identity(of: vault)
+        guard let queued = pending.first(where: { $0.path == path && $0.vault == vaultID }), !settle(queued, in: vault)
+        else { return nil }
+        guard Self.sameBytes(queued.before, onDisk) else {
+            fail(queued.id, reason: "The note changed in the vault after this change was proposed.")
             return nil
-        }.joined(separator: "\n")
-        if run.origin == Self.snapshotOrigin { return "Luuna snapshots are always reviewed" }
-        if limits.writeApproval == .review { return "every change is reviewed" }
-        // In every mode a person reviews rewrites of existing text.
-        if change.kind == .edit { return "edits to existing text are always reviewed" }
-        if limits.writeApproval == .autoApplyFolders, !limits.isAutoApplyFolder(change.path) {
-            return "it is outside the auto-apply folders"
         }
-        // Links and embeds in model-written text can leak data or pull in other notes when rendered.
-        if Self.addsLinkOrEmbed(added) { return "it adds a link or embed" }
-        if autoApplied[run.id, default: 0] >= limits.maxAutoWritesPerRun {
-            return "this run reached its limit of \(limits.maxAutoWritesPerRun) automatic changes"
+        return queued
+    }
+
+    /// The selected vault when it is reachable and is the one `change` was proposed in; otherwise the error names
+    /// the vault to select, and the change is left as it is.
+    private func selectedVault(for change: VaultChange) throws -> NoteVault {
+        guard let home = change.vault else {
+            throw ToolFailure("This change does not record its vault, so it can't be applied or undone. Reject it.")
         }
-        return nil
+        let place = (home as NSString).abbreviatingWithTildeInPath
+        guard let vault = vault(), Self.isFolder(vault.root) else {
+            throw ToolFailure("No vault is available. Choose the vault at \(place) to apply or undo this change.")
+        }
+        guard Self.identity(of: vault) == home else {
+            throw ToolFailure("This change belongs to the vault at \(place). Choose that vault to apply or undo it.")
+        }
+        return vault
     }
 }

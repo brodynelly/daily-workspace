@@ -74,6 +74,48 @@ final class SpoolTests: XCTestCase {
         XCTAssertEqual(try reader.session(.claude, "B")?.state, .idle)
     }
 
+    func testQueuedResolutionEndsOnlyASessionStillInAttention() throws {
+        let store = try workspace.store()
+        try store.apply(outcome(session: "A", state: .idle).patch, nowMs: fixtureBaseMs)
+        var waiting = outcome(session: "B", state: .attention).patch
+        waiting.reason = "permission"
+        try store.apply(waiting, nowMs: fixtureBaseMs)
+        let idle = try XCTUnwrap(try workspace.reader().session(.claude, "A"))
+        for session in ["A", "B"] {
+            var resolution = outcome(session: session)
+            resolution.patch.stateAtMicros = 2_000
+            resolution.patch.nativeState = "PostToolUse:Bash"
+            resolution.patch.cwd = "/elsewhere"
+            resolution.event = "PostToolUse"
+            resolution.resolvesAttentionOnly = true
+            XCTAssertTrue(Spool.write(resolution, to: spool))
+        }
+
+        XCTAssertEqual(Spool.drain(spool, into: store, nowMs: fixtureBaseMs + 1), 2)
+        XCTAssertEqual(try workspace.reader().session(.claude, "A"), idle, "nothing to end, nothing written")
+        let resumed = try XCTUnwrap(try workspace.reader().session(.claude, "B"))
+        XCTAssertEqual(resumed.state, .running)
+        XCTAssertNil(resumed.reason)
+        XCTAssertEqual(resumed.cwd, "/elsewhere")
+        XCTAssertEqual(try workspace.reader().heartbeats().first?.eventsTotal, 1, "only B's resolution counted")
+    }
+
+    func testStorageErrorKeepsTheOnlyCopyForTheNextWriter() throws {
+        XCTAssertTrue(Spool.write(outcome(session: "A"), to: spool))
+        XCTAssertTrue(Spool.write(outcome(session: "B"), to: spool))
+        let store = try workspace.store()
+        // A storage error that is not "busy" (as a full disk is): every write fails with SQLITE_READONLY.
+        try store.database.execute("PRAGMA query_only = ON")
+        XCTAssertEqual(Spool.drain(spool, into: store, nowMs: fixtureBaseMs), 0)
+        XCTAssertEqual(Spool.count(spool), 2, "nothing is removed before it is stored")
+
+        try store.database.execute("PRAGMA query_only = OFF")
+        XCTAssertEqual(Spool.drain(spool, into: store, nowMs: fixtureBaseMs), 2)
+        XCTAssertEqual(Spool.count(spool), 0)
+        XCTAssertEqual(try workspace.reader().session(.claude, "A")?.state, .running)
+        XCTAssertEqual(try workspace.reader().session(.claude, "B")?.state, .running)
+    }
+
     func testWriteFailsQuietlyWhenTheSpoolCannotBeCreated() throws {
         let blocker = workspace.root.appendingPathComponent("blocker")
         try Data().write(to: blocker)

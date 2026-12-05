@@ -5,13 +5,15 @@ import XCTest
 
 @MainActor
 final class QuickPanelAIChatsTests: XCTestCase {
-    private func makePanel(answers: Int) -> (QuickPanelController, AppModel) {
+    private func makePanel(answers: Int, directory: WorkspaceDirectory? = nil) -> (QuickPanelController, AppModel) {
         let keys = FakeKeyStore()
         keys.key = "sk-ant-test"
         let transport = FakeAgentTransport(
             (0..<answers).map { .success(agentResponse([.text("Answer \($0 + 1).")], stop: "end_turn")) })
         let model = AppModel(
-            dependencies: .test(agentTransport: transport, assistantKeys: keys) { $0.assistantEnabled = true })
+            dependencies: .test(directory: directory, agentTransport: transport, assistantKeys: keys) {
+                $0.assistantEnabled = true
+            })
         let panel = QuickPanelController()
         panel.model = model
         return (panel, model)
@@ -58,6 +60,89 @@ final class QuickPanelAIChatsTests: XCTestCase {
         panel.aiPopup.chatIndex = 1
         XCTAssertTrue(panel.handleKey(keyCode: 7, characters: "x"))
         XCTAssertTrue(panel.aiPopup.chats.isEmpty)
+    }
+
+    func testAChatWhoseSavedFileCannotBeDeletedStaysInChatsWithWhy() async throws {
+        try XCTSkipIf(getuid() == 0, "root ignores folder permissions")
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 1, directory: directory)
+        model.assistant.send("Old question")
+        await model.assistant.waitForCompletion()
+        panel.toggleAIPopup()
+        XCTAssertEqual(panel.aiPopup.chats.map(\.title), ["Old question"])
+        let folder = directory.agentConversationsFolder
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path).count, 1)
+
+        // A read-only folder keeps the saved file from being deleted.
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        addTeardownBlock { [folder] in
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        panel.aiPopup.section = .chats
+        panel.aiPopup.chatIndex = 1
+        XCTAssertTrue(panel.handleKey(keyCode: 7, characters: "x"))
+        XCTAssertEqual(panel.aiPopup.chats.map(\.title), ["Old question"], "a chat still on disk stays in CHATS")
+        XCTAssertNotNil(panel.aiPopup.notice)
+        XCTAssertEqual(panel.aiPopup.notice, model.conversationArchive.storageError)
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        XCTAssertTrue(panel.handleKey(keyCode: 7, characters: "x"), "x can be tried again")
+        XCTAssertTrue(panel.aiPopup.chats.isEmpty)
+        XCTAssertNil(panel.aiPopup.notice)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path), [])
+    }
+
+    func testSteppingChatsNeverSavesOverAChatReopenedUnderAnotherModel() async throws {
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 3, directory: directory)
+        let assistant = model.assistant
+        assistant.send("First question")
+        await assistant.waitForCompletion()
+        let first = try XCTUnwrap(model.conversationArchive.conversation(assistant.conversationID))
+        XCTAssertFalse(first.transcript.isEmpty)
+        panel.toggleAIPopup()
+        assistant.send("Second question")
+        await assistant.waitForCompletion()
+        assistant.setModel("claude-other")
+        panel.fileSavedChats(from: model)
+        XCTAssertEqual(Set(panel.aiPopup.chats.map(\.title)), ["First question", "Second question"])
+
+        panel.openAIChat(first.id)
+        XCTAssertTrue(assistant.transcript.isEmpty, "another model: the answers show, the context does not replay")
+        // ⌘] files the open chat into CHATS and opens the newer one; ⌘[ reopens the filed copy.
+        XCTAssertTrue(panel.handleKey(keyCode: 30, characters: "]", modifiers: .command))
+        XCTAssertEqual(assistant.turns.first?.question, "Second question")
+        XCTAssertTrue(panel.handleKey(keyCode: 33, characters: "[", modifiers: .command))
+        XCTAssertEqual(assistant.turns.first?.question, "First question")
+        assistant.send("Follow up")
+        await assistant.waitForCompletion()
+
+        XCTAssertNotEqual(assistant.conversationID, first.id, "the follow-up continues as a new chat")
+        let kept = try XCTUnwrap(model.conversationArchive.conversation(first.id))
+        XCTAssertEqual(kept.transcript, first.transcript, "the first chat's saved transcript is intact")
+        XCTAssertEqual(kept.turns.map(\.question), ["First question"])
+    }
+
+    func testReopeningAChatThatDeleteAllRemovedSaysWhy() async throws {
+        try XCTSkipIf(getuid() == 0, "root ignores folder permissions")
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 1, directory: directory)
+        model.assistant.send("Old question")
+        await model.assistant.waitForCompletion()
+        panel.toggleAIPopup()
+        let folder = directory.agentConversationsFolder
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
+        addTeardownBlock { [folder] in
+            try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+        }
+        XCTAssertFalse(model.conversationArchive.deleteAll(), "the read-only folder keeps the chat's file")
+        let error = try XCTUnwrap(model.conversationArchive.deleteAllError)
+
+        panel.aiPopup.section = .chats
+        panel.aiPopup.chatIndex = 1
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertEqual(panel.aiPopup.notice, error, "the chat does not just disappear")
+        XCTAssertTrue(model.assistant.turns.isEmpty, "a deleted chat is never reopened")
     }
 
     func testRestoreAfterModelChangeShowsAnswersWithoutReplayingContext() async throws {

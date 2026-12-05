@@ -279,7 +279,8 @@ final class ProjectsAndLuunaViewTests: XCTestCase {
             "Runtime URL must contain only a loopback address and optional port.")
 
         XCTAssertNil(LuunaSettingsView.connect(model, origin: "http://localhost:4300", token: " tok "))
-        XCTAssertEqual(try keys.read(), "tok")
+        let saved = try LuunaOrigin(validating: "http://localhost:4300")
+        XCTAssertEqual(try keys.account(LuunaSettings.account(for: saved)).read(), "tok")
         XCTAssertEqual(model.luuna.origin.description, "http://localhost:4300")
     }
 

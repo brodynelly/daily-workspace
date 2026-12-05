@@ -74,9 +74,9 @@ final class HookLatencyTests: XCTestCase {
     }
 
     /// A hook payload shaped like Claude Code's, prompt and tool input included.
-    private func hookInput(_ event: String, index: Int = 0) -> Data {
+    private func hookInput(_ event: String, index: Int = 0, session: String = "bench-session") -> Data {
         var object: [String: Any] = [
-            "session_id": "bench-session", "transcript_path": transcript.path, "cwd": "/Users/someone/project",
+            "session_id": session, "transcript_path": transcript.path, "cwd": "/Users/someone/project",
             "permission_mode": "default", "hook_event_name": event, "model": "claude-opus-5-5",
         ]
         switch event {
@@ -172,6 +172,40 @@ final class HookLatencyTests: XCTestCase {
         let resumed = try reader().session(agent: .claude, sessionID: "bench-session")
         XCTAssertEqual(resumed?.state, .running)
         XCTAssertEqual(resumed?.nativeState, "PostToolUse:Bash")
+    }
+
+    /// Another session's queued event must not turn an ordinary tool call into a state change.
+    func testQueuedEventForAnotherSessionDoesNotWakeAnIdleSession() throws {
+        let reader = { try AgentStoreReader(paths: AgentPaths(home: self.home, stateDirectory: self.state)) }
+        let spool = state.appendingPathComponent("spool")
+        func queueRunning(_ session: String) {
+            var patch = SessionPatch(
+                agent: .claude, sessionID: session, stateSource: "hook", stateAtMicros: Clock.nowMicroseconds())
+            patch.state = .running
+            patch.nativeState = "UserPromptSubmit"
+            let queued = IngestOutcome(
+                patch: patch, event: "UserPromptSubmit", channel: "hook", adapterVersion: nil, catchUpTranscript: nil)
+            XCTAssertTrue(Spool.write(queued, to: spool))
+        }
+        for session in ["session-a", "session-b"] {
+            assertQuiet(try run(["hook", "claude"], stdin: hookInput("SessionStart", session: session)), session)
+        }
+        let idle = try XCTUnwrap(try reader().session(agent: .claude, sessionID: "session-a"))
+        XCTAssertEqual(idle.state, .idle)
+
+        queueRunning("session-b")
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse", session: "session-a")), "tool A")
+        XCTAssertEqual(try reader().session(agent: .claude, sessionID: "session-a"), idle, "A had nothing to end")
+        XCTAssertEqual(try reader().session(agent: .claude, sessionID: "session-b")?.state, .running, "B drained")
+        XCTAssertEqual(Spool.count(spool), 0)
+
+        // A real prompt still ends after draining someone else's queued event.
+        assertQuiet(
+            try run(["hook", "claude"], stdin: hookInput("PermissionRequest", session: "session-a")), "prompt A")
+        queueRunning("session-b")
+        assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse", session: "session-a")), "approved A")
+        XCTAssertEqual(try reader().session(agent: .claude, sessionID: "session-a")?.state, .running)
+        XCTAssertEqual(Spool.count(spool), 0)
     }
 
     func testGarbageStdinExitsZeroSilently() throws {

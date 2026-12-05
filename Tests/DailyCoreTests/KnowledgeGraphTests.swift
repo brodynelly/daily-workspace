@@ -173,6 +173,43 @@ final class KnowledgeGraphTests: XCTestCase {
         XCTAssertEqual(graph.hits("npm frontend"), ["mem-4"])
     }
 
+    /// 200 records citing one file: the shape that made every redraw rescan the edges once per hit.
+    func testSearchFindsHitsOnceAndTheirNeighboursInOnePass() {
+        let ids = (0..<200).map { "rec-\($0)" }
+        let nodes =
+            [KnowledgeGraph.Node(id: "file", kind: .hub, label: "Shared file", group: "project")]
+            + ids.map { .init(id: $0, kind: .record, label: $0, group: "project", searchText: "cites shared.swift") }
+            + [.init(id: "lone", kind: .record, label: "Lone", group: "process")]
+        let edges =
+            ids.map { KnowledgeGraph.Edge(from: "file", to: $0, kind: .provenance, label: "shared.swift") }
+            + [.init(from: "rec-0", to: "lone", kind: .terms, label: "lone")]
+        let graph = KnowledgeGraph(nodes: nodes, edges: edges)
+
+        let one = graph.search("REC-0  cites")
+        XCTAssertEqual(one.hits, ["rec-0"])
+        XCTAssertEqual(one.shown, ["rec-0", "file", "lone"])
+        XCTAssertEqual(graph.hits("REC-0  cites"), one.hits)
+        XCTAssertEqual(graph.matching("REC-0  cites"), one.shown)
+
+        let all = graph.search("shäred")
+        XCTAssertEqual(all.hits, Set(ids + ["file"]), "Case and diacritics are ignored")
+        XCTAssertEqual(all.shown, Set(nodes.map(\.id)))
+
+        XCTAssertEqual(graph.search(" \n ").hits, [])
+        XCTAssertNil(graph.search(" \n ").shown, "An empty query shows everything")
+    }
+
+    func testTheSearchCacheSearchesAgainOnlyWhenTheGraphOrQueryChanges() {
+        let cache = KnowledgeGraphSearchCache()
+        let graph = KnowledgeGraph(nodes: [.init(id: "a", kind: .record, label: "alpha", group: "g")], edges: [])
+        XCTAssertEqual(cache.search("alpha", in: graph).hits, ["a"])
+        XCTAssertEqual(cache.search("alpha", in: graph), graph.search("alpha"))
+        XCTAssertEqual(cache.search("beta", in: graph).hits, [])
+
+        let renamed = KnowledgeGraph(nodes: [.init(id: "a", kind: .record, label: "beta", group: "g")], edges: [])
+        XCTAssertEqual(cache.search("beta", in: renamed).hits, ["a"], "Same ids, new text: searched again")
+    }
+
     func testEdgesNamingUnknownNodesOrSelfLoopsAreDropped() {
         let graph = KnowledgeGraph(
             nodes: [.init(id: "a", kind: .record, label: "a", group: "g")],

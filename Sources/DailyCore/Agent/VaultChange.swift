@@ -178,7 +178,8 @@ public struct VaultJournalEntry: Codable, Equatable, Sendable {
     public let changeID: UUID
     public let event: Event
     public let path: String
-    /// `assistant`, `user` or `policy` (auto-applied).
+    /// `assistant`, `user`, `policy` (auto-applied) or `recovery` (an `applied` line written when a note was found
+    /// already holding a waiting change, after a quit before the queue or journal were saved).
     public let actor: String
     public let beforeHash: String?
     public let afterHash: String?

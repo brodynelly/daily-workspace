@@ -15,8 +15,8 @@ public struct ScopedVaultIndex: Sendable {
 }
 
 extension VaultIndex {
-    /// Like `scan(root:)`, but applies `scope` before reading any content and reports what it skipped.
-    /// Opt-in: `scan(root:)` keeps its behaviour.
+    /// The notes under `root` that `scope` leaves in scope, read as UTF-8 text, with what was skipped. The scope is
+    /// applied before any content is read; hidden folders and symbolic links are never traversed.
     public static func scan(root: URL, scope: VaultScope, maxFileSize: Int = 2_000_000) -> ScopedVaultIndex {
         let traversal = scope.traverse(root: root)
         var notes: [IndexedNote] = []

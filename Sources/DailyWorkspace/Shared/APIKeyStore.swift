@@ -9,8 +9,15 @@ protocol APIKeyStore: Sendable {
     func save(_ key: String) throws
 }
 
+/// A Keychain service that keeps one credential per account: the Luuna token per runtime origin. Its own `read` and
+/// `save` use its default account.
+protocol AccountKeyStore: APIKeyStore {
+    /// The credential kept under `name` in the same service.
+    func account(_ name: String) -> APIKeyStore
+}
+
 /// Credentials live only in the login Keychain, never in app settings or the vault.
-struct KeychainAPIKeyStore: APIKeyStore {
+struct KeychainAPIKeyStore: AccountKeyStore {
     var service: String
     var account = "api-key"
 
@@ -20,6 +27,10 @@ struct KeychainAPIKeyStore: APIKeyStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,
         ]
+    }
+
+    func account(_ name: String) -> APIKeyStore {
+        KeychainAPIKeyStore(service: service, account: name)
     }
 
     func read() throws -> String? {

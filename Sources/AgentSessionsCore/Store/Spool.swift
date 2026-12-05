@@ -43,8 +43,10 @@ public enum Spool {
         }
     }
 
-    /// Applies spooled outcomes oldest first, removing each once applied. Unreadable files are removed
-    /// too, so one bad file cannot block the queue.
+    /// Applies spooled outcomes oldest first, removing each only after its write succeeded (a resolution with
+    /// nothing left to resolve counts as applied). On any storage error (busy, full disk, read-only, ...) the
+    /// entry and the rest stay, in order, for the next writer. Unreadable files are removed, so one bad file
+    /// cannot block the queue.
     @discardableResult
     public static func drain(_ directory: URL, into store: AgentStore, nowMs: Int64) -> Int {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return 0 }
@@ -59,15 +61,12 @@ public enum Spool {
                 continue
             }
             do {
-                try store.apply(outcome.patch, nowMs: nowMs)
-                try? store.recordHeartbeat(
-                    agent: outcome.patch.agent, channel: outcome.channel, adapterVersion: outcome.adapterVersion,
-                    event: outcome.event, nowMs: nowMs)
-                applied += 1
-            } catch let error as SQLiteError where error.isBusy {
-                // Still busy: keep this file and the rest for the next writer.
+                try store.apply(outcome, nowMs: nowMs)
+            } catch {
+                // This file is the only copy of the event: keep it and the rest for the next writer.
                 return applied
-            } catch {}
+            }
+            applied += 1
             try? FileManager.default.removeItem(at: url)
         }
         return applied

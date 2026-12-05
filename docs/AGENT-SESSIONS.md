@@ -130,7 +130,8 @@ Rules:
 - The app shows a store it can't read as `unsupported`.
 - Writers use short `BEGIN IMMEDIATE` transactions with `busy_timeout=250`.
 - A log chunk and its new offset commit together, and only if the stored offset hasn't moved since it was read.
-- A busy or broken store makes a hook write its sanitized event to `spool/`; the next writer applies it.
+- A busy or broken store makes a hook write its sanitized event to `spool/`; the next writer applies it, oldest first, and removes an entry only once it is stored. On any storage error (busy, full disk, read-only) the entry and those after it stay for the next writer; only unreadable entries are dropped.
+- A `PostToolUse` ends attention only for its own session and only while that session is still in `attention` (the condition is part of the `UPDATE`); otherwise it writes nothing. When entries are still queued after a drain, the hook queues its resolution behind them.
 
 ## Hooks and adapters
 

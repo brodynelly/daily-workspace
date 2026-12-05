@@ -6,37 +6,65 @@ import XCTest
 
 @testable import DailyWorkspace
 
-private final class BlockingCredential: APIKeyStore, @unchecked Sendable {
-    let started: XCTestExpectation
-    let release = DispatchSemaphore(value: 0)
-    private let staleToken: String
-    private let lock = NSLock()
-    private var stored: String?
-    private var reads = 0
-    var readCount: Int { lock.withLock { reads } }
-    var savedToken: String? { lock.withLock { stored } }
-
-    init(started: XCTestExpectation, token: String = "stale-token") {
-        self.started = started
-        staleToken = token
+/// A Keychain service whose first read stalls until `release` is signalled, as the security daemon can at launch;
+/// later reads answer at once. Its own account starts with `token`, and `account(_:)` shares the same storage.
+private final class BlockingCredential: AccountKeyStore, @unchecked Sendable {
+    private final class Service: @unchecked Sendable {
+        let lock = NSLock()
+        var keys: [String: String] = [:]
+        var reads = 0
     }
 
+    let started: XCTestExpectation
+    let release: DispatchSemaphore
+    private let service: Service
+    private let name: String
+    var readCount: Int { service.lock.withLock { service.reads } }
+
+    /// `token` starts in `account`, by default this store's own account.
+    init(started: XCTestExpectation, token: String = "stale-token", account: String = "api-key") {
+        self.started = started
+        release = DispatchSemaphore(value: 0)
+        service = Service()
+        name = "api-key"
+        service.keys[account] = token
+    }
+
+    private init(_ parent: BlockingCredential, name: String) {
+        started = parent.started
+        release = parent.release
+        service = parent.service
+        self.name = name
+    }
+
+    /// The value saved under `account`.
+    func saved(_ account: String) -> String? { service.lock.withLock { service.keys[account] } }
+
+    func account(_ name: String) -> APIKeyStore { BlockingCredential(self, name: name) }
+
     func read() throws -> String? {
-        lock.withLock { reads += 1 }
-        started.fulfill()
-        release.wait()
-        return staleToken
+        let first = service.lock.withLock {
+            service.reads += 1
+            return service.reads == 1
+        }
+        if first {
+            started.fulfill()
+            release.wait()
+        }
+        return saved(name)
     }
 
     func save(_ key: String) throws {
-        lock.withLock { stored = key.isEmpty ? nil : key }
+        service.lock.withLock { service.keys[name] = key.isEmpty ? nil : key }
     }
 }
 
 @MainActor
 final class KeychainStartupTests: XCTestCase {
     func testColdStartDoesNotWaitForLuunaKeychainAndPreservesSourceState() async throws {
-        let credential = BlockingCredential(started: expectation(description: "background Keychain read"))
+        let credential = BlockingCredential(
+            started: expectation(description: "background Keychain read"),
+            account: LuunaSettings.account(for: .standard))
         let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
         var dependencies = AppModel.Dependencies.test(directory: directory)
         dependencies.observesSystem = true
@@ -56,7 +84,9 @@ final class KeychainStartupTests: XCTestCase {
     }
 
     func testInteractiveConnectionCannotBeOverwrittenByDelayedStartupRead() async throws {
-        let credential = BlockingCredential(started: expectation(description: "background Keychain read"))
+        let credential = BlockingCredential(
+            started: expectation(description: "background Keychain read"),
+            account: LuunaSettings.account(for: .standard))
         let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
         var dependencies = AppModel.Dependencies.test(directory: directory)
         dependencies.observesSystem = true
@@ -66,7 +96,7 @@ final class KeychainStartupTests: XCTestCase {
 
         await fulfillment(of: [credential.started], timeout: 2)
         XCTAssertNil(model.connectLuuna(origin: LuunaOrigin.standard.description, token: "current-token"))
-        XCTAssertEqual(credential.savedToken, "current-token")
+        XCTAssertEqual(credential.saved(LuunaSettings.account(for: .standard)), "current-token")
         XCTAssertFalse(model.luunaCredentialLoading)
         credential.release.signal()
         try await Task.sleep(for: .milliseconds(50))

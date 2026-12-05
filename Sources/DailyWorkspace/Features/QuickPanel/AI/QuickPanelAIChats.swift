@@ -54,7 +54,11 @@ extension QuickPanelController {
     func openAIChat(_ id: AssistantConversation.ID) {
         guard let model, !model.assistant.isStreaming, let chosen = aiPopup.take(id) else { return }
         let assistant = model.assistant
-        guard !model.conversationArchive.wasDeleted(chosen) else { return }
+        // Delete all history removed it, even if its file is still on disk; say so rather than drop it silently.
+        guard !model.conversationArchive.wasDeleted(chosen) else {
+            aiPopup.notice = model.conversationArchive.deleteAllError ?? "This chat was deleted with all chat history."
+            return
+        }
         if let current = assistant.archivedConversation() { aiPopup.file(current) }
         let resumed = assistant.restore(chosen)
         // A question the app quit or crashed on comes back as the draft, ready to ask again.
@@ -98,9 +102,14 @@ extension QuickPanelController {
             let row = aiPopup.chatIndex
             if row > 0, aiPopup.chats.indices.contains(row - 1) {
                 let id = aiPopup.chats[row - 1].id
-                aiPopup.discard(id)
-                model?.conversationArchive.delete(id)
-                aiPopup.chatIndex = min(row, aiChatRowCount - 1)
+                // A chat whose saved file is still on disk stays listed, with why, so x can be tried again.
+                if let archive = model?.conversationArchive, !archive.delete(id) {
+                    aiPopup.notice = archive.storageError ?? "This chat could not be deleted."
+                } else {
+                    aiPopup.discard(id)
+                    aiPopup.notice = nil
+                    aiPopup.chatIndex = min(row, aiChatRowCount - 1)
+                }
             }
         default:
             guard [36, 76].contains(keyCode) else { return nil }

@@ -67,7 +67,7 @@ extension AssistantGoldenSetTests {
         reader.set("board", .success(board))
         reader.set("tickets", .success(tickets))
         let luunaKeys = FakeKeyStore()
-        luunaKeys.key = "synthetic-luuna-token"
+        luunaKeys.fake(LuunaSettings.account(for: .standard)).key = "synthetic-luuna-token"
         let assistantKeys = FakeKeyStore()
         assistantKeys.key = "synthetic-assistant-key"
         let model = AppModel(

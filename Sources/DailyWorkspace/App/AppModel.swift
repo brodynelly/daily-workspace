@@ -125,7 +125,7 @@ final class AppModel: ObservableObject {
         observeVault(refreshNow: dependencies.observesSystem)
         if dependencies.observesSystem {
             startObserving()
-            loadLuunaCredentialsInBackground()
+            loadLuunaCredentialsInBackground(for: saved)
         }
     }
 
@@ -240,7 +240,7 @@ final class AppModel: ObservableObject {
             if document.append(block) { return .captured }
             switch document.saveState {
             case .failed(let why): return .rejected("Today's note could not be saved: \(why)")
-            default: return .rejected("Resolve the conflict on today's note in Notes first.")
+            default: return .rejected(document.readOnlyReason ?? "Resolve the conflict on today's note in Notes first.")
             }
         }
         do {

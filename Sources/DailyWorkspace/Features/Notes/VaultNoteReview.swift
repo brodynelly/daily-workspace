@@ -42,7 +42,8 @@ struct VaultNoteReview {
         case .append:
             after = loaded.map { NoteVault.appending(text + "\n", to: $0.text) } ?? text + "\n"
         case .replace:
-            after = text + (text.hasSuffix("\n") ? "" : "\n")
+            // Scalars, not Characters: "\r\n" is one Character, so `hasSuffix("\n")` misses a CRLF ending.
+            after = text + (text.unicodeScalars.last == "\n" ? "" : "\n")
         case .quickNotes:
             guard let original = loaded?.text,
                 let capture = original.range(of: "(?m)^## Capture\\r?$", options: .regularExpression),

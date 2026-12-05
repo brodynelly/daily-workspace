@@ -215,6 +215,44 @@ final class VaultTests: XCTestCase {
         XCTAssertThrowsError(try vault.load(url)) { XCTAssertEqual($0 as? VaultError, .notUTF8) }
     }
 
+    func testByteOrderMarkSurvivesLoadAndSaveByteForByte() throws {
+        let vault = NoteVault(root: dir)
+        let url = try vault.resolve(relativePath: "bom.md")
+        try Data([0xEF, 0xBB, 0xBF, 0x41]).write(to: url)
+
+        let loaded = try vault.load(url)
+        _ = try vault.save(loaded.text + "B", to: url, expecting: loaded.snapshot)
+
+        XCTAssertEqual(try Data(contentsOf: url), Data([0xEF, 0xBB, 0xBF, 0x41, 0x42]))
+        XCTAssertEqual(try vault.load(url).text, "\u{FEFF}AB")
+    }
+
+    func testFileOperationsRecheckContainmentWhenAFolderBecomesALinkOutside() throws {
+        let vaultDir = dir.appendingPathComponent("vault")
+        let outside = dir.appendingPathComponent("outside")
+        try FileManager.default.createDirectory(
+            at: vaultDir.appendingPathComponent("Daily"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let vault = NoteVault(root: vaultDir)
+        let url = try vault.resolve(relativePath: "Daily/note.md")
+        let loaded = try vault.create(url, initialText: "inside\n")
+        // The folder is swapped for a link to a folder outside the vault that holds a note of the same name.
+        try Data("outside\n".utf8).write(to: outside.appendingPathComponent("note.md"))
+        try FileManager.default.removeItem(at: vaultDir.appendingPathComponent("Daily"))
+        try FileManager.default.createSymbolicLink(
+            at: vaultDir.appendingPathComponent("Daily"), withDestinationURL: outside)
+
+        XCTAssertThrowsError(try vault.load(url)) { XCTAssertEqual($0 as? VaultError, .outsideVault) }
+        XCTAssertThrowsError(try vault.currentSnapshot(of: url)) { XCTAssertEqual($0 as? VaultError, .outsideVault) }
+        let outsideSnapshot = FileSnapshot(data: Data("outside\n".utf8), modified: nil)
+        for expected in [loaded.snapshot, outsideSnapshot] {
+            XCTAssertThrowsError(try vault.save("mine\n", to: url, expecting: expected)) {
+                XCTAssertEqual($0 as? VaultError, .outsideVault)
+            }
+        }
+        XCTAssertEqual(try String(contentsOf: outside.appendingPathComponent("note.md"), encoding: .utf8), "outside\n")
+    }
+
     func testAppendCreatesMissingNoteThenAppendsOnItsOwnLine() throws {
         let vault = NoteVault(root: dir)
         let url = try vault.resolve(relativePath: "Daily/today.md")

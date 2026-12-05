@@ -162,8 +162,12 @@ struct AssistantToolRunner: Sendable {
             return try await executeVaultRead(tool, args)
         case .searchNotes:
             let limit = args.integer("limit", default: 8, in: AssistantTool.searchLimit)
-            let hits = try await Array(context.searchNotes(query: args.string("query"), limit: limit).prefix(limit))
-            return try (Self.encode(["hits": hits]), hits.map { .init(kind: .path, value: $0.path) })
+            let search = try await context.searchNotes(query: args.string("query"), limit: limit)
+            let hits = Array(search.hits.prefix(limit))
+            return try (
+                Self.encode(SearchResult(hits: hits, incomplete: search.incomplete)),
+                hits.map { .init(kind: .path, value: $0.path) }
+            )
         case .readNote:
             let maxBytes = args.integer("max_bytes", default: 20_000, in: AssistantTool.readLimit)
             let note = try await context.readNote(path: args.string("path"), maxBytes: maxBytes).limited(to: maxBytes)
@@ -224,6 +228,21 @@ struct AssistantToolRunner: Sendable {
         let rows: [ToolLoopRow]
         /// Omitted when every source was read.
         let unreadableSources: [String: String]?
+    }
+
+    /// Search hits; `incomplete` and `reason` are present only when part of the vault could not be read.
+    private struct SearchResult: Encodable {
+        let hits: [ToolNoteHit]
+        let incomplete: Bool?
+        let reason: String?
+
+        init(hits: [ToolNoteHit], incomplete: Bool) {
+            self.hits = hits
+            self.incomplete = incomplete ? true : nil
+            reason =
+                incomplete
+                ? "Part of the vault could not be read, so other notes may match. These hits are not complete." : nil
+        }
     }
 
     private struct AgendaResult: Encodable {

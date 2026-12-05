@@ -50,8 +50,15 @@ final class TaskStore: ObservableObject {
         }
     }
 
-    func edit(id: UUID, title: String, due: LocalDay?, noteLink: String?) {
-        commit { $0.edit(id: id, title: title, due: due, noteLink: noteLink) }
+    /// Edit a task. Returns true only when the edit is on disk; an unsaved edit is rolled back and reported, and a
+    /// task deleted meanwhile is refused.
+    @discardableResult
+    func edit(id: UUID, title: String, due: LocalDay?, noteLink: String?) -> Bool {
+        guard tasks.items.contains(where: { $0.id == id }) else {
+            message = "This task no longer exists."
+            return false
+        }
+        return commit { $0.edit(id: id, title: title, due: due, noteLink: noteLink) }
     }
 
     func link(_ task: TaskItem, toNote path: String) {

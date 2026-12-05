@@ -122,7 +122,7 @@ private struct DailyNoteSettings: View {
                 "Template", value: settings.templatePath ?? "None", monospaced: settings.templatePath != nil)
         case .success(nil)?:
             SettingsNote(
-                "This vault has no .obsidian/daily-notes.json, so the Custom folder and file name are used. A note is created in the vault root only if you choose Custom with an empty folder.",
+                "This vault has no .obsidian/daily-notes.json, so the Custom folder and file name are used. Daily notes never go in the vault root: set a folder, or a file name with a / in it.",
                 systemImage: "info.circle"
             )
         case .failure(let error)?:
@@ -133,7 +133,7 @@ private struct DailyNoteSettings: View {
     }
 
     @ViewBuilder private var customFields: some View {
-        TextField(text: $preferences.dailyFolder, prompt: Text("vault root")) {
+        TextField(text: $preferences.dailyFolder, prompt: Text("Daily")) {
             Text("Folder").settingsFieldTitle()
         }
         .font(TextRole.mono.font)
@@ -147,7 +147,9 @@ private struct DailyNoteSettings: View {
     private var todayNote: (text: String, isPath: Bool) {
         do {
             if vaultSession.vault == nil && preferences.dailyNoteSource == .custom {
-                return (try preferences.dailyNoteTemplate.relativePath(for: Date()), true)
+                let path = try preferences.dailyNoteTemplate.relativePath(for: Date())
+                try DailyNoteResolver.checkDestination(path)
+                return (path, true)
             }
             return (try model.resolveDailyNote(for: Date()).path, true)
         } catch {

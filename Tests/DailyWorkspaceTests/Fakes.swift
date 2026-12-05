@@ -58,16 +58,58 @@ final class FakeRecovery: RecoveryStoring {
     }
 }
 
-final class FakeKeyStore: APIKeyStore, @unchecked Sendable {
-    var key: String?
-    var readError: Error?
+/// One fake Keychain service. `key`, `readError` and `saveError` are this store's own account; `account(_:)` returns
+/// the service's other accounts, which share the same storage.
+final class FakeKeyStore: AccountKeyStore, @unchecked Sendable {
+    private final class Service: @unchecked Sendable {
+        let lock = NSLock()
+        var keys: [String: String] = [:]
+        var readErrors: [String: Error] = [:]
+        var saveErrors: [String: Error] = [:]
+    }
+
+    private let service: Service
+    let name: String
+
+    init() {
+        service = Service()
+        name = "api-key"
+    }
+
+    private init(service: Service, name: String) {
+        self.service = service
+        self.name = name
+    }
+
+    var key: String? {
+        get { service.lock.withLock { service.keys[name] } }
+        set { service.lock.withLock { service.keys[name] = newValue } }
+    }
+
+    var readError: Error? {
+        get { service.lock.withLock { service.readErrors[name] } }
+        set { service.lock.withLock { service.readErrors[name] = newValue } }
+    }
+
+    var saveError: Error? {
+        get { service.lock.withLock { service.saveErrors[name] } }
+        set { service.lock.withLock { service.saveErrors[name] = newValue } }
+    }
+
+    /// The fake store for another account of this service.
+    func fake(_ name: String) -> FakeKeyStore { FakeKeyStore(service: service, name: name) }
+
+    func account(_ name: String) -> APIKeyStore { fake(name) }
 
     func read() throws -> String? {
         if let readError { throw readError }
         return key
     }
 
-    func save(_ key: String) throws { self.key = key.isEmpty ? nil : key }
+    func save(_ key: String) throws {
+        if let saveError { throw saveError }
+        self.key = key.isEmpty ? nil : key
+    }
 }
 
 /// Native work reads are always injected in tests; this fake never launches `lu`.

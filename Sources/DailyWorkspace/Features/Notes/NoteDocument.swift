@@ -18,6 +18,8 @@ final class NoteDocument: ObservableObject {
     @Published private(set) var text = ""
     @Published private(set) var saveState: SaveState = .clean
     @Published private(set) var message: String?
+    /// Why the open note is read-only, or nil when it may be edited (`writeRefusal`).
+    @Published private(set) var readOnlyReason: String?
 
     private(set) var vault: NoteVault?
     private var snapshot: FileSnapshot?
@@ -56,6 +58,7 @@ final class NoteDocument: ObservableObject {
         snapshot = nil
         saveState = .clean
         message = nil
+        readOnlyReason = nil
     }
 
     /// Show a status line above the editor (or clear it with nil).
@@ -76,6 +79,10 @@ final class NoteDocument: ObservableObject {
         if vault.exists(target) {
             loaded = try vault.load(target)
         } else if createIfMissing {
+            // Nothing is created that would only open read-only.
+            if let refusal = Self.writeRefusal(for: vault.relativePath(of: target), in: vault) {
+                throw VaultError.io(refusal)
+            }
             loaded = try vault.create(target, initialText: initialText)
         } else {
             return .missing
@@ -86,6 +93,7 @@ final class NoteDocument: ObservableObject {
         snapshot = loaded.snapshot
         saveState = .clean
         message = nil
+        readOnlyReason = Self.writeRefusal(for: vault.relativePath(of: target), in: vault)
         return .opened
     }
 
@@ -104,7 +112,7 @@ final class NoteDocument: ObservableObject {
     }
 
     func userEdited(_ newText: String) {
-        guard !newText.utf8.elementsEqual(text.utf8) else { return }
+        guard readOnlyReason == nil, !newText.utf8.elementsEqual(text.utf8) else { return }
         text = newText
         guard saveState != .conflict else { return }
         saveState = .dirty
@@ -114,7 +122,7 @@ final class NoteDocument: ObservableObject {
     /// Append a block to the open note and save at once. Returns true only when the block reached disk;
     /// otherwise the editor text is left as it was, so a retry cannot duplicate the block.
     func append(_ block: String) -> Bool {
-        guard url != nil, saveState != .conflict else { return false }
+        guard url != nil, readOnlyReason == nil, saveState != .conflict else { return false }
         let previous = text
         text = NoteVault.appending(block, to: text)
         saveState = .dirty
@@ -130,6 +138,7 @@ final class NoteDocument: ObservableObject {
     /// Apply a reviewed full-note preview through the open editor instead of writing behind it.
     /// The preview's snapshot must still be the editor's and the disk's version.
     func applyReviewed(_ reviewedText: String, expecting expected: FileSnapshot) throws {
+        if let readOnlyReason { throw VaultError.io(readOnlyReason) }
         guard saveState == .clean, snapshot == expected else { throw VaultError.conflict }
         checkExternalChange()
         guard saveState == .clean, snapshot == expected else { throw VaultError.conflict }
@@ -150,6 +159,12 @@ final class NoteDocument: ObservableObject {
         case .dirty, .failed: break
         default: return
         }
+        // Checked on every save, not only at open: no save may reach a note outside the standard scope.
+        if let refusal = Self.writeRefusal(for: relativePath, in: vault) {
+            Log.notes.notice("Save refused: the note is outside the editable scope")
+            saveState = .failed(refusal)
+            return
+        }
         saveState = .saving
         do {
             snapshot = try vault.save(text, to: url, expecting: snap)
@@ -157,6 +172,9 @@ final class NoteDocument: ObservableObject {
         } catch VaultError.conflict, VaultError.missing {
             Log.notes.notice("Save paused: the note changed on disk")
             saveState = .conflict
+        } catch VaultError.outsideVault {
+            Log.notes.error("Save refused: the note's path now leads outside the vault")
+            saveState = .failed(Self.leftVaultMessage)
         } catch {
             Log.notes.error(
                 "Save failed: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
@@ -192,6 +210,10 @@ final class NoteDocument: ObservableObject {
                 Log.notes.notice("External change while editing: conflict")
                 saveState = .conflict
             }
+        } catch VaultError.outsideVault {
+            // Not transient: the path now leads out of the vault. Keep the editor's text and say why.
+            Log.notes.error("External-change check refused: the note's path now leads outside the vault")
+            message = Self.leftVaultMessage
         } catch {
             // Transient read failure (file locked mid-sync): try again on the next poll.
             Log.notes.debug(
@@ -200,6 +222,20 @@ final class NoteDocument: ObservableObject {
         }
     }
 
+    private func scheduleSave() {
+        saveTask?.cancel()
+        let delay = autosaveDelay
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            self?.saveNow()
+        }
+    }
+}
+
+// MARK: - Conflict resolution
+
+extension NoteDocument {
     /// Conflict choice 1: take the disk version. The local version goes to the recovery folder first.
     func resolveConflictByReloading() {
         guard let vault, let url else { return }
@@ -231,6 +267,10 @@ final class NoteDocument: ObservableObject {
         do {
             diskVersion = vault.exists(url) ? try vault.load(url) : nil
             if let diskVersion { try recovery.stash(diskVersion.text, label: "disk-version") }
+        } catch VaultError.outsideVault {
+            // The disk version could not be read through a folder that now leads out; nothing was written.
+            message = Self.leftVaultMessage
+            return
         } catch {
             Log.notes.error(
                 "Recovery stash failed: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
@@ -241,6 +281,10 @@ final class NoteDocument: ObservableObject {
         }
         do {
             guard let diskVersion else {
+                if let refusal = Self.writeRefusal(for: relativePath, in: vault) {
+                    message = refusal
+                    return
+                }
                 snapshot = try vault.create(url, initialText: text).snapshot
                 saveState = .clean
                 message = "Recreated the missing note from your version."
@@ -258,14 +302,28 @@ final class NoteDocument: ObservableObject {
             message = error.localizedDescription
         }
     }
+}
 
-    private func scheduleSave() {
-        saveTask?.cancel()
-        let delay = autosaveDelay
-        saveTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
-            guard !Task.isCancelled else { return }
-            self?.saveNow()
-        }
+// MARK: - Write scope
+
+extension NoteDocument {
+    var isReadOnly: Bool { readOnlyReason != nil }
+
+    /// Shown when the open note's path stops resolving inside the vault (a folder on the way became a symbolic link
+    /// that leads out): nothing is read or saved through it, and the editor keeps its text.
+    static let leftVaultMessage =
+        "The note's folder now leads outside the vault, so it is not read or saved there. Your text stays in the editor."
+
+    /// Why no save may reach the note at `relativePath`, or nil when Daily Workspace may edit it: inside the vault
+    /// (`NoteVault.resolve`), then the same rule as every other vault write, `VaultScope.standard` with no symbolic
+    /// link or nested repository on the way. Notes search and Backlinks browse wider (`VaultScope.browse`), so a
+    /// note they open can be read-only.
+    static func writeRefusal(for relativePath: String?, in vault: NoteVault) -> String? {
+        guard let relativePath, (try? vault.resolve(relativePath: relativePath)) != nil else { return leftVaultMessage }
+        guard
+            let exclusion = VaultScope.standard.exclusion(forPath: relativePath, isDirectory: false)
+                ?? VaultReadPolicy.fileSystemExclusion(relativePath, root: vault.root)
+        else { return nil }
+        return "Read only: Daily Workspace does not edit notes here (\(VaultReadPolicy.describe(exclusion)))."
     }
 }
