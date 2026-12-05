@@ -31,8 +31,12 @@ public struct MailSnoozes: Codable, Equatable, Sendable {
         // Set as a clock time on tomorrow's date, so a daylight-saving change still wakes at 8 AM.
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
             .flatMap { calendar.date(bySettingHour: 8, minute: 0, second: 0, of: $0) }
-        let monday = calendar.nextDate(
-            after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)
+        // Searched from the end of today, so early on a Monday it is the following Monday, not this morning.
+        let endOfToday = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
+        let monday = endOfToday.flatMap {
+            calendar.nextDate(
+                after: $0, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)
+        }
         return [laterToday] + [tomorrow, monday].compactMap { $0 }
     }
 }

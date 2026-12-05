@@ -24,6 +24,14 @@ final class MailSnoozesTests: XCTestCase {
         XCTAssertTrue(times.allSatisfy { $0 > now })
     }
 
+    func testNextWeekEarlyOnAMondayIsTheFollowingMonday() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "UTC"))
+        let monday = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 7)))
+        let next = MailSnoozes.wakeTimes(now: monday, calendar: calendar)[2]
+        XCTAssertEqual(calendar.dateComponents([.day, .hour], from: next), DateComponents(day: 14, hour: 8))
+    }
+
     func testTomorrowMorningIsEightAcrossADaylightSavingChange() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
