@@ -7,42 +7,42 @@ import Foundation
 /// messages are re-read from `history` so nothing sent while away is missing from the transcript.
 @MainActor
 final class LuunaAgentTurn {
-    private let engine: LuunaAgentEngine
-    private let session: AssistantSession
-    private let run: AssistantEngineRun
-    private let configuration: AssistantSession.Configuration
-    private let runner: AssistantToolRunner
+    let engine: LuunaAgentEngine
+    let session: AssistantSession
+    let run: AssistantEngineRun
+    let configuration: AssistantSession.Configuration
+    let runner: AssistantToolRunner
     /// The app's conversation this turn belongs to.
     private let key: UUID
     private let requestID: String
-    private let offered: Set<String>
-    private var client: LuunaAgentClient?
-    private var token = ""
+    let offered: Set<String>
+    var client: LuunaAgentClient?
+    var token = ""
     private var sealKey = Data()
     private(set) var conversationID = ""
-    private var turnID: String?
-    private var outcome: AssistantSession.LoopOutcome
-    private var reconnects = 0
+    var turnID: String?
+    var outcome: AssistantSession.LoopOutcome
+    var reconnects = 0
     /// Set by a reconnect: events may have been missed, so the end of the turn is read back from `history`.
     private var needsResync = false
     /// Whether the conversation had a turn running or parked at the last `open`.
     private var activeAtOpen = false
     /// A reconnect found the turn already over.
-    private var settledWhileAway = false
-    private var finished = false
+    var settledWhileAway = false
+    var finished = false
     private var requestNumber = 0
     private var requestStart: ContinuousClock.Instant?
     /// The newest offer of each call seen on this turn, by `call_id`: a result always carries the newest park token.
-    private var latest: [String: LuunaAgentToolCall] = [:]
+    var latest: [String: LuunaAgentToolCall] = [:]
     /// Calls whose result Luuna acknowledged (`tool_result_ok`).
-    private var acknowledged: Set<String> = []
+    var acknowledged: Set<String> = []
     /// The tool uses of the model message whose results are still being gathered.
-    private var openRound: [AgentToolUse]?
+    var openRound: [AgentToolUse]?
 
     /// Stop reasons after which Luuna commits the message and then fails the turn with `stopped` (amendment A3).
-    private static let stoppingReasons: Set<String> = ["refusal", "max_tokens", "model_context_window_exceeded"]
+    static let stoppingReasons: Set<String> = ["refusal", "max_tokens", "model_context_window_exceeded"]
     /// Luuna's own text for a call closed by `cancel {keep_partial}` (amendment A4); the kept partial says the same.
-    private static let cancelledText = "Cancelled by the user before this tool ran."
+    static let cancelledText = "Cancelled by the user before this tool ran."
 
     init(engine: LuunaAgentEngine, session: AssistantSession, run: AssistantEngineRun) {
         self.engine = engine
@@ -57,8 +57,8 @@ final class LuunaAgentTurn {
         outcome = AssistantSession.LoopOutcome(appended: [run.opening])
     }
 
-    private var trace: AgentRunTrace? { run.options.trace }
-    private var generation: Int? { run.options.showsProgress ? run.options.generation : nil }
+    var trace: AgentRunTrace? { run.options.trace }
+    var generation: Int? { run.options.showsProgress ? run.options.generation : nil }
 
     func perform() async throws -> AssistantSession.LoopOutcome {
         guard configuration.provider == .anthropic else { throw LuunaAgentSetupError.wrongProvider }
@@ -162,7 +162,7 @@ final class LuunaAgentTurn {
     }
 
     /// Run `step`; if the stream drops, reconnect (at most `maxReconnects` times per run) and run it again.
-    private func resilient<T>(_ step: () async throws -> T) async throws -> T {
+    func resilient<T>(_ step: () async throws -> T) async throws -> T {
         while true {
             do {
                 return try await step()
@@ -174,7 +174,7 @@ final class LuunaAgentTurn {
 
     /// Open again on a new connection. The calls still parked are re-offered with new park tokens; they are queued
     /// as events, so each is answered (from the stored result when it already ran) with its newest token.
-    private func reconnect() async throws {
+    func reconnect() async throws {
         reconnects += 1
         client?.close()
         client = nil
@@ -199,7 +199,7 @@ final class LuunaAgentTurn {
 
     // MARK: Following the turn
 
-    private func follow() async throws -> AssistantSession.LoopOutcome {
+    func follow() async throws -> AssistantSession.LoopOutcome {
         while true {
             try Task.checkCancellation()
             if settledWhileAway { return try await resync() }
@@ -237,11 +237,11 @@ final class LuunaAgentTurn {
         return nil
     }
 
-    private func isOurs(_ conversation: String, _ turn: String) -> Bool {
+    func isOurs(_ conversation: String, _ turn: String) -> Bool {
         conversation == conversationID && turn == turnID
     }
 
-    private func failure(_ code: String) -> AgentError {
+    func failure(_ code: String) -> AgentError {
         LuunaAgentEngine.codeFailure(code, maxToolRounds: configuration.maxToolRounds)
     }
 
@@ -265,7 +265,7 @@ final class LuunaAgentTurn {
         }
     }
 
-    private func append(_ response: AgentResponse) {
+    func append(_ response: AgentResponse) {
         outcome.appended.append(AgentMessage(role: .assistant, content: response.replayableContent.map(\.raw)))
         outcome.texts.append(response.text)
         outcome.finalText = response.text
@@ -290,177 +290,11 @@ final class LuunaAgentTurn {
     }
 
     /// The turn ended normally. An answer with no assistant message is never shown as an empty answer.
-    private func complete() throws -> AssistantSession.LoopOutcome {
+    func complete() throws -> AssistantSession.LoopOutcome {
         finished = true
         guard outcome.appended.contains(where: { $0.role == .assistant }) else {
             throw AgentError(.incomplete, "The Assistant returned an empty answer. Try again.")
         }
         return outcome
-    }
-}
-
-// Tool rounds and resynchronization.
-extension LuunaAgentTurn {
-    /// Wait for the parked `tool_call` of every tool use in the message, then run them together and answer each.
-    /// Only offered tools not answered before are awaited: Luuna answers calls to tools it did not allow itself.
-    private func answerRound(_ uses: [AgentToolUse]) async throws {
-        openRound = uses
-        let pending = uses.filter { offered.contains($0.name) && engine.answer(for: $0.id, in: conversationID) == nil }
-        let awaited = Set(pending.map(\.id))
-        while !awaited.isSubset(of: Set(latest.keys)) {
-            if settledWhileAway { return }  // the turn ended while disconnected; `follow` re-reads it
-            let event = try await resilient { try await self.nextEvent() }
-            switch event {
-            case .toolCall(let call) where call.conversationID == conversationID:
-                latest[call.callID] = call
-                if !awaited.contains(call.callID) { try await answer([call], round: nil) }
-            case .turnFailed(let conversation, let turn, let code) where isOurs(conversation, turn):
-                finished = true
-                throw failure(code)
-            case .turnFinished, .assistantMessage:
-                // Luuna moved on without one of the calls; hand the event back to `follow`.
-                client?.enqueueFirst([event])
-                return try await answer(uses.compactMap { latest[$0.id] }, round: uses)
-            default: continue
-            }
-        }
-        try await answer(uses.compactMap { latest[$0.id] }, round: uses)
-    }
-
-    /// Run the calls not answered before (concurrently, through the session's `runTools`), then answer every call,
-    /// the earlier ones from the store, each with its newest park token. With `round`, the tool results are appended
-    /// to the transcript as one user message in the model's order.
-    ///
-    /// Results are stored and counted, and progress published, before a Stop is checked: a tool that ran (a vault
-    /// write above all) is never forgotten, and `abandon` sends its result before cancelling.
-    private func answer(_ calls: [LuunaAgentToolCall], round: [AgentToolUse]?) async throws {
-        let fresh = calls.filter { engine.answer(for: $0.callID, in: conversationID) == nil }
-        if !fresh.isEmpty {
-            let uses = fresh.map { call in
-                AgentToolUse(
-                    id: call.callID, name: call.name, input: parseJSONObject(call.input) == nil ? nil : call.input)
-            }
-            let results = await session.runTools(
-                uses, runner: runner, earlier: outcome.toolCalls, generation: generation, trace: trace)
-            for result in results { engine.store(result, in: conversationID) }
-            outcome.toolCalls += results.map(\.call)
-        }
-        if let round {
-            trace?.noteToolRound()
-            outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: round)))
-            openRound = nil
-        }
-        publishProgress()
-        try Task.checkCancellation()
-        let before = reconnects
-        for call in calls {
-            // After a reconnect, the calls still parked were re-offered and are answered from the queue with their
-            // new tokens; Luuna already has the result of any call it didn't re-offer.
-            guard reconnects == before else { break }
-            guard let result = engine.answer(for: call.callID, in: conversationID) else { continue }
-            try await send(result, for: latest[call.callID] ?? call)
-        }
-    }
-
-    /// What the session keeps if the run fails or is stopped now: the turn so far, with a round still being gathered
-    /// closed the way Luuna closes it on `cancel {keep_partial: true}`.
-    private func publishProgress() {
-        guard let progress = run.options.progress else { return }
-        var snapshot = outcome
-        if let openRound {
-            snapshot.appended.append(
-                AgentMessage(role: .user, content: resultBlocks(for: openRound, missing: Self.cancelledText)))
-        }
-        progress.outcome = snapshot
-    }
-
-    private func send(_ result: ToolRunResult, for call: LuunaAgentToolCall) async throws {
-        do {
-            guard let client else { throw LuunaAgentLinkError.dropped }
-            let reply = try await client.request(toolResultMessage(result, for: call))
-            guard case .toolResultOK = reply else { throw LuunaAgentEngine.failure(reply) }
-            acknowledged.insert(call.callID)
-        } catch LuunaAgentLinkError.dropped where reconnects < engine.maxReconnects {
-            // Luuna re-offers the call (if still parked) on the new connection; it is answered from the store then.
-            try await reconnect()
-        }
-    }
-
-    private func toolResultMessage(_ result: ToolRunResult, for call: LuunaAgentToolCall) -> LuunaAgentOutbound {
-        let object = parseJSONObject(result.block) ?? [:]
-        return LuunaAgentOutbound.toolResult(
-            conversationID: conversationID, callID: call.callID, parkToken: call.parkToken,
-            content: object["content"] as? String ?? "", isError: object["is_error"] as? Bool ?? false)
-    }
-
-    /// The `tool_result` blocks for `uses`, in order. A call without a stored result gets the error Luuna gave it:
-    /// by default the one for a tool its profile doesn't allow.
-    private func resultBlocks(for uses: [AgentToolUse], missing: String? = nil) -> [Data] {
-        uses.map { use in
-            engine.answer(for: use.id, in: conversationID)?.block
-                ?? AssistantToolRunner.resultBlock(
-                    id: use.id, content: missing ?? "Luuna's profile does not allow \(use.name).", isError: true)
-        }
-    }
-
-    /// Rebuild this turn from `history` after a reconnect: its assistant messages exactly as Luuna committed them,
-    /// each tool round followed by the results this app sent. Usage and tool calls already counted are kept.
-    private func resync() async throws -> AssistantSession.LoopOutcome {
-        guard let client else { throw LuunaAgentLinkError.dropped }
-        let reply = try await client.request(.history(conversationID: conversationID))
-        guard case .history(let turns) = reply else { throw LuunaAgentEngine.failure(reply) }
-        guard let turn = turns.first(where: { $0.turnID == turnID }) else { throw LuunaAgentLinkError.malformed }
-        let responses = try turn.assistant.map { try Self.historyResponse($0) }
-        switch turn.state ?? "" {
-        case "failed":
-            finished = true
-            throw failure(of: responses)
-        case "cancelled", "cancelled_partial":
-            finished = true
-            throw AgentError(.incomplete, "Luuna cancelled this answer before it finished. Ask again.")
-        default:
-            break
-        }
-        var rebuilt = AssistantSession.LoopOutcome(appended: [run.opening])
-        rebuilt.toolCalls = outcome.toolCalls
-        rebuilt.usage = outcome.usage
-        rebuilt.contextTokens = outcome.contextTokens
-        outcome = rebuilt
-        openRound = nil
-        for response in responses {
-            append(response)
-            if !response.toolUses.isEmpty {
-                outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: response.toolUses)))
-            }
-        }
-        return try complete()
-    }
-
-    /// Why a turn `history` lists as failed ended; `history` carries no code, so it is read from the last message.
-    private func failure(of responses: [AgentResponse]) -> Error {
-        guard let last = responses.last, let reason = last.stopReason else { return failure("provider_error") }
-        if Self.stoppingReasons.contains(reason) {
-            do {
-                try AssistantSession.checkStop(last, provider: .anthropic)
-            } catch {
-                return error
-            }
-        }
-        if reason == "tool_use", responses.count > configuration.maxToolRounds { return failure("tool_limit") }
-        return failure("provider_error")
-    }
-
-    /// One raw assistant message of `history`: its content blocks unchanged, with its stop reason.
-    private static func historyResponse(_ message: Data) throws -> AgentResponse {
-        guard let members = RawJSON.members(of: message), let bytes = members["content"],
-            let content = RawJSON.elements(of: bytes)
-        else { throw LuunaAgentLinkError.malformed }
-        let response = try LuunaAgentEngine.response(content: content, message: nil)
-        let object = parseJSONObject(message) ?? [:]
-        let category = (object["stop_details"] as? [String: Any])?["category"] as? String
-        return AgentResponse(
-            id: nil, model: object["model"] as? String, stopReason: object["stop_reason"] as? String,
-            stopDetails: category.map { AgentStopDetails(category: $0, explanation: nil) },
-            content: response.content, usage: AgentUsage())
     }
 }
