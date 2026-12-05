@@ -57,5 +57,15 @@ final class MarkdownReadingTests: XCTestCase {
         XCTAssertEqual(TodayMailSection.summary(nil, mailEnabled: true, isRefreshing: true).words, "Reading…")
         let denied = SourceObservation<[OpenLoop]>(state: .unauthorized, value: [], observedAt: Date())
         XCTAssertTrue(TodayMailSection.summary(denied, mailEnabled: true).words.contains("has not allowed"))
+
+        let gmail = SourceObservation(
+            state: .populated,
+            value: [
+                OpenLoop(
+                    authority: .gmail, nativeID: "g1", title: "Invoice", kind: "message",
+                    nativeStatus: GmailOpenLoopReader.starredUnreadStatus, isDoneInSource: false, observedAt: Date())
+            ], observedAt: Date())
+        XCTAssertEqual(TodayMailSection.summary(empty, gmail: gmail, mailEnabled: false).count, "1")
+        XCTAssertEqual(TodayMailSection.summary(empty, gmail: gmail, mailEnabled: true).count, "1")
     }
 }

@@ -49,7 +49,7 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
     /// flagged one unflagged. The read state of a flagged message is not listed, so it offers both read and unread.
     static func offered(for loop: OpenLoop) -> [MailMessageAction] {
         guard loop.authority.isMail else { return [] }
-        let unread = loop.nativeStatus == MailOpenLoopReader.unreadStatus
+        let unread = isUnread(loop)
         let flagged = isFlagged(loop)
         var actions: [MailMessageAction] = [.open, .reply, .archive]
         actions += unread ? [.markRead] : [.markRead, .markUnread]
@@ -74,7 +74,13 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
 
     /// Flagged in Mail, or starred in Gmail.
     static func isFlagged(_ loop: OpenLoop) -> Bool {
-        loop.nativeStatus == MailOpenLoopReader.flaggedStatus || loop.nativeStatus == GmailOpenLoopReader.starredStatus
+        [MailOpenLoopReader.flaggedStatus, GmailOpenLoopReader.starredStatus, GmailOpenLoopReader.starredUnreadStatus]
+            .contains(loop.nativeStatus)
+    }
+
+    /// Unread as its owner states it (Mail lists a flagged message's read state as unknown, so it is not unread).
+    static func isUnread(_ loop: OpenLoop) -> Bool {
+        [MailOpenLoopReader.unreadStatus, GmailOpenLoopReader.starredUnreadStatus].contains(loop.nativeStatus)
     }
 
     /// The message's id in its owner (Mail's message id or Gmail's), from the loop's qualified id.

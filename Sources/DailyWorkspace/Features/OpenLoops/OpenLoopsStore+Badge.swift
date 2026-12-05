@@ -55,7 +55,7 @@ extension OpenLoopsStore {
         switch loop.authority {
         case .local, .reminders, .luuna: return true
         case .mail: return loop.nativeStatus == MailOpenLoopReader.flaggedStatus
-        case .gmail: return loop.nativeStatus == GmailOpenLoopReader.starredStatus
+        case .gmail: return MailMessageAction.isFlagged(loop)
         }
     }
 }

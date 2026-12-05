@@ -26,7 +26,7 @@ enum MailSplit: String, CaseIterable, Hashable, Sendable {
         guard loop.authority.isMail else { return true }
         switch self {
         case .all: return true
-        case .unread: return loop.nativeStatus == MailOpenLoopReader.unreadStatus
+        case .unread: return MailMessageAction.isUnread(loop)
         case .flagged: return MailMessageAction.isFlagged(loop)
         }
     }

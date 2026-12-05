@@ -177,7 +177,7 @@ final class GmailAccount: ObservableObject {
                 if let loop = GmailOpenLoopReader.loop(message, observedAt: now) { loops.append(loop) }
             }
             var issues: [SourceIssue] = []
-            if listed.more { issues.append(Self.cappedIssue) }
+            if listed.more { issues.append(GmailOpenLoopReader.cappedIssue) }
             if failed > 0 { issues.append(SourceIssue(message: "\(failed) Gmail messages could not be read.")) }
             return SourceObservation(
                 state: .readable(count: loops.count, issues: issues), value: loops, observedAt: now,
@@ -192,9 +192,6 @@ final class GmailAccount: ObservableObject {
                 state: .unavailable(reason: "Gmail could not be read."), value: [], observedAt: now)
         }
     }
-
-    static let cappedIssue = SourceIssue(
-        message: "Gmail listed the newest \(GmailClient.maximumMessages) messages, so more may be waiting.")
 
     // MARK: Actions
 

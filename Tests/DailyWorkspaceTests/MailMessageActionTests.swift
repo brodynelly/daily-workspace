@@ -64,5 +64,12 @@ final class MailMessageActionTests: XCTestCase {
         XCTAssertTrue(filter.isDefault, "The split and search show in their own bar, not the filter line")
         let counts = MailTriageBar.counts(of: [unread, flagged])
         XCTAssertEqual(counts, [.all: 2, .unread: 1, .flagged: 1])
+
+        let both = OpenLoop(
+            authority: .gmail, nativeID: "g2", title: "Both", kind: "message",
+            nativeStatus: GmailOpenLoopReader.starredUnreadStatus, isDoneInSource: false, observedAt: Date())
+        XCTAssertTrue(MailSplit.unread.keeps(both))
+        XCTAssertTrue(MailSplit.flagged.keeps(both))
+        XCTAssertEqual(MailMessageAction.offered(for: both), [.open, .reply, .archive, .markRead, .unflag])
     }
 }

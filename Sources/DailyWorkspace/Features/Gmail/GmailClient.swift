@@ -112,6 +112,10 @@ struct GmailClient: Sendable {
 /// Gmail messages as open loops, in Gmail's own words: "Starred" (needs you) and "Unread".
 enum GmailOpenLoopReader {
     static let starredStatus = "Starred"
+    /// Starred and unread: both states stay known, so the Unread split keeps it and the Flagged split does too.
+    static let starredUnreadStatus = "Starred, unread"
+    static let cappedIssue = SourceIssue(
+        message: "Gmail listed the newest \(GmailClient.maximumMessages) messages, so more may be waiting.")
     /// The same word Apple Mail's unread rows carry, so unread Gmail groups with unread Mail.
     static let unreadStatus = MailOpenLoopReader.unreadStatus
 
@@ -121,8 +125,8 @@ enum GmailOpenLoopReader {
         guard starred || unread else { return nil }
         return OpenLoop(
             authority: .gmail, nativeID: message.id, title: message.subject, kind: "message",
-            nativeStatus: starred ? starredStatus : unreadStatus, isDoneInSource: false,
-            observedAt: observedAt)
+            nativeStatus: starred ? (unread ? starredUnreadStatus : starredStatus) : unreadStatus,
+            isDoneInSource: false, observedAt: observedAt)
     }
 
     /// The labels each action adds and removes. Archive takes the message out of the inbox; nothing deletes.

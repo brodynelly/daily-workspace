@@ -105,7 +105,8 @@ struct TodayMailSection: View {
             TodayLink("Mail", accessibilityLabel: "Open Mail") { navigation.section = .mail }
         } content: {
             let summary = Self.summary(
-                openLoops.observations[.mail], mailEnabled: openLoops.mailEnabled, isRefreshing: openLoops.isRefreshing)
+                openLoops.observations[.mail], gmail: openLoops.observations[.gmail],
+                mailEnabled: openLoops.mailEnabled, isRefreshing: openLoops.isRefreshing)
             VStack(alignment: .leading, spacing: Space.s1) {
                 if let count = summary.count {
                     Text(verbatim: count)
@@ -122,25 +123,33 @@ struct TodayMailSection: View {
         }
     }
 
-    /// The card's count ("12", "100+") and its words, from Mail's observation and the opt-in. Off, not allowed,
-    /// being read and unreadable each say so in Open Loops' own words (`LoopSourceSummary`). Pure, for tests.
+    /// The card's count ("12", "100+") and its words, from Mail's and Gmail's observations and the Mail opt-in.
+    /// With neither read, Mail's off, not allowed, being read or unreadable state says so in Open Loops' own words
+    /// (`LoopSourceSummary`). A source that is on but could not be read makes the count a floor. Pure, for tests.
     static func summary(
-        _ observation: SourceObservation<[OpenLoop]>?, mailEnabled: Bool, isRefreshing: Bool = false
+        _ observation: SourceObservation<[OpenLoop]>?, gmail: SourceObservation<[OpenLoop]>? = nil,
+        mailEnabled: Bool, isRefreshing: Bool = false
     ) -> (count: String?, words: String) {
-        guard mailEnabled, let observation, observation.state.isReadable else {
+        let mail = mailEnabled ? observation : nil
+        let read = [mail, gmail].compactMap { $0 }.filter(\.state.isReadable)
+        // Gmail that is not connected is off, like Mail that is not opted in; any other failure is missing messages.
+        let gmailMissing = gmail.map { !$0.state.isReadable && $0.state != .unauthorized } ?? false
+        guard !read.isEmpty else {
             let source = LoopSourceSummary(
                 .mail, observation: observation, reminders: .authorized, mailEnabled: mailEnabled,
                 isRefreshing: isRefreshing)
             return (nil, observation == nil && mailEnabled ? "\(source.state)" : source.detail)
         }
-        let count = observation.value.count
+        let count = read.reduce(0) { $0 + $1.value.count }
         let noun = count == 1 ? "flagged or unread message" : "flagged or unread messages"
-        // Any issue other than the row cap means some of Mail went unread: the count is a floor, not the total.
-        let unread = observation.state.issues.filter { $0 != MailOpenLoopReader.cappedIssue }
-        if !unread.isEmpty {
+        let caps = [MailOpenLoopReader.cappedIssue, GmailOpenLoopReader.cappedIssue]
+        // Any issue other than a row cap, or a source that is on but unread, means the count is a floor.
+        let unread = read.flatMap(\.state.issues).contains { !caps.contains($0) }
+        let mailMissing = mailEnabled && observation?.state.isReadable == false
+        if unread || mailMissing || gmailMissing {
             return ("\(count)+", noun + " read. Some of Mail could not be read, so there may be more.")
         }
-        let capped = MailOpenLoopReader.isCapped(observation)
+        let capped = read.contains { !$0.state.issues.isEmpty }
         return ("\(count)\(capped ? "+" : "")", noun)
     }
 }
