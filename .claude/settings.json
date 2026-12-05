@@ -38,15 +38,15 @@
           }
         ],
         "matcher": ""
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "lu intent prime --hook"
-          }
-        ]
       }
+    ]
+  },
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(lu *)"
     ]
   }
 }
