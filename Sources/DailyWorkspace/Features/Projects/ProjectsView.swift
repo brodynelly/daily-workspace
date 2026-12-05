@@ -222,8 +222,8 @@ struct ProjectsLayout: Equatable {
     var offersListToggle: Bool { !listFits && hasSelection }
 }
 
-/// The list column: a filter field, the runtime's projects by name (the id in the tooltip and accessibility
-/// value, and below the name when it differs), and the connection's state at its foot.
+/// The list column: a filter field, the runtime's projects as colourful cards by name (the id in the tooltip and
+/// accessibility value, and below the name when it differs), and the connection's state at its foot.
 struct LuunaProjectList: View {
     @Binding var query: String
     @EnvironmentObject private var projects: ProjectsStore
@@ -250,30 +250,41 @@ struct LuunaProjectList: View {
         }
     }
 
+    /// The projects as Playroom cards, each on its own wash (the same colour as on Today), the selected one lifted
+    /// with the accent outline. Up and Down move the selection while the list has focus.
     private var list: some View {
-        List(selection: selection) {
-            ForEach(shown) { record in
-                VStack(alignment: .leading, spacing: Space.sHalf) {
-                    Text(verbatim: record.name)
-                        .lineLimit(2)
-                    if let line = Self.secondLine(record, hub: projects.hub(for: binding(record))?.title) {
-                        Text(verbatim: line)
-                            .textRole(.caption, lineBox: false)
-                            .foregroundStyle(Theme.inkMuted)
-                            .lineLimit(1)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: Space.s2) {
+                ForEach(shown) { record in
+                    LuunaProjectCard(
+                        record: record,
+                        secondLine: Self.secondLine(record, hub: projects.hub(for: binding(record))?.title),
+                        selected: projects.selectedLuuna == binding(record)
+                    ) {
+                        projects.selectLuuna(binding(record))
                     }
                 }
-                .padding(.vertical, Space.sHalf)
-                .accessibilityElement(children: .combine)
-                .tag(binding(record))
-                .help(record.id)
-                .accessibilityValue(Text(verbatim: record.id))
-                .listRowSeparator(.hidden)
             }
+            .padding(.horizontal, Space.s3)
+            .padding(.vertical, Space.s2)
         }
-        .listStyle(.inset)
-        .scrollContentBackground(.hidden)
+        .focusable()
+        .focusEffectDisabled()
+        .onMoveCommand(perform: move)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Luuna projects")
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        let ids = shown.map(binding)
+        let index = projects.selectedLuuna.flatMap { ids.firstIndex(of: $0) }
+        switch direction {
+        case .up: if let index, index > 0 { projects.selectLuuna(ids[index - 1]) }
+        case .down:
+            let next = index.map { $0 + 1 } ?? 0
+            if next < ids.count { projects.selectLuuna(ids[next]) }
+        default: break
+        }
     }
 
     private func binding(_ record: LuunaProjectRecord) -> LuunaProjectBinding {
@@ -286,10 +297,6 @@ struct LuunaProjectList: View {
         if record.name.caseInsensitiveCompare(record.id) != .orderedSame { parts.append(record.id) }
         if let hub { parts.append("Notes: \(hub)") }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    private var selection: Binding<LuunaProjectBinding?> {
-        Binding(get: { projects.selectedLuuna }, set: { projects.selectLuuna($0) })
     }
 
     private var shown: [LuunaProjectRecord] {
@@ -329,7 +336,7 @@ enum ProjectList {
     }
 }
 
-/// The selected Luuna project: a segmented tab bar over Board, Expertise, Prompts and Roots. A project note
+/// The selected Luuna project: Playroom pill tabs over Board, Expertise, Prompts and Roots. A project note
 /// selected without a Luuna project (from Feed) shows its Notes & context instead.
 struct LuunaProjectDetail: View {
     @EnvironmentObject private var navigation: AppNavigation
@@ -339,17 +346,13 @@ struct LuunaProjectDetail: View {
     var body: some View {
         if let binding = projects.selectedLuuna {
             VStack(spacing: 0) {
-                Picker("View", selection: $navigation.projectTab) {
-                    ForEach(ProjectTab.allCases) { tab in
-                        Text(tab.title).tag(tab).help(tab.help)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+                PillTabs(
+                    options: ProjectTab.allCases, selection: $navigation.projectTab, title: \.title, help: \.help
+                )
+                .accessibilityLabel("View")
+                .padding(.horizontal, Space.s4)
                 .padding(.vertical, Space.s3)
-                .frame(maxWidth: .infinity)
-                Divider()
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if binding.origin != luuna.origin {
                     Page(width: .fill) {
                         ReasonNote(

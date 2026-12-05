@@ -201,6 +201,17 @@ extension ColorToken {
     static let tileMail = ColorToken("tile-mail", light: "#ff6b4a", dark: "#ff6b4a")
     static let tileReminders = ColorToken("tile-reminders", light: "#8ee04b", dark: "#8ee04b")
 
+    // Playroom washes (owner decision 2026-12-05): soft card grounds for the colourful cards on Today and the
+    // Projects screen. Pastel in light, deep in dark, so `ink`, `inkBody` and `inkMuted` keep 4.5:1 on each in
+    // both appearances (`PlaygroundThemeTests`). Cobalt is the one loud ground, with `inkOnAccent` on it.
+    static let washPeach = ColorToken("wash-peach", light: "#f9c9b0", dark: "#4a2a20")
+    static let washButter = ColorToken("wash-butter", light: "#f8dc61", dark: "#3f3510")
+    static let washLilac = ColorToken("wash-lilac", light: "#ddd6fb", dark: "#2f2a5c")
+    static let washMint = ColorToken("wash-mint", light: "#cdeedd", dark: "#163a2e")
+    static let washSky = ColorToken("wash-sky", light: "#cfe8fb", dark: "#15334a")
+    static let washRose = ColorToken("wash-rose", light: "#fbd3e3", dark: "#45192d")
+    static let washCobalt = ColorToken("wash-cobalt", light: "#293dc5", dark: "#2a3bb8")
+
     /// Every role, so tests can check both schemes and every contrast pair.
     static let all: [ColorToken] = [
         .surface, .surfaceRaised, .surfaceMuted, .fill, .fillStrong, .controlSelected, .surfaceOverlay, .field,
@@ -210,6 +221,7 @@ extension ColorToken {
         .toast, .inkOnToast, .toastAction, .chart1, .chart2, .chart3, .chart4, .chart5, .ai, .chartMuted,
         .chartGrid, .success, .successSoft, .danger, .inkOnDanger, .dangerSoft, .warning, .warningSoft, .info,
         .infoSoft, .tileToday, .tileProjects, .tileOpenLoops, .tileNotes, .tileCalendar, .tileAssistant,
-        .tileFeed, .tileMail, .tileReminders,
+        .tileFeed, .tileMail, .tileReminders, .washPeach, .washButter, .washLilac, .washMint, .washSky, .washRose,
+        .washCobalt,
     ]
 }

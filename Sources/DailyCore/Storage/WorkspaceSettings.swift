@@ -53,6 +53,8 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var onboardingCompleted: Bool
     /// Help › Debug Log also keeps a copy in `logs/debug.log`. Off by default.
     public var debugLogToFile: Bool
+    /// The app's mark and name at the head of the sidebar. Hidden by default (owner decision 2026-12-05).
+    public var showSidebarBrand: Bool
 
     public static let defaultAssistantModel = "claude-opus-5-5"
     public static let defaultOpenRouterModel = "anthropic/claude-sonnet-4"
@@ -78,7 +80,8 @@ public struct WorkspaceSettings: Codable, Equatable {
         assistantRuntime: AssistantRuntimeSettings = AssistantRuntimeSettings(),
         agent: AgentSettings = AgentSettings(),
         onboardingCompleted: Bool = false,
-        debugLogToFile: Bool = false
+        debugLogToFile: Bool = false,
+        showSidebarBrand: Bool = false
     ) {
         self.vaultBookmark = vaultBookmark
         self.vaultPath = vaultPath
@@ -101,6 +104,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         self.agent = agent.validated
         self.onboardingCompleted = onboardingCompleted
         self.debugLogToFile = debugLogToFile
+        self.showSidebarBrand = showSidebarBrand
     }
 
     public init(from decoder: Decoder) throws {
@@ -154,6 +158,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         onboardingCompleted =
             (try? c.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)) ?? fallback.onboardingCompleted
         debugLogToFile = (try? c.decodeIfPresent(Bool.self, forKey: .debugLogToFile)) ?? false
+        showSidebarBrand = (try? c.decodeIfPresent(Bool.self, forKey: .showSidebarBrand)) ?? false
     }
 }
 

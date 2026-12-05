@@ -51,6 +51,8 @@ screen's tile colour (`tileToday` … `tileReminders`) belongs to that screen al
 | A sheet | `FormSheet(title, description:, width: .form / .review / .comparison) { …; FormFooter { Cancel; Primary } }` | `FormSheet.swift` |
 | Wrapping chips | `ChipFlow` | `ChipFlow.swift` |
 | Permissions and the vault | `PermissionPrompt`, `PermissionEmptyState`, `VaultStatusView`, `SettingsRow` | |
+| Colourful cards (Playroom) | `Wash` (`.peach`, `.butter`, `.lilac`, `.mint`, `.sky`, `.rose`; `Wash.cobalt` for the one loud ground), `.washCard(_:)`, `Wash.stable(for:)` for a name's colour, `Wash.ordered(_:)` for lanes; `KnowledgeCard`, `KnowledgeCardGroup` | `Theme/Washes.swift`, `Features/Projects/KnowledgeCards.swift` |
+| Tabs for a screen's own views | `PillTabs(options:selection:title:)` (cobalt pill for the chosen one) | `PillTabs.swift` |
 | Window chrome | `WorkspaceSidebar` (the Playground rail: brand, nine screen rows with tiles, Settings, the vault capsule; Up and Down move between screens), `SidebarTile`, `StatusLine`; the toolbar's `GoToField` | `Shell/WorkspaceSidebar.swift`, `Shell/WorkspaceToolbar.swift` |
 
 When a view needs a piece that two features would share, add it here rather than in a feature folder.
@@ -132,7 +134,9 @@ changed, so a later pass knows what is deliberate:
   current row and Up/Down while it has keyboard focus.
 - `.card` panels, `Tray`, Today's sections, the Open Loops/Mail/Reminders list, the Calendar week and the board's
   tickets are Playground cards; the board's lanes sit on the lavender fill.
-- Kept native on purpose: the window toolbar (system glass), Settings' grouped `Form`, segmented controls,
+- Batch 1 of the full migration (2026-12-05): Playroom washes on Today, the Projects list, board lanes and the
+  Expertise, Prompts and Roots cards; Settings as a floating dialog; the toolbar on the page lavender.
+- Kept native on purpose: Settings' grouped `Form`, segmented controls,
   pickers, menus, sheets' chrome, and the quiet and text buttons.
 
 ## Review notes (2026-11-26)

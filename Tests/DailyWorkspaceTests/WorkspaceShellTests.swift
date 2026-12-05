@@ -43,14 +43,13 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertFalse(navigation.inspectorShown)
     }
 
-    func testAScreensInspectorClosesWhenTheScreenChangesAndNeverShowsOverSettings() {
+    func testAScreensInspectorClosesWhenTheScreenChangesAndStaysBehindTheSettingsDialog() {
         let navigation = AppNavigation()
         navigation.section = .notes
         navigation.screenInspector = .backlinks
 
         navigation.showSettings()
-        XCTAssertFalse(navigation.inspectorShown)
-        XCTAssertFalse(navigation.inspectorToggle(.backlinks).wrappedValue)
+        XCTAssertTrue(navigation.inspectorShown, "The Settings dialog floats over the screen as it was")
         navigation.closeSettings()
         XCTAssertTrue(navigation.inspectorShown)
 
@@ -81,7 +80,7 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertNil(navigation.screenInspector, "Another screen closes it")
     }
 
-    func testAskAIIsHiddenOverSettingsAndOnTheAssistantScreen() {
+    func testAskAIIsHiddenOnTheAssistantScreenAndKeptBehindSettings() {
         let navigation = AppNavigation()
         navigation.section = .today
         navigation.showingAssistantPanel = true
@@ -101,10 +100,9 @@ final class WorkspaceShellTests: XCTestCase {
         navigation.section = .projects
         navigation.showingAssistantPanel = true
         navigation.showSettings()
-        XCTAssertFalse(navigation.askAIAvailable)
-        XCTAssertFalse(navigation.inspectorShown)
+        XCTAssertTrue(navigation.assistantInspectorShown, "The Settings dialog leaves the AI conversation behind it")
         navigation.closeSettings()
-        XCTAssertTrue(navigation.assistantInspectorShown, "Back from Settings brings the AI conversation back")
+        XCTAssertTrue(navigation.assistantInspectorShown)
     }
 
     func testTheInspectorHidesTheSidebarInANarrowWindowUnlessThePersonShowsIt() {

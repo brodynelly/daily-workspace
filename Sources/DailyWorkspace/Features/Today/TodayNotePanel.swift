@@ -26,7 +26,7 @@ enum TodayNoteLocation: Equatable {
 
 /// The first lines of a note, read-only and plain.
 struct TodayNotePreview: Equatable {
-    static let lineLimit = 12
+    static let lineLimit = 40
 
     let lines: [String]
     let isTruncated: Bool
@@ -141,9 +141,10 @@ struct TodayNotePanel: View {
     }
 }
 
-/// The preview lines rendered as block Markdown by the shared `MarkdownBlocksView`, as Notes renders the whole note:
-/// checkbox lines are static glyphs, never tasks, and only web links stay clickable. A note when only the first
-/// lines are shown.
+/// The preview lines as a reading view: Obsidian syntax made readable (`MarkdownReading`: wiki links by name,
+/// embeds named and never loaded, callouts titled, comments dropped), then drawn as block Markdown by the shared
+/// `MarkdownBlocksView` in the Playground faces with document-sized headings. Checkbox lines are static glyphs,
+/// never tasks, and only web links stay clickable. A note when only the first lines are shown.
 private struct TodayNotePreviewView: View {
     let preview: TodayNotePreview
 
@@ -154,7 +155,9 @@ private struct TodayNotePreviewView: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             } else {
-                MarkdownBlocksView(preview.lines.joined(separator: "\n"), webLinksOnly: true)
+                MarkdownBlocksView(
+                    MarkdownReading.readable(preview.lines.joined(separator: "\n")), baseSize: TextRole.body.size + 1,
+                    headings: .document, lineSpacing: Space.s1, webLinksOnly: true, typeface: .playground)
                 if preview.isTruncated {
                     Text("Showing the first \(TodayNotePreview.lineLimit) lines")
                         .textRole(.caption, lineBox: false)

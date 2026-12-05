@@ -26,29 +26,48 @@ enum SettingsTab: String, CaseIterable, Hashable {
     }
 }
 
-/// Settings in the main workspace content column, with the existing settings pages as tabs.
+/// Settings as a floating dialog over the current screen (owner decision 2026-12-05): the title and Done on top,
+/// the tabs as one segmented control under it, then the tab's grouped `Form`. Done, Esc or ⌘. close it, and the
+/// screen behind it is never replaced.
 struct SettingsView: View {
     @EnvironmentObject private var navigation: AppNavigation
     var body: some View {
         VStack(spacing: 0) {
-            // The tabs as the native segmented control, centred over the settings column (no second bar
-            // under the window toolbar). Where the six segments do not fit (the narrowest window), the same
-            // choice is a pop-up menu.
+            header
+            // Where the six segments do not fit, the same choice is a pop-up menu.
             ViewThatFits(in: .horizontal) {
                 tabPicker.pickerStyle(.segmented).fixedSize()
                 tabPicker.pickerStyle(.menu).fixedSize()
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Space.s5)
-            .padding(.top, Space.s4)
             .padding(.bottom, Space.s1)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .frame(
+            minWidth: Metrics.sheetComparisonWidth, idealWidth: Metrics.settingsDialogWidth,
+            minHeight: Metrics.sheetComparisonWidth * 3 / 4, idealHeight: Metrics.settingsDialogHeight
+        )
         .background(Theme.surface)
         .tint(Theme.accent)
-        .screenTitle("Settings")
-        .screenToolbar()
+    }
+
+    private var header: some View {
+        HStack(spacing: Space.s3) {
+            Text("Settings")
+                .textRole(.sectionTitle, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: Space.s2)
+            Button("Done") { navigation.closeSettings() }
+                .buttonStyle(.secondary)
+                .keyboardShortcut(.cancelAction)
+                .help("Close Settings (Esc)")
+        }
+        .padding(.horizontal, Space.s5)
+        .padding(.top, Space.s4)
+        .padding(.bottom, Space.s3)
     }
 
     private var tabPicker: some View {

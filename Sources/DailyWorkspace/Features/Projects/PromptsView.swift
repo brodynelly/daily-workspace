@@ -1,8 +1,9 @@
 import DailyCore
 import SwiftUI
 
-/// Projects › Prompts: the project's Beacon prompts (`lu prompts <project> --json`), one row per name and version
-/// beside the selected prompt's facts and its other versions. Prompt bodies are not read here. Read-only.
+/// Projects › Prompts: the project's Beacon prompts (`lu prompts <project> --json`) as Playroom cards, one per name
+/// with its newest version (`PromptCards`), beside the selected version's facts and its other versions. Prompt
+/// bodies are not read here. Read-only.
 struct PromptsView: View {
     @EnvironmentObject private var knowledge: LuunaKnowledgeStore
     @State private var selection: String?
@@ -11,20 +12,7 @@ struct PromptsView: View {
         if let prompts = knowledge.prompts.value, !prompts.isEmpty {
             VStack(spacing: 0) {
                 TabDetailSplit {
-                    List(selection: $selection) {
-                        ForEach(Self.grouped(prompts), id: \.name) { group in
-                            Section {
-                                ForEach(group.versions) { prompt in
-                                    row(prompt).tag(prompt.id)
-                                }
-                            } header: {
-                                Text(verbatim: group.name)
-                            }
-                        }
-                    }
-                    .listStyle(.inset)
-                    .scrollContentBackground(.hidden)
-                    .accessibilityLabel("Prompts")
+                    PromptCards(prompts: prompts, selection: $selection)
                 } side: {
                     detail(prompts)
                 }
@@ -36,16 +24,6 @@ struct PromptsView: View {
                 name: "Prompts", observation: knowledge.prompts, emptyTitle: "No prompts",
                 emptyDescription: "Beacon holds no prompt for this project.", symbol: "text.quote")
         }
-    }
-
-    private func row(_ prompt: LuunaPromptRecord) -> some View {
-        HStack(spacing: Space.s2) {
-            Text(verbatim: "Version \(prompt.version)")
-            Spacer(minLength: 0)
-            if let hash = prompt.hash { ShortId(hash, kind: "prompt hash") }
-        }
-        .padding(.vertical, Space.sHalf)
-        .accessibilityElement(children: .combine)
     }
 
     /// Prompts by name in the runtime's order, each name's versions newest first.
@@ -78,7 +56,13 @@ struct PromptsView: View {
                     let others = prompts.filter { $0.name == prompt.name && $0.id != prompt.id }
                     if !others.isEmpty {
                         DetailBlock("Other versions") {
-                            Text(others.map { "\($0.version)" }.joined(separator: ", "))
+                            ChipFlow(spacing: Space.s1Half) {
+                                ForEach(others) { other in
+                                    Button("Version \(other.version)") { selection = other.id }
+                                        .buttonStyle(.secondary)
+                                        .controlSize(.small)
+                                }
+                            }
                         }
                     }
                     let extra = prompt.rawFields.keys.filter { !["name", "version", "hash"].contains($0) }.sorted()
@@ -117,5 +101,40 @@ enum JSONText {
             else { return "—" }
             return text
         }
+    }
+}
+
+/// The prompts as a grid of Playroom cards, one per name on its own wash: the name, the newest version and its
+/// hash, and how many versions exist. A card selects the newest version; older ones are in the detail column.
+struct PromptCards: View {
+    let prompts: [LuunaPromptRecord]
+    @Binding var selection: String?
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: KnowledgeLayout.columns, alignment: .leading, spacing: Space.s3) {
+                ForEach(PromptsView.grouped(prompts), id: \.name) { group in
+                    if let newest = group.versions.first {
+                        KnowledgeCard(
+                            title: group.name, wash: Wash.stable(for: group.name),
+                            selected: group.versions.contains { $0.id == selection }
+                        ) {
+                            selection = newest.id
+                        } footer: {
+                            HStack(spacing: Space.s1Half) {
+                                Tag("v\(newest.version)")
+                                if let hash = newest.hash { ShortId(hash, kind: "prompt hash") }
+                                Spacer(minLength: 0)
+                                Text(group.versions.count == 1 ? "1 version" : "\(group.versions.count) versions")
+                                    .textRole(.caption, lineBox: false)
+                                    .foregroundStyle(Theme.inkMuted)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(Space.s4)
+        }
+        .accessibilityLabel("Prompts")
     }
 }

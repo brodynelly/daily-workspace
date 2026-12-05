@@ -44,6 +44,9 @@ struct RootView: View {
                 .environment(\.toolbarFit, toolbarFit)
                 .onPreferenceChange(ScreenDeclaresShellItemsKey.self) { screenDeclaresShellItems = $0 }
                 .toolbar { shellToolbar }
+                // The toolbar sits on the page's lavender, as in the Playground mockup, not on its own glass band.
+                .toolbarBackground(Theme.surface, for: .windowToolbar)
+                .toolbarBackground(.visible, for: .windowToolbar)
                 .inspector(isPresented: inspectorPresented) {
                     InspectorColumn { inspectorContent }
                         .inspectorColumnWidth(
@@ -88,25 +91,24 @@ struct RootView: View {
         .onDisappear { document.saveNow() }
         .sheet(isPresented: $navigation.showCommandPalette) { CommandPaletteView() }
         .sheet(isPresented: $navigation.showQuickCapture) { CaptureForm(style: .sheet) }
+        .sheet(isPresented: $navigation.showingSettings) { SettingsView() }
         .firstLaunchOnboarding()
     }
 
-    /// The current screen, or Settings in its place (choosing a screen in the sidebar returns to it).
+    /// The current screen. Settings floats over it as a dialog (`SettingsView`), so the screen stays put.
     private var detail: some View {
-        Group {
-            if navigation.showingSettings { SettingsView() } else { screen }
-        }
-        .id(navigation.showingSettings ? "settings" : navigation.section.rawValue)
-        .viewEntrance()
-        // Exactly the space the column offers (both bounds given): a screen whose content reports more height
-        // than the window (an editor) is cut at the column's edge instead of growing the whole split view.
-        .frame(
-            minWidth: Metrics.detailMinWidth, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity,
-            alignment: .topLeading
-        )
-        .clipped()
-        .foregroundStyle(Theme.inkBody)
-        .background(Theme.surface)
+        screen
+            .id(navigation.section.rawValue)
+            .viewEntrance()
+            // Exactly the space the column offers (both bounds given): a screen whose content reports more height
+            // than the window (an editor) is cut at the column's edge instead of growing the whole split view.
+            .frame(
+                minWidth: Metrics.detailMinWidth, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity,
+                alignment: .topLeading
+            )
+            .clipped()
+            .foregroundStyle(Theme.inkBody)
+            .background(Theme.surface)
     }
 
     @ViewBuilder private var screen: some View {
@@ -150,17 +152,24 @@ struct RootView: View {
     }
 
     @ToolbarContentBuilder private var shellToolbar: some ToolbarContent {
-        if navigation.showingSettings {
-            // Settings replaces the screen; Back (or Esc) returns to it, even with the sidebar hidden.
-            ToolbarItem(placement: .navigation) {
-                Button {
-                    navigation.closeSettings()
-                } label: {
-                    Label("Back to \(navigation.section.title)", systemImage: "chevron.backward")
-                }
-                .help("Back to \(navigation.section.title) (Esc)")
+        #if compiler(>=6.2)
+            if #available(macOS 26, *) {
+                // The field draws its own Playground pill; no toolbar glass around it.
+                goToItem.sharedBackgroundVisibility(.hidden)
+            } else {
+                goToItem
             }
+        #else
+            goToItem
+        #endif
+        // Every screen declares Ask AI and Capture after its own actions (`screenToolbar`); this copy is only for
+        // a screen that does not.
+        if !screenDeclaresShellItems {
+            ShellTrailingItems(navigation: navigation, preferences: preferences)
         }
+    }
+
+    @ToolbarContentBuilder private var goToItem: some ToolbarContent {
         ToolbarItem(placement: .principal) {
             GoToField(
                 keys: AppCommand.commandPalette.configuredLabel(using: preferences), pendingHint: keyRouter.pendingHint,
@@ -168,11 +177,6 @@ struct RootView: View {
             ) {
                 navigation.showCommandPalette = true
             }
-        }
-        // Every screen declares Ask AI and Capture after its own actions (`screenToolbar`); this copy is only for
-        // a screen that does not.
-        if !screenDeclaresShellItems {
-            ShellTrailingItems(navigation: navigation, preferences: preferences)
         }
     }
 
@@ -209,7 +213,9 @@ struct RootView: View {
             }
             return false
         }
+        // A sheet (the palette, Capture, Settings) keeps its own keys; nothing reaches the screen behind it.
         guard !event.isARepeat, !navigation.showCommandPalette, !navigation.showQuickCapture,
+            !navigation.showingSettings,
             let stroke = ShortcutStroke(event: event)
         else {
             keyRouter.reset()
@@ -217,15 +223,8 @@ struct RootView: View {
         }
         // While text has focus only a few ⌘/⌃ shortcuts are routed (Stop); typing is never taken.
         let typing = event.window?.firstResponder is NSTextView || event.window?.firstResponder is NSTextField
-        // Esc leaves Settings (outside text fields, so it never discards what is being typed).
-        if !typing, navigation.showingSettings, event.keyCode == Self.escapeKeyCode, stroke.modifiers.isEmpty,
-            keyRouter.pendingHint == nil
-        {
-            navigation.closeSettings()
-            return true
-        }
         switch keyRouter.accept(
-            stroke, preferences: preferences, activeSection: navigation.showingSettings ? nil : navigation.section,
+            stroke, preferences: preferences, activeSection: navigation.section,
             assistantPanelVisible: navigation.assistantInspectorShown, textInputFocused: typing
         ) {
         case .unhandled: return false
@@ -233,8 +232,6 @@ struct RootView: View {
         case .action(let id): return performShortcut(id)
         }
     }
-
-    private static let escapeKeyCode: UInt16 = 53
 }
 
 /// A screen's own content in the window's inspector column (`AppNavigation.screenInspector`). Each case's view

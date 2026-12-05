@@ -1,0 +1,134 @@
+import DailyCore
+import SwiftUI
+
+/// Today's Projects card (Playroom peach): the Luuna runtime's projects by name, each a way into its board. Read
+/// from `lu projects` through `LuunaStore`; a failed or missing read says so, never "no projects".
+struct TodayProjectsSection: View {
+    @EnvironmentObject private var navigation: AppNavigation
+    @EnvironmentObject private var projects: ProjectsStore
+    @EnvironmentObject private var luuna: LuunaStore
+
+    static let shownLimit = 5
+
+    var body: some View {
+        TodaySection("Projects", wash: Wash.peach.color) {
+            TodayLink("Projects", accessibilityLabel: "Open Projects") { navigation.section = .projects }
+        } content: {
+            if let records = luuna.projects.value, !records.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(Self.sorted(records).prefix(Self.shownLimit).enumerated()), id: \.element.id) {
+                        index, record in
+                        if index > 0 { Divider() }
+                        row(record)
+                    }
+                }
+                if records.count > Self.shownLimit {
+                    Text("\(records.count - Self.shownLimit) more in Projects")
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+            } else if luuna.projects.value != nil, luuna.projects.state.isSuccess {
+                quiet("The runtime has no registered project.")
+            } else {
+                quiet(LuunaStatusWords.connection(luuna).text)
+            }
+        }
+        .task {
+            if luuna.projects.value == nil, !luuna.isRefreshing { await luuna.refresh() }
+        }
+    }
+
+    private func row(_ record: LuunaProjectRecord) -> some View {
+        Button {
+            projects.selectLuuna(LuunaProjectBinding(origin: luuna.origin, projectID: record.id))
+            navigation.projectTab = .board
+            navigation.section = .projects
+        } label: {
+            HStack(spacing: Space.s2) {
+                ProjectSwatch(id: record.id)
+                Text(verbatim: record.name)
+                    .textRole(.bodyStrong, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: Space.s2)
+                Image(systemName: "arrow.up.right")
+                    .iconRole(.caption)
+                    .foregroundStyle(Theme.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.vertical, Space.s2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open the \(record.name) board")
+        .accessibilityLabel("Open the \(record.name) board")
+    }
+
+    private func quiet(_ text: String) -> some View {
+        Text(text)
+            .textRole(.bodySmall, lineBox: false)
+            .foregroundStyle(Theme.inkMuted)
+            .padding(.vertical, Space.s1)
+    }
+
+    static func sorted(_ records: [LuunaProjectRecord]) -> [LuunaProjectRecord] {
+        records.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+}
+
+/// A project's own colour as a small outlined square (the same wash everywhere the project appears).
+struct ProjectSwatch: View {
+    let id: String
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.sm / 2, style: .continuous)
+        shape.fill(Wash.stable(for: id).color)
+            .overlay(shape.strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
+            .frame(width: Metrics.markSize + Space.s1, height: Metrics.markSize + Space.s1)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Today's Mail card (Playroom rose): how many flagged and unread messages Mail reported, with "+" when the read
+/// stopped at its cap, and the way into Mail. Mail off, unauthorised or unreadable each say so; the count is never
+/// shown as zero for a source that was not read.
+struct TodayMailSection: View {
+    @EnvironmentObject private var navigation: AppNavigation
+    @EnvironmentObject private var openLoops: OpenLoopsStore
+
+    var body: some View {
+        TodaySection("Mail", wash: Wash.rose.color) {
+            TodayLink("Mail", accessibilityLabel: "Open Mail") { navigation.section = .mail }
+        } content: {
+            let summary = Self.summary(openLoops.observations[.mail])
+            VStack(alignment: .leading, spacing: Space.s1) {
+                if let count = summary.count {
+                    Text(verbatim: count)
+                        .textRole(.metric, lineBox: false)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(summary.words)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The card's count ("12", "100+") and its words, from Mail's observation. Pure, for tests.
+    static func summary(_ observation: SourceObservation<[OpenLoop]>?) -> (count: String?, words: String) {
+        guard let observation else { return (nil, "Mail is off. Turn it on in Settings → Permissions.") }
+        guard observation.state.isReadable else {
+            switch observation.state {
+            case .unauthorized: return (nil, "Mail access is not allowed yet.")
+            case .unavailable(let reason), .refused(let reason): return (nil, reason)
+            default: return (nil, "Mail has not been read yet.")
+            }
+        }
+        let count = observation.value.count
+        let capped = MailOpenLoopReader.isCapped(observation)
+        return ("\(count)\(capped ? "+" : "")", count == 1 ? "flagged or unread message" : "flagged or unread messages")
+    }
+}

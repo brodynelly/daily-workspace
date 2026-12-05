@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 
@@ -168,9 +169,18 @@ struct MarkdownBlocksView: View {
         }
     }
 
+    /// The faces blocks are drawn in.
+    enum Typeface {
+        /// The system font (Assistant answers, Notes' preview).
+        case system
+        /// The Playground faces: Bricolage Grotesque headings over DM Sans text, for a reading view.
+        case playground
+    }
+
     let blocks: [MarkdownBlock]
     var baseSize: CGFloat
     var headings: Headings
+    var typeface: Typeface
     /// Extra room between the lines of one block.
     var lineSpacing: CGFloat
     /// Only http and https links stay clickable (`MarkdownBlock.inline(_:webLinksOnly:)`).
@@ -178,11 +188,12 @@ struct MarkdownBlocksView: View {
 
     init(
         _ text: String, baseSize: CGFloat = TextRole.body.size, headings: Headings = .compact,
-        frontMatter: Bool = false, lineSpacing: CGFloat = 2, webLinksOnly: Bool = false
+        frontMatter: Bool = false, lineSpacing: CGFloat = 2, webLinksOnly: Bool = false, typeface: Typeface = .system
     ) {
         self.blocks = MarkdownBlock.parse(text, frontMatter: frontMatter)
         self.baseSize = baseSize
         self.headings = headings
+        self.typeface = typeface
         self.lineSpacing = lineSpacing
         self.webLinksOnly = webLinksOnly
     }
@@ -199,7 +210,8 @@ struct MarkdownBlocksView: View {
 
     private var style: MarkdownBlockStyle {
         MarkdownBlockStyle(
-            baseSize: baseSize, headingScale: headings.scale, lineSpacing: lineSpacing, webLinksOnly: webLinksOnly)
+            baseSize: baseSize, headingScale: headings.scale, lineSpacing: lineSpacing, webLinksOnly: webLinksOnly,
+            typeface: typeface)
     }
 }
 
@@ -209,6 +221,28 @@ private struct MarkdownBlockStyle {
     let headingScale: [CGFloat]
     let lineSpacing: CGFloat
     let webLinksOnly: Bool
+    let typeface: MarkdownBlocksView.Typeface
+
+    /// Body text at `size`, in the system face or DM Sans.
+    func text(size: CGFloat, weight: NSFont.Weight = .regular) -> Font {
+        face(.text, size: size, weight: weight)
+    }
+
+    /// A heading: the system face, or Bricolage Grotesque in the Playground reading view.
+    func heading(level: Int) -> Font {
+        face(.display, size: headingSize(level), weight: level <= 2 ? .bold : .semibold)
+    }
+
+    private func face(_ family: TextRole.Family, size: CGFloat, weight: NSFont.Weight) -> Font {
+        if typeface == .playground, let font = PlaygroundFonts.font(family, size: size, weight: weight) {
+            return Font(font as CTFont)
+        }
+        switch weight {
+        case .bold: return .system(size: size, weight: .bold)
+        case .semibold: return .system(size: size, weight: .semibold)
+        default: return .system(size: size)
+        }
+    }
 
     func headingSize(_ level: Int) -> CGFloat {
         let index = min(max(level, 1), 6) - 1
@@ -233,7 +267,7 @@ private struct MarkdownBlockView: View {
                 .foregroundStyle(Theme.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
         case .heading(let level, let text):
-            inline(text, font: .system(size: style.headingSize(level), weight: level <= 2 ? .bold : .semibold))
+            inline(text, font: style.heading(level: level))
                 .foregroundStyle(Theme.ink)
                 .padding(.top, first ? 0 : level <= 2 ? Space.s2 : Space.s1)
                 .accessibilityAddTraits(.isHeader)
@@ -270,7 +304,7 @@ private struct MarkdownBlockView: View {
 
     private func inline(_ text: String, font: Font? = nil) -> some View {
         Text(MarkdownBlock.inline(text, webLinksOnly: style.webLinksOnly))
-            .font(font ?? .system(size: style.baseSize))
+            .font(font ?? style.text(size: style.baseSize))
             .lineSpacing(style.lineSpacing)
             .tint(Theme.accentText)
             .fixedSize(horizontal: false, vertical: true)

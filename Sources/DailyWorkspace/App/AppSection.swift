@@ -110,8 +110,8 @@ enum ScreenInspector: String, CaseIterable {
     case loopContext
 }
 
-/// The window's navigation state. The active screen stays selected while Settings is open, so Back (the toolbar
-/// item, or Esc) returns to it.
+/// The window's navigation state. Settings is a dialog over the active screen, which stays as it was (its
+/// inspector included) and is there again when the dialog closes.
 @MainActor
 final class AppNavigation: ObservableObject {
     @Published var section: AppSection = .today {
@@ -153,18 +153,18 @@ final class AppNavigation: ObservableObject {
         showingSettings = true
     }
 
-    /// Leaves Settings for the screen that was current when it opened (the toolbar's Back item, or Esc).
+    /// Closes the Settings dialog (Done or Esc).
     func closeSettings() { showingSettings = false }
 
-    /// Whether Ask AI applies here: never over Settings, and not on the Assistant screen, which is the
-    /// conversation itself (the inspector would show a second copy of it beside the page).
-    var askAIAvailable: Bool { !showingSettings && section != .assistant }
+    /// Whether Ask AI applies here: not on the Assistant screen, which is the conversation itself (the inspector
+    /// would show a second copy of it beside the page). The Settings dialog leaves it as it was behind it.
+    var askAIAvailable: Bool { section != .assistant }
 
     /// Whether the window inspector shows the AI conversation now.
     var assistantInspectorShown: Bool { showingAssistantPanel && askAIAvailable }
 
-    /// Whether the window's inspector column is open (AI or a screen's content). Never over Settings.
-    var inspectorShown: Bool { assistantInspectorShown || (screenInspector != nil && !showingSettings) }
+    /// Whether the window's inspector column is open (AI or a screen's content).
+    var inspectorShown: Bool { assistantInspectorShown || screenInspector != nil }
 
     /// Closes the inspector column, whatever it shows.
     func closeInspector() {
@@ -176,7 +176,7 @@ final class AppNavigation: ObservableObject {
     /// conversation), off closes it.
     func inspectorToggle(_ inspector: ScreenInspector) -> Binding<Bool> {
         Binding {
-            self.screenInspector == inspector && !self.showingSettings
+            self.screenInspector == inspector
         } set: { shown in
             if shown {
                 self.screenInspector = inspector
