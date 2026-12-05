@@ -35,14 +35,14 @@ struct AssistantComposer: View {
                 editor
                 controls(submitShortcut)
             }
-            .background(
-                RoundedRectangle(cornerRadius: Self.fieldRadius, style: .continuous)
-                    .fill(assistant.isStreaming ? Theme.surfaceDisabled : Theme.field)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: Self.fieldRadius, style: .continuous)
-                    .strokeBorder(focused ? Theme.focusRing : Theme.borderStrong, lineWidth: Metrics.borderWidth)
+            // A Playground card: ink outline (the focus ring while typing) and a small hard shadow.
+            .background {
+                PlaygroundCardShape(
+                    radius: Self.fieldRadius, fill: assistant.isStreaming ? Theme.surfaceDisabled : Theme.field,
+                    edge: focused ? Theme.focusRing : Theme.edge, shadow: Metrics.shadowOffsetSmall)
             }
+            .padding(.trailing, Metrics.shadowOffsetSmall)
+            .padding(.bottom, Metrics.shadowOffsetSmall)
             if let command = AssistantCommand.parse(text)?.command {
                 Text("\(command.usage): \(command.summary)")
                     .textRole(.caption, lineBox: false)

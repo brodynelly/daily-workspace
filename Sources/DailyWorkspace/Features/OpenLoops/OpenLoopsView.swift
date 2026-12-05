@@ -65,7 +65,7 @@ struct OpenLoopsView: View {
                     actions: rowActions, lookUp: { id in loops.loops.first { $0.id == id } },
                     selection: $selection, showsUnreadMail: $showsUnreadMail, expandedGroups: $expandedGroups
                 )
-                .cardContainer()
+                .cardContainer(fill: screen.wash.color)
                 .confirmationDialog(
                     "Complete “\(completing?.title ?? "")” in Apple Reminders?",
                     isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })

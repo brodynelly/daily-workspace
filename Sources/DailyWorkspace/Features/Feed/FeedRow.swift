@@ -1,8 +1,9 @@
 import DailyCore
 import SwiftUI
 
-/// One story: its title (opens the link and marks it read), the matched interests, source and age, a two-line
-/// summary, and save and ask actions. Read stories stay listed in muted ink.
+/// One story as a Playroom card: its title (opens the link and marks it read), a three-line summary, the matched
+/// interests, source and age, and save and ask actions. Unread stories sit on their source's wash (the same colour
+/// for every story from that source); read ones fall back to the plain card in muted ink.
 struct FeedRow: View {
     let item: RankedFeedEntry
     let sourceTitle: String?
@@ -15,32 +16,44 @@ struct FeedRow: View {
     private var isRead: Bool { feed.read.contains(entry.id) }
     private var isSaved: Bool { feed.isSaved(entry) }
 
+    @State private var hovered = false
+
     var body: some View {
-        RecordRow {
-            HStack(alignment: .top, spacing: Space.s3) {
-                VStack(alignment: .leading, spacing: Space.s1Half) {
-                    title
-                    if !entry.summary.isEmpty {
-                        Text(verbatim: entry.summary)
-                            .textRole(.bodySmall, lineBox: false)
-                            .foregroundStyle(Theme.inkMuted)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    chips
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: Space.s2) {
+            title
+            if !entry.summary.isEmpty {
+                Text(verbatim: entry.summary)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(isRead ? Theme.inkMuted : Theme.inkBody)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            HStack(alignment: .center, spacing: Space.s2) {
+                chips.frame(maxWidth: .infinity, alignment: .leading)
                 actions
             }
         }
+        .padding(Space.s3)
+        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
+        .background {
+            PlaygroundCardShape(
+                radius: Radius.md, fill: isRead ? Theme.surfaceRaised : Wash.stable(for: entry.sourceID).color,
+                shadow: hovered ? Metrics.shadowOffset : Metrics.shadowOffsetSmall)
+        }
+        .padding(.trailing, Metrics.shadowOffset)
+        .padding(.bottom, Metrics.shadowOffset)
+        .environment(\.componentGround, .grouped)
+        .onHover { hovered = $0 }
         .contextMenu { menu }
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: Parts
 
     @ViewBuilder private var title: some View {
         let text = Text(verbatim: entry.title)
-            .textRole(.body, lineBox: false)
+            .textRole(.bodyStrong, lineBox: false)
             .foregroundStyle(isRead ? Theme.inkMuted : Theme.ink)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -61,7 +74,7 @@ struct FeedRow: View {
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
                 .lineLimit(1)
-            ForEach(item.matches.prefix(3), id: \.self) { Tag($0) }
+            ForEach(item.matches.prefix(2), id: \.self) { Tag($0) }
         }
     }
 

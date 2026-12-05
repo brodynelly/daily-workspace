@@ -52,6 +52,7 @@ screen's tile colour (`tileToday` … `tileReminders`) belongs to that screen al
 | Wrapping chips | `ChipFlow` | `ChipFlow.swift` |
 | Permissions and the vault | `PermissionPrompt`, `PermissionEmptyState`, `VaultStatusView`, `SettingsRow` | |
 | Colourful cards (Playroom) | `Wash` (`.peach`, `.butter`, `.lilac`, `.mint`, `.sky`, `.rose`; `Wash.cobalt` for the one loud ground), `.washCard(_:)`, `Wash.stable(for:)` for a name's colour, `Wash.ordered(_:)` for lanes; `KnowledgeCard`, `KnowledgeCardGroup` | `Theme/Washes.swift`, `Features/Projects/KnowledgeCards.swift` |
+| A screen's own colour | `AppSection.wash` (the soft partner of its sidebar tile: Open Loops rose, Notes mint, Calendar peach, Assistant lilac, Feed sky, Mail peach, Reminders mint); `Panel(…, wash:)`, `Tray(wash:)` and `.cardContainer(fill:)` draw a section on a wash | `Theme/Washes.swift`, `Panel.swift`, `Surfaces.swift` |
 | Tabs for a screen's own views | `PillTabs(options:selection:title:)` (cobalt pill for the chosen one) | `PillTabs.swift` |
 | Window chrome | `WorkspaceSidebar` (the Playground rail: brand, nine screen rows with tiles, Settings, the vault capsule; Up and Down move between screens), `SidebarTile`, `StatusLine`; the toolbar's `GoToField` | `Shell/WorkspaceSidebar.swift`, `Shell/WorkspaceToolbar.swift` |
 

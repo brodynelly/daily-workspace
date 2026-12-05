@@ -35,6 +35,24 @@ enum Wash: CaseIterable, Hashable {
     private static let colors: [Wash: Color] = Dictionary(uniqueKeysWithValues: allCases.map { ($0, $0.token.color) })
 }
 
+extension AppSection {
+    /// The screen's Playroom wash: the soft partner of its sidebar tile's colour, so a screen's cards and its tile
+    /// read as one place (Open Loops pink, Notes green, Calendar orange, and so on).
+    var wash: Wash {
+        switch self {
+        case .today: return .butter
+        case .projects: return .sky
+        case .openLoops: return .rose
+        case .notes: return .mint
+        case .calendar: return .peach
+        case .assistant: return .lilac
+        case .feed: return .sky
+        case .mail: return .peach
+        case .reminders: return .mint
+        }
+    }
+}
+
 /// A Playroom card: a wash ground inside the Playground outline and hard shadow, padded like a grouped section,
 /// with room after it for the shadow.
 struct WashCard: ViewModifier {
