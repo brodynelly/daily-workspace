@@ -1,15 +1,20 @@
 import SwiftUI
 
-/// The workspace page: a tab strip over Overview (dashboard plus action rows), Git and Harness.
+/// The workspace page: a frosted pill tab strip over Overview, Git, and Harness.
 @MainActor
 struct QuickPanelWorkspacePageView<Table: View>: View {
     @ObservedObject var controller: QuickPanelController
     @ViewBuilder let table: Table
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            tabStrip
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                tabStrip
+                QuickPanelKeyCaps(keys: "[ ]", label: "Switch")
+                Spacer(minLength: 0)
+            }
             switch controller.workspaceTab {
             case .overview:
                 VStack(spacing: 12) {
@@ -19,10 +24,13 @@ struct QuickPanelWorkspacePageView<Table: View>: View {
             case .git:
                 QuickPanelGitHubView(controller: controller, git: controller.gitHub)
             case .harness:
-                QuickPanelHarnessView(harness: controller.harness)
+                QuickPanelHarnessView(harness: controller.harness) {
+                    controller.focusedPane = "document"
+                    controller.pendingVimPrefix = nil
+                }
             }
         }
-        .padding(.top, 4)
+        .padding(.top, 2)
     }
 
     private var tabStrip: some View {
@@ -32,54 +40,69 @@ struct QuickPanelWorkspacePageView<Table: View>: View {
                 Button {
                     controller.selectWorkspaceTab(tab)
                 } label: {
-                    Text(" \(index + 1) \(tab.title) ")
-                        .foregroundStyle(active ? Ink.title : Ink.inactiveTitle)
-                        .padding(.vertical, 2)
-                        .background(active ? Ink.selection : Ink.titleBox.opacity(0.6))
-                        .overlay(Rectangle().strokeBorder(active ? Ink.activeRule : Ink.idleRule, lineWidth: 1))
+                    HStack(spacing: 5) {
+                        Text("\(index + 1)")
+                            .panelMonoFont(10.5)
+                            .foregroundStyle(active ? Ink.cyan : Ink.meta)
+                        Text(tab.title)
+                            .panelFont(12.5, weight: .medium)
+                            .foregroundStyle(active ? Ink.title : Ink.inactiveTitle)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(active ? Ink.activePill : .clear))
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(tab.title) tab")
                 .accessibilityAddTraits(active ? .isSelected : [])
             }
-            Text("[ ] switch").foregroundStyle(Ink.meta).padding(.leading, 6)
-            Spacer(minLength: 0)
         }
-        .panelFont(12)
+        .padding(3)
+        .background(Capsule().fill(Ink.pane))
+        .overlay(Capsule().strokeBorder(Ink.subtleRule, lineWidth: 0.5))
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: controller.workspaceTab)
     }
 }
 
-/// A framed list or preview box with an active border, like lazygit's panels.
+/// A frosted translucent card container with an internal header row and optional count badge.
 struct QuickPanelFrameBox<Content: View>: View {
     let title: String
     var trailing = ""
     var active = false
     @ViewBuilder let content: Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        content
-            .padding(.horizontal, 8)
-            .padding(.top, 12)
-            .padding(.bottom, 6)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .overlay(
-                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .strokeBorder(active ? Ink.activeRule : Ink.idleRule.opacity(0.8), lineWidth: 1)
-            )
-            .overlay(alignment: .topLeading) {
-                Text(" \(title) ").foregroundStyle(active ? Ink.title : Ink.inactiveTitle).background(Ink.titleBox)
-                    .offset(x: 8, y: -7)
-            }
-            .overlay(alignment: .topTrailing) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .panelFont(12, weight: .semibold)
+                    .foregroundStyle(active ? Ink.title : Ink.inactiveTitle)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
                 if !trailing.isEmpty {
-                    Text(" \(trailing) ").foregroundStyle(Ink.cyan).background(Ink.titleBox).offset(x: -8, y: -7)
+                    QuickPanelBadgePill(text: trailing)
                 }
             }
+            content
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
+                .fill(Ink.pane)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
+                .strokeBorder(active ? Ink.activeRule : Ink.subtleRule, lineWidth: 0.5)
+        )
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: active)
     }
 }
 
-/// Diff or log lines, coloured like a terminal diff, scrolled by `scroll` (a line index).
+/// Diff or log lines, rendered in SF Mono, scrolled by `scroll` (a line index).
 struct QuickPanelDiffLines: View {
     let lines: [QuickPanelGitPreviewLine]
     let scroll: Int
@@ -108,9 +131,10 @@ struct QuickPanelDiffLines: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView([.vertical]) {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 1) {
                     ForEach(lines) { line in
-                        Text(line.text.isEmpty ? " " : line.text)
+                        Text(verbatim: line.text.isEmpty ? " " : line.text)
+                            .panelMonoFont(11.5)
                             .foregroundStyle(plain ? Self.plainColor(line.text) : Self.color(line.text))
                             .lineLimit(plain ? nil : 1)
                             .truncationMode(.tail)
@@ -133,25 +157,27 @@ struct QuickPanelGitHubView: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if let reason = git.unavailable {
-                Text(reason).foregroundStyle(Ink.meta).frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(reason)
+                    .panelFont(13.5)
+                    .foregroundStyle(Ink.empty)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 header
                 GeometryReader { geometry in
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: 12) {
                         sections(height: geometry.size.height)
                             .frame(width: max(240, geometry.size.width * 0.4))
                         QuickPanelFrameBox(title: previewTitle, trailing: git.loading ? "loading" : "", active: false) {
                             QuickPanelDiffLines(lines: git.preview, scroll: git.previewScroll)
                         }
                     }
-                    .padding(.top, 7)
                 }
                 prompt
             }
         }
-        .panelFont(11)
+        .panelFont(12)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Git hub")
     }
@@ -167,38 +193,48 @@ struct QuickPanelGitHubView: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Text("⎇ \(git.head.branch.isEmpty ? "…" : git.head.branch)").foregroundStyle(Ink.title)
+            QuickPanelBadgePill(
+                text: "⎇ \(git.head.branch.isEmpty ? "…" : git.head.branch)",
+                tint: Ink.title,
+                background: Ink.activePill
+            )
             Text(
                 git.head.upstream.isEmpty
                     ? "no upstream (P pushes with -u)"
                     : "→ \(git.head.upstream)  ↑\(git.head.ahead) ↓\(git.head.behind)"
             )
+            .panelMonoFont(11.5)
             .foregroundStyle(git.head.ahead + git.head.behind > 0 ? Ink.gold : Ink.meta)
+            .truncationMode(.middle)
             Spacer(minLength: 8)
             if let busy = git.busy {
                 ProgressView().controlSize(.mini)
-                Text(busy).foregroundStyle(Ink.gold)
+                Text(busy).panelFont(12).foregroundStyle(Ink.gold)
             } else if let notice = git.notice {
-                Text(notice).foregroundStyle(git.noticeIsError ? Ink.coral : Ink.cyan)
+                Text(notice).panelFont(12).foregroundStyle(git.noticeIsError ? Ink.coral : Ink.cyan)
             }
         }
         .lineLimit(1)
     }
 
     private func sections(height: CGFloat) -> some View {
-        let compact = max(48, min(86, (height - 40) * 0.17))
-        return VStack(spacing: 14) {
+        let compact = max(64, min(96, (height - 30) * 0.185))
+        return VStack(spacing: 10) {
             ForEach(QuickPanelGitSection.allCases, id: \.self) { section in
                 let active = git.section == section
                 QuickPanelFrameBox(
-                    title: "\(section.title)", trailing: "\(git.count(of: section))", active: active
+                    title: section.title, trailing: "\(git.count(of: section))", active: active
                 ) {
                     list(section)
                 }
                 .frame(height: active ? nil : compact)
                 .frame(maxHeight: active ? .infinity : compact)
                 .contentShape(Rectangle())
-                .onTapGesture { git.section = section }
+                .onTapGesture {
+                    controller.focusedPane = "document"
+                    controller.pendingVimPrefix = nil
+                    git.section = section
+                }
             }
         }
     }
@@ -209,7 +245,7 @@ struct QuickPanelGitHubView: View {
         let active = git.section == section
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                LazyVStack(alignment: .leading, spacing: 1) {
                     switch section {
                     case .files:
                         ForEach(Array(git.files.enumerated()), id: \.element.id) { index, file in
@@ -222,21 +258,23 @@ struct QuickPanelGitHubView: View {
                                     + Text(branch.name).foregroundStyle(branch.isHead ? Ink.title : Ink.primary)
                                     + Text(branch.upstream.isEmpty ? "" : "  → \(branch.upstream)")
                                     .foregroundStyle(Ink.meta)
-                                    + Text("  \(branch.age)").foregroundStyle(Ink.meta)
+                                    + Text("  \(branch.age)").foregroundStyle(Ink.context)
                             }
                         }
                     case .commits:
                         ForEach(Array(git.commits.enumerated()), id: \.element.id) { index, commit in
                             row(index, selected: selected, active: active, in: section) {
-                                Text(commit.hash).foregroundStyle(Ink.gold) + Text(" \(commit.subject)")
-                                    + Text("  \(commit.age)").foregroundStyle(Ink.meta)
+                                Text(commit.hash).foregroundStyle(Ink.gold)
+                                    + Text(" \(commit.subject)").foregroundStyle(Ink.primary)
+                                    + Text("  \(commit.age)").foregroundStyle(Ink.context)
                             }
                         }
                     case .stash:
                         ForEach(Array(git.stashes.enumerated()), id: \.element.id) { index, stash in
                             row(index, selected: selected, active: active, in: section) {
-                                Text(stash.ref).foregroundStyle(Ink.gold) + Text(" \(stash.subject)")
-                                    + Text("  \(stash.age)").foregroundStyle(Ink.meta)
+                                Text(stash.ref).foregroundStyle(Ink.gold)
+                                    + Text(" \(stash.subject)").foregroundStyle(Ink.primary)
+                                    + Text("  \(stash.age)").foregroundStyle(Ink.context)
                             }
                         }
                     }
@@ -245,7 +283,7 @@ struct QuickPanelGitHubView: View {
             .onChange(of: selected) { _, index in proxy.scrollTo(index) }
             .overlay {
                 if git.count(of: section) == 0 {
-                    Text(emptyText(section)).foregroundStyle(Ink.meta)
+                    Text(emptyText(section)).panelFont(12).foregroundStyle(Ink.empty)
                 }
             }
         }
@@ -263,7 +301,7 @@ struct QuickPanelGitHubView: View {
 
     private func fileLabel(_ file: QuickPanelGitFile) -> Text {
         let index = Text(String(file.index)).foregroundStyle(file.isConflict ? Ink.coral : Ink.cyan)
-        let worktree = Text(String(file.worktree)).foregroundStyle(file.isConflict ? Ink.coral : Ink.coral)
+        let worktree = Text(String(file.worktree)).foregroundStyle(Ink.coral)
         let name = Text(" " + (file.originalPath.map { "\($0) → " } ?? "") + file.path)
             .foregroundStyle(file.hasStaged && !file.hasUnstaged ? Ink.cyan : Ink.primary)
         return index + worktree + name
@@ -274,12 +312,18 @@ struct QuickPanelGitHubView: View {
         @ViewBuilder label: () -> Label
     ) -> some View {
         label()
+            .panelMonoFont(11.5)
             .lineLimit(1)
             .truncationMode(.middle)
-            .frame(maxWidth: .infinity, minHeight: 17, alignment: .leading)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
             .pascalSelection(index == selected, focused: active)
             .contentShape(Rectangle())
-            .onTapGesture { git.select(index, in: section) }
+            .onTapGesture {
+                controller.focusedPane = "document"
+                controller.pendingVimPrefix = nil
+                git.select(index, in: section)
+            }
             .id(index)
     }
 
@@ -287,20 +331,69 @@ struct QuickPanelGitHubView: View {
     private var prompt: some View {
         if let confirmation = git.confirmation {
             HStack(spacing: 8) {
-                Text("!").foregroundStyle(Ink.coral)
-                Text(confirmation.prompt).foregroundStyle(Ink.notice)
-                Text("y confirm · n/esc cancel").foregroundStyle(Ink.meta)
+                QuickPanelStatusDot(status: "attention")
+                Text(confirmation.prompt)
+                    .panelFont(12.5, weight: .medium)
+                    .foregroundStyle(Ink.notice)
+                    .truncationMode(.middle)
+                    .layoutPriority(-1)
+                Button {
+                    controller.focusedPane = "document"
+                    git.confirm()
+                } label: {
+                    QuickPanelKeyCaps(keys: "y", label: "confirm")
+                }
+                .buttonStyle(.plain)
+                Button {
+                    controller.focusedPane = "document"
+                    git.cancelPrompt()
+                } label: {
+                    QuickPanelKeyCaps(keys: "n/esc", label: "cancel")
+                }
+                .buttonStyle(.plain)
             }
             .lineLimit(1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Ink.pane))
+            .overlay(Capsule().strokeBorder(Ink.coral.opacity(0.35), lineWidth: 0.5))
         } else if let input = git.input {
             HStack(spacing: 8) {
-                Text("\(input.prompt) >").foregroundStyle(Ink.title)
-                TextField(input == .commit ? "Summary of the staged changes" : "feature/name", text: $git.inputText)
-                    .textFieldStyle(.plain)
-                    .focused($inputFocused)
-                    .onAppear { DispatchQueue.main.async { inputFocused = true } }
-                    .accessibilityLabel(input.prompt)
+                Text(input.prompt).panelFont(12, weight: .semibold).foregroundStyle(Ink.cyan)
+                ZStack(alignment: .leading) {
+                    if git.inputText.isEmpty {
+                        Text(input == .commit ? "Summary of the staged changes" : "feature/name")
+                            .panelFont(13)
+                            .foregroundStyle(Ink.empty)
+                            .lineLimit(1)
+                            .allowsHitTesting(false)
+                    }
+                    TextField("", text: $git.inputText)
+                        .textFieldStyle(.plain)
+                        .panelFont(13)
+                        .foregroundStyle(Ink.primary)
+                        .focused($inputFocused)
+                        .onSubmit { git.submitInput() }
+                        .onAppear { DispatchQueue.main.async { inputFocused = true } }
+                        .accessibilityLabel(input.prompt)
+                }
+                Button {
+                    git.submitInput()
+                } label: {
+                    QuickPanelKeyCaps(keys: "↵", label: "submit")
+                }
+                .buttonStyle(.plain)
+                Button {
+                    git.cancelPrompt()
+                } label: {
+                    QuickPanelKeyCaps(keys: "esc", label: "cancel")
+                }
+                .buttonStyle(.plain)
             }
+            .padding(.horizontal, 12)
+            .frame(height: 32)
+            .background(Capsule().fill(Ink.pane))
+            .overlay(Capsule().strokeBorder(Ink.activeRule, lineWidth: 1))
         }
     }
 }

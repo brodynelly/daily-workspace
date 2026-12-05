@@ -43,7 +43,9 @@ extension QuickPanelController {
                 && (event.keyCode == 51 || event.keyCode == 117
                     || (!modifiers.contains(.option) && !modifiers.contains(.control)
                         && event.characters?.isEmpty == false
-                        && event.characters?.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }) == true)))
+                        && event.characters?.unicodeScalars.allSatisfy {
+                            $0.value >= 32 && $0.value < 0xF700
+                        } == true)))
         }
         return handleKey(
             keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
@@ -112,19 +114,27 @@ extension QuickPanelController {
             return true
         }
         return handleFallbackKey(
-            keyCode, characters: typedCharacters ?? characters, command: command, option: option)
+            keyCode, characters: typedCharacters ?? characters, command: command, option: option,
+            control: modifiers.contains(.control))
     }
 
     /// Popups, zoom and the AI field get keys before panel shortcuts; `nil` continues normal handling.
     private func handleLayerKey(
         keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags, typedCharacters: String?
     ) -> Bool? {
+        let stroke = ShortcutStroke(keyCode: keyCode, characters: characters, modifierFlags: modifiers)
+        if palette.isVisible {
+            if let stroke, commandPaletteBinding?.strokes == [stroke] {
+                toggleCommandPalette()
+                return true
+            }
+            return handlePaletteKey(
+                keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
+        }
         if aiPopup.isVisible {
             return handleAIPopupKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
         }
-        if let stroke = ShortcutStroke(keyCode: keyCode, characters: characters, modifierFlags: modifiers),
-            commandPaletteBinding?.strokes == [stroke]
-        {
+        if let stroke, commandPaletteBinding?.strokes == [stroke] {
             toggleCommandPalette()
             return true
         }
@@ -134,22 +144,20 @@ extension QuickPanelController {
         {
             return true
         }
-        if palette.isVisible {
-            return handlePaletteKey(
-                keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
-        }
         return nil
     }
 
-    private func handleFallbackKey(_ keyCode: UInt16, characters: String, command: Bool, option: Bool) -> Bool {
+    private func handleFallbackKey(
+        _ keyCode: UInt16, characters: String, command: Bool, option: Bool, control: Bool
+    ) -> Bool {
         if currentRoute == .music ? handleMusicFunctionKey(keyCode) : handleRouteFunctionKey(keyCode) {
             return true
         }
-        if characters == "?", !command, !option, focusedPane != "command" {
+        if characters == "?", !command, !option, !control, focusedPane != "command" {
             toggleAIPopup()
             return true
         }
-        guard !command, !option, !characters.isEmpty,
+        guard !command, !option, !control, !characters.isEmpty,
             characters.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }),
             focusedPane != "command"
         else { return false }
@@ -221,8 +229,8 @@ extension QuickPanelController {
         switch keyCode {
         case 125: step = 1
         case 126: step = -1
-        case 116: step = -pageSize
-        case 121: step = pageSize
+        case 116: step = pageStep(-1)
+        case 121: step = pageStep(1)
         case 115:
             select(0)
             return true
@@ -235,22 +243,40 @@ extension QuickPanelController {
         return true
     }
 
-    var vimPageSize: Int { pageSize }
-
-    private var pageSize: Int {
-        // Match QAP's scroll viewport (document pane height minus 34pt insets).
-        let height = panel.contentView?.bounds.height ?? panel.frame.height
-        let documentBottom = zoomed || !searchVisible ? height - 38 : height - 134
-        let documentHeight =
-            showsPreview
-            ? min(210, max(100, (documentBottom - 40) * 0.45))
-            : max(100, documentBottom - 40)
-        return max(1, Int(max(0, documentHeight - 34) / 28))
+    /// Walk the rendered distance between row tops, including any intervening section headers.
+    func pageStep(_ direction: Int, half: Bool = false) -> Int {
+        let fraction: CGFloat = half ? 0.5 : 1
+        if currentRoute == .music && focusedPane == "playlists" {
+            let stride = PascalMetrics.playlistRowHeight + PascalMetrics.playlistSpacing
+            return direction * max(1, Int(playlistViewportHeight * fraction / stride))
+        }
+        var remaining = resultViewportHeight * fraction
+        var index = selectedIndex
+        while rows.indices.contains(index), rows.indices.contains(index + direction) {
+            let next = index + direction
+            var distance = PascalMetrics.rowHeight
+            if resultSectionKey(for: rows[index]) != resultSectionKey(for: rows[next]) {
+                distance += PascalMetrics.sectionHeight + PascalMetrics.sectionSpacing
+            }
+            guard remaining >= distance else { break }
+            remaining -= distance
+            index = next
+        }
+        return index == selectedIndex ? direction : index - selectedIndex
     }
 
-    private var playlistPageSize: Int {
-        let height = panel.contentView?.bounds.height ?? panel.frame.height
-        return max(1, Int(max(0, height - 111) / 28))
+    func resultSectionKey(for row: QuickPanelDataRow) -> String {
+        if currentRoute == .shortcuts {
+            if shortcutTool != nil {
+                let afterSlash = row.detail.range(of: " / ").map { String(row.detail[$0.upperBound...]) } ?? row.group
+                return afterSlash.components(separatedBy: " · ").first ?? afterSlash
+            }
+            if row.detail.range(of: " / ") != nil {
+                return "tool:\(row.group)"
+            }
+            return "group:\(row.group)"
+        }
+        return row.group
     }
 
     private func movePlaylistSelection(_ keyCode: UInt16) -> Bool {
@@ -258,8 +284,8 @@ extension QuickPanelController {
         switch keyCode {
         case 125: step = 1
         case 126: step = -1
-        case 116: step = -playlistPageSize
-        case 121: step = playlistPageSize
+        case 116: step = pageStep(-1)
+        case 121: step = pageStep(1)
         case 115, 119: step = 0
         default: return false
         }

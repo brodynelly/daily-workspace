@@ -16,6 +16,32 @@ final class QuickPanelBoard: ObservableObject {
     }
 }
 
+/// A presentation-only selection of native cards. Search, keyboard movement and clicks share its indices.
+struct QuickPanelBoardResults: LuunaBoardNavigation {
+    struct Lane {
+        let column: LuunaBoardColumn
+        let cards: [LuunaBoardCard]
+    }
+
+    let columns: [Lane]
+    var laneCount: Int { columns.count }
+    func cards(inLane index: Int) -> [LuunaBoardCard] { columns[index].cards }
+
+    init(_ board: LuunaBoard, query: String) {
+        let filter = QuickPanelSearch.Query(query)
+        columns = board.columns.compactMap { lane in
+            guard !filter.isEmpty else { return Lane(column: lane.column, cards: lane.cards) }
+            let matches = lane.cards.filter { card in
+                filter.matches(
+                    .init(
+                        title: card.title, detail: card.ticketID ?? "", group: lane.column.title,
+                        badge: card.state?.rawValue ?? "", keywords: card.runID ?? ""))
+            }
+            return matches.isEmpty ? nil : Lane(column: lane.column, cards: matches)
+        }
+    }
+}
+
 /// Keys for the Board screen: h/l lanes, j/k cards, gg/G first/last card, Return opens the ticket detail (Return,
 /// h or Esc closes it), [ and ] switch project. Every other key falls through to the panel.
 extension QuickPanelController {
@@ -24,7 +50,9 @@ extension QuickPanelController {
             && !palette.isVisible
     }
 
-    var currentBoard: LuunaBoard? { model?.luunaWork.board.value }
+    var currentBoard: QuickPanelBoardResults? {
+        model?.luunaWork.board.value.map { QuickPanelBoardResults($0, query: query) }
+    }
 
     /// The stats bar's count on Board: the board's cards, or nil (no count) before the board was read.
     var boardStat: (count: String, unit: String)? {
@@ -39,15 +67,19 @@ extension QuickPanelController {
         guard let model else { return }
         Task {
             await model.luunaWork.refresh()
-            if let value = model.luunaWork.board.value { board.cursor.clamp(to: value) }
+            if let value = currentBoard { board.cursor.clamp(to: value) }
         }
     }
 
     func handleBoardKey(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Bool? {
-        guard boardActive, focusedPane != "command", modifiers.isDisjoint(with: [.command, .option, .control])
-        else { return nil }
-        let key = characters.count == 1 ? characters.first : nil
+        guard boardActive, modifiers.isDisjoint(with: [.command, .option, .control]) else { return nil }
         let isReturn = keyCode == 36 || keyCode == 76
+        if focusedPane == "command" {
+            guard isReturn else { return nil }
+            focusedPane = "document"
+            return true
+        }
+        let key = characters.count == 1 ? characters.first : nil
         if board.showsDetail {
             guard isReturn || keyCode == 53 || key == "h" else { return nil }
             board.showsDetail = false
@@ -90,7 +122,7 @@ extension QuickPanelController {
         "]": { $0.cycleBoardProject(reverse: false) },
     ]
 
-    private func moveBoard(_ move: (inout LuunaBoardCursor, LuunaBoard) -> Void) {
+    private func moveBoard(_ move: (inout LuunaBoardCursor, QuickPanelBoardResults) -> Void) {
         guard let value = currentBoard else { return }
         move(&board.cursor, value)
     }
@@ -103,6 +135,24 @@ extension QuickPanelController {
         model.luunaWork.selectTicket(ticketID)
         board.showsDetail = true
         Task { await model.luunaWork.refreshSelectedTicket() }
+    }
+
+    func selectBoardCard(lane: Int, card: Int, openDetail: Bool) {
+        guard let value = currentBoard, value.columns.indices.contains(lane) else { return }
+        focusedPane = "document"
+        pendingVimPrefix = nil
+        var cursor = LuunaBoardCursor(lane: lane, card: card)
+        cursor.clamp(to: value)
+        board.cursor = cursor
+        if openDetail {
+            openSelectedBoardCard()
+        } else if board.showsDetail {
+            if value.columns[lane].cards.indices.contains(card), value.columns[lane].cards[card].ticketID != nil {
+                openSelectedBoardCard()
+            } else {
+                board.showsDetail = false
+            }
+        }
     }
 
     /// [ / ]: the previous or next runtime project, in `lu projects` order. Selecting it is the same selection as

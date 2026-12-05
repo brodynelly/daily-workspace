@@ -155,15 +155,18 @@ final class QuickPanelUIIntegrationTests: XCTestCase {
         XCTAssertTrue(panel.handleKey(try key(125)))
         XCTAssertTrue(panel.handleKey(try key(125)))
         XCTAssertEqual(panel.selectedIndex, 2)
+        panel.resultViewportHeight = 514  // Fourteen 36-point rows fit.
         XCTAssertTrue(panel.handleKey(try key(121)))
-        // 680pt panel with search hidden: (602pt document - 34pt viewport inset) / 28pt = 20 rows.
-        XCTAssertEqual(panel.selectedIndex, 22)
+        XCTAssertEqual(panel.selectedIndex, 16)
         XCTAssertTrue(panel.handleKey(try key(115)))
         XCTAssertEqual(panel.selectedIndex, 0)
         XCTAssertTrue(panel.handleKey(try key(119)))
         XCTAssertEqual(panel.selectedIndex, 39)
         XCTAssertTrue(panel.handleKey(try key(116)))
-        XCTAssertEqual(panel.selectedIndex, 19)
+        XCTAssertEqual(panel.selectedIndex, 25)
+        panel.resultViewportHeight = 185  // A smaller list fits five rows.
+        XCTAssertTrue(panel.handleKey(try key(116)))
+        XCTAssertEqual(panel.selectedIndex, 20)
 
         panel.navigate(to: .music)
         var actions = 0

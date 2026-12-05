@@ -95,6 +95,7 @@ struct QuickPanelMarkdownView: View {
                 render(block)
             }
         }
+        .panelFont(compact ? 12.5 : 13.5)
         .textSelection(.enabled)
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -115,38 +116,43 @@ struct QuickPanelMarkdownView: View {
         case .code(let language, let text):
             VStack(alignment: .leading, spacing: 4) {
                 if !language.isEmpty {
-                    Text(language).panelFont(10, weight: .medium).foregroundStyle(Ink.meta)
+                    Text(language)
+                        .panelMonoFont(10, weight: .medium)
+                        .foregroundStyle(Ink.meta)
                 }
                 ScrollView(.horizontal, showsIndicators: false) {
-                    Text(text).panelFont(11.5).foregroundStyle(Ink.primary)
+                    Text(text)
+                        .panelMonoFont(12)
+                        .foregroundStyle(Ink.primary)
                 }
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Ink.header, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .background(Ink.pane, in: RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Ink.idleRule.opacity(0.35)))
+                RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
+                    .strokeBorder(Ink.subtleRule, lineWidth: 0.5))
         case .quote(let text):
             HStack(alignment: .top, spacing: 8) {
-                Rectangle().fill(Ink.gold.opacity(0.7)).frame(width: 2)
+                Rectangle().fill(Ink.cyan.opacity(0.7)).frame(width: 2)
                 Text(Self.inline(text, font: fontName)).foregroundStyle(Ink.meta).italic()
             }
             .fixedSize(horizontal: false, vertical: true)
         case .rule:
-            Rectangle().fill(Ink.idleRule.opacity(0.4)).frame(height: 1).padding(.vertical, 2)
+            Rectangle().fill(Ink.subtleRule).frame(height: 0.5).padding(.vertical, 2)
         }
     }
 
     private func row(marker: String, indent: Int, text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(marker).foregroundStyle(Ink.gold).frame(minWidth: 12, alignment: .trailing)
+            Text(marker).foregroundStyle(Ink.cyan).frame(minWidth: 12, alignment: .trailing)
             Text(Self.inline(text, font: fontName)).foregroundStyle(Ink.footer).lineSpacing(2)
         }
         .padding(.leading, CGFloat(indent) * 14)
     }
 
-    /// Inline Markdown with bold in the primary colour, code in cyan on a tint, links underlined.
-    static func inline(_ text: String, font: String = "VGA") -> AttributedString {
+    /// Inline Markdown with bold in the primary colour, code in SF Mono on a subtle pill, links in blue.
+    static func inline(_ text: String, font: String = "System") -> AttributedString {
         var value =
             (try? AttributedString(
                 markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
@@ -154,12 +160,12 @@ struct QuickPanelMarkdownView: View {
         for run in value.runs {
             guard let intent = run.inlinePresentationIntent else { continue }
             if intent.contains(.code) {
-                value[run.range].font = QuickPanelPascalSkin.Typography.font(11.5, preferred: font)
+                value[run.range].font = PascalType.monoFont(12)
                 value[run.range].foregroundColor = Ink.cyan
                 value[run.range].backgroundColor = Ink.header
             }
             if intent.contains(.stronglyEmphasized) {
-                value[run.range].foregroundColor = Ink.primary
+                value[run.range].foregroundColor = Ink.title
             }
         }
         for run in value.runs where run.link != nil {

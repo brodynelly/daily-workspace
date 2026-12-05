@@ -75,7 +75,8 @@ enum QuickPanelBoardFormat {
         for limit in data.rateLimits {
             let used = limit.usedFraction.map { percent($0) + " used" } ?? "usage unknown"
             let resets = limit.resetsAtMs.map { " · resets " + clock($0) } ?? ""
-            items.append(("\(limit.window) limit", "\(limit.limitID) \(limit.plan ?? "") · \(used)\(resets)"))
+            let plan = limit.plan.map { " \($0)" } ?? ""
+            items.append(("\(limit.window) limit", "\(limit.limitID)\(plan) · \(used)\(resets)"))
         }
         return items
     }

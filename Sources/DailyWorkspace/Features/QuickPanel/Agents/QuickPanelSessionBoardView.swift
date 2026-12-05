@@ -17,20 +17,22 @@ struct QuickPanelSessionBoardView<Table: View>: View {
             case nil:
                 message("Reading this session's statistics…")
             case .failure(let error):
-                message("Statistics unavailable: \(QuickPanelBoardFormat.describe(error))")
+                message("Statistics unavailable: \(QuickPanelBoardFormat.describe(error))", isError: true)
             case .success(let data):
                 ScrollView { board(data) }
             }
         }
-        .panelFont(11.5)
+        .panelFont(12)
         .padding(.top, 4)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Agent session statistics")
     }
 
-    private func message(_ text: String) -> some View {
+    private func message(_ text: String, isError: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(text).foregroundStyle(Ink.meta)
+            Text(text)
+                .panelFont(13)
+                .foregroundStyle(isError ? Ink.coral : Ink.meta)
             table
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -45,6 +47,7 @@ struct QuickPanelSessionBoardView<Table: View>: View {
                 activity(statistics).frame(maxWidth: .infinity)
                 QuickPanelBoardTokenMix(statistics: statistics).frame(maxWidth: .infinity)
             }
+            .fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: 12) {
                 QuickPanelBoardGroups(title: "models", groups: statistics.byModel, empty: "No responses yet")
                     .frame(maxWidth: .infinity)
@@ -53,10 +56,11 @@ struct QuickPanelSessionBoardView<Table: View>: View {
                 )
                 .frame(maxWidth: .infinity)
             }
+            .fixedSize(horizontal: false, vertical: true)
             QuickPanelBoardDetails(data: data)
-            QuickPanelMonitorBox(title: "actions") { table.frame(minHeight: 150) }
+            QuickPanelMonitorBox(title: "actions") { table.frame(minHeight: 168) }
         }
-        .padding(.trailing, 6)
+        .padding(.trailing, 4)
     }
 
     private func activity(_ statistics: SessionStatistics) -> some View {
@@ -65,20 +69,27 @@ struct QuickPanelSessionBoardView<Table: View>: View {
         return QuickPanelMonitorBox(
             title: "activity",
             trailing: "per \(QuickPanelBoardFormat.duration(statistics.bucketMs)) · peak "
-                + QuickPanelAgentSessionRows.tokens(Int64(peak))
+                + QuickPanelAgentSessionRows.tokens(Int64(peak)),
+            fill: true
         ) {
             VStack(alignment: .leading, spacing: 6) {
                 if values.isEmpty {
-                    Text("No responses yet").foregroundStyle(Ink.meta)
+                    Text("No responses yet").panelFont(12).foregroundStyle(Ink.empty)
                 } else {
                     QuickPanelSparkGraph(values: values, maximum: peak, length: max(values.count, 2))
                         .frame(height: 88)
                     HStack {
-                        Text(QuickPanelBoardFormat.clock(statistics.firstMs)).foregroundStyle(Ink.meta)
+                        Text(QuickPanelBoardFormat.clock(statistics.firstMs))
+                            .panelMonoFont(10.5)
+                            .foregroundStyle(Ink.meta)
                         Spacer(minLength: 0)
-                        Text("\(statistics.totals.responses) responses").foregroundStyle(Ink.meta)
+                        Text("\(statistics.totals.responses) responses")
+                            .panelFont(11)
+                            .foregroundStyle(Ink.meta)
                         Spacer(minLength: 0)
-                        Text(QuickPanelBoardFormat.clock(statistics.lastMs)).foregroundStyle(Ink.meta)
+                        Text(QuickPanelBoardFormat.clock(statistics.lastMs))
+                            .panelMonoFont(10.5)
+                            .foregroundStyle(Ink.meta)
                     }
                 }
             }
@@ -95,14 +106,27 @@ struct QuickPanelBoardHeader: View {
         let session = data.session
         let name =
             session.title ?? session.cwd.map { URL(fileURLWithPath: $0).lastPathComponent } ?? session.sessionID
+        let stateText = QuickPanelAgentSessionRows.badge(session)
+        let surfaceText = QuickPanelAgentSessionRows.surfaceLabel(session)
+
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text("\(session.agent.label) · \(name)").panelFont(17, weight: .semibold).foregroundStyle(Ink.title)
+            HStack(spacing: 10) {
+                QuickPanelStatusDot(status: session.state.rawValue)
+                Text("\(session.agent.label) · \(name)")
+                    .panelFont(16, weight: .semibold)
+                    .foregroundStyle(Ink.title)
                     .lineLimit(1)
-                Text("● \(QuickPanelAgentSessionRows.badge(session))")
-                    .foregroundStyle(QuickPanelBoardFormat.color(session.state))
+                    .layoutPriority(-1)
+                QuickPanelBadgePill(
+                    text: stateText,
+                    tint: QuickPanelBoardFormat.color(session.state),
+                    background: QuickPanelBoardFormat.color(session.state).opacity(0.14)
+                )
                 Spacer(minLength: 0)
-                Text(QuickPanelAgentSessionRows.surfaceLabel(session)).foregroundStyle(Ink.cyan)
+                if !surfaceText.isEmpty {
+                    QuickPanelBadgePill(text: surfaceText, tint: Ink.cyan)
+                        .fixedSize()
+                }
             }
             Text(
                 [
@@ -110,7 +134,10 @@ struct QuickPanelBoardHeader: View {
                     session.cwd.map { QuickPanelBoardFormat.home($0) },
                 ].compactMap { $0 }.joined(separator: " · ")
             )
-            .foregroundStyle(Ink.meta).lineLimit(1).truncationMode(.middle)
+            .panelFont(12)
+            .foregroundStyle(Ink.context)
+            .lineLimit(1)
+            .truncationMode(.middle)
         }
     }
 }

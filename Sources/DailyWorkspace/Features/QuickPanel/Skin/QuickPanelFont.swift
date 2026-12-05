@@ -1,7 +1,7 @@
 import SwiftUI
 
 private struct QuickPanelFontKey: EnvironmentKey {
-    static let defaultValue = "VGA"
+    static let defaultValue = "System"
 }
 
 extension EnvironmentValues {
@@ -12,7 +12,7 @@ extension EnvironmentValues {
     }
 }
 
-/// The panel font at a size, falling back to the system monospaced font like the rest of the panel.
+/// The panel font at a size, using the macOS system sans font by default.
 private struct QuickPanelFontModifier: ViewModifier {
     @Environment(\.quickPanelFont) private var name
     let size: CGFloat
@@ -27,5 +27,9 @@ private struct QuickPanelFontModifier: ViewModifier {
 extension View {
     func panelFont(_ size: CGFloat, weight: Font.Weight? = nil) -> some View {
         modifier(QuickPanelFontModifier(size: size, weight: weight))
+    }
+
+    func panelMonoFont(_ size: CGFloat, weight: Font.Weight? = nil) -> some View {
+        font(PascalType.monoFont(size, weight: weight))
     }
 }

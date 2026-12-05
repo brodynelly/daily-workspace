@@ -138,12 +138,11 @@ extension QuickPanelController {
     }
 
     private func handleVimControlKey(_ key: Character) -> Bool {
-        let page = max(1, vimPageSize)
         switch key {
-        case "d": moveVimSelection(by: max(1, page / 2))
-        case "u": moveVimSelection(by: -max(1, page / 2))
-        case "f": moveVimSelection(by: page)
-        case "b": moveVimSelection(by: -page)
+        case "d": moveVimSelection(by: pageStep(1, half: true))
+        case "u": moveVimSelection(by: pageStep(-1, half: true))
+        case "f": moveVimSelection(by: pageStep(1))
+        case "b": moveVimSelection(by: pageStep(-1))
         case "e": moveVimSelection(by: 1)
         case "y": moveVimSelection(by: -1)
         case "h", "k": cyclePane(reverse: true)

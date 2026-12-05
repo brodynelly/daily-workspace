@@ -44,6 +44,31 @@ final class QuickPanelBoardTests: XCTestCase {
         XCTAssertEqual(model.luunaWork.board.value, before, "Keys never change the runtime's board")
     }
 
+    func testFilterAndClickOpenTheDisplayedTicket() async throws {
+        let (panel, model) = await makePanel()
+        panel.currentRoute = .board
+        let native = try XCTUnwrap(model.luunaWork.board.value)
+        panel.focusSearch()
+        panel.query = "MAIL backlog"
+        let filtered = try XCTUnwrap(panel.currentBoard)
+        XCTAssertEqual(filtered.columns.flatMap(\.cards).map(\.title), ["Mail as its own screen"])
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertEqual(panel.focusedPane, "document")
+        panel.focusSearch()
+        panel.pendingVimPrefix = "g"
+        panel.selectBoardCard(lane: 0, card: 100, openDetail: true)
+        XCTAssertEqual(panel.focusedPane, "document")
+        XCTAssertNil(panel.pendingVimPrefix)
+        XCTAssertEqual(panel.board.cursor.card, 0)
+        XCTAssertEqual(model.luunaWork.selectedTicketID, "tkt_8e7d6c5b4a3f")
+        panel.query = "no matching ticket"
+        XCTAssertFalse(panel.board.showsDetail)
+        XCTAssertEqual(panel.boardStat?.count, "0")
+        panel.query = ""
+        XCTAssertEqual(panel.currentBoard?.laneCount, native.columns.count)
+        XCTAssertEqual(model.luunaWork.board.value, native)
+    }
+
     /// Holding j or l sends repeat events; they move the Board's cursor, never the list selection under it.
     func testHeldBoardKeysRepeatOnTheBoard() async throws {
         func held(_ character: String, keyCode: UInt16) throws -> NSEvent {

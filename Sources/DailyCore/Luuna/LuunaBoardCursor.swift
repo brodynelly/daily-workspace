@@ -1,5 +1,16 @@
 import Foundation
 
+/// The ordered cards visible to a board cursor, including a filtered board in the Quick Panel.
+public protocol LuunaBoardNavigation {
+    var laneCount: Int { get }
+    func cards(inLane index: Int) -> [LuunaBoardCard]
+}
+
+extension LuunaBoard: LuunaBoardNavigation {
+    public var laneCount: Int { columns.count }
+    public func cards(inLane index: Int) -> [LuunaBoardCard] { columns[index].cards }
+}
+
 /// A keyboard position on a `LuunaBoard`: a lane and a card within it. Presentation only; it never reorders,
 /// moves or filters cards, and lanes keep the runtime's order. Every move clamps against the board it is given,
 /// so a refreshed board with fewer lanes or cards never leaves the cursor out of range.
@@ -13,38 +24,38 @@ public struct LuunaBoardCursor: Equatable, Sendable {
     }
 
     /// Keep the position inside `board`: the last lane at most, and the last card of that lane (0 when empty).
-    public mutating func clamp(to board: LuunaBoard) {
-        guard !board.columns.isEmpty else {
+    public mutating func clamp(to board: some LuunaBoardNavigation) {
+        guard board.laneCount > 0 else {
             lane = 0
             card = 0
             return
         }
-        lane = min(max(0, lane), board.columns.count - 1)
-        card = min(max(0, card), max(0, board.columns[lane].cards.count - 1))
+        lane = min(max(0, lane), board.laneCount - 1)
+        card = min(max(0, card), max(0, board.cards(inLane: lane).count - 1))
     }
 
     /// h/l: the neighbouring lane, keeping the card row where that lane has one.
-    public mutating func moveLane(by offset: Int, in board: LuunaBoard) {
+    public mutating func moveLane(by offset: Int, in board: some LuunaBoardNavigation) {
         lane += offset
         clamp(to: board)
     }
 
     /// j/k: the neighbouring card in this lane.
-    public mutating func moveCard(by offset: Int, in board: LuunaBoard) {
+    public mutating func moveCard(by offset: Int, in board: some LuunaBoardNavigation) {
         card += offset
         clamp(to: board)
     }
 
     /// gg / G: the first card, or the last with `Int.max`.
-    public mutating func moveCard(to index: Int, in board: LuunaBoard) {
+    public mutating func moveCard(to index: Int, in board: some LuunaBoardNavigation) {
         card = index
         clamp(to: board)
     }
 
     /// The card under the cursor, or nil in an empty lane.
-    public func selectedCard(in board: LuunaBoard) -> LuunaBoardCard? {
-        guard board.columns.indices.contains(lane) else { return nil }
-        let cards = board.columns[lane].cards
+    public func selectedCard(in board: some LuunaBoardNavigation) -> LuunaBoardCard? {
+        guard lane < board.laneCount else { return nil }
+        let cards = board.cards(inLane: lane)
         return cards.indices.contains(card) ? cards[card] : nil
     }
 

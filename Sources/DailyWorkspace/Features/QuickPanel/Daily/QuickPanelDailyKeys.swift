@@ -91,7 +91,7 @@ extension QuickPanelController {
     }
 
     private var dailyActive: Bool {
-        currentRoute == .daily && workspacePath == nil && !aiPopup.isVisible && !palette.isVisible
+        currentRoute == .daily && workspacePath == nil && sessionPage == nil && !aiPopup.isVisible && !palette.isVisible
     }
 
     private func handleDailyTextKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool? {
@@ -110,8 +110,18 @@ extension QuickPanelController {
     }
 
     private static let dailyKeys: [Character: @MainActor (QuickPanelController) -> Void] = [
-        "a": { $0.daily.begin(.today) }, "i": { $0.daily.begin(.today) },
-        "f": { $0.daily.begin(.fleeting) },
+        "a": { panel in
+            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
+            panel.daily.begin(.today)
+        },
+        "i": { panel in
+            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
+            panel.daily.begin(.today)
+        },
+        "f": { panel in
+            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
+            panel.daily.begin(.fleeting)
+        },
         "J": { $0.daily.scrollPreview(by: 3) }, "K": { $0.daily.scrollPreview(by: -3) },
         "l": { $0.openDailyEntryInNotes() }, "e": { $0.openDailyEntryInNotes() },
         "o": { $0.openDailyEntryInKitty() }, "O": { $0.openDailyEntryInObsidian() },
@@ -156,11 +166,18 @@ extension QuickPanelController {
     }
 
     var dailyHints: [(String, String)]? {
-        guard currentRoute == .daily, workspacePath == nil, focusedPane != "command" else { return nil }
+        guard currentRoute == .daily, workspacePath == nil, sessionPage == nil, focusedPane != "command" else {
+            return nil
+        }
         if daily.review != nil { return [("y/↵", "Save"), ("n/esc", "Edit")] }
         if daily.isTyping {
-            return [("↵", "Review"), ("⌥↵", "New line")]
-                + [daily.composing == .fleeting ? ("tab", "Title/Body") : ("tab", "Section")] + [("esc", "Cancel")]
+            var tabHint: [(String, String)] = []
+            if daily.composing == .fleeting {
+                tabHint = [("tab", "Title/Body")]
+            } else if !daily.sections.isEmpty {
+                tabHint = [("tab", "Section")]
+            }
+            return [("↵", "Review"), ("⌥↵", "New line")] + tabHint + [("esc", "Cancel")]
         }
         return [
             ("j/k", "Move"), ("a", "Add to today"), ("f", "Fleeting note"), ("↵", "Open"),

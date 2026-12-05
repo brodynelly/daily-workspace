@@ -1,27 +1,31 @@
 import SwiftUI
 
-/// The dashboard above a workspace's launch rows: a two-by-two grid of framed boxes (branch and
-/// changes, then activity and agents), then one framed box that stacks the details one field per row.
+/// The dashboard above a workspace's launch rows: a two-by-two grid of frosted cards (branch and
+/// changes, then activity and agents), then one frosted card that stacks the details one field per row.
+@MainActor
 struct QuickPanelWorkspaceInsightsView: View {
     @ObservedObject var controller: QuickPanelController
     @ObservedObject var insights: QuickPanelWorkspaceInsights
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             if let report = insights.report {
                 if report.isRepository {
                     repository(report)
                 } else {
                     Text("\(report.error ?? "No Git data") · \(controller.shortPath(report.path))")
+                        .panelFont(12.5)
                         .foregroundStyle(Ink.meta)
                 }
                 details(report)
             } else {
-                Text(insights.loading ? "Reading workspace…" : "").foregroundStyle(Ink.meta)
+                Text(insights.loading ? "Reading workspace…" : "")
+                    .panelFont(12.5)
+                    .foregroundStyle(Ink.meta)
             }
         }
-        .panelFont(11)
+        .panelFont(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Workspace details")
@@ -30,7 +34,7 @@ struct QuickPanelWorkspaceInsightsView: View {
     // MARK: Status grid
 
     private func repository(_ report: QuickPanelWorkspaceReport) -> some View {
-        Grid(horizontalSpacing: 12, verticalSpacing: 14) {
+        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
             GridRow {
                 branch(report)
                 changes(report)
@@ -44,17 +48,25 @@ struct QuickPanelWorkspaceInsightsView: View {
     }
 
     private func branch(_ report: QuickPanelWorkspaceReport) -> some View {
-        let stashes = report.stashes > 0 ? "\(report.stashes) stash" : ""
+        let stashes = report.stashes > 0 ? "\(report.stashes) \(report.stashes == 1 ? "stash" : "stashes")" : ""
         return QuickPanelMonitorBox(title: "branch", trailing: stashes, fill: true) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(report.branch).foregroundStyle(Ink.title).lineLimit(1)
+                Text(report.branch)
+                    .panelFont(13.5, weight: .semibold)
+                    .foregroundStyle(Ink.title)
+                    .lineLimit(1)
                 if report.upstream.isEmpty {
-                    Text("no upstream").foregroundStyle(Ink.meta)
+                    Text("no upstream").panelFont(11.5).foregroundStyle(Ink.meta)
                 } else {
                     HStack(spacing: 10) {
                         Text("↑\(report.ahead) ↓\(report.behind)")
+                            .panelMonoFont(11)
                             .foregroundStyle(report.ahead + report.behind > 0 ? Ink.gold : Ink.meta)
-                        Text(report.upstream).foregroundStyle(Ink.meta).lineLimit(1).truncationMode(.middle)
+                        Text(report.upstream)
+                            .panelFont(11.5)
+                            .foregroundStyle(Ink.meta)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
                     }
                 }
             }
@@ -66,13 +78,21 @@ struct QuickPanelWorkspaceInsightsView: View {
         return QuickPanelMonitorBox(title: "changes", fill: true) {
             VStack(alignment: .leading, spacing: 5) {
                 Text(dirty == 0 ? "clean" : "\(report.staged) staged · \(report.modified) modified")
+                    .panelFont(13, weight: .medium)
                     .foregroundStyle(dirty == 0 ? Ink.cyan : Ink.primary)
+                    .lineLimit(1)
                 HStack(spacing: 10) {
-                    Text("\(report.untracked) untracked").foregroundStyle(Ink.meta)
+                    Text("\(report.untracked) untracked")
+                        .panelFont(11.5)
+                        .foregroundStyle(Ink.meta)
                     if report.conflicts > 0 {
-                        Text("\(report.conflicts) conflicts").foregroundStyle(Ink.coral)
+                        Text("\(report.conflicts) conflicts")
+                            .panelFont(11.5, weight: .medium)
+                            .foregroundStyle(Ink.coral)
                     }
-                    Text("+\(report.uncommittedAdded) −\(report.uncommittedRemoved)").foregroundStyle(Ink.meta)
+                    Text("+\(report.uncommittedAdded) −\(report.uncommittedRemoved)")
+                        .panelMonoFont(11)
+                        .foregroundStyle(Ink.meta)
                 }
                 .lineLimit(1)
             }
@@ -88,7 +108,9 @@ struct QuickPanelWorkspaceInsightsView: View {
                 )
                 .frame(height: 22)
                 Text("+\(report.added7Days) −\(report.removed7Days) lines this week")
-                    .foregroundStyle(Ink.meta).lineLimit(1)
+                    .panelMonoFont(11)
+                    .foregroundStyle(Ink.meta)
+                    .lineLimit(1)
             }
         }
     }
@@ -99,13 +121,19 @@ struct QuickPanelWorkspaceInsightsView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 10) {
                     Text("\(report.agentCommits30Days)/\(report.commits30Days) co-authored")
+                        .panelFont(12)
                         .foregroundStyle(Ink.primary)
                     Spacer(minLength: 0)
-                    Text("\(share)%").foregroundStyle(Ink.meta)
+                    Text("\(share)%")
+                        .panelMonoFont(11)
+                        .foregroundStyle(Ink.meta)
                 }
                 .lineLimit(1)
-                QuickPanelMeter(fraction: Double(share) / 100, inverted: true).frame(height: 7)
-                Text("agent-assisted commits").foregroundStyle(Ink.meta).lineLimit(1)
+                QuickPanelMeter(fraction: Double(share) / 100, inverted: true).frame(height: 6)
+                Text("agent-assisted commits")
+                    .panelFont(11.5)
+                    .foregroundStyle(Ink.meta)
+                    .lineLimit(1)
             }
         }
     }
@@ -115,30 +143,38 @@ struct QuickPanelWorkspaceInsightsView: View {
     private func details(_ report: QuickPanelWorkspaceReport) -> some View {
         let running = controller.agentsRunning(in: report.path)
         return QuickPanelMonitorBox(title: "details") {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 8) {
                 if !report.lastCommitHash.isEmpty {
                     field("last commit") {
                         if let subject = report.lastCommitSubject, !subject.isEmpty {
-                            Text(subject).foregroundStyle(Ink.primary).lineLimit(1).truncationMode(.tail)
+                            Text(subject).panelFont(12).foregroundStyle(Ink.primary).lineLimit(1).truncationMode(.tail)
                         }
-                        Text("\(report.lastCommitHash) · \(report.lastCommitAge)").foregroundStyle(Ink.meta)
+                        Text("\(report.lastCommitHash) · \(report.lastCommitAge)")
+                            .panelMonoFont(11)
+                            .foregroundStyle(Ink.meta)
                     }
                 }
                 field("running") {
                     if running.isEmpty {
-                        Text("no agent sessions here").foregroundStyle(Ink.meta)
+                        Text("no agent sessions here").panelFont(12).foregroundStyle(Ink.meta)
                     } else {
                         ForEach(running, id: \.id) { agent in
                             HStack(spacing: 8) {
-                                Text(agent.title).foregroundStyle(Ink.primary).lineLimit(1)
-                                Text(agent.status.isEmpty ? "unknown" : agent.status).foregroundStyle(Ink.meta)
+                                QuickPanelStatusDot(status: agent.status)
+                                Text(agent.title).panelFont(12).foregroundStyle(Ink.primary).lineLimit(1)
+                                Text(agent.status.isEmpty ? "unknown" : agent.status)
+                                    .panelFont(11.5)
+                                    .foregroundStyle(Ink.meta)
                             }
                         }
                     }
                 }
                 if !report.stack.isEmpty {
                     field("stack") {
-                        Text(report.stack.joined(separator: " · ")).foregroundStyle(Ink.primary).lineLimit(1)
+                        Text(report.stack.joined(separator: " · "))
+                            .panelFont(12)
+                            .foregroundStyle(Ink.primary)
+                            .lineLimit(1)
                     }
                 }
                 if let files = report.topFiles, !files.isEmpty {
@@ -150,12 +186,18 @@ struct QuickPanelWorkspaceInsightsView: View {
 
     /// "name ×count" entries, with the name bright and the count dimmed so each file reads as one unit.
     private func hotFiles(_ files: [String]) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 14) {
             ForEach(files, id: \.self) { entry in
                 let split = entry.range(of: " ×", options: .backwards)
                 HStack(spacing: 3) {
-                    Text(split.map { String(entry[..<$0.lowerBound]) } ?? entry).foregroundStyle(Ink.primary)
-                    if let split { Text("×\(entry[split.upperBound...])").foregroundStyle(Ink.meta) }
+                    Text(split.map { String(entry[..<$0.lowerBound]) } ?? entry)
+                        .panelMonoFont(11)
+                        .foregroundStyle(Ink.primary)
+                    if let split {
+                        Text("×\(entry[split.upperBound...])")
+                            .panelMonoFont(10.5)
+                            .foregroundStyle(Ink.meta)
+                    }
                 }
                 .lineLimit(1)
                 .fixedSize()
@@ -167,7 +209,7 @@ struct QuickPanelWorkspaceInsightsView: View {
 
     private func field<Value: View>(_ name: String, @ViewBuilder value: () -> Value) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Text(name).foregroundStyle(Ink.cyan).frame(width: 84, alignment: .leading)
+            Text(name).panelFont(11.5, weight: .medium).foregroundStyle(Ink.cyan).frame(width: 84, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) { value() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }

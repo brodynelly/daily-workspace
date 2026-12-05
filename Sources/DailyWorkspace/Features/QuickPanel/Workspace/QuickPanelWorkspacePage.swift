@@ -48,7 +48,6 @@ extension QuickPanelController {
         query = ""
         selectedIndex = 0
         updateRows()
-        loadWorkspaceInsights(path)
         Task {
             let launches = await dataProvider.workspaceActions(for: path)
             guard workspacePath == path else { return }

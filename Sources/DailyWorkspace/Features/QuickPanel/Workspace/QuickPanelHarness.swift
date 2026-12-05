@@ -24,12 +24,13 @@ final class QuickPanelHarness: ObservableObject {
     @Published private(set) var path: String?
     @Published private(set) var files: [QuickPanelHarnessFile] = []
     @Published private(set) var loading = false
-    @Published var filter = "" { didSet { selected = 0 } }
+    @Published private(set) var filter = ""
     @Published var filtering = false
     @Published private(set) var selected = 0
     @Published private(set) var content: String?
     @Published private(set) var contentNote: String?
-    @Published var editing = false
+    @Published private(set) var editingFile: QuickPanelHarnessFile?
+    var editing: Bool { editingFile != nil }
     @Published var buffer = ""
     @Published private(set) var notice: String?
     @Published private(set) var noticeIsError = false
@@ -71,7 +72,7 @@ final class QuickPanelHarness: ObservableObject {
         selected = 0
         content = nil
         contentNote = nil
-        editing = false
+        editingFile = nil
         notice = nil
         confirmDiscard = false
         loading = true
@@ -92,13 +93,27 @@ final class QuickPanelHarness: ObservableObject {
     func close() {
         generation += 1
         path = nil
-        editing = false
+        editingFile = nil
     }
 
     func rescan() {
         guard let path else { return }
         guard !editing else { return }
         open(path: path, readOnlyReason: readOnlyReason, keeping: selectedFile?.id)
+    }
+
+    func setFilter(_ query: String) {
+        guard !editing, filter != query else { return }
+        filter = query
+        selected = 0
+        loadSelected()
+    }
+
+    /// Leaving a workspace closes its editor. Keep the draft here until the user saves or discards it.
+    func permitsNavigation() -> Bool {
+        guard isDirty else { return true }
+        show("Unsaved changes. Save with ⌘S or use Esc to discard before leaving.", error: true)
+        return false
     }
 
     func move(by step: Int) { select(selected + step) }
@@ -145,7 +160,8 @@ final class QuickPanelHarness: ObservableObject {
             return
         }
         buffer = content
-        editing = true
+        editingFile = file
+        filtering = false
         confirmDiscard = false
         notice = nil
     }
@@ -157,13 +173,13 @@ final class QuickPanelHarness: ObservableObject {
             show("Unsaved changes. ⌘S saves; Esc again discards them.", error: true)
             return
         }
-        editing = false
+        editingFile = nil
         confirmDiscard = false
         notice = nil
     }
 
     func save() {
-        guard editing, let file = selectedFile, file.editable else { return }
+        guard let file = editingFile, file.editable else { return }
         let url = URL(fileURLWithPath: file.id).resolvingSymlinksInPath()
         do {
             let current = try Data(contentsOf: url)
@@ -179,7 +195,7 @@ final class QuickPanelHarness: ObservableObject {
             }
             content = buffer
             loadedDigest = SHA256.hash(data: data)
-            editing = false
+            editingFile = nil
             confirmDiscard = false
             show("Saved \(file.name)")
         } catch {

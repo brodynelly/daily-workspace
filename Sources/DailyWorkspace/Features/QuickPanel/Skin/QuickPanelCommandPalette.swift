@@ -191,107 +191,150 @@ extension QuickPanelController {
     }
 }
 
-/// The popup, laid out like Daily Workspace's ⌘K palette in the panel's Pascal colours.
+/// The command/menu popup overlaid in the frosted panel's elevated glass style.
 @MainActor
 struct QuickPanelCommandPaletteOverlay: View {
     @ObservedObject var controller: QuickPanelController
     @ObservedObject var palette: QuickPanelCommandPalette
     private typealias Ink = QuickPanelPascalSkin.Ink
 
+    private var displayTitle: String {
+        palette.title.capitalized
+    }
+
     var body: some View {
         let items = controller.visiblePaletteItems
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
+                Text(displayTitle)
+                    .panelFont(16, weight: .semibold)
+                    .foregroundStyle(Ink.title)
+                Spacer(minLength: 8)
+                QuickPanelCircleButton(systemName: "xmark", label: "Close") {
+                    controller.toggleCommandPalette()
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 10)
+
+            HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .panelFont(13)
-                    .foregroundStyle(Ink.meta)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Ink.inactiveTitle)
                 Text(palette.query.isEmpty ? "Type a command or panel…" : palette.query)
-                    .foregroundStyle(palette.query.isEmpty ? Ink.meta : Ink.primary)
+                    .panelFont(14)
+                    .foregroundStyle(palette.query.isEmpty ? Ink.empty : Ink.primary)
                     .lineLimit(1)
                 Spacer(minLength: 12)
             }
-            .panelFont(14)
-            .padding(.horizontal, 18)
-            .frame(height: 50)
-            Rectangle().fill(Ink.idleRule.opacity(0.45)).frame(height: 1)
+            .padding(.horizontal, 12)
+            .frame(height: PascalMetrics.searchHeight)
+            .background(Capsule().fill(Ink.pane))
+            .overlay(Capsule().strokeBorder(Ink.activeRule, lineWidth: 1))
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+
+            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             if index == 0 || items[index - 1].group != item.group {
                                 Text(item.group)
-                                    .panelFont(11, weight: .semibold)
-                                    .foregroundStyle(Ink.cyan)
+                                    .panelFont(12, weight: .semibold)
+                                    .foregroundStyle(Ink.meta)
                                     .padding(.horizontal, 10)
-                                    .padding(.top, index == 0 ? 2 : 12)
+                                    .padding(.top, index == 0 ? 4 : 12)
                                     .padding(.bottom, 4)
                             }
-                            row(item, selected: index == palette.selectedIndex)
-                                .id(item.id)
-                                .onTapGesture {
-                                    controller.toggleCommandPalette()
-                                    item.perform()
-                                }
+                            PaletteRow(item: item, selected: index == palette.selectedIndex) {
+                                controller.toggleCommandPalette()
+                                item.perform()
+                            }
+                            .id(item.id)
                         }
                         if items.isEmpty {
-                            Text("No matching command").foregroundStyle(Ink.meta)
+                            Text("No matching command")
+                                .panelFont(14)
+                                .foregroundStyle(Ink.empty)
                                 .padding(.horizontal, 10)
-                                .padding(.vertical, 12)
+                                .padding(.vertical, 14)
                         }
                     }
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                 }
                 .onChange(of: palette.selectedIndex) { _, index in
                     if items.indices.contains(index) { proxy.scrollTo(items[index].id) }
                 }
             }
-            Rectangle().fill(Ink.idleRule.opacity(0.45)).frame(height: 1)
+
+            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+
             HStack(spacing: 16) {
-                QuickPanelKeyCaps(keys: "↑ ↓", label: "to move")
-                QuickPanelKeyCaps(keys: "↵", label: "to run")
-                QuickPanelKeyCaps(keys: "esc", label: "to close")
+                QuickPanelKeyCaps(keys: "↑ ↓", label: "move")
+                QuickPanelKeyCaps(keys: "↵", label: "run")
+                QuickPanelKeyCaps(keys: "esc", label: "close")
                 Spacer(minLength: 0)
             }
             .panelFont(11)
             .padding(.horizontal, 16)
             .frame(height: 36)
         }
-        .frame(maxWidth: 620, maxHeight: 480)
-        .background(Ink.titleBox)
-        .overlay {
-            Rectangle().strokeBorder(Ink.activeRule, lineWidth: 1).padding(0.5)
-            Rectangle().strokeBorder(Ink.activeRule, lineWidth: 1).padding(3.5)
-        }
-        .overlay(alignment: .top) {
-            Text(" \(palette.title) ")
-                .foregroundStyle(Ink.title)
-                .background(Ink.titleBox)
-                .offset(y: -8)
-        }
+        .frame(maxWidth: 580, maxHeight: 480)
+        .background(
+            RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
+                .fill(Ink.titleBox)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
+                .strokeBorder(Ink.idleRule, lineWidth: 0.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous))
+        .onTapGesture {}
         .shadow(color: .black.opacity(0.5), radius: 24, y: 10)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Quick panel commands")
     }
+}
 
-    private func row(_ item: QuickPanelPaletteItem, selected: Bool) -> some View {
+@MainActor
+private struct PaletteRow: View {
+    let item: QuickPanelPaletteItem
+    let selected: Bool
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
         HStack(spacing: 12) {
             Image(systemName: item.symbol)
-                .panelFont(13)
+                .font(.system(size: 13, weight: .medium))
                 .frame(width: 20)
-                .foregroundStyle(selected ? Ink.gold : Ink.cyan)
-            Text(item.title).lineLimit(1)
-                .foregroundStyle(selected ? Ink.primary : Ink.footer)
+                .foregroundStyle(selected ? Ink.cyan : Ink.inactiveTitle)
+            Text(item.title)
+                .panelFont(14)
+                .lineLimit(1)
+                .foregroundStyle(selected ? Ink.title : Ink.footer)
             Spacer(minLength: 16)
             if !item.keys.isEmpty { QuickPanelKeyCaps(keys: item.keys) }
         }
         .padding(.horizontal, 10)
-        .frame(height: 34)
+        .frame(height: PascalMetrics.rowHeight)
         .background(
-            RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .fill(selected ? Ink.selection : .clear)
+            RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
+                .fill(selected ? Ink.selection : (hovered ? Ink.pane : .clear))
         )
         .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .onTapGesture(perform: action)
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: selected)
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

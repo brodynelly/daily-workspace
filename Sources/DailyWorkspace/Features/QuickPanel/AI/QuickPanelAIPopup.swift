@@ -44,6 +44,7 @@ final class QuickPanelAIPopup: ObservableObject {
         isVisible = false
         layer = .chat
         listQuery = ""
+        listIndex = 0
     }
 
     func show(_ next: Layer) {
@@ -108,7 +109,9 @@ extension QuickPanelController {
         ]
         if assistant?.isStreaming == true {
             actions.append(
-                .init(id: "stop", title: "Stop Answer", symbol: "stop.circle", keys: "⌘.") { assistant?.stop() })
+                .init(id: "stop", title: "Stop Answer", symbol: "stop.circle", keys: "⌘.") { [weak self] in
+                    self?.model?.assistant.stop()
+                })
         }
         actions += [
             .init(id: "zoomIn", title: "Zoom In", symbol: "plus.magnifyingglass", keys: "⌘+") { [weak self] in
@@ -230,8 +233,10 @@ extension QuickPanelController {
             }
             do {
                 let options = try await QuickPanelModelCatalog.fetch(provider: provider, key: key)
+                guard model.preferences.assistantProvider == provider else { return }
                 aiPopup.setModels(options, provider: provider)
             } catch {
+                guard model.preferences.assistantProvider == provider else { return }
                 aiPopup.setModelsStatus("Could not list \(provider.title) models")
             }
         }
@@ -290,6 +295,7 @@ extension QuickPanelController {
         }
         let slash = aiSlashActions
         if !slash.isEmpty, [125, 126].contains(keyCode) {
+            if !slash.indices.contains(aiPopup.listIndex) { aiPopup.listIndex = 0 }
             moveAIList(by: keyCode == 125 ? 1 : -1, count: slash.count)
             return true
         }
@@ -361,40 +367,5 @@ extension QuickPanelController {
         guard count > 0 else { return }
         let current = aiPopup.focusedTurn ?? count
         aiPopup.focusedTurn = min(count - 1, max(0, current + offset))
-    }
-
-    private func runSelectedAIListRow() {
-        let index = aiPopup.listIndex
-        if aiPopup.layer == .models {
-            let options = aiModelOptions
-            if options.indices.contains(index) { selectModel(options[index]) }
-        } else {
-            let actions = aiFilteredActions
-            guard actions.indices.contains(index) else { return }
-            aiPopup.layer = .chat
-            actions[index].perform()
-        }
-    }
-
-    private func handleAIListKey(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Bool {
-        let count = aiPopup.layer == .models ? aiModelOptions.count : aiFilteredActions.count
-        switch keyCode {
-        case 125, 48: moveAIList(by: 1, count: count)
-        case 126: moveAIList(by: -1, count: count)
-        case 36, 76: runSelectedAIListRow()
-        case 51, 117:
-            if !aiPopup.listQuery.isEmpty { aiPopup.listQuery.removeLast() }
-        default:
-            if modifiers.contains(.command) || modifiers.contains(.control) { return false }
-            if characters.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }) {
-                aiPopup.listQuery += characters
-            }
-        }
-        return true
-    }
-
-    private func moveAIList(by offset: Int, count: Int) {
-        guard count > 0 else { return }
-        aiPopup.listIndex = (aiPopup.listIndex + offset + count) % count
     }
 }

@@ -1,4 +1,6 @@
+import DailyCore
 import Foundation
+import SwiftUI
 
 /// Earlier AI chats: this run's, plus saved ones when chat history is on (Settings → AI → Agent). They are
 /// opened explicitly from CHATS, ⌘[ / ⌘] or Return; opening the AI page always starts a fresh chat.
@@ -43,6 +45,10 @@ extension QuickPanelController {
     var aiChatRowCount: Int { aiPopup.chats.count + 1 }
 
     func openAIChatRow(_ row: Int) {
+        if row > 0, model?.assistant.isStreaming == true {
+            aiPopup.notice = "Finish or stop the current answer first"
+            return
+        }
         aiPopup.chatIndex = 0
         guard row > 0, aiPopup.chats.indices.contains(row - 1) else {
             aiPopup.section = .conversation
@@ -116,5 +122,117 @@ extension QuickPanelController {
             openAIChatRow(aiPopup.chatIndex)
         }
         return true
+    }
+}
+
+/// The left pane: the current chat and earlier chats from this app run, then the provider and model.
+@MainActor
+struct QuickPanelAIChatsView: View {
+    @ObservedObject var controller: QuickPanelController
+    @ObservedObject var popup: QuickPanelAIPopup
+    @ObservedObject var assistant: AssistantSession
+    @ObservedObject var preferences: Preferences
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        row(
+                            0, title: assistant.turns.first?.question ?? assistant.pendingQuestion ?? "New chat",
+                            detail: "current · \(answers(assistant.turns.count))", current: true)
+                        if !popup.chats.isEmpty {
+                            Text("Earlier")
+                                .panelFont(11.5, weight: .semibold)
+                                .foregroundStyle(Ink.meta)
+                                .padding(.top, 10)
+                                .padding(.bottom, 2)
+                                .padding(.horizontal, 6)
+                        }
+                        ForEach(Array(popup.chats.enumerated()), id: \.element.id) { index, chat in
+                            row(
+                                index + 1, title: chat.title,
+                                detail: "\(answers(chat.turns.count)) · \(Self.age(chat.archivedAt))"
+                                    + (chat.model == preferences.selectedAssistantModel ? "" : " · \(chat.model)"),
+                                current: false)
+                        }
+                    }
+                }
+                .onChange(of: popup.chatIndex) { _, index in proxy.scrollTo(index) }
+            }
+
+            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(preferences.assistantProvider.title)
+                    .panelFont(11, weight: .semibold)
+                    .foregroundStyle(Ink.meta)
+                Button {
+                    controller.showModelPicker()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 10.5))
+                            .foregroundStyle(Ink.cyan)
+                        Text(preferences.selectedAssistantModel)
+                            .panelFont(12, weight: .medium)
+                            .foregroundStyle(Ink.primary)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Capsule().fill(Ink.header))
+                }
+                .buttonStyle(.plain)
+                .help("Change model (⇧⌘M)")
+                Text("Chats stay until the app quits")
+                    .panelFont(10.5)
+                    .foregroundStyle(Ink.context)
+            }
+        }
+    }
+
+    private func row(_ index: Int, title: String, detail: String, current: Bool) -> some View {
+        let selected = popup.section == .chats && popup.chatIndex == index
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                if current {
+                    QuickPanelStatusDot(status: "running")
+                }
+                Text(title)
+                    .panelFont(13, weight: selected || current ? .medium : .regular)
+                    .lineLimit(1)
+                    .foregroundStyle(selected || current ? Ink.title : Ink.primary)
+            }
+            Text(detail)
+                .panelFont(11)
+                .lineLimit(1)
+                .foregroundStyle(Ink.context)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pascalSelection(selected)
+        .contentShape(Rectangle())
+        .id(index)
+        .onTapGesture {
+            popup.section = .chats
+            popup.chatIndex = index
+            controller.openAIChatRow(index)
+        }
+        .accessibilityLabel("\(title), \(detail)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func answers(_ count: Int) -> String { "\(count) \(count == 1 ? "answer" : "answers")" }
+
+    static func age(_ date: Date) -> String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        formatter.dateTimeStyle = .named
+        let now = Date()
+        return now.timeIntervalSince(date) < 60
+            ? "just now" : formatter.localizedString(for: min(date, now), relativeTo: now)
     }
 }

@@ -26,6 +26,7 @@ struct QuickPanelBoardTiles: View {
                 "of \(QuickPanelBoardFormat.duration(statistics.wallMs)) · last \(lastSeen)")
             tile("pace", pace, costPace)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var contextNote: String {
@@ -57,14 +58,21 @@ struct QuickPanelBoardTiles: View {
     private func tile(
         _ title: String, _ value: String, _ note: String, meter: Double? = nil, inverted: Bool = false
     ) -> some View {
-        QuickPanelMonitorBox(title: title) {
+        QuickPanelMonitorBox(title: title, fill: true) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(value).panelFont(19, weight: .semibold).foregroundStyle(Ink.primary).lineLimit(1)
+                Text(value)
+                    .panelMonoFont(19, weight: .semibold)
+                    .foregroundStyle(Ink.title)
+                    .lineLimit(1)
                     .minimumScaleFactor(0.6)
                 if let meter {
                     QuickPanelMeter(fraction: meter, inverted: inverted).frame(height: 5)
                 }
-                Text(note).foregroundStyle(Ink.meta).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(note)
+                    .panelFont(11)
+                    .foregroundStyle(Ink.meta)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)
@@ -80,21 +88,30 @@ struct QuickPanelBoardTokenMix: View {
         let tokens = statistics.totals.tokens
         let costs = statistics.costs
         let total = max(1, Double(tokens.total))
-        QuickPanelMonitorBox(title: "token mix", trailing: QuickPanelAgentSessionRows.tokens(tokens.total)) {
-            VStack(alignment: .leading, spacing: 4) {
+        QuickPanelMonitorBox(
+            title: "token mix", trailing: QuickPanelAgentSessionRows.tokens(tokens.total), fill: true
+        ) {
+            VStack(alignment: .leading, spacing: 5) {
                 line("input", tokens.input, total, costs.input)
                 line("cache read", tokens.cacheRead, total, costs.cacheRead)
                 line("cache write", tokens.cacheWriteShort + tokens.cacheWriteLong, total, costs.cacheWrite)
                 line("output", tokens.output, total, costs.output)
-                HStack(spacing: 8) {
-                    Text("  of which reasoning").foregroundStyle(Ink.meta).frame(width: 130, alignment: .leading)
-                    Text(QuickPanelAgentSessionRows.tokens(tokens.reasoning)).foregroundStyle(Ink.meta)
+                HStack(spacing: 6) {
+                    Text("  of which reasoning")
+                        .panelFont(11)
+                        .foregroundStyle(Ink.meta)
+                        .frame(width: 115, alignment: .leading)
+                    Text(QuickPanelAgentSessionRows.tokens(tokens.reasoning))
+                        .panelMonoFont(11)
+                        .foregroundStyle(Ink.meta)
                     Spacer(minLength: 0)
                 }
                 if costs.reportedUnsplit > 0 {
                     Text(
-                        "Recorded cost \(QuickPanelAgentSessionRows.usd(costs.reportedUnsplit, false)) isn't split by class"
+                        "Recorded cost \(QuickPanelAgentSessionRows.usd(costs.reportedUnsplit, false)) "
+                            + "isn't split by class"
                     )
+                    .panelFont(11)
                     .foregroundStyle(Ink.meta)
                 }
             }
@@ -103,14 +120,26 @@ struct QuickPanelBoardTokenMix: View {
 
     private func line(_ label: String, _ count: Int64, _ total: Double, _ cost: Double) -> some View {
         let fraction = Double(count) / total
-        return HStack(spacing: 8) {
-            Text(label).foregroundStyle(Ink.cyan).frame(width: 130, alignment: .leading)
-            QuickPanelMeter(fraction: fraction, tint: Ink.cyan).frame(height: 6)
-            Text(QuickPanelAgentSessionRows.tokens(count)).frame(width: 64, alignment: .trailing)
-            Text(QuickPanelBoardFormat.percent(fraction)).foregroundStyle(Ink.meta).frame(
-                width: 52, alignment: .trailing)
-            Text(cost > 0 ? QuickPanelAgentSessionRows.usd(cost, true) : "").foregroundStyle(Ink.gold)
-                .frame(width: 70, alignment: .trailing)
+        return HStack(spacing: 6) {
+            Text(label)
+                .panelFont(11.5)
+                .foregroundStyle(Ink.cyan)
+                .frame(width: 115, alignment: .leading)
+            QuickPanelMeter(fraction: fraction, tint: Ink.cyan)
+                .frame(minWidth: 24)
+                .frame(height: 6)
+            Text(QuickPanelAgentSessionRows.tokens(count))
+                .panelMonoFont(11)
+                .foregroundStyle(Ink.primary)
+                .frame(width: 58, alignment: .trailing)
+            Text(QuickPanelBoardFormat.percent(fraction))
+                .panelMonoFont(11)
+                .foregroundStyle(Ink.meta)
+                .frame(width: 48, alignment: .trailing)
+            Text(cost > 0 ? QuickPanelAgentSessionRows.usd(cost, true) : "")
+                .panelMonoFont(11)
+                .foregroundStyle(Ink.gold)
+                .frame(width: 62, alignment: .trailing)
         }
     }
 }
@@ -123,25 +152,37 @@ struct QuickPanelBoardGroups: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        QuickPanelMonitorBox(title: title, trailing: groups.isEmpty ? "" : "\(groups.count)") {
-            VStack(alignment: .leading, spacing: 3) {
+        QuickPanelMonitorBox(title: title, trailing: groups.isEmpty ? "" : "\(groups.count)", fill: true) {
+            VStack(alignment: .leading, spacing: 4) {
                 if groups.isEmpty || (groups.count == 1 && groups[0].label == "main" && title == "threads") {
-                    Text(empty).foregroundStyle(Ink.meta)
+                    Text(empty).panelFont(12).foregroundStyle(Ink.empty)
                 } else {
                     ForEach(groups.prefix(8), id: \.label) { group in
-                        HStack(spacing: 8) {
-                            Text(group.label).lineLimit(1).truncationMode(.middle)
+                        HStack(spacing: 6) {
+                            Text(group.label)
+                                .panelFont(12)
+                                .foregroundStyle(Ink.primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            Text("\(group.totals.responses)").foregroundStyle(Ink.meta).frame(
-                                width: 48, alignment: .trailing)
+                            Text("\(group.totals.responses)")
+                                .panelMonoFont(11)
+                                .foregroundStyle(Ink.meta)
+                                .frame(width: 40, alignment: .trailing)
                             Text(QuickPanelAgentSessionRows.tokens(group.totals.tokens.total))
-                                .frame(width: 64, alignment: .trailing)
-                            Text(QuickPanelAgentSessionRows.cost(group.totals)).foregroundStyle(Ink.gold)
-                                .frame(width: 72, alignment: .trailing)
+                                .panelMonoFont(11)
+                                .foregroundStyle(Ink.footer)
+                                .frame(width: 58, alignment: .trailing)
+                            Text(QuickPanelAgentSessionRows.cost(group.totals))
+                                .panelMonoFont(11)
+                                .foregroundStyle(Ink.gold)
+                                .frame(width: 66, alignment: .trailing)
                         }
                     }
                     if groups.count > 8 {
-                        Text("+ \(groups.count - 8) more").foregroundStyle(Ink.meta)
+                        Text("+ \(groups.count - 8) more")
+                            .panelFont(11)
+                            .foregroundStyle(Ink.meta)
                     }
                 }
             }
@@ -156,11 +197,19 @@ struct QuickPanelBoardDetails: View {
 
     var body: some View {
         QuickPanelMonitorBox(title: "details") {
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(QuickPanelBoardFormat.details(data), id: \.0) { item in
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(Array(QuickPanelBoardFormat.details(data).enumerated()), id: \.offset) { _, item in
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(item.0).foregroundStyle(Ink.cyan).frame(width: 110, alignment: .leading)
-                        Text(item.1).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                        Text(item.0)
+                            .panelFont(11.5, weight: .medium)
+                            .foregroundStyle(Ink.cyan)
+                            .frame(width: 110, alignment: .leading)
+                        Text(item.1)
+                            .panelMonoFont(11.5)
+                            .foregroundStyle(Ink.primary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .textSelection(.enabled)
                         Spacer(minLength: 0)
                     }
                 }

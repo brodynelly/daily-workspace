@@ -5,51 +5,36 @@ extension QuickPanelPascalSkin {
         route == .attention && controller.attentionIdentities[row.id] != nil ? "! \(row.title)" : row.title
     }
 
-    private var tableHeader: some View {
-        GeometryReader { geometry in
-            let columns = QuickPanelColumns.widths(for: geometry.size.width, music: music)
-            let headings =
-                music
-                ? ["#", "Title", "Artist", "Album", "Time"]
-                : route == .shortcuts && controller.shortcutTool != nil
-                    ? ["#", "Action", "Group", "Shortcut"] : ["#", "Name", "Context", "Keys / State"]
-            HStack(spacing: QuickPanelColumns.gutter) {
-                ForEach(headings.indices, id: \.self) { index in
-                    Text(headings[index])
-                        .frame(width: columns[index], alignment: .leading)
-                        .lineLimit(1)
-                }
-            }
-            .padding(.leading, QuickPanelColumns.leading)
-            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
-        }
-        .frame(height: 27)
-        .foregroundStyle(Ink.cyan)
-        .background(Ink.header.background(Ink.titleBox))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-    }
-
     var playlistList: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
+            LazyVStack(alignment: .leading, spacing: PascalMetrics.playlistSpacing) {
                 ForEach(controller.music.library?.playlists ?? []) { playlist in
+                    let active = playlist.id == controller.music.selectedPlaylistID
                     Button {
                         controller.selectPlaylistFromPointer(playlist.id)
                     } label: {
-                        HStack {
-                            Text(playlist.id == controller.music.selectedPlaylistID ? "▼" : "▸")
-                            Text(playlist.name).lineLimit(1)
-                            Spacer(minLength: 0)
-                            Text("\(playlist.tracks.count)").foregroundStyle(Ink.meta)
+                        HStack(spacing: 8) {
+                            QuickPanelStatusDot(status: active ? "running" : "")
+                            Text(playlist.name)
+                                .panelFont(13.5, weight: active ? .medium : .regular)
+                                .foregroundStyle(active ? Ink.title : Ink.footer)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            QuickPanelBadgePill(text: "\(playlist.tracks.count)")
                         }
-                        .frame(height: 28)
-                        .padding(.horizontal, 6)
-                        .pascalSelection(playlist.id == controller.music.selectedPlaylistID)
+                        .frame(height: PascalMetrics.playlistRowHeight)
+                        .padding(.horizontal, 8)
+                        .pascalSelection(active, focused: controller.focusedPane == "playlists")
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
             }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            controller.playlistViewportHeight = $0
         }
         .accessibilityLabel("Music playlists")
     }
@@ -57,97 +42,294 @@ extension QuickPanelPascalSkin {
     var documentTable: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
-                    Section {
-                        ForEach(Array(controller.rows.enumerated()), id: \.element.id) { index, row in
-                            resultRow(row, at: index)
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    let rows = controller.rows
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+                        if let heading = sectionHeading(in: rows, at: index) {
+                            QuickPanelSectionHeader(title: heading.title, context: heading.context)
+                                .padding(.horizontal, 8)
+                                .padding(.top, index == 0 ? 0 : PascalMetrics.sectionSpacing)
                         }
-                    } header: {
-                        tableHeader
+                        resultRow(row, at: index)
                     }
                 }
+                .padding(.bottom, 12)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                controller.resultViewportHeight = $0
             }
             .onChange(of: controller.selectedIndex) { _, index in
                 guard controller.rows.indices.contains(index) else { return }
                 proxy.scrollTo(controller.rows[index].id)
             }
         }
-        .overlay {
+        .overlay(alignment: .topLeading) {
             if controller.rows.isEmpty {
                 Text(controller.query.isEmpty ? emptyMessage : "No matches. Try a different search.")
-                    .foregroundStyle(Ink.meta)
+                    .panelFont(14.25)
+                    .foregroundStyle(Ink.empty)
+                    .padding(.horizontal, 8)
+                    .padding(.top, 10)
             }
         }
         .accessibilityLabel("\(route.title) results")
     }
 
     private func resultRow(_ row: QuickPanelDataRow, at index: Int) -> some View {
-        Button {
-            controller.selectResultFromPointer(index)
-        } label: {
-            GeometryReader { geometry in
-                let columns = QuickPanelColumns.widths(for: geometry.size.width, music: music)
-                HStack(spacing: QuickPanelColumns.gutter) {
-                    if music {
-                        Text("\(index + 1)").foregroundStyle(Ink.meta)
-                            .frame(width: columns[0], alignment: .leading)
-                        Text(row.title).frame(width: columns[1], alignment: .leading)
-                            .lineLimit(1)
-                        Text(row.musicArtist).foregroundStyle(Ink.meta)
-                            .frame(width: columns[2], alignment: .leading)
-                            .lineLimit(1)
-                        Text(row.musicAlbum).foregroundStyle(Ink.meta)
-                            .frame(width: columns[3], alignment: .leading)
-                            .lineLimit(1)
-                        Text(row.badge).foregroundStyle(Ink.cyan)
-                            .frame(width: columns[4], alignment: .leading)
-                            .lineLimit(1)
-                    } else {
-                        Text("\(index + 1)").foregroundStyle(Ink.meta)
-                            .frame(width: columns[0], alignment: .leading)
-                        HStack(spacing: 0) {
-                            if route == .attention && controller.attentionIdentities[row.id] != nil {
-                                Text("! ").foregroundStyle(Ink.coral)
-                            }
-                            Text(row.title)
-                        }
-                        .frame(width: columns[1], alignment: .leading)
-                        .lineLimit(1)
-                        Text(row.detail).foregroundStyle(Ink.meta)
-                            .lineLimit(1)
-                            .truncationMode(QuickPanelColumns.isPath(row.detail) ? .middle : .tail)
-                            .frame(width: columns[2], alignment: .leading)
-                        Group {
-                            if row.keys.isEmpty {
-                                Text(row.badge.isEmpty ? row.status : row.badge)
-                                    .foregroundStyle(Ink.cyan).lineLimit(1)
-                            } else {
-                                QuickPanelKeyCaps(keys: row.keys)
-                            }
-                        }
-                        .frame(width: columns[3], alignment: .leading)
-                    }
-                }
-                .padding(.leading, QuickPanelColumns.leading)
-                // GeometryReader pins content top-leading; centre it in the 28pt band.
-                .frame(
-                    width: geometry.size.width, height: geometry.size.height, alignment: .leading)
-            }
-            .frame(height: 28)
-            .frame(maxWidth: .infinity)
-            .pascalSelection(controller.selectedIndex == index)
-        }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            TapGesture(count: 2).onEnded {
+        let selected = controller.selectedIndex == index
+        return QuickPanelFrostedRow(
+            selected: selected,
+            focused: controller.focusedPane == "document" || controller.focusedPane == "command",
+            activatesOnSingleClick: route == .shortcuts && isShortcutToolRow(row),
+            onSelect: { controller.selectResultFromPointer(index) },
+            onActivate: {
                 controller.selectResultFromPointer(index)
                 controller.activateSelected()
             }
-        )
+        ) {
+            rowContent(row, selected: selected)
+        }
         .id(row.id)
         .help([row.title, row.detail, row.keys].filter { !$0.isEmpty }.joined(separator: " · "))
-        .accessibilityAddTraits(controller.selectedIndex == index ? .isSelected : [])
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityLabel("\(displayTitle(for: row)), \(row.detail), \(row.group), \(row.status)")
+    }
+
+    @ViewBuilder
+    private func rowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+        if music {
+            musicRowContent(row, selected: selected)
+        } else if route == .shortcuts && isShortcutToolRow(row) {
+            shortcutToolRowContent(row)
+        } else if route == .shortcuts {
+            shortcutEntryRowContent(row)
+        } else {
+            standardRowContent(row, selected: selected)
+        }
+    }
+
+    private func musicRowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+        let trackID = row.id.split(separator: ":").last.map(String.init)
+        let isPlaying = trackID != nil && controller.music.status?.playingTrackID == trackID
+        let isShuffling = trackID != nil && controller.music.animationTrackID == trackID
+        let dotState = isShuffling ? "attention" : (isPlaying ? "running" : "")
+        let context = [row.musicArtist, row.musicAlbum].filter { !$0.isEmpty }.joined(separator: " · ")
+
+        return HStack(spacing: 10) {
+            QuickPanelStatusDot(status: dotState)
+            Text(row.title)
+                .panelFont(14.25, weight: isPlaying ? .medium : .regular)
+                .foregroundStyle(isPlaying ? Ink.cyan : Ink.primary)
+                .lineLimit(1)
+            if !context.isEmpty {
+                Text(context)
+                    .panelFont(13)
+                    .foregroundStyle(Ink.context)
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+            }
+            Spacer(minLength: 8)
+            if selected {
+                Text("↵ play")
+                    .panelFont(12)
+                    .foregroundStyle(Ink.meta)
+                    .fixedSize()
+            }
+            if !row.badge.isEmpty {
+                QuickPanelBadgePill(text: row.badge)
+            }
+        }
+    }
+
+    private func shortcutToolRowContent(_ row: QuickPanelDataRow) -> some View {
+        HStack(spacing: 12) {
+            Text(row.title)
+                .panelFont(14.25, weight: .medium)
+                .foregroundStyle(Ink.primary)
+                .lineLimit(1)
+            Spacer(minLength: 16)
+            HStack(spacing: 10) {
+                if !row.detail.isEmpty {
+                    Text(row.detail)
+                        .panelFont(13)
+                        .foregroundStyle(Ink.meta)
+                        .lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Ink.meta)
+            }
+        }
+    }
+
+    private func shortcutEntryRowContent(_ row: QuickPanelDataRow) -> some View {
+        let context = shortcutNote(for: row)
+        return HStack(spacing: 12) {
+            Text(row.title)
+                .panelFont(14.25)
+                .foregroundStyle(Ink.footer)
+                .lineLimit(1)
+            if !context.isEmpty {
+                Text(context)
+                    .panelFont(13)
+                    .foregroundStyle(Ink.context)
+                    .lineLimit(1)
+                    .layoutPriority(-1)
+            }
+            Spacer(minLength: 16)
+            if !row.keys.isEmpty {
+                QuickPanelKeyCaps(keys: row.keys)
+            }
+        }
+    }
+
+    private func standardRowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+        let hasAttention = route == .attention && controller.attentionIdentities[row.id] != nil
+        let dotState = effectiveDotStatus(for: row)
+        let badgeText = row.badge.isEmpty ? row.status : row.badge
+
+        return HStack(spacing: 10) {
+            if !dotState.isEmpty {
+                QuickPanelStatusDot(status: dotState)
+            }
+            Text(row.title)
+                .panelFont(14.25, weight: hasAttention ? .medium : .regular)
+                .foregroundStyle(hasAttention ? Ink.coral : Ink.primary)
+                .lineLimit(1)
+            if !row.detail.isEmpty {
+                Text(row.detail)
+                    .panelFont(13)
+                    .foregroundStyle(Ink.context)
+                    .lineLimit(1)
+                    .truncationMode(QuickPanelColumns.isPath(row.detail) ? .middle : .tail)
+                    .layoutPriority(-1)
+            }
+            Spacer(minLength: 8)
+            if selected, let hint = selectionHint(for: row) {
+                Text(hint)
+                    .panelFont(12)
+                    .foregroundStyle(Ink.meta)
+                    .fixedSize()
+            }
+            if !row.keys.isEmpty && row.keys != "↵" && !row.id.hasPrefix("agent:") {
+                rowKeyCaps(row.keys)
+            }
+            if !badgeText.isEmpty {
+                QuickPanelBadgePill(
+                    text: badgeText,
+                    tint: badgeTint(for: row, hasAttention: hasAttention),
+                    background: hasAttention ? Ink.coral.opacity(0.14) : Ink.header
+                )
+            }
+        }
+    }
+
+    // MARK: Section & Row Helpers
+
+    @ViewBuilder
+    func rowKeyCaps(_ keys: String) -> some View {
+        if keys == "⌘↵ launch" {
+            QuickPanelKeyCaps(keys: "⌘↵", label: "launch")
+        } else {
+            QuickPanelKeyCaps(keys: keys)
+        }
+    }
+
+    private func isShortcutToolRow(_ row: QuickPanelDataRow) -> Bool {
+        guard controller.shortcutTool == nil, case .shortcutTool = row.action else { return false }
+        return row.detail.range(of: " / ") == nil
+    }
+
+    private func shortcutNote(for row: QuickPanelDataRow) -> String {
+        guard let slashRange = row.detail.range(of: " / ") else { return row.detail }
+        let afterTool = String(row.detail[slashRange.upperBound...])
+        if controller.shortcutTool != nil {
+            if let dotRange = afterTool.range(of: " · ") {
+                return String(afterTool[dotRange.upperBound...])
+            }
+            return ""
+        }
+        return afterTool
+    }
+
+    func sectionHeading(in rows: [QuickPanelDataRow], at index: Int) -> (title: String, context: String)? {
+        let row = rows[index]
+        let key = controller.resultSectionKey(for: row)
+        if index > 0 && controller.resultSectionKey(for: rows[index - 1]) == key {
+            return nil
+        }
+        let agentList = route == .agents && controller.sessionPage == nil && controller.workspacePath == nil
+        let group = rows[index...].prefix { controller.resultSectionKey(for: $0) == key }
+        let count = agentList ? group.filter(\.isAgentOrRun).count : group.count
+        if music {
+            return (controller.music.selectedPlaylist?.name ?? "Tracks", "\(count) track\(count == 1 ? "" : "s")")
+        }
+        if route == .shortcuts {
+            if controller.shortcutTool != nil {
+                return (key, "")
+            }
+            if let slashRange = row.detail.range(of: " / ") {
+                let toolName = String(row.detail[..<slashRange.lowerBound])
+                return (toolName, "\(count) match\(count == 1 ? "" : "es")")
+            }
+            return (row.group, "")
+        }
+        if route == .attention {
+            if row.id == "attention-status" { return (row.group, "") }
+            return (row.group, row.group == "Not reporting" ? "\(count)" : "\(count) waiting")
+        }
+        if agentList {
+            guard count > 0 else { return (row.group, "") }
+            let unit = row.group == "Agents" ? "session" : "run"
+            return (row.group, "\(count) \(unit)\(count == 1 ? "" : "s")")
+        }
+        return (row.group, count > 0 ? "\(count)" : "")
+    }
+
+    private func effectiveDotStatus(for row: QuickPanelDataRow) -> String {
+        if route == .attention {
+            if row.id == "attention-status" { return "idle" }
+            if row.status == "not reporting" { return "unknown" }
+            return row.status.isEmpty ? "attention" : row.status
+        }
+        if !row.status.isEmpty { return row.status }
+        if route == .agents || row.group == "Agents" { return "unknown" }
+        return ""
+    }
+
+    private func selectionHint(for row: QuickPanelDataRow) -> String? {
+        if route == .attention {
+            if controller.attentionIdentities[row.id] != nil {
+                return "↵ jump · ⌘⌫ dismiss"
+            }
+            return row.action != nil ? "↵ focus" : nil
+        }
+        if route == .agents {
+            if row.remove != nil { return "↵ focus · ⌘⌫ stop" }
+            return row.action != nil ? "↵ focus" : nil
+        }
+        if row.id.hasPrefix("agent-session:") {
+            return "↵ inspect · ⌘↵ go"
+        }
+        if route == .home && !row.path.isEmpty && controller.workspacePath == nil {
+            return "↵ open · ⌘↵ go"
+        }
+        if row.remove != nil {
+            return "↵ open · ⌘⌫ close"
+        }
+        if row.action != nil || row.nativeRunID != nil {
+            return "↵ open"
+        }
+        return nil
+    }
+
+    func badgeTint(for row: QuickPanelDataRow, hasAttention: Bool) -> Color {
+        if hasAttention || row.status == "attention" { return Ink.coral }
+        if row.status == "running" || row.status == "busy" || row.status == "active" { return Ink.cyan }
+        if row.status == "stale" { return Ink.gold }
+        return Ink.footer
     }
 
     private var emptyMessage: String {
@@ -167,140 +349,4 @@ extension QuickPanelPascalSkin {
         if case .ready = controller.dataProvider.refreshState { return "Nothing here yet. ⌘R to refresh." }
         return "Loading source results…"
     }
-    var preview: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if let text = controller.attentionPreview {
-                Text(text).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
-                HStack {
-                    Button("Focus agent ↵") { controller.activateSelected() }
-                    Button("Dismiss ⌘⌫") { controller.activateSelected(remove: true) }
-                }
-            } else if route == .calendar, let snapshot = controller.calendarSnapshot {
-                QuickPanelCalendar(snapshot: snapshot) {
-                    controller.open(.calendar)
-                    controller.model?.navigation.showSettings(tab: .permissions)
-                }
-                Button("Open Calendar in Daily Workspace") { controller.open(.calendar) }
-                    .foregroundStyle(Ink.title).buttonStyle(.plain)
-            } else if music, let error = controller.music.errorMessage {
-                Text("MUSIC ACCESS ERROR").foregroundStyle(Ink.notice)
-                Text(error).fixedSize(horizontal: false, vertical: true)
-            } else if let row = controller.rows.indices.contains(controller.selectedIndex)
-                ? controller.rows[controller.selectedIndex] : nil
-            {
-                Text(row.title.uppercased()).foregroundStyle(Ink.cyan)
-                Text(row.detail).fixedSize(horizontal: false, vertical: true)
-                if !row.group.isEmpty { Text("Source: \(row.group)").foregroundStyle(Ink.meta) }
-                if !row.status.isEmpty { Text("Status: \(row.status)").foregroundStyle(Ink.meta) }
-                if let runID = row.nativeRunID, let model = controller.model,
-                    model.luunaWork.selectedRunID == runID
-                {
-                    let work = model.luunaWork
-                    if let detail = work.selectedRun.value {
-                        Text("Run state: \(detail.state.rawValue)").foregroundStyle(Ink.meta)
-                    }
-                    if work.follower.isFollowing { Text("Following run events…").foregroundStyle(Ink.meta) }
-                    Text(
-                        "Events: \(LuunaStatusWords.describe(work.follower.events.state, origin: model.luuna.origin).text)"
-                    ).foregroundStyle(Ink.meta)
-                    if let events = work.follower.events.value {
-                        ForEach(events.suffix(12), id: \.sequence) { event in
-                            Text(verbatim: "#\(event.sequence) \(event.fields["type"]?.stringValue ?? "event")")
-                                .foregroundStyle(Ink.meta)
-                            if let chunk = event.fields["payload"]?["chunk"]?.stringValue {
-                                Text(verbatim: String(chunk.prefix(2_000))).textSelection(.enabled)
-                            }
-                        }
-                    }
-                }
-                if !row.keys.isEmpty { Text("Keys: \(row.keys)").foregroundStyle(Ink.meta) }
-                if row.nativeRunID != nil || row.action != nil || route == .system || route == .music
-                    || route == .attention
-                {
-                    Button("Open selection ↵") { controller.activateSelected() }
-                        .foregroundStyle(Ink.title).buttonStyle(.plain)
-                }
-                if row.alternate != nil {
-                    Button("Workspace actions ⌘↵") { controller.activateSelected(alternate: true) }
-                        .buttonStyle(.plain)
-                }
-                if row.remove != nil || route == .attention {
-                    Button("Dismiss / Close ⌘⌫") { controller.activateSelected(remove: true) }
-                        .buttonStyle(.plain)
-                }
-            } else {
-                Text(route.title.uppercased()).foregroundStyle(Ink.cyan)
-                Text(route.detail)
-            }
-            if route == .attention {
-                Button("All agents") { controller.navigate(to: .agents) }
-            }
-            if music { Text(controller.music.summary).foregroundStyle(Ink.meta) }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityLabel("\(route.title) preview")
-    }
-
-    var command: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 9) {
-                Text(">").foregroundStyle(Ink.title)
-                TextField("Type to search \(route.title)", text: $controller.query)
-                    .textFieldStyle(.plain)
-                    .focused($searchFocused)
-                    .onTapGesture { controller.focusSearch() }
-                    .accessibilityLabel("Search \(route.title)")
-            }
-            Text(statusLine)
-                .font(Typography.font(11, preferred: controller.panelFont))
-                .foregroundStyle(statusIsNormal ? Ink.meta : Ink.notice)
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .accessibilityLabel("Search and command pane")
-        // The pane is inserted on demand, so claim focus once the field exists.
-        .onAppear { DispatchQueue.main.async { searchFocused = controller.focusedPane == "command" } }
-    }
-
-    var statusLine: String {
-        controller.error
-            ?? (music
-                ? controller.music.summary
-                : "\(controller.rows.count) \(controller.rows.count == 1 ? "item" : "items") · \(route.title)")
-    }
-
-    var statusIsNormal: Bool {
-        controller.error == nil && (!music || controller.music.errorMessage == nil)
-    }
-
-    var footer: some View {
-        HStack(spacing: 14) {
-            let hints = controller.vimHints
-            ForEach(hints.indices, id: \.self) { index in
-                QuickPanelKeyCaps(keys: hints[index].0, label: hints[index].1)
-            }
-            Spacer(minLength: 0)
-        }
-        .font(Typography.font(11, preferred: controller.panelFont))
-        .lineLimit(1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(controller.vimHints.map { "\($0.0) \($0.1)" }.joined(separator: ", "))
-    }
-}
-
-/// Column widths shared by the results header and rows, with a fixed gutter between columns.
-enum QuickPanelColumns {
-    static let leading: CGFloat = 8
-    static let trailing: CGFloat = 12
-    static let gutter: CGFloat = 20
-    static let number: CGFloat = 30
-
-    static func widths(for total: CGFloat, music: Bool) -> [CGFloat] {
-        let shares: [CGFloat] = music ? [0.38, 0.25, 0.25, 0.12] : [0.25, 0.56, 0.19]
-        let available = max(0, total - leading - trailing - number - gutter * CGFloat(shares.count))
-        return [number] + shares.map { (available * $0).rounded(.down) }
-    }
-
-    static func isPath(_ text: String) -> Bool { text.hasPrefix("~/") || text.hasPrefix("/") }
 }
