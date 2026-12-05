@@ -132,6 +132,42 @@ final class LuunaAgentRoundRecoveryTests: XCTestCase {
         XCTAssertNil(engine.carriedNotice(for: session.conversationID), "dropped once a turn carrying it finished")
     }
 
+    func testALateKeepPartialConfirmationForALetGoConversationKeepsTheNotice() async throws {
+        host.respond = { [createNote, createInput] message in
+            let known = message.object["conversation_id"] as? String
+            switch message.type {
+            case "hello": return [HostLine.helloOK(message.id)]
+            case "open" where known == nil && message.connection == 1: return [HostLine.opened(message.id, "c1")]
+            case "open" where known == nil: return [HostLine.opened(message.id, "c2")]
+            case "open": return [HostLine.opened(message.id, known ?? "")]
+            case "submit" where known == "c1":
+                return [
+                    HostLine.accepted(message.id, "t1"), HostLine.turnStarted("c1", "t1"),
+                    HostLine.assistant("c1", "t1", [createNote], stop: "tool_use"),
+                    HostLine.toolCall("toolu_w", "create_note", input: createInput, park: "w1"),
+                ]
+            // The write landed, then the connection died: Luuna never confirmed keeping it.
+            case "tool_result": return [HostLine.drop]
+            // The next question, carrying the notice in a new conversation, fails before changing anything.
+            case "submit":
+                return [HostLine.accepted(message.id, "t2"), HostLine.turnFailed("c2", "t2", "provider_error")]
+            case "delete": return [HostLine.deleted(message.id)]
+            default: return []
+            }
+        }
+        engine.maxReconnects = 0
+        let session = makeSession(workspace: HookedAgentWorkspace())
+        await ask(session, "Save this idea")
+        await engine.abandoning?.value
+        await ask(session, "Did it save?")
+        await engine.abandoning?.value
+        XCTAssertNotNil(engine.carriedNotice(for: session.conversationID))
+
+        // A confirmation for the conversation the chat already let go arrives late.
+        engine.confirmPartialCancel(session.conversationID, in: "c1")
+        XCTAssertNotNil(engine.carriedNotice(for: session.conversationID), "the notice for c2 stays")
+    }
+
     func testTheSocketIsReadAgainWhenTheRuntimeConnectionChanges() async throws {
         let locator = CountingSocketLocator()
         engine = LuunaAgentEngine(credentials: engine.credentials, locator: locator, connector: host)

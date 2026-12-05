@@ -116,7 +116,7 @@ final class LuunaAgentTurn {
         return Task { @MainActor in
             for message in results { _ = try? await client.send(message) }
             let reply = try? await client.request(.cancel(conversationID: conversation, keepPartial: keepPartial))
-            if keepPartial, case .cancelled? = reply { engine.confirmPartialCancel(key) }
+            if keepPartial, case .cancelled? = reply { engine.confirmPartialCancel(key, in: conversation) }
             client.close()
         }
     }

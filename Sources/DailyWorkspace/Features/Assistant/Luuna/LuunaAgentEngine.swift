@@ -52,7 +52,7 @@ final class LuunaAgentEngine: AssistantRunEngine {
     private var carriedNotices: [UUID: String] = [:]
     /// Chats whose stopped or failed turn changed something and whose `cancel {keep_partial}` Luuna has not yet
     /// confirmed, with the note to carry if it never is.
-    private var unconfirmedPartials: [UUID: String] = [:]
+    private var unconfirmedPartials: [UUID: (luuna: String, notice: String)] = [:]
     /// Tool results already sent, per Luuna conversation, by `call_id`.
     private var answered: [String: [String: ToolRunResult]] = [:]
     /// The cancel a failed or stopped run sends on its way out (tests await it).
@@ -74,7 +74,7 @@ final class LuunaAgentEngine: AssistantRunEngine {
         // The last turn of this chat changed something and Luuna never confirmed keeping that part (the connection
         // died, or the cancel is still on its way): its copy may have dropped the change, so it is discarded and the
         // change is named in the next question, as after a failed turn.
-        if let notice = unconfirmedPartials.removeValue(forKey: turn.key) {
+        if let notice = unconfirmedPartials.removeValue(forKey: turn.key)?.notice {
             discard(turn.key)
             carriedNotices[turn.key] = notice
         }
@@ -111,11 +111,13 @@ final class LuunaAgentEngine: AssistantRunEngine {
     /// `abandon` is about to ask Luuna to keep a turn's completed part; until it confirms, the chat counts as one
     /// whose Luuna copy may have lost the change.
     func expectPartialCancel(_ turn: LuunaAgentTurn) {
-        unconfirmedPartials[turn.key] = notice(for: turn)
+        unconfirmedPartials[turn.key] = (turn.conversationID, notice(for: turn))
     }
 
-    /// Luuna kept the turn's completed part, and with it any notice the turn carried.
-    func confirmPartialCancel(_ conversation: UUID) {
+    /// Luuna kept the completed part of the turn abandoned in `luuna`, and with it any notice the turn carried. A
+    /// confirmation that arrives after the chat moved on (its next question already let `luuna` go) changes nothing.
+    func confirmPartialCancel(_ conversation: UUID, in luuna: String) {
+        guard unconfirmedPartials[conversation]?.luuna == luuna else { return }
         unconfirmedPartials[conversation] = nil
         carriedNotices[conversation] = nil
     }
