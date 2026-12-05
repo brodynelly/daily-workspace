@@ -13,7 +13,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
         case allowReminders
         /// Reminders access was turned off: System Settings → Privacy & Security → Reminders.
         case openRemindersPrivacy
-        /// Mail is off in this app: Settings → Permissions, where the read-only Mail opt-in lives.
+        /// Mail is off in this app: Settings → Permissions, where the Mail opt-in lives.
         case openMailSettings
         /// macOS did not allow Mail Automation: System Settings → Privacy & Security → Automation.
         case openAutomationPrivacy
@@ -30,7 +30,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
             switch self {
             case .allowReminders: return "Ask macOS for access to Apple Reminders"
             case .openRemindersPrivacy: return "Open Privacy & Security → Reminders in System Settings"
-            case .openMailSettings: return "Open Settings → Permissions to turn on read-only Mail access"
+            case .openMailSettings: return "Open Settings → Permissions to turn on Mail access"
             case .openAutomationPrivacy: return "Open Privacy & Security → Automation in System Settings"
             }
         }
@@ -58,7 +58,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
     /// - Parameters:
     ///   - observation: the source's latest observation, or nil when it has not been read.
     ///   - reminders: Apple Reminders' permission, which decides whether Reminders is read at all.
-    ///   - mailEnabled: the read-only Mail opt-in.
+    ///   - mailEnabled: the Mail opt-in.
     ///   - isRefreshing: a read is under way, so "not read yet" is "Reading…".
     init(
         _ authority: LoopAuthority, observation: SourceObservation<[OpenLoop]>?, reminders: PermissionStatus,
@@ -72,7 +72,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
             if !mailEnabled {
                 self.init(
                     authority, tone: .neutral, state: "Off",
-                    detail: "Mail is off, so flagged and unread messages are not listed. Turn on read-only Mail "
+                    detail: "Mail is off, so flagged and unread messages are not listed. Turn on Mail "
                         + "access in Settings → Permissions.",
                     fix: .openMailSettings)
                 return
@@ -85,6 +85,13 @@ struct LoopSourceSummary: Equatable, Identifiable {
                     fix: .openAutomationPrivacy)
                 return
             }
+        }
+        if authority == .gmail, observation?.state == .unauthorized {
+            self.init(
+                authority, tone: .neutral, state: "Not connected",
+                detail: "No Gmail account is connected. Connect one in Settings → Permissions → Gmail.",
+                fix: .openMailSettings)
+            return
         }
         guard let observation else {
             self.init(
@@ -151,10 +158,10 @@ struct LoopSourceSummary: Equatable, Identifiable {
                 authority, tone: .attention, state: "\(MailOpenLoopReader.maximumRows)+ messages, capped",
                 detail: [MailOpenLoopReader.cappedIssue.description, readAt].compactMap { $0 }.joined(separator: " "))
         }
-        let held = authority == .mail ? mailWords(open) : (open.isEmpty ? "Nothing open" : "\(open.count) open")
+        let held = authority.isMail ? mailWords(open) : (open.isEmpty ? "Nothing open" : "\(open.count) open")
         if case .partial(let issues) = observation.state {
             let shown =
-                authority == .mail
+                authority.isMail
                 ? (open.count == 1 ? "1 message" : "\(open.count) messages") : "\(open.count) open"
             return LoopSourceSummary(
                 authority, tone: .attention, state: "\(shown), some unreadable",
@@ -165,11 +172,15 @@ struct LoopSourceSummary: Equatable, Identifiable {
             detail: [held + ".", readAt].compactMap { $0 }.joined(separator: " "))
     }
 
-    /// "2 flagged, 5 unread", or "Nothing flagged or unread".
+    /// "2 flagged, 5 unread" (Mail) or "1 starred, 5 unread" (Gmail), or "Nothing flagged or unread".
     private static func mailWords(_ messages: [OpenLoop]) -> String {
         let flagged = messages.filter { $0.nativeStatus == MailOpenLoopReader.flaggedStatus }.count
-        let unread = messages.filter { $0.nativeStatus == MailOpenLoopReader.unreadStatus }.count
-        let parts = [flagged > 0 ? "\(flagged) flagged" : nil, unread > 0 ? "\(unread) unread" : nil].compactMap { $0 }
+        let starred = messages.filter { $0.authority == .gmail && MailMessageAction.isFlagged($0) }.count
+        let unread = messages.filter(MailMessageAction.isUnread).count
+        let parts = [
+            flagged > 0 ? "\(flagged) flagged" : nil, starred > 0 ? "\(starred) starred" : nil,
+            unread > 0 ? "\(unread) unread" : nil,
+        ].compactMap { $0 }
         return parts.isEmpty ? "Nothing flagged or unread" : parts.joined(separator: ", ")
     }
 

@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The note popup, Raycast Notes style: a centred title over the note's location, small icon buttons at the top
-/// corners, the live-styled Markdown body, and a bottom toolbar of format buttons with the counts and save phase.
+/// The note popup, Raycast Notes style: the note kind's badge over a centred title and the note's location, on a
+/// soft wash of the kind's colour (`QuickPanelNoteMode`), small icon buttons at the top corners, the live-styled Markdown body, and a bottom toolbar of format buttons with the counts and save phase.
 /// The `/` menu, the ⌘K actions panel and the close ask sit over it and fade in and out.
 struct QuickPanelNotePopupView: View {
     @ObservedObject var editor: QuickPanelNoteEditor
@@ -10,7 +10,9 @@ struct QuickPanelNotePopupView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Height of the title block at the top.
-    static let headerHeight: CGFloat = 58
+    static let headerHeight: CGFloat = 80
+
+    private var mode: QuickPanelNoteMode { QuickPanelNoteMode(document.kind) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,6 +44,8 @@ struct QuickPanelNotePopupView: View {
     private var header: some View {
         ZStack {
             VStack(spacing: 3) {
+                QuickPanelNoteModeBadge(mode: mode)
+                    .padding(.bottom, 2)
                 title
                 Text(document.location)
                     .panelText(.codeSmall)
@@ -61,6 +65,10 @@ struct QuickPanelNotePopupView: View {
             .padding(.horizontal, PascalMetrics.edgeInset - 4)
         }
         .frame(height: Self.headerHeight)
+        .background {
+            LinearGradient(colors: [mode.tint.opacity(0.14), .clear], startPoint: .top, endPoint: .bottom)
+        }
+        .overlay(alignment: .top) { mode.tint.frame(height: 2).accessibilityHidden(true) }
     }
 
     @ViewBuilder private var title: some View {
@@ -90,7 +98,7 @@ struct QuickPanelNotePopupView: View {
     private var toolbar: some View {
         let phase = QuickPanelNotePhaseLabel.label(
             phase: document.phase, isDirty: document.isDirty, isNew: document.isNew)
-        let status = editor.flash ?? phase.text
+        let status = editor.flash ?? (phase.text.isEmpty && !document.isDirty ? mode.hint : phase.text)
         return HStack(spacing: 2) {
             ForEach(QuickPanelNoteTool.allCases) { tool in
                 QuickPanelNoteToolButton(tool: tool) { editor.perform(tool) }

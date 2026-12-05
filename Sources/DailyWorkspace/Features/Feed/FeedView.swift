@@ -16,6 +16,15 @@ enum FeedFilter: String, CaseIterable, Identifiable {
         }
     }
 
+    var help: String {
+        switch self {
+        case .forYou: return "Stories ranked for your projects and interests"
+        case .latest: return "Stories newest first"
+        case .lessons: return "Lessons and how-tos"
+        case .saved: return "Stories you saved for later"
+        }
+    }
+
     /// The entries this filter shows, in its order. Saved items keep the order they were saved in.
     func apply(
         to ranked: [RankedFeedEntry], saved: [FeedEntry], read: Set<String>, unreadOnly: Bool
@@ -113,20 +122,19 @@ struct FeedView: View {
     private var stories: some View {
         let all = filter.apply(to: feed.ranked, saved: feed.saved, read: feed.read, unreadOnly: unreadOnly)
         let shown = Array(all.prefix(shownCount))
-        return Panel("Stories", description: interestsLine) {
+        return Panel("Stories", description: interestsLine, variant: .plain) {
             if filter != .saved, !all.isEmpty {
                 Button("Mark all read") { feed.markAllRead(all.map(\.entry)) }.buttonStyle(.text)
             }
         } content: {
             ChipFlow(spacing: Space.s3) {
-                SegmentedControl("Show", selection: $filter, options: FeedFilter.allCases.map { ($0, $0.title) })
+                PillTabs(options: FeedFilter.allCases, selection: $filter, title: \.title, help: \.help)
                 Toggle(isOn: $unreadOnly) { Text("Unread only") }.toggleStyle(.quiet).disabled(filter == .saved)
             }
-            Hairline()
             if shown.isEmpty {
-                emptyStories
+                emptyStories.washCard(.sky)
             } else {
-                RecordList(variant: .rows) {
+                LazyVGrid(columns: KnowledgeLayout.columns, alignment: .leading, spacing: Space.s3) {
                     ForEach(shown) { item in
                         FeedRow(item: item, sourceTitle: feed.source(for: item.entry)?.title, ask: ask)
                     }
@@ -166,7 +174,10 @@ struct FeedView: View {
     // MARK: Sources
 
     private var sources: some View {
-        Panel("Sources", description: "Public RSS and Atom feeds. Nothing about you is sent when they are fetched.") {
+        Panel(
+            "Sources", description: "Public RSS and Atom feeds. Nothing about you is sent when they are fetched.",
+            wash: .mint
+        ) {
             Button("Edit sources") { feed.revealSettings(in: model.directory) }
                 .buttonStyle(.text)
                 .help("Show feed.json in Finder to add, weight or turn off sources and interests")

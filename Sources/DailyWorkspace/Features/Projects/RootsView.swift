@@ -1,13 +1,14 @@
 import DailyCore
 import SwiftUI
 
-/// Projects › Roots: the project's accepted intent (`lu intent-show <project> --json`) as a graph of its nodes and
-/// relations, its pending proposals (`lu intent-proposals <project> --json`) with what each cites, and the intent
+/// Projects › Roots: the project's accepted intent (`lu intent-show <project> --json`) as Playroom cards grouped by
+/// kind (the default) or a graph of its nodes and relations, its pending proposals (`lu intent-proposals <project> --json`) with what each cites, and the intent
 /// settings under Details. Only a person accepts a proposal, in Luuna; nothing is accepted or rejected here.
 struct RootsView: View {
     @EnvironmentObject private var knowledge: LuunaKnowledgeStore
     @State private var selection: String?
     @State private var query = ""
+    @State private var layout = KnowledgeLayout.cards
 
     var body: some View {
         if let view = knowledge.intent.value {
@@ -45,27 +46,39 @@ struct RootsView: View {
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                     Spacer(minLength: 0)
+                    PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
+                        .accessibilityLabel("Layout")
                 }
                 .padding(.horizontal, Space.s4)
                 .padding(.vertical, Space.s2)
-                KnowledgeGraphCanvas(
-                    graph: built.graph, selection: $selection, query: query, accessibilityName: "Intent graph")
-                VStack(alignment: .leading, spacing: Space.s1) {
-                    GraphLegend(graph: built.graph)
-                    if built.danglingEdges > 0 {
-                        Text(
-                            built.danglingEdges == 1
-                                ? "1 relation names a node Luuna did not return and is not drawn."
-                                : "\(built.danglingEdges) relations name nodes Luuna did not return and are not drawn."
-                        )
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                    }
+                if layout == .cards {
+                    IntentCards(view: view, query: query, selection: $selection)
+                } else {
+                    graph(built)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.s4)
-                .padding(.vertical, Space.s2)
             }
+        }
+    }
+
+    private func graph(_ built: IntentGraphBuilder.Result) -> some View {
+        VStack(spacing: 0) {
+            KnowledgeGraphCanvas(
+                graph: built.graph, selection: $selection, query: query, accessibilityName: "Intent graph")
+            VStack(alignment: .leading, spacing: Space.s1) {
+                GraphLegend(graph: built.graph)
+                if built.danglingEdges > 0 {
+                    Text(
+                        built.danglingEdges == 1
+                            ? "1 relation names a node Luuna did not return and is not drawn."
+                            : "\(built.danglingEdges) relations name nodes Luuna did not return and are not drawn."
+                    )
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Space.s4)
+            .padding(.vertical, Space.s2)
         }
     }
 
@@ -223,9 +236,8 @@ private struct ProposalCard: View {
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
         }
-        .padding(Space.s3)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .surface(Theme.surfaceMuted, radius: Radius.md)
+        .washCard(.butter, inset: Space.s3)
         .textSelection(.enabled)
     }
 

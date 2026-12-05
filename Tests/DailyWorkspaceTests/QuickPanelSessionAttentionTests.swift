@@ -94,8 +94,8 @@ final class QuickPanelSessionAttentionTests: XCTestCase {
         await attention.check()
         await settle()
         XCTAssertEqual(notified(), [], "you're in its app: no pop yet")
-        await settle()
-        await settle()
+        // The reminder fires 0.4 s after the session appeared; a busy runner can take longer, so wait up to 3 s.
+        for _ in 0..<15 where notified().isEmpty { await settle() }
         XCTAssertEqual(notified(), ["desk"], "still waiting after the reminder delay: probably another session")
     }
 

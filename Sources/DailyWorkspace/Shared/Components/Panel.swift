@@ -43,7 +43,8 @@ extension SectionHeading where Accessory == EmptyView {
 
 /// A titled section of a screen.
 /// - `card`: a Playground card (raised fill, 2 pt ink outline, hard offset shadow, 16 pt radius and inset) with
-///   the heading inside it, above the content. No hover, no dimming.
+///   the heading inside it, above the content. No hover, no dimming. With a `wash`, the card is a Playroom card on
+///   that wash instead of the raised fill.
 /// - `subpanel`: ruled off with a top hairline (inside a card or a detail column), 12 pt gap.
 /// - `plain`: no chrome, 8 pt gap.
 struct Panel<Accessory: View, Content: View>: View {
@@ -52,16 +53,18 @@ struct Panel<Accessory: View, Content: View>: View {
     let title: String
     var description: String?
     var variant: Variant = .card
+    var wash: Wash?
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
     init(
-        _ title: String, description: String? = nil, variant: Variant = .card,
+        _ title: String, description: String? = nil, variant: Variant = .card, wash: Wash? = nil,
         @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.description = description
         self.variant = variant
+        self.wash = wash
         self.accessory = accessory()
         self.content = content()
     }
@@ -73,7 +76,7 @@ struct Panel<Accessory: View, Content: View>: View {
                 heading
                 content
             }
-            .groupedSurface()
+            .cardGround(wash)
             .accessibilityElement(children: .contain)
         case .subpanel:
             VStack(alignment: .leading, spacing: Space.s3) {
@@ -101,22 +104,28 @@ struct Panel<Accessory: View, Content: View>: View {
 
 extension Panel where Accessory == EmptyView {
     init(
-        _ title: String, description: String? = nil, variant: Variant = .card,
+        _ title: String, description: String? = nil, variant: Variant = .card, wash: Wash? = nil,
         @ViewBuilder content: () -> Content
     ) {
-        self.init(title, description: description, variant: variant, accessory: { EmptyView() }, content: content)
+        self.init(
+            title, description: description, variant: variant, wash: wash, accessory: { EmptyView() },
+            content: content)
     }
 }
 
-/// A group of related items (facts, a summary) on its own Playground card, with no heading.
+/// A group of related items (facts, a summary) on its own Playground card, with no heading; on a wash when given.
 struct Tray<Content: View>: View {
+    var wash: Wash?
     @ViewBuilder var content: Content
 
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    init(wash: Wash? = nil, @ViewBuilder content: () -> Content) {
+        self.wash = wash
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) { content }
-            .groupedSurface()
+            .cardGround(wash)
     }
 }
 
@@ -198,4 +207,9 @@ struct GroupedSurface: ViewModifier {
 extension View {
     /// Draws the content as one grouped section (the `.card` panel and `Tray` ground).
     func groupedSurface() -> some View { modifier(GroupedSurface()) }
+
+    /// The grouped ground, or a Playroom card on `wash` when there is one.
+    @ViewBuilder func cardGround(_ wash: Wash?) -> some View {
+        if let wash { washCard(wash, inset: GroupedSurface.inset) } else { groupedSurface() }
+    }
 }

@@ -66,7 +66,7 @@ enum FeedCatchUp {
         case .local: return "task"
         case .reminders: return "reminder"
         case .luuna: return "ticket"
-        case .mail: return "message"
+        case .mail, .gmail: return "message"
         }
     }
 }

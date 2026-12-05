@@ -124,11 +124,11 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertEqual(TodayNoteLocation.current(in: model), .resolved(path: path, exists: true))
     }
 
-    func testNotePreviewIsTheFirstTwelveLines() {
-        let text = (1...20).map { "line \($0)" }.joined(separator: "\n") + "\n\n"
+    func testNotePreviewIsTheFirstFortyLines() {
+        let text = (1...50).map { "line \($0)" }.joined(separator: "\n") + "\n\n"
         let preview = TodayNotePreview(text: text)
-        XCTAssertEqual(preview.lines.count, 12)
-        XCTAssertEqual(preview.lines.last, "line 12")
+        XCTAssertEqual(preview.lines.count, 40)
+        XCTAssertEqual(preview.lines.last, "line 40")
         XCTAssertTrue(preview.isTruncated)
         XCTAssertFalse(TodayNotePreview(text: "# Today\n\n- one\n\n").isTruncated)
         XCTAssertEqual(TodayNotePreview(text: "# Today\n\n- one\n\n").lines, ["# Today", "", "- one"])

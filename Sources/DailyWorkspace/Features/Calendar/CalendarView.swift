@@ -44,6 +44,13 @@ struct CalendarView: View {
             }
         }
         .background(Theme.surface)
+        .focusable()
+        .focusEffectDisabled()
+        .onKeyPress(characters: CharacterSet(charactersIn: CalendarKey.characters)) { press in
+            guard press.modifiers.isEmpty, let key = CalendarKey(press.characters) else { return .ignored }
+            handle(key)
+            return .handled
+        }
         .screenTitle(AppSection.calendar.title)
         .screenToolbar { toolbarItems }
         .sheet(isPresented: $creating) { EventEditorView(event: nil) }
@@ -74,6 +81,14 @@ struct CalendarView: View {
     /// Previous week, Today and next week, then New event once events can be written. Keyboard shortcuts and
     /// their help come from the shortcut catalog, so a rebinding shows here.
     @ViewBuilder private var toolbarItems: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            // Read from now, not the week on screen, so browsing another week keeps the next meeting's Join.
+            if let upcoming = calendar.upcomingEvents(days: 1, at: context.date),
+                let meeting = NextMeeting.find(in: upcoming, now: context.date)
+            {
+                NextMeetingButton(meeting: meeting, now: context.date)
+            }
+        }
         Button {
             move(by: -7)
         } label: {
@@ -83,7 +98,7 @@ struct CalendarView: View {
         .keyboardShortcut(
             KeyboardShortcutCatalog.binding(for: "calendar.previousWeek", preferences: preferences)?.menuShortcut)
         Button("Today") { calendar.show(day: Date()) }
-            .help("Show today")
+            .help("Show today (t). j and k move a day, n and p a week, c adds an event")
             .disabled(Calendar.current.isDateInToday(calendar.selectedDay))
         Button {
             move(by: 7)
@@ -150,6 +165,14 @@ struct CalendarView: View {
     private func shortcutHelp(_ title: String, id: String) -> String {
         guard let binding = KeyboardShortcutCatalog.binding(for: id, preferences: preferences) else { return title }
         return "\(title) (\(KeyboardShortcutCatalog.label(for: binding)))"
+    }
+
+    private func handle(_ key: CalendarKey) {
+        switch key {
+        case .move(let days): move(by: days)
+        case .today: calendar.show(day: Date())
+        case .newEvent: if CalendarAccess.offersNewEvent(calendar.status) { creating = true }
+        }
     }
 
     private func move(by days: Int) {

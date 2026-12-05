@@ -70,6 +70,9 @@ struct OpenLoopsList: View {
         }
         .onDeleteCommand { askToDeleteSelection() }
         .onKeyPress(.space) { pressSpace() ? .handled : .ignored }
+        .onKeyPress(characters: CharacterSet(charactersIn: "erusUh")) { press in
+            pressMailKey(press) ? .handled : .ignored
+        }
         .frame(maxHeight: .infinity)
         .accessibilityLabel("Open loops")
     }
@@ -105,7 +108,7 @@ struct OpenLoopsList: View {
 
     /// A count, with "+" when Mail stopped at its cap and Mail items (or flagged mail beyond the cap) belong here.
     private func count(_ items: [OpenLoop], flaggedMailListed: Bool) -> String {
-        let capped = mailCapped && (flaggedMailListed || items.contains { $0.authority == .mail })
+        let capped = mailCapped && (flaggedMailListed || items.contains { $0.authority.isMail })
         return "\(items.count)" + (capped ? "+" : "")
     }
 
@@ -149,12 +152,31 @@ struct OpenLoopsList: View {
             Divider()
             Button("Delete…", role: .destructive) { actions.delete(loop) }
         }
+        ForEach(MailMessageAction.offered(for: loop), id: \.self) { action in
+            Button("\(action.title)  \(action.key)") { actions.mail(action, loop) }
+        }
+        if loop.authority.isMail { Button("Snooze…  h") { actions.snooze(loop) } }
     }
 
-    /// Return or a double-click: edit a local task, or open or close a mail group.
+    /// Superhuman-style keys on a selected message: e archives, r replies in Mail, u marks read (⇧U unread), s
+    /// flags or unflags, h snoozes here. Each runs once per press; nothing is sent.
+    private func pressMailKey(_ press: KeyPress) -> Bool {
+        guard press.modifiers.subtracting(.shift).isEmpty, let loop = selection.flatMap(lookUp) else { return false }
+        if press.characters == "h", loop.authority.isMail {
+            actions.snooze(loop)
+            return true
+        }
+        guard let action = MailMessageAction.forKey(press.characters, loop: loop)
+        else { return false }
+        actions.mail(action, loop)
+        return true
+    }
+
+    /// Return or a double-click: edit a local task, open a message in Mail, or open or close a mail group.
     private func primaryAction(_ id: String) {
         if let loop = lookUp(id) {
             if loop.ownerActions.contains(.edit) { actions.edit(loop) }
+            if loop.authority.isMail { actions.mail(.open, loop) }
         } else if MailSubjectGroup.isGroupID(id) {
             toggleGroup(id)
         }

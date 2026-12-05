@@ -14,7 +14,7 @@ struct TodayDueSection: View {
     var body: some View {
         let items = TodayDue.items(from: openLoops, on: day)
         let notices = TodayDue.notices(from: openLoops)
-        TodaySection("Due today") {
+        TodaySection("Due today", wash: Wash.butter.color) {
             TodayLink("Open Loops", accessibilityLabel: "Show every open loop") {
                 model.navigation.section = .openLoops
             }
