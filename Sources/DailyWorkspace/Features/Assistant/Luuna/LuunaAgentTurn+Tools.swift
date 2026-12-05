@@ -10,8 +10,8 @@ extension LuunaAgentTurn {
         let pending = uses.filter { offered.contains($0.name) && engine.answer(for: $0.id, in: conversationID) == nil }
         let awaited = Set(pending.map(\.id))
         while !awaited.isSubset(of: Set(latest.keys)) {
-            if settledWhileAway { return }  // the turn ended while disconnected; `follow` re-reads it
-            let event = try await resilient { try await self.nextEvent() }
+            // nil: the turn ended while disconnected; `follow` re-reads it from `history`.
+            guard let event = try await resilient({ try await self.nextEvent() }) else { return }
             switch event {
             case .toolCall(let call) where call.conversationID == conversationID:
                 latest[call.callID] = call

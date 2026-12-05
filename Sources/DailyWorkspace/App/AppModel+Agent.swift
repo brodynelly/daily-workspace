@@ -45,8 +45,9 @@ extension AppModel {
 
     /// Apply `assistantRuntime` and `agent` together, so neither drops the other's tools.
     func applyAssistantRuntime(runtime: AssistantRuntimeSettings? = nil, agent: AgentSettings? = nil) {
-        assistant.applyRuntime(
-            AgentRuntimeLimits(runtime ?? preferences.assistantRuntime, agent: agent ?? preferences.agent))
+        let runtime = runtime ?? preferences.assistantRuntime
+        assistant.applyRuntime(AgentRuntimeLimits(runtime, agent: agent ?? preferences.agent))
+        assistantKey.setEngine(runtime.engine)
     }
 
     /// A separate session for one routine run, sharing the provider, limits, workspace and saving, so a routine

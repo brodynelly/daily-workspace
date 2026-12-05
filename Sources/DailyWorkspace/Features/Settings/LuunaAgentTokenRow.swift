@@ -45,6 +45,7 @@ struct LuunaAgentTokenRow: View {
 
     private func refresh() {
         isSaved = (try? credentials?.token()) != nil
+        model.assistantKey.refreshAgentToken()
     }
 
     private func save() {

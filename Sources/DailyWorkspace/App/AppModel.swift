@@ -97,7 +97,8 @@ final class AppModel: ObservableObject {
         assistantKey = AssistantKey(
             store: dependencies.assistantKeyStore, backgroundReads: dependencies.observesSystem,
             deferInitialRead: dependencies.observesSystem,
-            openRouterStore: dependencies.openRouterKeyStore)
+            openRouterStore: dependencies.openRouterKeyStore,
+            agentTokenStore: dependencies.luunaKeyStore.account(LuunaAgentCredentials.tokenAccount))
         assistant = AssistantSession(
             transport: dependencies.agentTransport, keyStore: dependencies.assistantKeyStore,
             context: assistantContext, isEnabled: preferences.assistantEnabled,

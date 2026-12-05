@@ -47,6 +47,8 @@ final class LuunaAgentEngine: AssistantRunEngine {
 
     private var socketPath: String?
     private var conversations: [UUID: String] = [:]
+    /// Notes for the next question of a chat whose Luuna copy was dropped by `dropAfterFailedChange`.
+    private var carriedNotices: [UUID: String] = [:]
     /// Tool results already sent, per Luuna conversation, by `call_id`.
     private var answered: [String: [String: ToolRunResult]] = [:]
     /// The cancel a failed or stopped run sends on its way out (tests await it).
@@ -71,8 +73,38 @@ final class LuunaAgentEngine: AssistantRunEngine {
             return outcome
         } catch {
             abandoning = turn.abandon()
+            if turn.finished, turn.outcome.changedSomething { dropAfterFailedChange(turn) }
             throw Self.agentError(error)
         }
+    }
+
+    /// Luuna ended the turn itself (failed, stopped or cancelled there) after a tool had changed the vault or
+    /// memory. Luuna leaves such a turn out of what it replays, while the app keeps its completed part
+    /// (`AssistantSession.keepPartial`), so the model would no longer know the change happened and a retry could
+    /// repeat it. Luuna's copy is discarded instead, and the next question in this chat starts a new Luuna
+    /// conversation whose first message names the changes.
+    private func dropAfterFailedChange(_ turn: LuunaAgentTurn) {
+        discard(turn.key)
+        carriedNotices[turn.key] = Self.carriedNotice(turn.outcome.toolCalls)
+    }
+
+    /// The note for the next question after `dropAfterFailedChange`, until Luuna accepts that question.
+    func carriedNotice(for conversation: UUID) -> String? { carriedNotices[conversation] }
+
+    func clearCarriedNotice(for conversation: UUID) {
+        carriedNotices[conversation] = nil
+    }
+
+    static func carriedNotice(_ calls: [AssistantToolCall]) -> String {
+        let changes = calls.filter { !$0.isError && AssistantTool(rawValue: $0.name)?.isReadOnly == false }
+            .map { call in
+                let paths = call.citations.map(\.value)
+                return paths.isEmpty ? call.name : "\(call.name) (\(paths.joined(separator: ", ")))"
+            }
+        return "<earlier_answer_failed>\nAn earlier answer in this chat stopped with an error after these tool calls "
+            + "had already run: \(changes.joined(separator: "; ")). The earlier conversation could not be carried "
+            + "over. Changes marked applied are in the vault and the rest are waiting for review: read the notes "
+            + "again before changing them, and don't repeat a change that is already there.\n</earlier_answer_failed>"
     }
 
     /// Whether this app session knows Luuna's conversation for `conversation`.
@@ -91,6 +123,7 @@ final class LuunaAgentEngine: AssistantRunEngine {
     /// The app no longer needs `conversation` (a cleared chat, a deleted saved chat): forget it and ask Luuna to
     /// delete its copy. Best effort and never awaited by the UI; a failure is logged by code only.
     func discard(_ conversation: UUID) {
+        carriedNotices[conversation] = nil
         guard let luuna = conversations.removeValue(forKey: conversation) else { return }
         answered[luuna] = nil
         deleteOnHost([luuna])
@@ -99,6 +132,7 @@ final class LuunaAgentEngine: AssistantRunEngine {
     /// Every saved chat was deleted: discard every conversation this app session knows, except `kept`.
     func discardAll(except kept: UUID?) {
         let gone = conversations.filter { $0.key != kept }
+        carriedNotices = carriedNotices.filter { $0.key == kept }
         for (conversation, luuna) in gone {
             conversations[conversation] = nil
             answered[luuna] = nil

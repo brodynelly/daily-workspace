@@ -13,7 +13,7 @@ final class LuunaAgentTurn {
     let configuration: AssistantSession.Configuration
     let runner: AssistantToolRunner
     /// The app's conversation this turn belongs to.
-    private let key: UUID
+    let key: UUID
     private let requestID: String
     let offered: Set<String>
     var client: LuunaAgentClient?
@@ -188,9 +188,12 @@ final class LuunaAgentTurn {
     private func submit() async throws {
         guard let client else { throw LuunaAgentLinkError.dropped }
         // The same request id on a resubmit after a reconnect: Luuna answers `duplicate` with the same turn.
+        // A note about changes a failed earlier answer made goes first, sent to Luuna only (`carriedNotice`).
+        let note = engine.carriedNotice(for: key).map { [AgentContentBlock.text($0).raw] } ?? []
         let reply = try await client.request(
-            .submit(conversationID: conversationID, requestID: requestID, content: run.opening.content))
+            .submit(conversationID: conversationID, requestID: requestID, content: note + run.opening.content))
         guard case .accepted(let turnID, let duplicate) = reply else { throw LuunaAgentEngine.failure(reply) }
+        engine.clearCarriedNotice(for: key)
         self.turnID = turnID
         // A duplicate while the conversation was idle at the reconnect's `open`: the turn ended while away and no
         // event for it will come, so it is read back from `history` instead of waited for.
@@ -203,12 +206,16 @@ final class LuunaAgentTurn {
         while true {
             try Task.checkCancellation()
             if settledWhileAway { return try await resync() }
-            let event = try await resilient { try await self.nextEvent() }
+            // nil: a reconnect found the turn over, so no event will come; the check above reads it from `history`.
+            guard let event = try await resilient({ try await self.nextEvent() }) else { continue }
             if let outcome = try await handle(event) { return outcome }
         }
     }
 
-    func nextEvent() async throws -> LuunaAgentEvent {
+    /// The next event, or nil once a reconnect found the turn already over (`settledWhileAway`): Luuna sends nothing
+    /// more for it, so waiting would never end. Checked on every attempt, so a retry after a reconnect returns too.
+    func nextEvent() async throws -> LuunaAgentEvent? {
+        if settledWhileAway { return nil }
         guard let client else { throw LuunaAgentLinkError.dropped }
         return try await client.nextEvent()
     }
