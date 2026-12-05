@@ -5,3 +5,4 @@
 .luuna/beacon/prompts.jsonl merge=union
 .luuna/beacon/schemas.jsonl merge=union
 .luuna/beacon/artifacts.jsonl merge=union
+.luuna/roots/*.jsonl merge=union
