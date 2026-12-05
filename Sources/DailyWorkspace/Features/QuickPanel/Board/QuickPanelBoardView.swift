@@ -18,13 +18,18 @@ struct QuickPanelBoardView: View {
             header
             if let value = work.board.value {
                 GeometryReader { geometry in
+                    let detailWidth = board.showsDetail ? max(260, geometry.size.width * 0.38) : 0
                     HStack(alignment: .top, spacing: 8) {
-                        lanes(value)
+                        lanes(
+                            value,
+                            width: Self.laneWidth(
+                                available: geometry.size.width - detailWidth - (board.showsDetail ? 8 : 0),
+                                lanes: value.columns.count))
                         if board.showsDetail {
                             QuickPanelFrameBox(title: "Ticket", trailing: work.selectedTicketID ?? "", active: true) {
                                 detail
                             }
-                            .frame(width: max(260, geometry.size.width * 0.38))
+                            .frame(width: detailWidth)
                         }
                     }
                     .padding(.top, 7)
@@ -57,7 +62,13 @@ struct QuickPanelBoardView: View {
         .truncationMode(.middle)
     }
 
-    private func lanes(_ value: LuunaBoard) -> some View {
+    /// Lanes share the room so whole lanes show (at least 200 pt each); the rest scroll into view with the cursor.
+    static func laneWidth(available: CGFloat, lanes: Int) -> CGFloat {
+        let fitting = max(1, min(lanes, Int((available + 8) / 208)))
+        return max(200, (available - CGFloat(fitting - 1) * 8) / CGFloat(fitting))
+    }
+
+    private func lanes(_ value: LuunaBoard, width: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 8) {
@@ -68,7 +79,7 @@ struct QuickPanelBoardView: View {
                         ) {
                             cards(lane, laneIndex: index)
                         }
-                        .frame(width: 230)
+                        .frame(width: width)
                         .id(index)
                     }
                 }
@@ -78,7 +89,18 @@ struct QuickPanelBoardView: View {
         }
     }
 
+    /// One lane's cards; the cursor's lane scrolls to keep the selected card (j/k, gg/G) in view.
     private func cards(_ lane: LuunaBoardLane, laneIndex: Int) -> some View {
+        ScrollViewReader { proxy in
+            cardList(lane, laneIndex: laneIndex)
+                .onChange(of: board.cursor) { _, cursor in
+                    guard cursor.lane == laneIndex else { return }
+                    proxy.scrollTo(cursor.card)
+                }
+        }
+    }
+
+    private func cardList(_ lane: LuunaBoardLane, laneIndex: Int) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 6) {
                 if lane.cards.isEmpty { Text("No cards").foregroundStyle(Ink.meta) }
@@ -87,7 +109,7 @@ struct QuickPanelBoardView: View {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(card.title).foregroundStyle(Ink.primary).lineLimit(3)
                         HStack(spacing: 6) {
-                            if let id = card.ticketID { Text(id).foregroundStyle(Ink.meta) }
+                            if let id = card.ticketID { Text(id).foregroundStyle(Ink.meta).layoutPriority(-1) }
                             if let state = card.state {
                                 Text("run \(state.rawValue)").foregroundStyle(Ink.cyan)
                             }
@@ -99,6 +121,7 @@ struct QuickPanelBoardView: View {
                     .background(selected ? Ink.selection : Color.clear)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(selected ? .isSelected : [])
+                    .id(index)
                 }
             }
         }

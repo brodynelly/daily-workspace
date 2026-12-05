@@ -94,7 +94,13 @@ struct RootsView: View {
     private func nodeDetail(_ node: LuunaIntentNode, view: LuunaIntentView) -> some View {
         VStack(alignment: .leading, spacing: Space.s3) {
             HStack(spacing: Space.s2) {
-                Circle().fill(GraphStyle.color(group: node.kind.rawValue)).frame(width: 10, height: 10)
+                Circle()
+                    .fill(
+                        GraphStyle.color(
+                            group: node.kind.rawValue,
+                            among: GraphStyle.groups(of: IntentGraphBuilder.build(view).graph))
+                    )
+                    .frame(width: 10, height: 10)
                 Text(verbatim: node.slug)
                     .textRole(.sectionTitle, lineBox: false)
                     .foregroundStyle(Theme.ink)

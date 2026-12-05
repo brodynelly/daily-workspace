@@ -26,6 +26,14 @@ extension QuickPanelController {
 
     var currentBoard: LuunaBoard? { model?.luunaWork.board.value }
 
+    /// The stats bar's count on Board: the board's cards, or nil (no count) before the board was read.
+    var boardStat: (count: String, unit: String)? {
+        guard currentRoute == .board else { return nil }
+        guard let board = currentBoard else { return ("—", "cards") }
+        let count = board.columns.reduce(0) { $0 + $1.cards.count }
+        return ("\(count)", count == 1 ? "card" : "cards")
+    }
+
     func loadBoard() {
         board.showsDetail = false
         guard let model else { return }

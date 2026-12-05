@@ -24,7 +24,7 @@ struct LuunaBoardView: View {
                         .padding(.top, Space.s3)
                 }
                 if luunaWork.selectedTicketID != nil {
-                    TabDetailSplit {
+                    TabDetailSplit(sideWidth: 360) {
                         lanes(board)
                     } side: {
                         detail
@@ -62,11 +62,13 @@ struct LuunaBoardView: View {
     private var detail: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.s3) {
-                HStack {
-                    Text("Ticket")
+                HStack(alignment: .firstTextBaseline) {
+                    // The ticket's own title leads its detail; "Ticket" until the list names it.
+                    Text(verbatim: luunaWork.selectedTicketID.flatMap { ticketsByID[$0]?.title } ?? "Ticket")
                         .textRole(.sectionTitle, lineBox: false)
                         .foregroundStyle(Theme.ink)
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Space.s2)
                     RowIconButton(symbol: "xmark", label: "Close the ticket detail") {
                         luunaWork.selectTicket(nil)
                     }
@@ -180,6 +182,7 @@ struct LuunaBoardCardView: View {
                     HStack(spacing: Space.s1) {
                         Image(systemName: "gearshape.2").iconRole(.caption).foregroundStyle(Theme.inkMuted)
                         Text("Agent run").textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
+                            .fixedSize()
                         StatusBadge(state.rawValue, tone: LuunaStatusWords.tone(forNative: state))
                         if let run = card.runID { ShortId(run, kind: "agent run id") }
                     }

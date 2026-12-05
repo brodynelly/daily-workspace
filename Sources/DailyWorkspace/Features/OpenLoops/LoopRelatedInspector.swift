@@ -50,18 +50,26 @@ struct LoopRelatedInspector: View {
                         Button {
                             model.openNote(note.path)
                         } label: {
-                            row(note.title, detail: note.path, shared: note.shared)
+                            row(note.title, detail: note.path, shared: note.shared, symbol: "doc.text")
                         }
                         .buttonStyle(.plain)
                         .help("Open \(note.path) in Notes")
                     }
                     section("Luuna tickets", context.tickets) { ticket in
-                        VStack(alignment: .leading, spacing: Space.sHalf) {
-                            row(ticket.title, detail: "\(ticket.projectID) · \(ticket.ticketID)", shared: ticket.shared)
+                        row(
+                            ticket.title, detail: "\(ticket.projectID) · \(ticket.ticketID)", shared: ticket.shared,
+                            symbol: "rectangle.split.3x1"
+                        ) {
+                            // The ticket's own status, as Luuna wrote it; never the task's.
                             if let status = ticket.status {
-                                Text(verbatim: "Ticket status in Luuna: \(status)")
-                                    .textRole(.caption, lineBox: false)
-                                    .foregroundStyle(Theme.inkMuted)
+                                HStack(spacing: Space.s1) {
+                                    Text("Status in Luuna")
+                                        .textRole(.caption, lineBox: false)
+                                        .foregroundStyle(Theme.inkMuted)
+                                    StatusBadge(
+                                        status,
+                                        tone: LuunaStatusWords.tone(forNative: LuunaNativeValue(rawValue: status)))
+                                }
                             }
                         }
                     }
@@ -71,7 +79,7 @@ struct LoopRelatedInspector: View {
                             detail: event.isAllDay
                                 ? event.start.formatted(.dateTime.weekday().month().day()) + ", all day"
                                 : event.start.formatted(.dateTime.weekday().month().day().hour().minute()),
-                            shared: event.shared)
+                            shared: event.shared, symbol: "calendar")
                     }
                 } else {
                     Text("Select a local task to see notes, tickets and events that share its words.")
@@ -84,7 +92,8 @@ struct LoopRelatedInspector: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.surface)
-        .task(id: loop?.id) { await load() }
+        // The title is part of the identity: renaming the task reads its related items again.
+        .task(id: loop.map { [$0.id, $0.title] }) { await load() }
     }
 
     private func load() async {
@@ -104,7 +113,7 @@ struct LoopRelatedInspector: View {
     private func section<Value: Identifiable & Equatable & Sendable, Row: View>(
         _ title: String, _ read: LoopRelatedContext.Read<Value>, @ViewBuilder row: @escaping (Value) -> Row
     ) -> some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: .leading, spacing: Space.s3) {
             Text(title)
                 .textRole(.label, lineBox: false)
                 .foregroundStyle(Theme.ink)
@@ -126,22 +135,34 @@ struct LoopRelatedInspector: View {
         }
     }
 
-    private func row(_ title: String, detail: String, shared: [String]) -> some View {
-        VStack(alignment: .leading, spacing: Space.sHalf) {
-            Text(verbatim: title)
-                .textRole(.bodySmall, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .multilineTextAlignment(.leading)
-            Text(verbatim: detail)
-                .textRole(.caption, lineBox: false)
+    /// One related item: its kind's icon, title, where it is, the words it shares, then any extra line.
+    private func row(
+        _ title: String, detail: String, shared: [String], symbol: String,
+        @ViewBuilder extra: () -> some View = { EmptyView() }
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            Image(systemName: symbol)
+                .iconRole(.caption)
                 .foregroundStyle(Theme.inkMuted)
-                .lineLimit(1)
-                .truncationMode(.middle)
-            Text(verbatim: "Related: shares " + shared.joined(separator: ", "))
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
+                .frame(width: 16)
+            VStack(alignment: .leading, spacing: Space.sHalf) {
+                Text(verbatim: title)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.leading)
+                Text(verbatim: detail)
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Text(verbatim: "Shares " + shared.joined(separator: ", "))
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                extra()
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Related: a hint, not a status"))
     }
 }

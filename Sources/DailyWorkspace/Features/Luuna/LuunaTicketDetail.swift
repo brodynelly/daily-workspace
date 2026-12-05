@@ -38,7 +38,9 @@ struct LuunaTicketDetail: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             }
-            LuunaWorkNote(name: "Ticket detail", observation: luunaWork.selectedTicket)
+            if luunaWork.selectedTicket.state != .unavailable(.notChecked) {
+                LuunaWorkNote(name: "Ticket detail", observation: luunaWork.selectedTicket)
+            }
         }
         .task(id: ticketID) {
             if luuna.isConnected { await luunaWork.refreshSelectedTicket() }

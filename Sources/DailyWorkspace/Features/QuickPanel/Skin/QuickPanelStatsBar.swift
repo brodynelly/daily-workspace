@@ -18,6 +18,8 @@ struct QuickPanelStatsBar: View {
             }
             if let error = controller.error {
                 Text(error).foregroundStyle(Ink.notice)
+            } else if !controller.aiPopup.isVisible, let board = controller.boardStat {
+                stat(board.count, board.unit)
             } else if !controller.aiPopup.isVisible {
                 stat("\(controller.rows.count)", controller.rows.count == 1 ? "item" : "items")
             }

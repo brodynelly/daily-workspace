@@ -44,8 +44,10 @@ final class ScreenSnapshotTests: XCTestCase {
         },
         SnapshotScene(screen: "projects", state: "boardTicket") { workspace in
             workspace.selectLuunaProject("daily-workspace", tab: .board)
-            workspace.model.luunaWork.selectTicket("tkt_7f3a91c2e4b5")
-            RunLoopSpin.spin(for: 0.3)
+            let work = workspace.model.luunaWork
+            work.selectTicket("tkt_7f3a91c2e4b5")
+            Task { await work.refreshSelectedTicket() }
+            RunLoopSpin.spin(for: 0.4)
         },
         SnapshotScene(screen: "projects", state: "expertise") {
             $0.selectLuunaProject("daily-workspace", tab: .expertise)

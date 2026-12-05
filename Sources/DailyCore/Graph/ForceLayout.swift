@@ -182,6 +182,19 @@ public struct ForceLayout: Equatable, Sendable {
         return taken
     }
 
+    /// A new layout of `graph` from `seed`, settled for up to `maximumSteps` on a background thread, so the
+    /// quadratic steps never run on the main actor. Returns nil when the calling task was cancelled meanwhile.
+    public static func settled(
+        _ graph: KnowledgeGraph, seed: [String: GraphPoint] = [:], maximumSteps: Int
+    ) async -> ForceLayout? {
+        let layout = await Task.detached(priority: .userInitiated) {
+            var layout = ForceLayout(graph: graph, seed: seed)
+            layout.settle(maximumSteps: maximumSteps)
+            return layout
+        }.value
+        return Task.isCancelled ? nil : layout
+    }
+
     /// Holds a node at `point` (a drag); the forces no longer move it.
     public mutating func pin(_ id: String, at point: GraphPoint) {
         guard positions[id] != nil else { return }

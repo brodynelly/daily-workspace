@@ -197,6 +197,25 @@ final class ForceLayoutTests: XCTestCase {
         XCTAssertEqual(first.positions, second.positions)
     }
 
+    @MainActor
+    func testSettlingOffTheMainActorMatchesSettlingInPlace() async throws {
+        let graph = try graph()
+        var inPlace = ForceLayout(graph: graph)
+        inPlace.settle(maximumSteps: 160)
+        let settled = await ForceLayout.settled(graph, maximumSteps: 160)
+        XCTAssertEqual(settled?.positions, inPlace.positions)
+    }
+
+    func testACancelledSettleIsDropped() async throws {
+        let graph = try graph()
+        let task = Task { () -> ForceLayout? in
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await ForceLayout.settled(graph, maximumSteps: 10)
+        }
+        let result = await task.value
+        XCTAssertNil(result)
+    }
+
     func testTheLayoutComesToRest() throws {
         var layout = ForceLayout(graph: try graph())
         let steps = layout.settle(maximumSteps: 2000)

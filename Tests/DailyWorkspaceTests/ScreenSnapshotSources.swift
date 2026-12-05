@@ -31,6 +31,7 @@ enum SnapshotLuuna {
         reader.set("home", decode(LuunaHome.self, home))
         reader.set("board", decode(LuunaBoard.self, board))
         reader.set("tickets", decode([LuunaTicketRecord].self, tickets))
+        reader.set("showTicket", decode(LuunaTicketRecord.self, ticketDetail))
         return reader
     }
 
@@ -63,6 +64,17 @@ enum SnapshotLuuna {
                      "state":"running"}]},
           {"column":{"id":"review","title":"Review"},"cards":[]},
           {"column":{"id":"prs","title":"PRs"},"cards":[]}]}
+        """
+
+    /// `lu show-ticket tkt_7f3a91c2e4b5 --json`: the one ticket the scenes open.
+    private static let ticketDetail = """
+        {"id":"tkt_7f3a91c2e4b5","project_id":"daily-workspace","revision":3,"schema_version":"1",
+         "title":"Screen snapshot harness","status":"in_progress","source":"human","priority":1,
+         "labels":["ui","tests"],"repository_ids":["app"],
+         "intent":"Render every screen in light and dark so design changes are reviewed from images.",
+         "acceptance_criteria":["Every screen renders at 1440 and 860 wide","Light and dark for each scene",
+                                "Runs only when DW_SNAPSHOT_DIR is set"],
+         "created_at":"2026-12-02T15:04:00Z","updated_at":"2026-12-04T22:41:00Z"}
         """
 
     private static let tickets = """

@@ -50,7 +50,11 @@ struct OpenLoopsView: View {
             if let composer {
                 LoopComposer(owner: composer) { self.composer = nil }
             }
-            OpenLoopsSourceStrip(summaries: summaries, perform: perform)
+            // A one-source screen with nothing listed explains its source and fix in the empty state; the strip
+            // would repeat both.
+            if !(sections.isEmpty && authorities.count == 1) {
+                OpenLoopsSourceStrip(summaries: summaries, perform: perform)
+            }
             feedback
             if let summary = filter.summary { filterLine(summary) }
             if sections.isEmpty {

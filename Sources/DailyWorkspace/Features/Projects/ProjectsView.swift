@@ -156,7 +156,9 @@ struct ProjectsView: View {
     @ViewBuilder private var content: some View {
         if let records = luuna.projects.value, !records.isEmpty || hasSelection {
             split
-        } else if luuna.projects.value != nil {
+        } else if luuna.projects.value != nil, luuna.projects.state.isSuccess {
+            // Only a current, successful read may say there are none; a retained empty list after a failed read
+            // shows the failure below.
             Page(width: .fill) {
                 EmptyState(
                     "No Luuna projects",

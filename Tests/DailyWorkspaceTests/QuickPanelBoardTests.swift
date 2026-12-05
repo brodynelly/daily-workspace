@@ -82,18 +82,27 @@ final class QuickPanelBoardTests: XCTestCase {
 
     func testTheBoardLaysOutInThePascalSkin() async throws {
         let (panel, model) = await makePanel()
-        press(panel, "bj")
+        press(panel, "bll")
         XCTAssertTrue(panel.handleKey(keyCode: 36))
         await model.luunaWork.refreshSelectedTicket()
-        let host = NSHostingView(rootView: QuickPanelPascalSkin(controller: panel).workspaceEnvironment(model))
-        host.frame = NSRect(x: 0, y: 0, width: 1060, height: 680)
-        host.layoutSubtreeIfNeeded()
-        RunLoopSpin.spin(for: 0.2)
-        guard let folder = ProcessInfo.processInfo.environment["DW_SNAPSHOT_DIR"],
-            let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)
-        else { return }
-        host.cacheDisplay(in: host.bounds, to: rep)
-        try rep.representation(using: .png, properties: [:])?
-            .write(to: URL(fileURLWithPath: folder).appendingPathComponent("quickpanel-board.png"))
+        XCTAssertEqual(model.luunaWork.selectedTicket.value?.id, "tkt_7f3a91c2e4b5")
+        for appearance in SnapshotAppearance.allCases {
+            // The panel draws over HUD glass; a dark backing stands in for it.
+            let host = NSHostingView(
+                rootView: QuickPanelPascalSkin(controller: panel).workspaceEnvironment(model)
+                    .background(Color.black.opacity(0.85)))
+            host.appearance = appearance.appearance
+            host.frame = NSRect(x: 0, y: 0, width: 1060, height: 680)
+            host.layoutSubtreeIfNeeded()
+            RunLoopSpin.spin(for: 0.2)
+            guard let folder = ProcessInfo.processInfo.environment["DW_SNAPSHOT_DIR"],
+                let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)
+            else { continue }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?
+                .write(
+                    to: URL(fileURLWithPath: folder).appendingPathComponent(
+                        "quickPanel-board-\(appearance.rawValue)-1060.png"))
+        }
     }
 }
