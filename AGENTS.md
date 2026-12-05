@@ -59,6 +59,7 @@ Report the real exit status of `swift test`, not filtered output.
 - Statuses, owners, paths and dates in the UI come from adapters, never from model text. Claims must cite a record ID or path.
 - Note text leaves the Mac only when the user has enabled the Assistant. Keys live in the Keychain. Never log note text, chat or keys.
 - Keep the transcript append-only; replay thinking blocks unchanged. Saved conversations (approved 2026-11-26, on by default, Settings → AI → Agent) are AES-GCM sealed under a Keychain key in `agent/conversations/`; nothing else writes chat to disk.
+- The opt-in Luuna engine (2026-12-05) runs the loop in Luuna's agent host over its socket while every tool still runs in the app; the local loop stays the default. See docs/AGENT-RUNTIME.md › Luuna engine.
 
 **UI and state**
 - App-owned files (settings, `tasks.json`, recovery, and later the ledger and associations) live in `~/.config/daily-workspace/` via `WorkspaceDirectory`. Never write them to Application Support or the vault. Secrets stay in the Keychain.

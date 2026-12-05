@@ -1,11 +1,14 @@
 import DailyCore
 import Foundation
 
-/// Whether the selected provider has an API key in the Keychain. The key itself is never kept here:
-/// `AssistantSession` reads its provider-specific entry for each request.
+/// Whether the selected provider has an API key in the Keychain, and, with the Luuna engine, whether Luuna's agent
+/// token is saved. The secrets themselves are never kept here: `AssistantSession` reads its provider-specific entry
+/// for each request, and the Luuna engine reads its token per run.
 @MainActor
 final class AssistantKey: ObservableObject {
     @Published private(set) var isSaved = false
+    /// Whether Luuna's agent token is saved; read while the engine is `luuna`.
+    @Published private(set) var agentTokenSaved = false
     /// Why the Keychain could not be read; nil after a successful read.
     @Published private(set) var readError: String?
     @Published private(set) var isChecking = false
@@ -16,14 +19,21 @@ final class AssistantKey: ObservableObject {
     private let deferInitialRead: Bool
     private var hasStartedRead = false
     private var refreshGeneration = 0
+    private var agentTokenGeneration = 0
     private var provider: AssistantProvider = .anthropic
+    /// The engine Settings chose: it decides which credential `canAsk` needs.
+    @Published private(set) var engine = AssistantEngine.local
+    /// Where Luuna's agent token is kept (`LuunaAgentCredentials.tokenAccount`); nil where it isn't wired.
+    private let agentTokenStore: APIKeyStore?
 
     init(
         store: APIKeyStore, backgroundReads: Bool = false, deferInitialRead: Bool = false,
-        openRouterStore: APIKeyStore = KeychainAPIKeyStore(service: AssistantSession.openRouterKeyService)
+        openRouterStore: APIKeyStore = KeychainAPIKeyStore(service: AssistantSession.openRouterKeyService),
+        agentTokenStore: APIKeyStore? = nil
     ) {
         self.store = store
         self.openRouterStore = openRouterStore
+        self.agentTokenStore = agentTokenStore
         self.backgroundReads = backgroundReads
         self.deferInitialRead = deferInitialRead
         if deferInitialRead {
@@ -45,7 +55,52 @@ final class AssistantKey: ObservableObject {
 
     private var currentStore: APIKeyStore { provider == .anthropic ? store : openRouterStore }
 
+    /// Whether a question can be sent: the selected provider's key on the local engine, Luuna's agent token on the
+    /// `luuna` engine (which asks with Luuna's own provider key, never the app's).
+    var canAsk: Bool { engine == .luuna ? agentTokenSaved : isSaved }
+
+    func setEngine(_ selected: AssistantEngine) {
+        if engine != selected { engine = selected }
+        refreshAgentToken()
+    }
+
+    /// Read whether Luuna's agent token is saved. Only while the engine is `luuna`, so the local engine never
+    /// touches the Luuna Keychain service. With background reads the Keychain is read off the main actor, and a
+    /// result that a newer read or engine change superseded is dropped.
+    func refreshAgentToken() {
+        agentTokenGeneration += 1
+        guard engine == .luuna, let agentTokenStore else {
+            agentTokenSaved = false
+            return
+        }
+        guard backgroundReads else {
+            agentTokenSaved = Self.agentTokenSaved(in: agentTokenStore)
+            return
+        }
+        let generation = agentTokenGeneration
+        Task.detached { [weak self] in
+            let saved = Self.agentTokenSaved(in: agentTokenStore)
+            await self?.finishAgentTokenRefresh(generation: generation, saved: saved)
+        }
+    }
+
+    private func finishAgentTokenRefresh(generation: Int, saved: Bool) {
+        guard agentTokenGeneration == generation, engine == .luuna else { return }
+        agentTokenSaved = saved
+    }
+
+    private nonisolated static func agentTokenSaved(in store: APIKeyStore) -> Bool {
+        do {
+            let token = try store.read()?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return token?.isEmpty == false
+        } catch {
+            Log.assistant.error("Luuna agent token could not be read: \(Log.code(error), privacy: .public)")
+            return false
+        }
+    }
+
     func refresh() {
+        refreshAgentToken()
         let readStarted = hasStartedRead
         hasStartedRead = true
         guard backgroundReads else {

@@ -22,7 +22,7 @@ extension AssistantSession {
         let sibling = AssistantSession(
             transport: transport, keyStore: keyStore, context: context, vaultAgents: vaultAgents,
             configuration: configuration, isEnabled: isEnabled, openRouterTransport: openRouterTransport,
-            openRouterKeyStore: openRouterKeyStore)
+            openRouterKeyStore: openRouterKeyStore, luunaEngine: luunaEngine)
         sibling.workspace = workspace
         sibling.contextIdentity = contextIdentity
         sibling.origin = origin
@@ -30,11 +30,12 @@ extension AssistantSession {
         return sibling
     }
 
-    /// Identifies the model context a transcript was built in: the vault identity, system prompt and tools. A
-    /// saved conversation is replayed only into the same context, across launches too.
+    /// Identifies the model context a transcript was built in: the vault identity, system prompt and tools (and the
+    /// Luuna engine, which holds its own copy). A saved conversation is replayed only into the same context, across
+    /// launches too. The local engine's fingerprint is unchanged, so chats saved before engines existed still match.
     var contextFingerprint: String {
-        let bytes =
-            Data(contextIdentity.utf8) + OrderedJSON.array(system).encoded() + OrderedJSON.array(tools).encoded()
+        let identity = configuration.engine == .luuna ? contextIdentity + "#engine=luuna" : contextIdentity
+        let bytes = Data(identity.utf8) + OrderedJSON.array(system).encoded() + OrderedJSON.array(tools).encoded()
         return RestartLedger.sha256(of: bytes)
     }
 }

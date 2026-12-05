@@ -10,6 +10,19 @@ struct AIRuntimeSettingsSection: View {
 
     var body: some View {
         Section {
+            Picker(selection: $preferences.assistantRuntime.engine) {
+                ForEach(AssistantEngine.allCases, id: \.self) { engine in
+                    Text(engine.title).tag(engine)
+                }
+            } label: {
+                Text("Engine")
+                Text("Luuna runs the loop in its agent host; lookups and vault changes still run here.")
+                    .settingsSubtitle()
+            }
+            .pickerStyle(.menu)
+            if runtime.engine == .luuna {
+                LuunaAgentTokenRow()
+            }
             SettingsRow(
                 "Lookup rounds per question",
                 description: "After the last round the Assistant answers from what it has and says what it missed."

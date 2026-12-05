@@ -112,6 +112,7 @@ extension QuickPanelController {
                 if let archive = model?.conversationArchive, !archive.delete(id) {
                     aiPopup.notice = archive.storageError ?? "This chat could not be deleted."
                 } else {
+                    model?.assistant.luunaEngine?.discard(id)
                     aiPopup.discard(id)
                     aiPopup.notice = nil
                     aiPopup.chatIndex = min(row, aiChatRowCount - 1)

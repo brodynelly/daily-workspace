@@ -73,6 +73,10 @@ struct AgentError: LocalizedError, Equatable {
         case missingKey, keychain, unauthorized, forbidden, notFound, rateLimited, overloaded, server
         case badRequest, tooLarge, timedOut, offline, network, incomplete, refused, truncated, toolLimit
         case invalidDraft, busy, disabled
+        /// The opt-in Luuna engine: its agent host can't be reached (no socket, not running, connection lost).
+        case engineUnavailable
+        /// The opt-in Luuna engine: the host refused the request (protocol, profile, tools or seal key).
+        case engineRefused
     }
 
     let kind: Kind
