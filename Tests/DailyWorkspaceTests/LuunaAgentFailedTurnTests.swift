@@ -46,6 +46,50 @@ final class LuunaAgentFailedTurnTests: XCTestCase {
         (submit.object["content"] as? [[String: Any]] ?? []).compactMap { $0["text"] as? String }
     }
 
+    func testALostConnectionAfterAWriteStartsANewLuunaConversationThatNamesTheChange() async throws {
+        host.respond = { [createNote, createInput] message in
+            let known = message.object["conversation_id"] as? String
+            switch message.type {
+            case "hello": return [HostLine.helloOK(message.id)]
+            case "open" where known == nil && message.connection == 1: return [HostLine.opened(message.id, "c1")]
+            case "open" where known == nil: return [HostLine.opened(message.id, "c2")]
+            case "open": return [HostLine.opened(message.id, known ?? "")]
+            case "submit" where known == "c1":
+                return [
+                    HostLine.accepted(message.id, "t1"), HostLine.turnStarted("c1", "t1"),
+                    HostLine.assistant("c1", "t1", [createNote], stop: "tool_use"),
+                    HostLine.toolCall("toolu_w", "create_note", input: createInput, park: "w1"),
+                ]
+            // The write landed, then the connection died before Luuna could confirm anything.
+            case "tool_result": return [HostLine.drop]
+            case "submit":
+                return [
+                    HostLine.accepted(message.id, "t2"),
+                    HostLine.assistant("c2", "t2", [HostLine.text("It's saved.")], stop: "end_turn"),
+                    HostLine.turnFinished("c2", "t2"),
+                ]
+            case "delete": return [HostLine.deleted(message.id)]
+            default: return []
+            }
+        }
+        engine.maxReconnects = 0
+        let workspace = HookedAgentWorkspace()
+        let session = makeSession(workspace: workspace)
+        await ask(session, "Save this idea")
+        await engine.abandoning?.value
+
+        XCTAssertNotNil(session.error)
+        XCTAssertEqual(workspace.base.requests, [.create(path: "00-inbox/idea.md", text: "An idea")])
+
+        await ask(session, "Did it save?")
+        await engine.deletion?.value
+        XCTAssertNil(session.error)
+        XCTAssertNil(host.messages("open").last?.object["conversation_id"] as? String, "a new Luuna conversation")
+        XCTAssertEqual(host.messages("delete").map { $0.object["conversation_id"] as? String }, ["c1"])
+        let note = try XCTUnwrap(host.messages("submit").last.flatMap { texts(of: $0).first })
+        XCTAssertTrue(note.contains("earlier_answer_failed") && note.contains("create_note"), note)
+    }
+
     func testAFailedTurnAfterAWriteStartsANewLuunaConversationThatNamesTheChange() async throws {
         host.respond = { [createNote, createInput] message in
             let known = message.object["conversation_id"] as? String

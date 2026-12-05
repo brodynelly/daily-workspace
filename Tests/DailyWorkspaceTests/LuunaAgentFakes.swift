@@ -150,7 +150,9 @@ enum HostLine {
 
     /// A provider message object; `blocks` are content block JSON texts, spliced as written.
     static func message(_ blocks: [String], stop: String, usage: String? = nil) -> String {
-        #"{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":["#
+        // Each distinct message gets its own id, as the provider's do (`resync` tells messages apart by id).
+        let id = "msg_" + String(UInt(bitPattern: (blocks.joined() + stop).hashValue), radix: 16)
+        return #"{"id":"\#(id)","type":"message","role":"assistant","model":"claude-opus-5-5","content":["#
             + blocks.joined(separator: ",") + #"],"stop_reason":"\#(stop)""#
             + (usage.map { #","usage":\#($0)"# } ?? "") + "}"
     }

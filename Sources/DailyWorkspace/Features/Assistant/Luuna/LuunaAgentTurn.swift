@@ -38,6 +38,8 @@ final class LuunaAgentTurn {
     var acknowledged: Set<String> = []
     /// The tool uses of the model message whose results are still being gathered.
     var openRound: [AgentToolUse]?
+    /// Provider ids of the assistant messages received as events, so `resync` counts only the others.
+    var receivedMessageIDs: Set<String> = []
 
     /// Stop reasons after which Luuna commits the message and then fails the turn with `stopped` (amendment A3).
     static let stoppingReasons: Set<String> = ["refusal", "max_tokens", "model_context_window_exceeded"]
@@ -89,14 +91,18 @@ final class LuunaAgentTurn {
     /// whole turn on both sides.
     @discardableResult
     func abandon() -> Task<Void, Never>? {
+        let keepPartial = outcome.changedSomething
+        let unsettled = !finished && turnID != nil && !conversationID.isEmpty
+        // Until Luuna confirms it kept the completed part, the change counts as possibly lost on its side.
+        if unsettled, keepPartial { engine.expectPartialCancel(self) }
         guard let client else { return nil }
         self.client = nil
-        guard !finished, turnID != nil, !conversationID.isEmpty else {
+        guard unsettled else {
             client.close()
             return nil
         }
         let conversation = conversationID
-        let keepPartial = outcome.changedSomething
+        let key = self.key
         var results: [LuunaAgentOutbound] = []
         if keepPartial {
             for id in latest.keys.sorted() where !acknowledged.contains(id) {
@@ -104,9 +110,11 @@ final class LuunaAgentTurn {
                 results.append(toolResultMessage(result, for: call))
             }
         }
+        let engine = self.engine
         return Task { @MainActor in
             for message in results { _ = try? await client.send(message) }
-            _ = try? await client.send(.cancel(conversationID: conversation, keepPartial: keepPartial))
+            let reply = try? await client.request(.cancel(conversationID: conversation, keepPartial: keepPartial))
+            if keepPartial, case .cancelled? = reply { engine.confirmPartialCancel(key) }
             client.close()
         }
     }
@@ -255,6 +263,7 @@ final class LuunaAgentTurn {
     private func receive(_ message: LuunaAgentAssistantMessage) async throws {
         beginRequest()
         let response = try LuunaAgentEngine.response(content: message.content, message: message)
+        if let id = parseJSONObject(message.message)?["id"] as? String { receivedMessageIDs.insert(id) }
         finishRequest(response)
         outcome.usage += response.usage
         outcome.contextTokens = response.usage.totalInputTokens

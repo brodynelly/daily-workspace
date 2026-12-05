@@ -49,6 +49,9 @@ final class LuunaAgentEngine: AssistantRunEngine {
     private var conversations: [UUID: String] = [:]
     /// Notes for the next question of a chat whose Luuna copy was dropped by `dropAfterFailedChange`.
     private var carriedNotices: [UUID: String] = [:]
+    /// Chats whose stopped or failed turn changed something and whose `cancel {keep_partial}` Luuna has not yet
+    /// confirmed, with the note to carry if it never is.
+    private var unconfirmedPartials: [UUID: String] = [:]
     /// Tool results already sent, per Luuna conversation, by `call_id`.
     private var answered: [String: [String: ToolRunResult]] = [:]
     /// The cancel a failed or stopped run sends on its way out (tests await it).
@@ -67,6 +70,13 @@ final class LuunaAgentEngine: AssistantRunEngine {
 
     func run(_ run: AssistantEngineRun, in session: AssistantSession) async throws -> AssistantSession.LoopOutcome {
         let turn = LuunaAgentTurn(engine: self, session: session, run: run)
+        // The last turn of this chat changed something and Luuna never confirmed keeping that part (the connection
+        // died, or the cancel is still on its way): its copy may have dropped the change, so it is discarded and the
+        // change is named in the next question, as after a failed turn.
+        if let notice = unconfirmedPartials.removeValue(forKey: turn.key) {
+            discard(turn.key)
+            carriedNotices[turn.key] = notice
+        }
         do {
             let outcome = try await turn.perform()
             turn.close()
@@ -86,6 +96,16 @@ final class LuunaAgentEngine: AssistantRunEngine {
     private func dropAfterFailedChange(_ turn: LuunaAgentTurn) {
         discard(turn.key)
         carriedNotices[turn.key] = Self.carriedNotice(turn.outcome.toolCalls)
+    }
+
+    /// `abandon` is about to ask Luuna to keep a turn's completed part; until it confirms, the chat counts as one
+    /// whose Luuna copy may have lost the change.
+    func expectPartialCancel(_ turn: LuunaAgentTurn) {
+        unconfirmedPartials[turn.key] = Self.carriedNotice(turn.outcome.toolCalls)
+    }
+
+    func confirmPartialCancel(_ conversation: UUID) {
+        unconfirmedPartials[conversation] = nil
     }
 
     /// The note for the next question after `dropAfterFailedChange`, until Luuna accepts that question.

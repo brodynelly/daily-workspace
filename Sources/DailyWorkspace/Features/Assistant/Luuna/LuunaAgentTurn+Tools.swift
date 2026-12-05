@@ -123,16 +123,16 @@ extension LuunaAgentTurn {
         default:
             break
         }
-        // Messages received before the drop are already counted; only the rest are new requests.
-        let received = outcome.appended.filter { $0.role == .assistant }.count
+        // Messages received as events are already counted; the rest are new requests. They are told apart by the
+        // provider's message id, since a message can be missed in the middle of a turn, not only at its end.
         var rebuilt = AssistantSession.LoopOutcome(appended: [run.opening])
         rebuilt.toolCalls = outcome.toolCalls
         rebuilt.usage = outcome.usage
         rebuilt.contextTokens = outcome.contextTokens
         outcome = rebuilt
         openRound = nil
-        for (index, response) in responses.enumerated() {
-            if index >= received {
+        for response in responses {
+            if response.id.map({ !receivedMessageIDs.contains($0) }) ?? true {
                 beginRequest()
                 finishRequest(response)
                 outcome.usage += response.usage
@@ -170,7 +170,8 @@ extension LuunaAgentTurn {
         let category = (object["stop_details"] as? [String: Any])?["category"] as? String
         let counts = (object["usage"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue }
         return AgentResponse(
-            id: nil, model: object["model"] as? String, stopReason: object["stop_reason"] as? String,
+            id: object["id"] as? String, model: object["model"] as? String,
+            stopReason: object["stop_reason"] as? String,
             stopDetails: category.map { AgentStopDetails(category: $0, explanation: nil) },
             content: response.content, usage: LuunaAgentEngine.usage(counts))
     }
