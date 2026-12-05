@@ -29,6 +29,8 @@ final class GmailAccount: ObservableObject {
     private let makeSession: @Sendable () -> URLSession
     private var tokens: GmailOAuth.Tokens?
     private var loopback: GmailLoopback?
+    /// Counts sign-in attempts; Cancel sign-in moves it on so a late answer is ignored.
+    private var signInAttempt = 0
 
     init(
         store: AccountKeyStore = KeychainAPIKeyStore(service: keyService),
@@ -54,10 +56,19 @@ final class GmailAccount: ObservableObject {
 
     /// Saves the person's OAuth client (a Google Cloud "Desktop app" client). An empty id removes it.
     func saveClient(id: String, secret: String) {
+        let id = id.trimmingCharacters(in: .whitespacesAndNewlines)
+        let secret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+        let changed = id != savedClientID || secret != ((try? store.account("client-secret").read()) ?? "")
         do {
-            try store.account("client-id").save(id.trimmingCharacters(in: .whitespacesAndNewlines))
-            try store.account("client-secret").save(secret.trimmingCharacters(in: .whitespacesAndNewlines))
+            // A token belongs to the client that issued it: a new client needs a new sign-in.
+            if changed {
+                try store.account("refresh-token").save("")
+                tokens = nil
+            }
+            try store.account("client-id").save(id)
+            try store.account("client-secret").save(secret)
             reload()
+            if changed { onChange?() }
         } catch {
             state = .failed("The Keychain did not save the client: \(error.localizedDescription)")
         }
@@ -72,6 +83,8 @@ final class GmailAccount: ObservableObject {
             return
         }
         state = .signingIn
+        signInAttempt += 1
+        let attempt = signInAttempt
         do {
             let loopback = try GmailLoopback()
             self.loopback = loopback
@@ -93,6 +106,8 @@ final class GmailAccount: ObservableObject {
             let tokens = try await GmailOAuth.exchange(
                 code: code, verifier: verifier, redirect: redirect, client: .init(id: id, secret: secret),
                 session: session)
+            // Cancel sign-in during the exchange makes this attempt stale: save nothing from it.
+            guard attempt == signInAttempt else { return }
             guard let refresh = tokens.refresh else { throw GmailOAuth.Failure.token("no refresh token") }
             try store.account("refresh-token").save(refresh)
             self.tokens = tokens
@@ -107,6 +122,7 @@ final class GmailAccount: ObservableObject {
     }
 
     func cancelSignIn() {
+        signInAttempt += 1
         loopback?.stop()
         loopback = nil
         state = .signedOut

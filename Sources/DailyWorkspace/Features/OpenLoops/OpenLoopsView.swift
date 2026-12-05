@@ -214,6 +214,14 @@ struct OpenLoopsView: View {
         authorities.filter { loops.observations[$0]?.state.isReadable != true }
     }
 
+    /// Every Mail source's latest read finished with nothing missing: only then is an empty list inbox zero.
+    private var everyMailSourceReadInFull: Bool {
+        authorities.allSatisfy { authority in
+            guard let state = loops.observations[authority]?.state else { return false }
+            return state == .empty || state == .populated
+        }
+    }
+
     private var nothingNeedsYou: String {
         unreadSources.isEmpty ? "Nothing needs you." : "Nothing open in the sources that were read."
     }
@@ -283,7 +291,7 @@ extension OpenLoopsView {
                     Button(fix.title) { perform(fix) }.buttonStyle(.secondary)
                 }
             }
-        } else if screen == .mail, unreadSources.isEmpty, filter.isDefault, filter.query.isEmpty,
+        } else if screen == .mail, everyMailSourceReadInFull, filter.isDefault, filter.query.isEmpty,
             filter.mailSplit == .all
         {
             // Inbox zero only when every Mail source was read: an unread source is unknown, never empty.
