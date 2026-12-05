@@ -64,6 +64,7 @@ final class Preferences: ObservableObject {
     /// First-launch setup was finished or skipped. An install that already has a vault counts as set up
     /// (saved with the next change), so it never sees setup.
     @Published var onboardingCompleted: Bool { didSet { persist() } }
+    @Published var debugLogToFile: Bool { didSet { persist() } }
     /// Transient: suspends the registered global hotkey while Settings records a replacement.
     @Published var isRecordingShortcut = false
     @Published private(set) var recentNotes: [String]
@@ -111,6 +112,7 @@ final class Preferences: ObservableObject {
         quickPanelZoom = settings.quickPanelZoom
         shortcutOverrides = KeyboardShortcutCatalog.sanitized(settings.shortcutOverrides)
         onboardingCompleted = settings.onboardingCompleted || settings.vaultBookmark != nil
+        debugLogToFile = settings.debugLogToFile
         recentNotes = settings.recentNotes
         vaultBookmark = settings.vaultBookmark
         vaultPath = settings.vaultPath
@@ -171,7 +173,8 @@ final class Preferences: ObservableObject {
             shortcutOverrides: shortcutOverrides,
             assistantRuntime: assistantRuntime,
             agent: agent,
-            onboardingCompleted: onboardingCompleted
+            onboardingCompleted: onboardingCompleted,
+            debugLogToFile: debugLogToFile
         )
     }
 

@@ -189,8 +189,20 @@ struct QuickPanelCommandRunner: Sendable {
         actions: inout posix_spawn_file_actions_t?, attributes: inout posix_spawnattr_t?,
         stdoutPipe: [Int32], stderrPipe: [Int32]
     ) throws {
-        guard posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP)) == 0,
+        // The runner spawns from a Dispatch worker thread, which blocks asynchronous signals, and posix_spawn
+        // keeps the caller's signal mask and ignored signals. A child that waits for SIGCHLD (the Luuna client
+        // relaunches itself) would never see its own child exit, so start every child with nothing blocked and
+        // default actions. CLOEXEC_DEFAULT passes only the three descriptors set up below, so no app socket or
+        // another helper's pipe reaches the child.
+        var noSignals = sigset_t()
+        var allSignals = sigset_t()
+        sigemptyset(&noSignals)
+        sigfillset(&allSignals)
+        let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT
+        guard posix_spawnattr_setflags(&attributes, Int16(flags)) == 0,
             posix_spawnattr_setpgroup(&attributes, 0) == 0,
+            posix_spawnattr_setsigmask(&attributes, &noSignals) == 0,
+            posix_spawnattr_setsigdefault(&attributes, &allSignals) == 0,
             posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) == 0,
             posix_spawn_file_actions_adddup2(&actions, stdoutPipe[1], STDOUT_FILENO) == 0,
             posix_spawn_file_actions_adddup2(&actions, stderrPipe[1], STDERR_FILENO) == 0,

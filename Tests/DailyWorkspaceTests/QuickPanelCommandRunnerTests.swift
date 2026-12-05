@@ -160,6 +160,45 @@ final class QuickPanelCommandRunnerTests: XCTestCase {
         _ = try await task.value
     }
 
+    /// The runner spawns from a Dispatch worker thread, which blocks asynchronous signals. A child must not inherit
+    /// that mask: the Luuna client relaunches itself and waits for SIGCHLD, so with SIGCHLD blocked it never saw its
+    /// child exit and every read timed out (2026-12-05).
+    func testChildStartsWithNoBlockedSignals() async throws {
+        let output = try await QuickPanelCommandRunner(timeout: 5).run(
+            executable: shell,
+            arguments: ["-c", "trap 'echo usr1' USR1; trap 'echo chld' CHLD; kill -USR1 $$; echo done"])
+        let text = try XCTUnwrap(String(data: output.stdout, encoding: .utf8))
+        XCTAssertEqual(text, "usr1\ndone\n", "A blocked SIGUSR1 never reaches the trap")
+    }
+
+    /// The app ignores SIGPIPE; a child starts with the default action, so a write to a closed pipe ends it.
+    func testChildStartsWithDefaultSignalActions() async throws {
+        let previous = signal(SIGPIPE, SIG_IGN)
+        defer { signal(SIGPIPE, previous) }
+        await expectError(.signaled(SIGPIPE)) {
+            try await QuickPanelCommandRunner(timeout: 5).run(
+                executable: shell, arguments: ["-c", "kill -PIPE $$; echo alive"])
+        }
+    }
+
+    /// Only stdin, stdout and stderr reach a child; the app's other descriptors (sockets, pipes of a concurrent
+    /// helper) never do, so one helper cannot hold another's output pipe open.
+    func testChildInheritsOnlyTheStandardDescriptors() async throws {
+        var pair: [Int32] = [-1, -1]
+        XCTAssertEqual(pipe(&pair), 0)
+        // High numbers, so they cannot be confused with what `ls` itself opens.
+        let leaked = [dup2(pair[0], 240), dup2(pair[1], 241)]
+        defer { for descriptor in pair + leaked { close(descriptor) } }
+        XCTAssertEqual(leaked, [240, 241])
+        let output = try await QuickPanelCommandRunner(timeout: 5).run(
+            executable: shell, arguments: ["-c", "ls /dev/fd"])
+        let descriptors = Set(
+            try XCTUnwrap(String(data: output.stdout, encoding: .utf8)).split(whereSeparator: \.isNewline)
+                .compactMap { Int32($0) })
+        XCTAssertFalse(descriptors.contains(leaked[0]), "\(descriptors)")
+        XCTAssertFalse(descriptors.contains(leaked[1]), "\(descriptors)")
+    }
+
     private func temporaryMarker() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
             UUID().uuidString, isDirectory: true)

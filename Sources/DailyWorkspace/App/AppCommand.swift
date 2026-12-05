@@ -165,6 +165,10 @@ struct WorkspaceCommands: Commands {
         CommandGroup(after: .toolbar) {
             item(.commandPalette)
         }
+        CommandGroup(after: .help) {
+            Button("Debug Log") { openWindow(id: WindowID.debugLog) }
+                .keyboardShortcut("l", modifiers: [.command, .option])
+        }
         CommandMenu("Go") {
             ForEach(AppSection.allCases) { item(.go($0)) }
             Divider()

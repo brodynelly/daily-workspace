@@ -44,7 +44,14 @@ struct KeychainAPIKeyStore: AccountKeyStore {
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
-        guard status == errSecSuccess, let data = result as? Data else { throw keychainError(status) }
+        guard status == errSecSuccess, let data = result as? Data else {
+            // The service and account name the item; neither is secret. errSecInteractionNotAllowed (-25308)
+            // means the item's access list does not include this build of the app.
+            Log.app.error(
+                "Keychain read failed: \(service, privacy: .public) / \(account, privacy: .public), OSStatus \(status, privacy: .public)"
+            )
+            throw keychainError(status)
+        }
         return String(data: data, encoding: .utf8)
     }
 

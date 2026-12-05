@@ -6,7 +6,8 @@ import Foundation
 /// Coalesces bursts by `latency` and delivers on the main queue. No polling.
 @MainActor
 final class QuickPanelFileEvents {
-    private var stream: FSEventStreamRef?
+    /// Read in the nonisolated deinit, which runs after every other use has ended.
+    nonisolated(unsafe) private var stream: FSEventStreamRef?
     private let path: String
     private let latency: CFTimeInterval
     private let handler: @MainActor () -> Void

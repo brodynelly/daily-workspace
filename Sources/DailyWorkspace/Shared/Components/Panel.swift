@@ -180,7 +180,7 @@ extension EnvironmentValues {
 /// The grouped ground: a macOS grouped form section. The quiet fill role with a separator hairline, the md
 /// radius and a 12 pt inset. Never a shadow, in either appearance.
 struct GroupedSurface: ViewModifier {
-    static let fillToken = ColorToken.fill
+    nonisolated static let fillToken = ColorToken.fill
     static let inset = Space.s3
     /// The gap a record row's highlight keeps from the section's edge.
     static let rowHighlightMargin = Space.s1

@@ -51,6 +51,8 @@ public struct WorkspaceSettings: Codable, Equatable {
     /// The first-launch setup was finished or skipped. A file from before setup existed has no key and reads as
     /// false; an install that already has a vault never sees setup anyway.
     public var onboardingCompleted: Bool
+    /// Help › Debug Log also keeps a copy in `logs/debug.log`. Off by default.
+    public var debugLogToFile: Bool
 
     public static let defaultAssistantModel = "claude-opus-5-5"
     public static let defaultOpenRouterModel = "anthropic/claude-sonnet-4"
@@ -75,7 +77,8 @@ public struct WorkspaceSettings: Codable, Equatable {
         shortcutOverrides: [String: ShortcutOverride] = [:],
         assistantRuntime: AssistantRuntimeSettings = AssistantRuntimeSettings(),
         agent: AgentSettings = AgentSettings(),
-        onboardingCompleted: Bool = false
+        onboardingCompleted: Bool = false,
+        debugLogToFile: Bool = false
     ) {
         self.vaultBookmark = vaultBookmark
         self.vaultPath = vaultPath
@@ -97,6 +100,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         self.assistantRuntime = assistantRuntime.validated
         self.agent = agent.validated
         self.onboardingCompleted = onboardingCompleted
+        self.debugLogToFile = debugLogToFile
     }
 
     public init(from decoder: Decoder) throws {
@@ -149,6 +153,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         // A value of the wrong type reads as not completed; setup still appears only while no vault is chosen.
         onboardingCompleted =
             (try? c.decodeIfPresent(Bool.self, forKey: .onboardingCompleted)) ?? fallback.onboardingCompleted
+        debugLogToFile = (try? c.decodeIfPresent(Bool.self, forKey: .debugLogToFile)) ?? false
     }
 }
 

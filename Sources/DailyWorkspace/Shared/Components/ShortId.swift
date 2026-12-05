@@ -65,7 +65,7 @@ struct ShortId: View {
 
     /// The short form: the first 8 hex digits of a UUID inside the value (`ticket-…`, a bare UUID), `sha256:`
     /// plus 12 digits of a content hash, the first 8 of a longer hex string (a commit), else the value.
-    static func shortForm(_ value: String) -> String {
+    nonisolated static func shortForm(_ value: String) -> String {
         let uuid = #/(?:^|-)([0-9a-fA-F]{8})-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/#
         if let match = value.firstMatch(of: uuid) { return String(match.1).lowercased() }
         if value.hasPrefix("sha256:"), value.count > 19, value.dropFirst(7).allSatisfy(\.isHexDigit) {

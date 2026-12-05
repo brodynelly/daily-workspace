@@ -39,5 +39,12 @@ struct DailyWorkspaceApp: App {
         }
         .windowResizability(.contentSize)
         .defaultPosition(.center)
+
+        Window("Debug Log", id: WindowID.debugLog) {
+            DebugLogView()
+                .workspaceEnvironment(model)
+                .frame(minWidth: 640, minHeight: 320)
+        }
+        .defaultSize(width: 960, height: 520)
     }
 }

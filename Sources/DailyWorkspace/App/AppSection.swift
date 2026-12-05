@@ -77,6 +77,7 @@ enum AppSection: String, CaseIterable, Identifiable {
 enum WindowID {
     static let workspace = "workspace"
     static let capture = "capture"
+    static let debugLog = "debug-log"
 }
 
 /// What the Notes screen's note list shows beside the editor: Today, Recent and Projects (`editor`), or vault search

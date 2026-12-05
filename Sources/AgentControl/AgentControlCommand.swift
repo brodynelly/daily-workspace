@@ -17,15 +17,15 @@ enum AgentControlCommand {
         return handler(Array(arguments.dropFirst()))
     }
 
-    static let commands: [String: ([String]) -> Int32] = [
+    static let commands: [String: @Sendable ([String]) -> Int32] = [
         // Unknown agents still exit 0: a hook must never fail the agent that runs it.
         "hook": { HookCommand.run(hookAgent: $0.first ?? "") },
         "event": { _ in HookCommand.run(hookAgent: nil) },
-        "scan": ScanCommand.run,
-        "list": ReportCommands.list,
-        "usage": ReportCommands.usage,
-        "stats": StatsCommand.run,
-        "doctor": DoctorCommand.run,
+        "scan": { ScanCommand.run($0) },
+        "list": { ReportCommands.list($0) },
+        "usage": { ReportCommands.usage($0) },
+        "stats": { StatsCommand.run($0) },
+        "doctor": { DoctorCommand.run($0) },
         "install": { InstallCommand.run($0, installing: true) },
         "uninstall": { InstallCommand.run($0, installing: false) },
         "version": { _ in printVersion() },
