@@ -7,7 +7,7 @@ extension QuickPanelPascalSkin {
 
     var playlistList: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 2) {
+            LazyVStack(alignment: .leading, spacing: PascalMetrics.playlistSpacing) {
                 ForEach(controller.music.library?.playlists ?? []) { playlist in
                     let active = playlist.id == controller.music.selectedPlaylistID
                     Button {
@@ -22,7 +22,7 @@ extension QuickPanelPascalSkin {
                             Spacer(minLength: 4)
                             QuickPanelBadgePill(text: "\(playlist.tracks.count)")
                         }
-                        .frame(height: 32)
+                        .frame(height: PascalMetrics.playlistRowHeight)
                         .padding(.horizontal, 8)
                         .pascalSelection(active, focused: controller.focusedPane == "playlists")
                         .contentShape(Rectangle())
@@ -30,6 +30,11 @@ extension QuickPanelPascalSkin {
                     .buttonStyle(.plain)
                 }
             }
+        }
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            controller.playlistViewportHeight = $0
         }
         .accessibilityLabel("Music playlists")
     }
@@ -43,12 +48,17 @@ extension QuickPanelPascalSkin {
                         if let heading = sectionHeading(in: rows, at: index) {
                             QuickPanelSectionHeader(title: heading.title, context: heading.context)
                                 .padding(.horizontal, 8)
-                                .padding(.top, index == 0 ? 0 : 8)
+                                .padding(.top, index == 0 ? 0 : PascalMetrics.sectionSpacing)
                         }
                         resultRow(row, at: index)
                     }
                 }
                 .padding(.bottom, 12)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                controller.resultViewportHeight = $0
             }
             .onChange(of: controller.selectedIndex) { _, index in
                 guard controller.rows.indices.contains(index) else { return }
@@ -244,28 +254,14 @@ extension QuickPanelPascalSkin {
         return afterTool
     }
 
-    private func sectionKey(for row: QuickPanelDataRow) -> String {
-        if route == .shortcuts {
-            if controller.shortcutTool != nil {
-                let afterSlash = row.detail.range(of: " / ").map { String(row.detail[$0.upperBound...]) } ?? row.group
-                return afterSlash.components(separatedBy: " · ").first ?? afterSlash
-            }
-            if row.detail.range(of: " / ") != nil {
-                return "tool:\(row.group)"
-            }
-            return "group:\(row.group)"
-        }
-        return row.group
-    }
-
     func sectionHeading(in rows: [QuickPanelDataRow], at index: Int) -> (title: String, context: String)? {
         let row = rows[index]
-        let key = sectionKey(for: row)
-        if index > 0 && sectionKey(for: rows[index - 1]) == key {
+        let key = controller.resultSectionKey(for: row)
+        if index > 0 && controller.resultSectionKey(for: rows[index - 1]) == key {
             return nil
         }
         let agentList = route == .agents && controller.sessionPage == nil && controller.workspacePath == nil
-        let group = rows[index...].prefix { sectionKey(for: $0) == key }
+        let group = rows[index...].prefix { controller.resultSectionKey(for: $0) == key }
         let count = agentList ? group.filter(\.isAgentOrRun).count : group.count
         if music {
             return (controller.music.selectedPlaylist?.name ?? "Tracks", "\(count) track\(count == 1 ? "" : "s")")

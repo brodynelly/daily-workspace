@@ -140,6 +140,7 @@ extension QuickPanelController {
     func selectBoardCard(lane: Int, card: Int, openDetail: Bool) {
         guard let value = currentBoard, value.columns.indices.contains(lane) else { return }
         focusedPane = "document"
+        pendingVimPrefix = nil
         var cursor = LuunaBoardCursor(lane: lane, card: card)
         cursor.clamp(to: value)
         board.cursor = cursor

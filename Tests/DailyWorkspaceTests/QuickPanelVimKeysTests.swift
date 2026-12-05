@@ -22,6 +22,7 @@ final class QuickPanelVimKeysTests: XCTestCase {
 
     func testMovementKeys() {
         let panel = makePanel()
+        panel.resultViewportHeight = 300
         press(panel, "jjj")
         XCTAssertEqual(panel.selectedIndex, 3)
         press(panel, "k")

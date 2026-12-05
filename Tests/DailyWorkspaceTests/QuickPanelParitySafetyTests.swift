@@ -11,13 +11,26 @@ final class QuickPanelParitySafetyTests: XCTestCase {
         panel.rows = (0..<40).map { index in
             QuickPanelDataRow(id: "row:\(index)", title: "Row \(index)", detail: "", group: "Test")
         }
+        panel.resultViewportHeight = 360
         XCTAssertTrue(panel.handleKey(keyCode: 121))
-        XCTAssertGreaterThan(panel.selectedIndex, 6)
+        XCTAssertEqual(panel.selectedIndex, 10)
         XCTAssertTrue(panel.handleKey(keyCode: 116))
         XCTAssertEqual(panel.selectedIndex, 0)
 
         XCTAssertTrue(panel.handleKey(keyCode: 5, characters: "G", modifiers: .shift, typedCharacters: "G"))
         XCTAssertEqual(panel.selectedIndex, 39, "Shifted vim keys use the typed case")
+    }
+
+    func testPagingAccountsForInterveningGroupHeaders() {
+        let panel = QuickPanelController()
+        panel.rows = (0..<12).map { index in
+            QuickPanelDataRow(id: "row:\(index)", title: "Row", detail: "", group: "Group \(index / 2)")
+        }
+        panel.resultViewportHeight = 180
+        XCTAssertTrue(panel.handleKey(keyCode: 121))
+        XCTAssertEqual(panel.selectedIndex, 3)
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "b", modifiers: .control))
+        XCTAssertEqual(panel.selectedIndex, 0)
     }
 
     func testNotificationColdLaunchDoesNotActivateButInteractiveLaunchDoes() {

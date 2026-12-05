@@ -105,6 +105,9 @@ enum PascalMetrics {
     static let rowHeight: CGFloat = 36
     /// A section heading row (`.section { height: 40px }`).
     static let sectionHeight: CGFloat = 40
+    static let sectionSpacing: CGFloat = 8
+    static let playlistRowHeight: CGFloat = 32
+    static let playlistSpacing: CGFloat = 2
     /// Search pill height (`.search { height: 32px }`).
     static let searchHeight: CGFloat = 32
     static let searchCornerRadius: CGFloat = 16

@@ -229,8 +229,8 @@ extension QuickPanelController {
         switch keyCode {
         case 125: step = 1
         case 126: step = -1
-        case 116: step = -pageSize
-        case 121: step = pageSize
+        case 116: step = pageStep(-1)
+        case 121: step = pageStep(1)
         case 115:
             select(0)
             return true
@@ -243,22 +243,40 @@ extension QuickPanelController {
         return true
     }
 
-    var vimPageSize: Int { pageSize }
-
-    private var pageSize: Int {
-        // Match QAP's scroll viewport (document pane height minus 34pt insets).
-        let height = panel.contentView?.bounds.height ?? panel.frame.height
-        let documentBottom = zoomed || !searchVisible ? height - 38 : height - 134
-        let documentHeight =
-            showsPreview
-            ? min(210, max(100, (documentBottom - 40) * 0.45))
-            : max(100, documentBottom - 40)
-        return max(1, Int(max(0, documentHeight - 34) / 28))
+    /// Walk the rendered distance between row tops, including any intervening section headers.
+    func pageStep(_ direction: Int, half: Bool = false) -> Int {
+        let fraction: CGFloat = half ? 0.5 : 1
+        if currentRoute == .music && focusedPane == "playlists" {
+            let stride = PascalMetrics.playlistRowHeight + PascalMetrics.playlistSpacing
+            return direction * max(1, Int(playlistViewportHeight * fraction / stride))
+        }
+        var remaining = resultViewportHeight * fraction
+        var index = selectedIndex
+        while rows.indices.contains(index), rows.indices.contains(index + direction) {
+            let next = index + direction
+            var distance = PascalMetrics.rowHeight
+            if resultSectionKey(for: rows[index]) != resultSectionKey(for: rows[next]) {
+                distance += PascalMetrics.sectionHeight + PascalMetrics.sectionSpacing
+            }
+            guard remaining >= distance else { break }
+            remaining -= distance
+            index = next
+        }
+        return index == selectedIndex ? direction : index - selectedIndex
     }
 
-    private var playlistPageSize: Int {
-        let height = panel.contentView?.bounds.height ?? panel.frame.height
-        return max(1, Int(max(0, height - 111) / 28))
+    func resultSectionKey(for row: QuickPanelDataRow) -> String {
+        if currentRoute == .shortcuts {
+            if shortcutTool != nil {
+                let afterSlash = row.detail.range(of: " / ").map { String(row.detail[$0.upperBound...]) } ?? row.group
+                return afterSlash.components(separatedBy: " · ").first ?? afterSlash
+            }
+            if row.detail.range(of: " / ") != nil {
+                return "tool:\(row.group)"
+            }
+            return "group:\(row.group)"
+        }
+        return row.group
     }
 
     private func movePlaylistSelection(_ keyCode: UInt16) -> Bool {
@@ -266,8 +284,8 @@ extension QuickPanelController {
         switch keyCode {
         case 125: step = 1
         case 126: step = -1
-        case 116: step = -playlistPageSize
-        case 121: step = playlistPageSize
+        case 116: step = pageStep(-1)
+        case 121: step = pageStep(1)
         case 115, 119: step = 0
         default: return false
         }

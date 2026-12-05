@@ -11,6 +11,8 @@ import SwiftUI
 final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var currentRoute: QuickPanelRoute = .home
     @Published var rows: [QuickPanelDataRow] = []
+    var resultViewportHeight: CGFloat = 0
+    var playlistViewportHeight: CGFloat = 0
     @Published var selectedIndex = 0
     @Published var query = "" {
         didSet {

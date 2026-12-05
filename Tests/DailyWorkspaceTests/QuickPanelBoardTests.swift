@@ -54,7 +54,11 @@ final class QuickPanelBoardTests: XCTestCase {
         XCTAssertEqual(filtered.columns.flatMap(\.cards).map(\.title), ["Mail as its own screen"])
         XCTAssertTrue(panel.handleKey(keyCode: 36))
         XCTAssertEqual(panel.focusedPane, "document")
+        panel.focusSearch()
+        panel.pendingVimPrefix = "g"
         panel.selectBoardCard(lane: 0, card: 100, openDetail: true)
+        XCTAssertEqual(panel.focusedPane, "document")
+        XCTAssertNil(panel.pendingVimPrefix)
         XCTAssertEqual(panel.board.cursor.card, 0)
         XCTAssertEqual(model.luunaWork.selectedTicketID, "tkt_8e7d6c5b4a3f")
         panel.query = "no matching ticket"
