@@ -179,7 +179,7 @@ final class QuickPanelWorkspaceTabsTests: XCTestCase {
         await waitUntil { !harness.loading && harness.content != nil }
         harness.setFilter("CLAUDE.md")
         harness.beginEdit()
-        XCTAssertEqual(harness.editingFile?.id, second.path)
+        XCTAssertEqual(harness.editingFile?.name, ".claude/CLAUDE.md")
         harness.buffer = "second file edit"
         harness.setFilter("")
         XCTAssertEqual(harness.filter, "CLAUDE.md")
