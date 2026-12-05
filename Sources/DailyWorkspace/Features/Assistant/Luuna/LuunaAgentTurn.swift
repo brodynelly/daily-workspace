@@ -279,14 +279,14 @@ final class LuunaAgentTurn {
         outcome.model = response.model
     }
 
-    private func beginRequest() {
+    func beginRequest() {
         guard requestStart == nil else { return }
         requestNumber = (trace?.summary.requests ?? 0) + 1
         session.record(.requestStarted(request: requestNumber), trace: trace)
         requestStart = ContinuousClock.now
     }
 
-    private func finishRequest(_ response: AgentResponse) {
+    func finishRequest(_ response: AgentResponse) {
         let duration = requestStart.map { (ContinuousClock.now - $0).timeInterval } ?? 0
         session.record(
             .requestFinished(

@@ -9,15 +9,18 @@ extension LuunaAgentEngine {
     static func response(content: [Data], message: LuunaAgentAssistantMessage?) throws -> AgentResponse {
         let blocks = content.compactMap(AgentContentBlock.init(raw:))
         guard blocks.count == content.count else { throw LuunaAgentLinkError.malformed }
-        let usage = message?.usage ?? [:]
         return AgentResponse(
             id: nil, model: message?.model, stopReason: message?.stopReason,
             stopDetails: message?.stopCategory.map { AgentStopDetails(category: $0, explanation: nil) },
-            content: blocks,
-            usage: AgentUsage(
-                inputTokens: usage["input_tokens"] ?? 0, outputTokens: usage["output_tokens"] ?? 0,
-                cacheCreationInputTokens: usage["cache_creation_input_tokens"] ?? 0,
-                cacheReadInputTokens: usage["cache_read_input_tokens"] ?? 0))
+            content: blocks, usage: usage(message?.usage ?? [:]))
+    }
+
+    /// Token counts from a message's `usage` object.
+    static func usage(_ counts: [String: Int]) -> AgentUsage {
+        AgentUsage(
+            inputTokens: counts["input_tokens"] ?? 0, outputTokens: counts["output_tokens"] ?? 0,
+            cacheCreationInputTokens: counts["cache_creation_input_tokens"] ?? 0,
+            cacheReadInputTokens: counts["cache_read_input_tokens"] ?? 0)
     }
 
     /// A reply that isn't the one the step expects.

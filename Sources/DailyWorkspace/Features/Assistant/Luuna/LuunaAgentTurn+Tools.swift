@@ -123,13 +123,21 @@ extension LuunaAgentTurn {
         default:
             break
         }
+        // Messages received before the drop are already counted; only the rest are new requests.
+        let received = outcome.appended.filter { $0.role == .assistant }.count
         var rebuilt = AssistantSession.LoopOutcome(appended: [run.opening])
         rebuilt.toolCalls = outcome.toolCalls
         rebuilt.usage = outcome.usage
         rebuilt.contextTokens = outcome.contextTokens
         outcome = rebuilt
         openRound = nil
-        for response in responses {
+        for (index, response) in responses.enumerated() {
+            if index >= received {
+                beginRequest()
+                finishRequest(response)
+                outcome.usage += response.usage
+                outcome.contextTokens = response.usage.totalInputTokens
+            }
             append(response)
             if !response.toolUses.isEmpty {
                 outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: response.toolUses)))
@@ -160,9 +168,10 @@ extension LuunaAgentTurn {
         let response = try LuunaAgentEngine.response(content: content, message: nil)
         let object = parseJSONObject(message) ?? [:]
         let category = (object["stop_details"] as? [String: Any])?["category"] as? String
+        let counts = (object["usage"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.intValue }
         return AgentResponse(
             id: nil, model: object["model"] as? String, stopReason: object["stop_reason"] as? String,
             stopDetails: category.map { AgentStopDetails(category: $0, explanation: nil) },
-            content: response.content, usage: AgentUsage())
+            content: response.content, usage: LuunaAgentEngine.usage(counts))
     }
 }

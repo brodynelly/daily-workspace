@@ -190,7 +190,8 @@ final class LuunaAgentRecoveryTests: XCTestCase {
             case "submit" where message.connection == 1: return [HostLine.drop]
             case "submit": return [HostLine.accepted(message.id, "t1", duplicate: true)]
             case "history":
-                let done = HostLine.message([HostLine.text("Done.")], stop: "end_turn")
+                let usage = #"{"input_tokens":30,"output_tokens":7}"#
+                let done = HostLine.message([HostLine.text("Done.")], stop: "end_turn", usage: usage)
                 return [HostLine.history(message.id, turn: "t1", [done])]
             default: return []
             }
@@ -201,6 +202,10 @@ final class LuunaAgentRecoveryTests: XCTestCase {
         XCTAssertNil(session.error)
         XCTAssertEqual(session.turns.first?.finalAnswer, "Done.")
         XCTAssertEqual(host.messages.map(\.type), ["hello", "open", "submit", "hello", "open", "submit", "history"])
+        // The answer read from history keeps its usage and counts as the run's one request.
+        XCTAssertEqual(session.lastRunSummary?.requests, 1)
+        XCTAssertEqual(session.lastRunSummary?.usage.outputTokens, 7)
+        XCTAssertEqual(session.lastRunSummary?.usage.inputTokens, 30)
     }
 
     func testStopAfterAWriteKeepsItAndCancelsKeepingTheCompletedPart() async throws {

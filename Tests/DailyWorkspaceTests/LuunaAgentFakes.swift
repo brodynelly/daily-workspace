@@ -149,9 +149,10 @@ enum HostLine {
     }
 
     /// A provider message object; `blocks` are content block JSON texts, spliced as written.
-    static func message(_ blocks: [String], stop: String) -> String {
+    static func message(_ blocks: [String], stop: String, usage: String? = nil) -> String {
         #"{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":["#
-            + blocks.joined(separator: ",") + #"],"stop_reason":"\#(stop)"}"#
+            + blocks.joined(separator: ",") + #"],"stop_reason":"\#(stop)""#
+            + (usage.map { #","usage":\#($0)"# } ?? "") + "}"
     }
 
     static func assistant(_ conversation: String, _ turn: String, _ blocks: [String], stop: String) -> String {
