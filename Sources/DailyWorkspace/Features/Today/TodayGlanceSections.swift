@@ -138,7 +138,13 @@ struct TodayMailSection: View {
             let source = LoopSourceSummary(
                 .mail, observation: observation, reminders: .authorized, mailEnabled: mailEnabled,
                 isRefreshing: isRefreshing)
-            return (nil, observation == nil && mailEnabled ? "\(source.state)" : source.detail)
+            let words = observation == nil && mailEnabled ? "\(source.state)" : source.detail
+            // A connected Gmail that failed says why too, with its own fix, beside Mail's state.
+            guard gmailMissing else { return (nil, words) }
+            let failed = LoopSourceSummary(
+                .gmail, observation: gmail, reminders: .authorized, mailEnabled: mailEnabled,
+                isRefreshing: isRefreshing)
+            return (nil, mailEnabled ? words + " " + failed.detail : failed.detail)
         }
         let count = read.reduce(0) { $0 + $1.value.count }
         let noun = count == 1 ? "flagged or unread message" : "flagged or unread messages"
