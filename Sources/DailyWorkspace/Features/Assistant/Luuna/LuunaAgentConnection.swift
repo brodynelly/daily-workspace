@@ -163,7 +163,7 @@ final class UnixSocketAgentConnection: LuunaAgentConnection, @unchecked Sendable
             guard let self else { return }
             if let data, !data.isEmpty {
                 do {
-                    let complete = try lock.withLock { try framer.push(data) }
+                    let complete = try lock.withLock { try self.framer.push(data) }
                     deliver(complete)
                 } catch {
                     finish(failure: .malformed)

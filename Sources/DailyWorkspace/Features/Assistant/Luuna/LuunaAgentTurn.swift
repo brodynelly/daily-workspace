@@ -208,7 +208,7 @@ final class LuunaAgentTurn {
         }
     }
 
-    private func nextEvent() async throws -> LuunaAgentEvent {
+    func nextEvent() async throws -> LuunaAgentEvent {
         guard let client else { throw LuunaAgentLinkError.dropped }
         return try await client.nextEvent()
     }
