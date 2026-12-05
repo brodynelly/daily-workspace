@@ -12,7 +12,12 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var currentRoute: QuickPanelRoute = .home
     @Published var rows: [QuickPanelDataRow] = []
     @Published var selectedIndex = 0
-    @Published var query = "" { didSet { updateRows() } }
+    @Published var query = "" {
+        didSet {
+            if currentRoute == .board && query != oldValue { board.reset() }
+            updateRows()
+        }
+    }
     @Published var shortcutTool: String?
     @Published var workspacePath: String? { didSet { if workspacePath != oldValue { workspacePathChanged() } } }
     /// The agent session whose board is open (`MergedSession.id`).
@@ -190,6 +195,7 @@ extension QuickPanelController {
     func show(_ route: QuickPanelRoute) {
         let wasVisible = isVisible
         navigate(to: route)
+        let visibleRoute = currentRoute
         if !wasVisible {
             capturePreviousFocus()
             positionPanelOnScreen()
@@ -206,13 +212,13 @@ extension QuickPanelController {
                 return handled ? nil : event
             }
             startWatchingSources()
-            music.setVisible(route == .music)
+            music.setVisible(visibleRoute == .music)
             refresh()
         } else {
-            music.setVisible(route == .music)
+            music.setVisible(visibleRoute == .music)
         }
-        if route == .calendar { loadCalendar() }
-        if route == .attention { Task { await attention.refresh() } }
+        if visibleRoute == .calendar { loadCalendar() }
+        if visibleRoute == .attention { Task { await attention.refresh() } }
         NSApp.activate(ignoringOtherApps: true)
         if !wasVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             panel.alphaValue = 0

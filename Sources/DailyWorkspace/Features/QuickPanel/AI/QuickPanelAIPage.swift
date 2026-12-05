@@ -199,13 +199,13 @@ struct QuickPanelAIConversationView: View {
                     .init(id: $0.id, title: $0.title, symbol: $0.symbol, keys: $0.keys, destructive: $0.destructive)
                 },
                 selected: popup.listIndex, query: popup.listQuery, placeholder: "Search actions…", status: nil,
-                onClose: { popup.layer = .chat }
-            ) { index in
-                let actions = controller.aiFilteredActions
-                guard actions.indices.contains(index) else { return }
-                popup.layer = .chat
-                actions[index].perform()
-            }
+                onClose: { popup.layer = .chat },
+                run: { index in
+                    let actions = controller.aiFilteredActions
+                    guard actions.indices.contains(index) else { return }
+                    popup.layer = .chat
+                    actions[index].perform()
+                })
         case .models:
             QuickPanelAIList(
                 title: "Models",
@@ -217,11 +217,11 @@ struct QuickPanelAIConversationView: View {
                 },
                 selected: popup.listIndex, query: popup.listQuery, placeholder: "Search models…",
                 status: popup.modelsStatus,
-                onClose: { popup.layer = .chat }
-            ) { index in
-                let options = controller.aiModelOptions
-                if options.indices.contains(index) { controller.selectModel(options[index]) }
-            }
+                onClose: { popup.layer = .chat },
+                run: { index in
+                    let options = controller.aiModelOptions
+                    if options.indices.contains(index) { controller.selectModel(options[index]) }
+                })
         case .chat:
             let slash = controller.aiSlashActions
             if !slash.isEmpty {

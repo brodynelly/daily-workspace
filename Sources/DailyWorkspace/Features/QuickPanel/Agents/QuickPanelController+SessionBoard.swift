@@ -128,8 +128,8 @@ extension QuickPanelController {
             self.show(.attention)
         }
         sessionAttention.onChange = { [weak self] in
-            guard let self, self.isVisible, self.currentRoute == .attention else { return }
-            self.updateRows()
+            guard let self, self.isVisible else { return }
+            if self.currentRoute == .attention { self.updateRows() } else { self.objectWillChange.send() }
         }
         sessionAttention.start()
     }

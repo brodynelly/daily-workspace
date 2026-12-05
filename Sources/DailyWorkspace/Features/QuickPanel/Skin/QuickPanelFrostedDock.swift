@@ -122,7 +122,7 @@ extension QuickPanelPascalSkin {
                 QuickPanelDockButton(
                     title: entry.title,
                     active: !controller.aiPopup.isVisible && route == entry.route,
-                    showsPip: entry.route == .attention && waitingCount > 0
+                    showsPip: entry.route == .attention && controller.waitingCount > 0
                 ) {
                     if controller.aiPopup.isVisible { controller.toggleAIPopup() }
                     controller.navigate(to: entry.route)
@@ -232,7 +232,8 @@ extension QuickPanelPascalSkin {
 
     private var searchPlaceholder: String {
         if let toolID = controller.shortcutTool {
-            let name = controller.dataProvider.snapshot.shortcutTools
+            let name =
+                controller.dataProvider.snapshot.shortcutTools
                 .first(where: { $0.id == "shortcut:\(toolID)" })?.title ?? toolID.capitalized
             return "Search \(name) shortcuts..."
         }
@@ -253,7 +254,7 @@ extension QuickPanelPascalSkin {
 @MainActor
 private struct QuickPanelDockButton: View {
     let title: String
-    var systemName: String? = nil
+    var systemName: String?
     let active: Bool
     let showsPip: Bool
     let action: () -> Void

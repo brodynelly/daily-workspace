@@ -113,7 +113,7 @@ final class QuickPanelDaily: ObservableObject {
                 guard offset == 0 || exists else { continue }
                 found.append(
                     .init(id: path, title: title, detail: path, kind: .daily(isToday: offset == 0), exists: exists))
-            } catch where offset == 0 {
+            } catch  where offset == 0 {
                 unavailable = "Today's note has no place: \(error.localizedDescription)"
             } catch { continue }
         }

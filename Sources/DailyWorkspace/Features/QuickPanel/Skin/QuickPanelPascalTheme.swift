@@ -72,13 +72,13 @@ enum PascalInk {
 /// The frosted panel typography: macOS SF Pro system sans for UI copy and SF Mono for badges, commands, and code.
 enum PascalType {
     static func name(_ preferred: String) -> String {
-        preferred
+        preferred == "VGA" ? (BundledFonts.vgaName ?? preferred) : preferred
     }
 
     static func font(_ size: CGFloat, preferred: String) -> Font {
-        let defaults = ["", "VGA", "JetBrains Mono", "System", "SF Pro"]
-        if !defaults.contains(preferred), NSFont(name: preferred, size: size) != nil {
-            return .custom(preferred, size: size, relativeTo: .body)
+        let selected = name(preferred)
+        if !selected.isEmpty, selected != "System", NSFont(name: selected, size: size) != nil {
+            return .custom(selected, size: size, relativeTo: .body)
         }
         return .system(size: size)
     }

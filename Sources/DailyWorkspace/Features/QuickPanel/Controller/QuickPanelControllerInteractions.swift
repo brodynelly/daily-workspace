@@ -86,7 +86,6 @@ extension QuickPanelController {
                         sessionPage: sessionPage))
                 workspacePath = path
                 workspaceRows = []
-                loadWorkspaceInsights(path)
                 let actions = await dataProvider.workspaceActions(for: path)
                 guard workspacePath == path else { return }
                 workspaceRows = actions
@@ -199,6 +198,7 @@ extension QuickPanelController {
             attentionPreview = nil
             return
         }
+        guard harness.permitsNavigation() else { return }
         if popNavigationHistory() {
             updateRows()
             return
@@ -316,6 +316,7 @@ extension QuickPanelController {
 
     func navigate(to route: QuickPanelRoute) {
         palette.close()
+        guard harness.permitsNavigation() else { return }
         if currentRoute != route || shortcutTool != nil || workspacePath != nil || sessionPage != nil {
             dismissToast()
             navigationHistory.append(

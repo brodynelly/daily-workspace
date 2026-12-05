@@ -81,6 +81,39 @@ final class QuickPanelCommandPaletteTests: XCTestCase {
         XCTAssertEqual(panel.rows.map(\.id), ["process:9", "process:5"])
     }
 
+    func testAgentHeadingsCountOnlySourceRecords() {
+        let panel = QuickPanelController()
+        panel.currentRoute = .agents
+        let skin = QuickPanelPascalSkin(controller: panel)
+        let notice = QuickPanelDataRow(id: "luuna:binding", title: "Choose a project", detail: "", group: "Luuna runs")
+        let run = QuickPanelDataRow(
+            id: "luuna:run:p:1", title: "Run", detail: "", group: "Luuna runs", nativeRunID: "1")
+        XCTAssertEqual(skin.sectionHeading(in: [notice], at: 0)?.context, "")
+        XCTAssertEqual(skin.sectionHeading(in: [run, notice], at: 0)?.context, "1 run")
+        let rows: [QuickPanelDataRow] = [
+            .init(id: "agent-session:a", title: "Claude", detail: "", group: "Agents"),
+            .init(id: "agent:3", title: "Kitty", detail: "", group: "Agents"),
+            .init(id: "agent-sessions:store", title: "Unavailable", detail: "", group: "Agents"),
+        ]
+        XCTAssertEqual(skin.sectionHeading(in: rows, at: 0)?.context, "2 sessions")
+    }
+
+    func testPanelFontRespectsExplicitFaceAndUsesSystemByDefault() throws {
+        XCTAssertEqual(QuickPanelControlConfiguration().font, "System")
+        let selected = try JSONDecoder().decode(
+            QuickPanelControlConfiguration.self, from: Data(#"{"font":"VGA"}"#.utf8))
+        XCTAssertEqual(PascalType.name(selected.font), BundledFonts.vgaName ?? "VGA")
+        XCTAssertEqual(PascalType.name("JetBrains Mono"), "JetBrains Mono")
+    }
+
+    func testPausedTrackIsNotMarkedPlaying() {
+        let track = QuickPanelMusicStatus.Track(id: "song", name: "Track", artist: "", album: "", duration: 10)
+        for state in ["paused", "stopped", "playing"] {
+            let status = QuickPanelMusicStatus(state: state, volume: 50, track: track, position: 2)
+            XCTAssertEqual(status.playingTrackID, state == "playing" ? track.id : nil)
+        }
+    }
+
     func testKeyCapsSplitStrokesAndShowControl() {
         XCTAssertEqual(QuickPanelKeyCaps.strokes("^B D"), ["⌃B", "D"])
         XCTAssertEqual(QuickPanelKeyCaps.strokes("[ ]"), ["[", "]"])

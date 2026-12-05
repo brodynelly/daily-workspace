@@ -25,11 +25,11 @@ extension QuickPanelController {
         workspaceTab = .overview
         gitHub.close()
         harness.close()
-        if workspacePath == nil { insights.clear() }
+        if let path = workspacePath { loadWorkspaceInsights(path) } else { insights.clear() }
     }
 
     func selectWorkspaceTab(_ tab: QuickPanelWorkspaceTab) {
-        guard let path = workspacePath else { return }
+        guard let path = workspacePath, tab == workspaceTab || harness.permitsNavigation() else { return }
         workspaceTab = tab
         pendingVimPrefix = nil
         focusedPane = "document"
@@ -144,7 +144,7 @@ extension QuickPanelController {
     private func handleHarnessFilterKey(_ keyCode: UInt16) -> Bool {
         switch keyCode {
         case 53:
-            harness.filter = ""
+            harness.setFilter("")
             harness.filtering = false
         case 36, 76: harness.filtering = false
         case 125: harness.move(by: 1)
@@ -187,7 +187,7 @@ extension QuickPanelController {
             return true
         }
         if workspaceTab == .harness, !harness.filter.isEmpty {
-            harness.filter = ""
+            harness.setFilter("")
             return true
         }
         return nil

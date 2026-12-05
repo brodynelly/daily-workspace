@@ -9,11 +9,8 @@ struct QuickPanelStatsBar: View {
 
     private var route: QuickPanelRoute { controller.currentRoute }
 
-    private var waitingCount: Int {
-        max(attention.rows.count, controller.sessionAttention.sessions.count)
-    }
-
     var body: some View {
+        let waitingCount = controller.waitingCount
         HStack(spacing: 8) {
             if let track = controller.music.status?.track, !track.name.isEmpty {
                 Button {

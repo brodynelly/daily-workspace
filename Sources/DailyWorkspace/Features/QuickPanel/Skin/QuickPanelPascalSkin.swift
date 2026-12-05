@@ -10,6 +10,12 @@ struct QuickPanelPascalSkin: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @FocusState var searchFocused: Bool
     @State private var appeared = false
+    @ObservedObject private var daily: QuickPanelDaily
+
+    init(controller: QuickPanelController) {
+        self.controller = controller
+        self.daily = controller.daily
+    }
 
     typealias Ink = PascalInk
     typealias Typography = PascalType
@@ -24,16 +30,12 @@ struct QuickPanelPascalSkin: View {
         }
     }
 
-    var waitingCount: Int {
-        max(controller.attention.rows.count, controller.sessionAttention.sessions.count)
-    }
-
     private var showsTopSearchPill: Bool {
         guard !controller.aiPopup.isVisible, !controller.zoomed else { return false }
         if controller.workspacePath != nil && controller.workspaceTab != .overview && !controller.searchVisible {
             return false
         }
-        let dailyComposing = controller.daily.isTyping || controller.daily.review != nil
+        let dailyComposing = daily.isTyping || daily.review != nil
         if route == .daily && dailyComposing && !controller.searchVisible {
             return false
         }
@@ -44,7 +46,7 @@ struct QuickPanelPascalSkin: View {
         controller.aiPopup.isVisible
             || (controller.workspacePath != nil && controller.workspaceTab != .overview)
             || controller.sessionPage != nil
-            || (route == .daily && (controller.daily.isTyping || controller.daily.review != nil))
+            || (route == .daily && (daily.isTyping || daily.review != nil))
             || route == .board
     }
 

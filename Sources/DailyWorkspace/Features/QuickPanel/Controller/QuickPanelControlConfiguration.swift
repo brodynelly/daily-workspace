@@ -29,7 +29,7 @@ struct QuickPanelControlConfiguration: Decodable {
         clipboardFeedback = true
         terminalBorder = true
         zenMouse = false
-        font = "JetBrains Mono"
+        font = "System"
         glass = true
         musicFixture = nil
     }

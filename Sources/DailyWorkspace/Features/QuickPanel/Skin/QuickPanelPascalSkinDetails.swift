@@ -102,7 +102,7 @@ extension QuickPanelPascalSkin {
 
     private func musicRowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
         let trackID = row.id.split(separator: ":").last.map(String.init)
-        let isPlaying = trackID != nil && controller.music.status?.track?.id == trackID
+        let isPlaying = trackID != nil && controller.music.status?.playingTrackID == trackID
         let isShuffling = trackID != nil && controller.music.animationTrackID == trackID
         let dotState = isShuffling ? "attention" : (isPlaying ? "running" : "")
         let context = [row.musicArtist, row.musicAlbum].filter { !$0.isEmpty }.joined(separator: " · ")
@@ -258,17 +258,15 @@ extension QuickPanelPascalSkin {
         return row.group
     }
 
-    private func sectionHeading(in rows: [QuickPanelDataRow], at index: Int) -> (title: String, context: String)? {
+    func sectionHeading(in rows: [QuickPanelDataRow], at index: Int) -> (title: String, context: String)? {
         let row = rows[index]
         let key = sectionKey(for: row)
         if index > 0 && sectionKey(for: rows[index - 1]) == key {
             return nil
         }
-        var count = 0
-        for item in rows[index...] {
-            if sectionKey(for: item) != key { break }
-            count += 1
-        }
+        let agentList = route == .agents && controller.sessionPage == nil && controller.workspacePath == nil
+        let group = rows[index...].prefix { sectionKey(for: $0) == key }
+        let count = agentList ? group.filter(\.isAgentOrRun).count : group.count
         if music {
             return (controller.music.selectedPlaylist?.name ?? "Tracks", "\(count) track\(count == 1 ? "" : "s")")
         }
@@ -286,7 +284,8 @@ extension QuickPanelPascalSkin {
             if row.id == "attention-status" { return (row.group, "") }
             return (row.group, row.group == "Not reporting" ? "\(count)" : "\(count) waiting")
         }
-        if route == .agents {
+        if agentList {
+            guard count > 0 else { return (row.group, "") }
             let unit = row.group == "Agents" ? "session" : "run"
             return (row.group, "\(count) \(unit)\(count == 1 ? "" : "s")")
         }

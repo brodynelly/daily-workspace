@@ -165,6 +165,40 @@ final class QuickPanelWorkspaceTabsTests: XCTestCase {
         XCTAssertEqual(vault.filter { $0.group == "Project" }.map(\.editable), [false, false, false])
     }
 
+    func testFilteredHarnessEditStaysWithOpenedFileAcrossNavigation() async throws {
+        let project = try temporaryDirectory()
+        let first = project.appendingPathComponent("AGENTS.md")
+        let second = project.appendingPathComponent(".claude/CLAUDE.md")
+        for file in [first, second] { try write("same bytes", to: file) }
+        let panel = QuickPanelController()
+        panel.harness.home = try temporaryDirectory()
+        panel.navigate(to: .home)
+        panel.workspacePath = project.path
+        panel.selectWorkspaceTab(.harness)
+        let harness = panel.harness
+        await waitUntil { !harness.loading && harness.content != nil }
+        harness.setFilter("CLAUDE.md")
+        harness.beginEdit()
+        XCTAssertEqual(harness.editingFile?.id, second.path)
+        harness.buffer = "second file edit"
+        harness.setFilter("")
+        XCTAssertEqual(harness.filter, "CLAUDE.md")
+        panel.navigate(to: .music)
+        panel.goBack()
+        XCTAssertEqual(panel.workspacePath, project.path)
+        XCTAssertEqual(panel.currentRoute, .home)
+        XCTAssertTrue(harness.isDirty)
+        XCTAssertEqual(harness.buffer, "second file edit")
+        harness.save()
+        XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "same bytes")
+        XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "second file edit")
+        panel.navigate(to: .music)
+        XCTAssertNil(panel.workspacePath)
+        panel.goBack()
+        XCTAssertEqual(panel.workspacePath, project.path)
+        await waitUntil { panel.insights.report?.path == project.path }
+    }
+
     func testHarnessSaveRefusesOnDiskChangesAndKeepsPermissions() async throws {
         let project = try temporaryDirectory()
         let home = try temporaryDirectory()

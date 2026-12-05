@@ -3,7 +3,7 @@ import SwiftUI
 @MainActor
 struct QuickPanelHarnessView: View {
     @ObservedObject var harness: QuickPanelHarness
-    var onPointerInteract: (() -> Void)? = nil
+    var onPointerInteract: (() -> Void)?
     @FocusState private var editorFocused: Bool
     @FocusState private var filterFocused: Bool
     private typealias Ink = QuickPanelPascalSkin.Ink
@@ -17,7 +17,7 @@ struct QuickPanelHarnessView: View {
                         active: !harness.editing
                     ) {
                         VStack(alignment: .leading, spacing: 6) {
-                            if harness.filtering || !harness.filter.isEmpty { filterField }
+                            if harness.filtering || !harness.filter.isEmpty { filterField.disabled(harness.editing) }
                             fileList
                         }
                     }
@@ -67,7 +67,7 @@ struct QuickPanelHarnessView: View {
                         .lineLimit(1)
                         .allowsHitTesting(false)
                 }
-                TextField("", text: $harness.filter)
+                TextField("", text: Binding(get: { harness.filter }, set: harness.setFilter))
                     .textFieldStyle(.plain)
                     .panelFont(12.5)
                     .foregroundStyle(Ink.primary)
@@ -78,7 +78,7 @@ struct QuickPanelHarnessView: View {
             if !harness.filter.isEmpty {
                 Button {
                     onPointerInteract?()
-                    harness.filter = ""
+                    harness.setFilter("")
                     harness.filtering = false
                 } label: {
                     Image(systemName: "xmark.circle.fill")

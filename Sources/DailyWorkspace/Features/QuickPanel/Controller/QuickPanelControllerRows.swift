@@ -123,6 +123,15 @@ extension QuickPanelController {
         return rows
     }
 
+    private var waitingSessionRows: [QuickPanelDataRow] {
+        QuickPanelAgentSessionRows.attentionRows(
+            sessionAttention.sessions, live: agentSessions.snapshot,
+            excludingKittyWindows: Set(attention.rows.map(\.agent.id)),
+            home: dataProvider.home.path)
+    }
+
+    var waitingCount: Int { attention.rows.count + waitingSessionRows.count }
+
     private func attentionRows() -> [QuickPanelDataRow] {
         let source: [QuickPanelDataRow] = attention.rows.map { item in
             let agent = item.agent
@@ -136,10 +145,7 @@ extension QuickPanelController {
                 status: item.agent.status)
         }
         // Agent sessions asking for you, minus any Kitty window SketchyBar already lists (it has a preview).
-        let sketchyWindows = Set(attention.rows.map(\.agent.id))
-        let sessions = QuickPanelAgentSessionRows.attentionRows(
-            sessionAttention.sessions, live: agentSessions.snapshot, excludingKittyWindows: sketchyWindows,
-            home: dataProvider.home.path)
+        let sessions = waitingSessionRows
         let coverage = QuickPanelAgentSessionRows.attentionCoverage(
             snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents)
         guard source.isEmpty, sessions.isEmpty else { return source + sessions + coverage }

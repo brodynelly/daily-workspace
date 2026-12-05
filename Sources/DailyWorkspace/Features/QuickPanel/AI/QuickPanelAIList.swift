@@ -19,7 +19,7 @@ struct QuickPanelAIList: View {
     let query: String?
     let placeholder: String
     let status: String?
-    var onClose: (() -> Void)? = nil
+    var onClose: (() -> Void)?
     let run: (Int) -> Void
     private typealias Ink = QuickPanelPascalSkin.Ink
 

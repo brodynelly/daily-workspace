@@ -42,6 +42,8 @@ struct QuickPanelMusicStatus: Decodable, Equatable {
     let volume: Int
     let track: Track?
     let position: Double
+
+    var playingTrackID: String? { state == "playing" ? track?.id : nil }
 }
 
 enum QuickPanelMusicAction {

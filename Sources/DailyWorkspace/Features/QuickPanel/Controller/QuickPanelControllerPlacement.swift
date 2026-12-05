@@ -85,6 +85,7 @@ extension QuickPanelController {
             attentionPreview = nil
             return
         }
+        guard harness.permitsNavigation() else { return }
         focusedPane = "document"
         if !popNavigationHistory() {
             if shortcutTool != nil || workspacePath != nil || sessionPage != nil {

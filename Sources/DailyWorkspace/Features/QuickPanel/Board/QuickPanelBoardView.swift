@@ -18,7 +18,10 @@ struct QuickPanelBoardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            if let value = work.board.value {
+            if let value = controller.currentBoard {
+                if value.columns.isEmpty && !controller.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text("No matching cards").foregroundStyle(Ink.empty)
+                }
                 GeometryReader { geometry in
                     let detailWidth = board.showsDetail ? max(260, geometry.size.width * 0.38) : 0
                     HStack(alignment: .top, spacing: 12) {
@@ -80,7 +83,7 @@ struct QuickPanelBoardView: View {
         return max(200, (available - CGFloat(fitting - 1) * 10) / CGFloat(fitting))
     }
 
-    private func lanes(_ value: LuunaBoard, width: CGFloat) -> some View {
+    private func lanes(_ value: QuickPanelBoardResults, width: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: 10) {
@@ -107,7 +110,7 @@ struct QuickPanelBoardView: View {
     }
 
     /// One lane's cards; the cursor's lane scrolls to keep the selected card (j/k, gg/G) in view.
-    private func cards(_ lane: LuunaBoardLane, laneIndex: Int) -> some View {
+    private func cards(_ lane: QuickPanelBoardResults.Lane, laneIndex: Int) -> some View {
         ScrollViewReader { proxy in
             cardList(lane, laneIndex: laneIndex)
                 .onChange(of: board.cursor) { _, cursor in
@@ -117,7 +120,7 @@ struct QuickPanelBoardView: View {
         }
     }
 
-    private func cardList(_ lane: LuunaBoardLane, laneIndex: Int) -> some View {
+    private func cardList(_ lane: QuickPanelBoardResults.Lane, laneIndex: Int) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 6) {
                 if lane.cards.isEmpty {
