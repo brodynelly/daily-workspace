@@ -81,6 +81,11 @@ struct CalendarView: View {
     /// Previous week, Today and next week, then New event once events can be written. Keyboard shortcuts and
     /// their help come from the shortcut catalog, so a rebinding shows here.
     @ViewBuilder private var toolbarItems: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            if authorized, let meeting = NextMeeting.find(in: calendar.weekEvents, now: context.date) {
+                NextMeetingButton(meeting: meeting, now: context.date)
+            }
+        }
         Button {
             move(by: -7)
         } label: {
