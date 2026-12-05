@@ -151,6 +151,10 @@ struct TodayMailSection: View {
         let caps = [MailOpenLoopReader.cappedIssue, GmailOpenLoopReader.cappedIssue]
         // Any issue other than a row cap, or a source that is on but unread, means the count is a floor.
         let unread = read.flatMap(\.state.issues).contains { !caps.contains($0) }
+        // On but not read yet (nil while a read is pending) is unknown too, never an exact total.
+        if mailEnabled, observation == nil {
+            return ("\(count)+", noun + " read. Mail is still being read, so there may be more.")
+        }
         let mailMissing = mailEnabled && observation?.state.isReadable == false
         if unread || mailMissing || gmailMissing {
             return ("\(count)+", noun + " read. Some of Mail could not be read, so there may be more.")

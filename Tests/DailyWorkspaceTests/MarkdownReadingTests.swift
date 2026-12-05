@@ -67,6 +67,7 @@ final class MarkdownReadingTests: XCTestCase {
             ], observedAt: Date())
         XCTAssertEqual(TodayMailSection.summary(empty, gmail: gmail, mailEnabled: false).count, "1")
         XCTAssertEqual(TodayMailSection.summary(empty, gmail: gmail, mailEnabled: true).count, "1")
+        XCTAssertEqual(TodayMailSection.summary(nil, gmail: gmail, mailEnabled: true).count, "1+")
         let expired = SourceObservation<[OpenLoop]>(
             state: .unavailable(reason: "Google refused the saved sign-in."), value: [], observedAt: Date())
         let failed = TodayMailSection.summary(empty, gmail: expired, mailEnabled: false)

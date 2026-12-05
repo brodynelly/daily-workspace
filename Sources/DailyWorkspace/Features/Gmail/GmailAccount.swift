@@ -95,7 +95,8 @@ final class GmailAccount: ObservableObject {
             self.loopback = loopback
             defer {
                 loopback.stop()
-                self.loopback = nil
+                // A newer sign-in may have its own listener by now: clear only this attempt's.
+                if self.loopback === loopback { self.loopback = nil }
             }
             let redirect = try await loopback.start()
             let verifier = GmailOAuth.makeVerifier()
@@ -123,6 +124,8 @@ final class GmailAccount: ObservableObject {
         } catch is CancellationError {
             // Cancel sign-in already put the account back as it was.
         } catch {
+            // An attempt that was cancelled or overtaken reports nothing over the newer state.
+            guard attempt == signInAttempt else { return }
             state = .failed(error.localizedDescription)
         }
     }
