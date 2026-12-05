@@ -24,6 +24,8 @@ struct OpenLoopsView: View {
     @State private var deleting: TaskItem?
     /// A reminder Space asked to complete, waiting for the person to confirm.
     @State private var completing: OpenLoop?
+    /// What the last Mail action did, once Mail answered.
+    @State private var mailResult: (text: String, failed: Bool)?
     /// The screen this list is: Open Loops, Mail or Reminders.
     let screen: AppSection
 
@@ -217,6 +219,15 @@ struct OpenLoopsView: View {
     // MARK: Feedback from the app's own stores
 
     @ViewBuilder private var feedback: some View {
+        if let mailResult {
+            Callout(tone: mailResult.failed ? .danger : .success) {
+                HStack(spacing: Space.s3) {
+                    Text(mailResult.text).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Dismiss") { self.mailResult = nil }.buttonStyle(.quiet)
+                }
+                .controlSize(.small)
+            }
+        }
         if let message = tasks.message { Callout(message, tone: .danger) }
         if let error = reminders.error { Callout(error, tone: .danger) }
         if let deleted = tasks.recentlyDeleted {
@@ -274,7 +285,17 @@ struct OpenLoopsView: View {
         OpenLoopRowActions(
             toggle: { toggle($0) }, confirmCompleteReminder: { completing = $0 },
             edit: { editing = loops.task(for: $0) }, delete: { deleting = loops.task(for: $0) },
-            openNote: { model.openNote($0) })
+            openNote: { model.openNote($0) }, mail: { runMail($0, on: $1) })
+    }
+
+    /// Runs one Mail action, says what Mail did, and reads Mail again after a change so the list shows Mail's state.
+    private func runMail(_ action: MailMessageAction, on loop: OpenLoop) {
+        guard loops.mailEnabled, let id = MailMessageAction.messageID(of: loop) else { return }
+        Task {
+            let failure = await MailMessageRunner.perform(action, messageID: id)
+            mailResult = (failure ?? action.doneWords, failure != nil)
+            if failure == nil, action != .open, action != .reply { await loops.refresh() }
+        }
     }
 
     /// Complete or reopen a local task; complete a reminder in Apple Reminders. Nothing else accepts it.

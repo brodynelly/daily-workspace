@@ -70,6 +70,9 @@ struct OpenLoopsList: View {
         }
         .onDeleteCommand { askToDeleteSelection() }
         .onKeyPress(.space) { pressSpace() ? .handled : .ignored }
+        .onKeyPress(characters: CharacterSet(charactersIn: "erusU")) { press in
+            pressMailKey(press) ? .handled : .ignored
+        }
         .frame(maxHeight: .infinity)
         .accessibilityLabel("Open loops")
     }
@@ -149,12 +152,26 @@ struct OpenLoopsList: View {
             Divider()
             Button("Delete…", role: .destructive) { actions.delete(loop) }
         }
+        ForEach(MailMessageAction.offered(for: loop), id: \.self) { action in
+            Button("\(action.title)  \(action.key)") { actions.mail(action, loop) }
+        }
     }
 
-    /// Return or a double-click: edit a local task, or open or close a mail group.
+    /// Superhuman-style keys on a selected message: e archives, r replies in Mail, u marks read (⇧U unread), s
+    /// flags or unflags. Each runs once per press; nothing is sent.
+    private func pressMailKey(_ press: KeyPress) -> Bool {
+        guard press.modifiers.subtracting(.shift).isEmpty, let loop = selection.flatMap(lookUp),
+            let action = MailMessageAction.forKey(press.characters, loop: loop)
+        else { return false }
+        actions.mail(action, loop)
+        return true
+    }
+
+    /// Return or a double-click: edit a local task, open a message in Mail, or open or close a mail group.
     private func primaryAction(_ id: String) {
         if let loop = lookUp(id) {
             if loop.ownerActions.contains(.edit) { actions.edit(loop) }
+            if loop.authority == .mail { actions.mail(.open, loop) }
         } else if MailSubjectGroup.isGroupID(id) {
             toggleGroup(id)
         }

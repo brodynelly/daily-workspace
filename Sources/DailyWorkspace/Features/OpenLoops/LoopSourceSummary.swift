@@ -13,7 +13,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
         case allowReminders
         /// Reminders access was turned off: System Settings → Privacy & Security → Reminders.
         case openRemindersPrivacy
-        /// Mail is off in this app: Settings → Permissions, where the read-only Mail opt-in lives.
+        /// Mail is off in this app: Settings → Permissions, where the Mail opt-in lives.
         case openMailSettings
         /// macOS did not allow Mail Automation: System Settings → Privacy & Security → Automation.
         case openAutomationPrivacy
@@ -30,7 +30,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
             switch self {
             case .allowReminders: return "Ask macOS for access to Apple Reminders"
             case .openRemindersPrivacy: return "Open Privacy & Security → Reminders in System Settings"
-            case .openMailSettings: return "Open Settings → Permissions to turn on read-only Mail access"
+            case .openMailSettings: return "Open Settings → Permissions to turn on Mail access"
             case .openAutomationPrivacy: return "Open Privacy & Security → Automation in System Settings"
             }
         }
@@ -58,7 +58,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
     /// - Parameters:
     ///   - observation: the source's latest observation, or nil when it has not been read.
     ///   - reminders: Apple Reminders' permission, which decides whether Reminders is read at all.
-    ///   - mailEnabled: the read-only Mail opt-in.
+    ///   - mailEnabled: the Mail opt-in.
     ///   - isRefreshing: a read is under way, so "not read yet" is "Reading…".
     init(
         _ authority: LoopAuthority, observation: SourceObservation<[OpenLoop]>?, reminders: PermissionStatus,
@@ -72,7 +72,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
             if !mailEnabled {
                 self.init(
                     authority, tone: .neutral, state: "Off",
-                    detail: "Mail is off, so flagged and unread messages are not listed. Turn on read-only Mail "
+                    detail: "Mail is off, so flagged and unread messages are not listed. Turn on Mail "
                         + "access in Settings → Permissions.",
                     fix: .openMailSettings)
                 return

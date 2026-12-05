@@ -13,9 +13,11 @@ struct OpenLoopRowActions {
     var delete: (OpenLoop) -> Void
     /// Open a local task's linked note by its vault-relative path.
     var openNote: (String) -> Void
+    /// Run a Mail action on a message (`MailMessageAction`), only from a key press or a menu choice.
+    var mail: (MailMessageAction, OpenLoop) -> Void = { _, _ in }
 }
 
-/// One open loop as a list row: a checkbox only when its owner accepts completion here (read-only Mail rows show
+/// One open loop as a list row: a checkbox only when its owner accepts completion here (Mail rows show
 /// the envelope instead, never a checkbox), the title, the owner's own dates (and a reminder's list or a task's
 /// linked note), then the native source and the owner's status, verbatim and quiet. Only a date that is today or
 /// past is toned, in the date line (`LoopMetaLine`).
