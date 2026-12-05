@@ -202,6 +202,7 @@ final class LuunaAgentRecoveryTests: XCTestCase {
         XCTAssertNil(session.error)
         XCTAssertEqual(session.turns.first?.finalAnswer, "Done.")
         XCTAssertEqual(host.messages.map(\.type), ["hello", "open", "submit", "hello", "open", "submit", "history"])
+        XCTAssertEqual(host.messages("history").first?.object["turn_id"] as? String, "t1", "one turn only (A12)")
         // The answer read from history keeps its usage and counts as the run's one request.
         XCTAssertEqual(session.lastRunSummary?.requests, 1)
         XCTAssertEqual(session.lastRunSummary?.usage.outputTokens, 7)

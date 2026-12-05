@@ -109,7 +109,7 @@ extension LuunaAgentTurn {
     /// each tool round followed by the results this app sent. Usage and tool calls already counted are kept.
     func resync() async throws -> AssistantSession.LoopOutcome {
         guard let client else { throw LuunaAgentLinkError.dropped }
-        let reply = try await client.request(.history(conversationID: conversationID))
+        let reply = try await client.request(.history(conversationID: conversationID, turnID: turnID))
         guard case .history(let turns) = reply else { throw LuunaAgentEngine.failure(reply) }
         guard let turn = turns.first(where: { $0.turnID == turnID }) else { throw LuunaAgentLinkError.malformed }
         let responses = try turn.assistant.map { try Self.historyResponse($0) }

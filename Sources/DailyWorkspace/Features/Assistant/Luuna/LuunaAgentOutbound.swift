@@ -12,7 +12,8 @@ enum LuunaAgentOutbound {
     /// `keepPartial` (amendment A4) keeps the turn's completed tool rounds in Luuna's replay; without it the whole
     /// turn is dropped from replay, as the app drops it from the transcript.
     case cancel(conversationID: String, keepPartial: Bool = false)
-    case history(conversationID: String)
+    /// `turnID` (A12) asks for that turn only, which keeps the reply within the line cap.
+    case history(conversationID: String, turnID: String? = nil)
     case delete(conversationID: String)
     /// Amendment A11: delete every conversation of this app's profile except `keep`, including copies from earlier
     /// launches whose ids the app never kept.
@@ -64,7 +65,11 @@ enum LuunaAgentOutbound {
             var members: [(String, OrderedJSON)] = [("conversation_id", .string(conversationID))]
             if keepPartial { members.append(("keep_partial", .bool(true))) }
             return members
-        case .history(let conversationID), .delete(let conversationID):
+        case .history(let conversationID, let turnID):
+            var members: [(String, OrderedJSON)] = [("conversation_id", .string(conversationID))]
+            if let turnID { members.append(("turn_id", .string(turnID))) }
+            return members
+        case .delete(let conversationID):
             return [("conversation_id", .string(conversationID))]
         case .deleteAll(let keep):
             return [("keep", .array(keep.map { .string($0) }))]
