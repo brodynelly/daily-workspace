@@ -82,6 +82,9 @@ enum ScreenInspector: String, CaseIterable {
     /// The conversation's details: its questions, what it read, agent runs and where you left off (Assistant:
     /// `AssistantDetailsInspector`).
     case conversationDetails
+    /// The selected Luuna project's vault hub, where you left off, repositories and runtime facts (Projects:
+    /// `ProjectContextInspector`).
+    case projectContext
 }
 
 /// The window's navigation state. The active screen stays selected while Settings is open, so Back (the toolbar
@@ -114,6 +117,8 @@ final class AppNavigation: ObservableObject {
     /// A turn the conversation details asked the Assistant transcript to scroll to.
     @Published var assistantReveal: UUID?
     @Published var notesMode: NotesMode = .editor
+    /// The Projects detail's tab (Board, Expertise, Prompts, Roots); kept across navigation.
+    @Published var projectTab: ProjectTab = .board
     @Published var reviewedAssistantNote: AssistantNoteDraft?
     @Published var showQuickCapture = false
     @Published var showCommandPalette = false

@@ -1,23 +1,53 @@
 import DailyCore
 import SwiftUI
 
-/// Projects: a list of project names beside the selected project's detail. The project notes in `01-projects`
-/// keep their purpose and context; a bound Luuna project shows its native work read-only. The app changes only
-/// its own associations.json when a checkout or a Luuna project is linked or unlinked.
+/// The Projects detail's four views of a Luuna project, each read-only from the runtime.
+enum ProjectTab: String, CaseIterable, Identifiable {
+    case board, expertise, prompts, roots
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .board: return "Board"
+        case .expertise: return "Expertise"
+        case .prompts: return "Prompts"
+        case .roots: return "Roots"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .board: return "Tickets by workflow state (Missions)"
+        case .expertise: return "The project's memory as a graph (Atlas)"
+        case .prompts: return "Versioned prompts (Beacon)"
+        case .roots: return "Accepted intent and pending proposals"
+        }
+    }
+}
+
+/// Projects: the Luuna runtime's projects (`lu projects --json`) beside the selected project's Board, Expertise,
+/// Prompts and Roots, all read-only. A project's vault hub, where you left off, repositories and runtime facts are
+/// in the window inspector's Notes & context (toolbar toggle), shown when an association links a hub. The app
+/// changes only its own associations.json, when a project note is linked or unlinked.
 ///
-/// The window title is the selected project, so the detail repeats no title. When the window is too narrow for
-/// both columns, the list folds away while a project is shown and a toolbar toggle brings it back
-/// (`ProjectsLayout`).
+/// The window title is the selected project. When the window is too narrow for both columns, the list folds away
+/// while a project is shown and a toolbar toggle brings it back (`ProjectsLayout`).
 struct ProjectsView: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var projects: ProjectsStore
-    @EnvironmentObject private var vaultSession: VaultSession
+    @EnvironmentObject private var luuna: LuunaStore
+    @EnvironmentObject private var luunaWork: LuunaWorkStore
+    @EnvironmentObject private var knowledge: LuunaKnowledgeStore
     @State private var query = ""
     @State private var width: CGFloat = 0
     @State private var listRequested = false
 
+    private var hasSelection: Bool { projects.selectedLuuna != nil || projects.detail != nil }
+
     private var layout: ProjectsLayout {
-        ProjectsLayout(width: width, hasSelection: projects.detail != nil, listRequested: listRequested)
+        ProjectsLayout(width: width, hasSelection: hasSelection, listRequested: listRequested)
     }
 
     var body: some View {
@@ -27,11 +57,19 @@ struct ProjectsView: View {
             } action: {
                 width = $0
             }
-            .screenTitle(projects.detail?.hub.title ?? AppSection.projects.title)
+            .screenTitle(title)
             .screenToolbar { toolbarItems }
             .task {
                 if projects.hubs == nil { await projects.refresh() }
+                if luuna.projects.value == nil, !luuna.isRefreshing { await luuna.refresh() }
             }
+    }
+
+    private var title: String {
+        if let binding = projects.selectedLuuna {
+            return luuna.projects.value?.first { $0.id == binding.projectID }?.name ?? binding.projectID
+        }
+        return projects.detail?.hub.title ?? AppSection.projects.title
     }
 
     @ViewBuilder private var toolbarItems: some View {
@@ -41,71 +79,72 @@ struct ProjectsView: View {
             }
             .help("Show or hide the project list")
         }
-        if let hub = projects.detail?.hub {
-            Button {
-                model.openNote(hub.path)
-            } label: {
-                Label("Open in Notes", systemImage: "doc.text")
+        if hasSelection {
+            Toggle(isOn: navigation.inspectorToggle(.projectContext)) {
+                Label("Notes & context", systemImage: "sidebar.trailing")
             }
-            .help("Open \(hub.path) in Notes")
+            .help("Show the project note, where you left off, repositories and runtime facts")
         }
-        if vaultSession.vault != nil {
-            Button {
-                Task { await projects.refresh() }
-            } label: {
-                Label("Refresh", systemImage: "arrow.clockwise")
-            }
-            .disabled(projects.isRefreshing)
-            .help("Read the projects in 01-projects again")
+        Button {
+            refresh()
+        } label: {
+            Label("Refresh", systemImage: "arrow.clockwise")
         }
+        .disabled(luuna.isRefreshing || luunaWork.isRefreshing || knowledge.isRefreshing)
+        .help("Read the projects and the selected project from Luuna again")
+    }
+
+    private func refresh() {
+        Task { await luuna.refresh() }
+        Task { await luunaWork.refresh() }
+        Task { await knowledge.refresh() }
+        Task { await projects.refresh() }
     }
 
     @ViewBuilder private var content: some View {
-        if vaultSession.vault == nil {
+        if let records = luuna.projects.value, !records.isEmpty || hasSelection {
+            split
+        } else if luuna.projects.value != nil {
             Page(width: .fill) {
                 EmptyState(
-                    "No vault chosen",
-                    description:
-                        "Projects are read from the 01-projects folder of your vault. Choose the vault to see them.",
-                    systemImage: AppSection.projects.symbol
-                ) {
-                    Button(AppCommand.chooseVault.title) { model.chooseVault() }.buttonStyle(.primary)
-                }
+                    "No Luuna projects",
+                    description: "The runtime at \(luuna.origin) has no registered project. Register one with lu.",
+                    systemImage: AppSection.projects.symbol)
             }
-        } else if let hubs = projects.hubs, hubs.value.isEmpty {
-            Page(width: .fill) { Self.emptyState(hubs) }
-        } else if projects.hubs == nil {
-            Page(width: .fill) { EmptyState("Reading projects…", systemImage: AppSection.projects.symbol) }
-        } else {
+        } else if projects.detail != nil {
+            // A project note opened from elsewhere (Feed) while Luuna is not connected.
             split
+        } else {
+            Page(width: .fill) { notConnected }
         }
     }
 
-    /// No project note was found, or the folder could not be read: never shown as "nothing to do".
-    @ViewBuilder static func emptyState(_ hubs: SourceObservation<[ProjectHub]>) -> some View {
-        if hubs.state.isReadable {
-            EmptyState(
-                "No projects",
-                description: "No Markdown file in 01-projects has type: project in its frontmatter.",
-                systemImage: AppSection.projects.symbol)
+    /// The runtime could not be read: never shown as "no projects".
+    @ViewBuilder private var notConnected: some View {
+        let status = LuunaStatusWords.connection(luuna)
+        if luuna.connectionState == .unavailable(.notChecked) && luuna.hasToken {
+            EmptyState("Reading Luuna projects…", systemImage: AppSection.projects.symbol)
         } else {
-            let status = ProjectList.status(of: hubs)
             EmptyState(
-                "Projects could not be read", description: status.text, systemImage: AppSection.projects.symbol,
-                tone: status.tone)
+                "Luuna projects could not be read", description: status.text,
+                systemImage: AppSection.projects.symbol, tone: status.tone
+            ) {
+                Button("Luuna settings…") { navigation.showSettings(tab: .luuna) }
+                    .buttonStyle(.secondary)
+            }
         }
     }
 
     private var split: some View {
         HStack(spacing: 0) {
             if layout.showsList {
-                ProjectList(query: $query)
+                LuunaProjectList(query: $query)
                     .frame(width: ProjectsLayout.listWidth)
                 Divider()
             }
-            Page(width: .fill) { ProjectDetailCard() }
-                .id(projects.selectedSlug)
-                .frame(minWidth: 0, maxWidth: .infinity)
+            LuunaProjectDetail()
+                .id(projects.selectedLuuna)
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
@@ -129,12 +168,12 @@ struct ProjectsLayout: Equatable {
     var offersListToggle: Bool { !listFits && hasSelection }
 }
 
-/// The list column: a filter field, the native list of project names with when each was last updated (each note's
-/// path is the tooltip and the accessibility value), and the 01-projects read state at its foot.
-struct ProjectList: View {
+/// The list column: a filter field, the runtime's projects by name (the id in the tooltip and accessibility
+/// value, and below the name when it differs), and the connection's state at its foot.
+struct LuunaProjectList: View {
     @Binding var query: String
-    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var projects: ProjectsStore
+    @EnvironmentObject private var luuna: LuunaStore
 
     var body: some View {
         VStack(spacing: 0) {
@@ -142,31 +181,29 @@ struct ProjectList: View {
                 .padding(.horizontal, Space.s3)
                 .padding(.top, Space.s3)
                 .padding(.bottom, Space.s1)
-            if shown.isEmpty {
+            if shown.isEmpty, !query.isEmpty {
                 EmptyState("No project matches “\(query)”")
                     .padding(.horizontal, Space.s3)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else {
                 list
             }
-            if let hubs = projects.hubs {
-                Divider()
-                ObservedSourceLine(status: Self.status(of: hubs))
-                    .padding(.horizontal, Space.s3)
-                    .padding(.vertical, Space.s2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            Divider()
+            ObservedSourceLine(status: LuunaStatusWords.connection(luuna))
+                .padding(.horizontal, Space.s3)
+                .padding(.vertical, Space.s2)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var list: some View {
         List(selection: selection) {
-            ForEach(shown) { hub in
+            ForEach(shown) { record in
                 VStack(alignment: .leading, spacing: Space.sHalf) {
-                    Text(verbatim: hub.title)
+                    Text(verbatim: record.name)
                         .lineLimit(2)
-                    if let updated = Self.updated(hub) {
-                        Text(updated)
+                    if let line = Self.secondLine(record, hub: projects.hub(for: binding(record))?.title) {
+                        Text(verbatim: line)
                             .textRole(.caption, lineBox: false)
                             .foregroundStyle(Theme.inkMuted)
                             .lineLimit(1)
@@ -174,32 +211,49 @@ struct ProjectList: View {
                 }
                 .padding(.vertical, Space.sHalf)
                 .accessibilityElement(children: .combine)
-                .tag(hub.slug)
-                .help(hub.path)
-                .accessibilityValue(Text(verbatim: hub.path))
-                .contextMenu { menu(hub) }
+                .tag(binding(record))
+                .help(record.id)
+                .accessibilityValue(Text(verbatim: record.id))
                 .listRowSeparator(.hidden)
             }
         }
         .listStyle(.inset)
         .scrollContentBackground(.hidden)
-        .accessibilityLabel("Projects")
+        .accessibilityLabel("Luuna projects")
     }
 
-    @ViewBuilder private func menu(_ hub: ProjectHub) -> some View {
-        Button("Open in Notes") { model.openNote(hub.path) }
-        if let root = projects.vaultRoot {
-            Button("Show in Finder") { _ = PathActions.reveal(root.appendingPathComponent(hub.path)) }
+    private func binding(_ record: LuunaProjectRecord) -> LuunaProjectBinding {
+        LuunaProjectBinding(origin: luuna.origin, projectID: record.id)
+    }
+
+    /// The id when the name hides it, then the linked project note, if any ("dw · Notes: Daily Workspace").
+    static func secondLine(_ record: LuunaProjectRecord, hub: String?) -> String? {
+        var parts: [String] = []
+        if record.name.caseInsensitiveCompare(record.id) != .orderedSame { parts.append(record.id) }
+        if let hub { parts.append("Notes: \(hub)") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    private var selection: Binding<LuunaProjectBinding?> {
+        Binding(get: { projects.selectedLuuna }, set: { projects.selectLuuna($0) })
+    }
+
+    private var shown: [LuunaProjectRecord] {
+        let records = (luuna.projects.value ?? []).sorted {
+            $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
-        Button("Copy path") { PathActions.copy(hub.path) }
+        let text = query.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return records }
+        return records.filter {
+            $0.name.localizedCaseInsensitiveContains(text) || $0.id.localizedCaseInsensitiveContains(text)
+        }
     }
+}
 
-    private var selection: Binding<String?> {
-        Binding(get: { projects.selectedSlug }, set: { projects.select($0) })
-    }
-
-    /// When the project's newest note (or, without notes, its project note) was last saved, as a quiet second line
-    /// ("Updated yesterday"), so the active projects stand out while scanning the list. A file date, never a status.
+/// Helpers kept for the project hubs read from 01-projects (Notes & context, the Assistant, Feed).
+enum ProjectList {
+    /// When the project's newest note (or, without notes, its project note) was last saved, as a quiet line
+    /// ("Updated yesterday"). A file date, never a status.
     static func updated(_ hub: ProjectHub, now: Date = Date()) -> String? {
         updated(modified: hub.latestNoteModified ?? hub.modified, now: now)
     }
@@ -219,14 +273,62 @@ struct ProjectList: View {
         let count = hubs.value.count
         return ObservedSource("01-projects", observation: hubs, summary: count == 1 ? "1 project" : "\(count) projects")
     }
+}
 
-    private var shown: [ProjectHub] {
-        let hubs = projects.hubs?.value ?? []
-        let text = query.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return hubs }
-        return hubs.filter { hub in
-            [hub.title, hub.slug, hub.folder, hub.projectKey].contains { $0.localizedCaseInsensitiveContains(text) }
-                || hub.tags.contains { $0.localizedCaseInsensitiveContains(text) }
+/// The selected Luuna project: a segmented tab bar over Board, Expertise, Prompts and Roots. A project note
+/// selected without a Luuna project (from Feed) shows its Notes & context instead.
+struct LuunaProjectDetail: View {
+    @EnvironmentObject private var navigation: AppNavigation
+    @EnvironmentObject private var projects: ProjectsStore
+    @EnvironmentObject private var luuna: LuunaStore
+
+    var body: some View {
+        if let binding = projects.selectedLuuna {
+            VStack(spacing: 0) {
+                Picker("View", selection: $navigation.projectTab) {
+                    ForEach(ProjectTab.allCases) { tab in
+                        Text(tab.title).tag(tab).help(tab.help)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                .padding(.vertical, Space.s3)
+                .frame(maxWidth: .infinity)
+                Divider()
+                if binding.origin != luuna.origin {
+                    Page(width: .fill) {
+                        ReasonNote(
+                            "This project belongs to \(binding.origin), not \(luuna.origin), so nothing is read.",
+                            tone: .attention)
+                    }
+                } else {
+                    tab.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+            }
+        } else if projects.detail != nil {
+            Page(width: .fill) {
+                ReasonNote(
+                    "This project note is not linked to a Luuna project. Link it from the project's Notes & context.",
+                    tone: .neutral)
+                ProjectDetailCard()
+            }
+        } else {
+            Page(width: .fill) {
+                EmptyState(
+                    "No project selected",
+                    description: "Choose a project in the list to see its board, expertise, prompts and roots.",
+                    systemImage: AppSection.projects.symbol)
+            }
+        }
+    }
+
+    @ViewBuilder private var tab: some View {
+        switch navigation.projectTab {
+        case .board: LuunaBoardView()
+        case .expertise: ExpertiseView()
+        case .prompts: PromptsView()
+        case .roots: RootsView()
         }
     }
 }

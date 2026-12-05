@@ -62,8 +62,66 @@ struct LuunaCLIReader: LuunaRuntimeReading {
     }
 
     func tickets(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaTicketRecord] {
-        try await read(["tickets", projectID, "--json"], connection)
+        try Self.refuseComponentVerb(projectID, group: "tickets")
+        return try await read(["tickets", projectID, "--json"], connection)
     }
+
+    /// Atlas memory, without `--include-user`: private user memory is never requested.
+    func memory(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaMemoryRecord] {
+        try Self.refuseComponentVerb(projectID, group: "memory")
+        return try await read(["memory", projectID, "--json"], connection)
+    }
+
+    func prompts(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaPromptRecord] {
+        try Self.refuseComponentVerb(projectID, group: "prompts")
+        return try await read(["prompts", projectID, "--json"], connection)
+    }
+
+    func intent(_ projectID: String, _ connection: LuunaConnection) async throws -> LuunaIntentView {
+        try Self.refuseComponentVerb(projectID, group: nil)
+        return try await read(["intent-show", projectID, "--json"], connection)
+    }
+
+    func intentProposals(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaIntentProposal] {
+        try Self.refuseComponentVerb(projectID, group: nil)
+        return try await read(["intent-proposals", projectID, "--json"], connection)
+    }
+
+    /// The installed `lu` launcher runs `lu <group> <verb> …` for a component verb (`lu prompts sync`, `lu memory
+    /// prune`) in the client, on the store of the *current folder*, before it checks `LUUNA_NO_AUTO_START`. A
+    /// project ID that is one of those verb words would turn a read into a local component command, some of which
+    /// write or commit. Such IDs, and anything that reads as a flag, are refused before a process starts.
+    static func refuseComponentVerb(_ projectID: String, group: String?) throws {
+        let id = projectID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !id.hasPrefix("-"), id == projectID else {
+            throw LuunaReadFailure.refused(LuunaRefusal(status: 0, reason: nil))
+        }
+        guard let group else { return }
+        if componentVerbs[group]?.contains(id.lowercased()) == true {
+            throw LuunaReadFailure.refused(LuunaRefusal(status: 0, reason: nil))
+        }
+    }
+
+    /// The component verb words of each group, from `lu help --all` (2026-12-05).
+    static let componentVerbs: [String: Set<String>] = [
+        "tickets": [
+            "block", "blocked", "breakdown", "claim", "close", "close-ticket", "config", "create", "dep", "doctor",
+            "edit", "guard", "import-beads", "init", "issue-templates", "label", "list", "new-issue", "onboard",
+            "prime", "query", "ready", "reconcile", "reconcile-all", "reopen-ticket", "search", "setup", "show",
+            "show-issue", "source", "stats", "sync", "unblock", "update",
+        ],
+        "memory": [
+            "add", "add-domain", "apply-retention", "archive", "audit", "compact", "config", "correct", "delete",
+            "delete-domain", "diff", "doctor", "edit", "export", "forget", "hook", "init", "learn", "list", "move",
+            "onboard", "outcome", "prime", "promote", "prune", "query", "rank", "recent", "record", "restore",
+            "retention", "search", "set-retention", "setup", "show", "stale", "starter", "status", "sync", "validate",
+        ],
+        "prompts": [
+            "agent", "archive", "bundle", "config", "create", "diff", "doctor", "emit", "history", "import", "init",
+            "list", "onboard", "pin", "prime", "query", "render", "resolve", "save", "schema", "show", "skill",
+            "stats", "sync", "tree", "unpin", "update", "validate",
+        ],
+    ]
 
     func showTicket(_ ticketID: String, _ connection: LuunaConnection) async throws -> LuunaTicketRecord {
         try await read(["show-ticket", ticketID, "--json"], connection)
@@ -212,7 +270,8 @@ struct LuunaCLIReader: LuunaRuntimeReading {
 
     private static func isRecordCommand(_ command: String) -> Bool {
         command == "project" || command == "components" || command == "tickets"
-            || command == "show-ticket" || command == "run"
+            || command == "show-ticket" || command == "run" || command == "memory" || command == "prompts"
+            || command == "intent-show" || command == "intent-proposals"
     }
 
     private static func httpStatus(in text: String) -> Int? {

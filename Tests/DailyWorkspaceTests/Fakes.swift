@@ -153,6 +153,88 @@ final class FakeLuunaWorkReader: LuunaWorkReading, @unchecked Sendable {
     }
 }
 
+/// Atlas memory, Beacon prompts and intent reads are always injected in tests; this fake never launches `lu`.
+/// It starts empty (every read succeeds with nothing); `LuunaKnowledgeFixtures` holds populated answers and
+/// `set` scripts any source state.
+final class FakeLuunaKnowledgeReader: LuunaKnowledgeReading, @unchecked Sendable {
+    struct Call {
+        let name: String
+        let projectID: String
+        let connection: LuunaConnection
+    }
+
+    private let lock = NSLock()
+    private var results: [String: Result<Any, LuunaReadFailure>] = [
+        "memory": .success([LuunaMemoryRecord]()),
+        "prompts": .success([LuunaPromptRecord]()),
+        "intent": LuunaKnowledgeFixtures.decode(LuunaIntentView.self, LuunaKnowledgeFixtures.emptyIntent)
+            .map { $0 as Any },
+        "proposals": .success([LuunaIntentProposal]()),
+    ]
+    private var log: [Call] = []
+    private var gates: [String: LuunaGate] = [:]
+
+    var calls: [Call] { lock.withLock { log } }
+
+    func set<Value>(_ name: String, _ result: Result<Value, LuunaReadFailure>) {
+        lock.withLock { results[name] = result.map { $0 as Any } }
+    }
+
+    /// Every read answers with `failure` (a source state: unauthorized, unavailable, refused, unsupported…).
+    func failAll(_ failure: LuunaReadFailure) {
+        for name in ["memory", "prompts", "intent", "proposals"] {
+            lock.withLock { results[name] = .failure(failure) }
+        }
+    }
+
+    /// Every read answers with the populated fixtures.
+    func populate() {
+        set("memory", LuunaKnowledgeFixtures.decode([LuunaMemoryRecord].self, LuunaKnowledgeFixtures.memory))
+        set("prompts", LuunaKnowledgeFixtures.decode([LuunaPromptRecord].self, LuunaKnowledgeFixtures.prompts))
+        set("intent", LuunaKnowledgeFixtures.decode(LuunaIntentView.self, LuunaKnowledgeFixtures.intent))
+        set(
+            "proposals",
+            LuunaKnowledgeFixtures.decode([LuunaIntentProposal].self, LuunaKnowledgeFixtures.proposals))
+    }
+
+    func hold(_ name: String) -> LuunaGate {
+        let gate = LuunaGate()
+        lock.withLock { gates[name] = gate }
+        return gate
+    }
+
+    func memory(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaMemoryRecord] {
+        try await answer("memory", projectID, connection)
+    }
+
+    func prompts(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaPromptRecord] {
+        try await answer("prompts", projectID, connection)
+    }
+
+    func intent(_ projectID: String, _ connection: LuunaConnection) async throws -> LuunaIntentView {
+        try await answer("intent", projectID, connection)
+    }
+
+    func intentProposals(_ projectID: String, _ connection: LuunaConnection) async throws -> [LuunaIntentProposal] {
+        try await answer("proposals", projectID, connection)
+    }
+
+    private func answer<Value>(_ name: String, _ projectID: String, _ connection: LuunaConnection) async throws
+        -> Value
+    {
+        let gate = lock.withLock {
+            log.append(Call(name: name, projectID: projectID, connection: connection))
+            return gates[name]
+        }
+        await gate?.wait()
+        switch lock.withLock({ results[name] }) {
+        case .success(let value as Value): return value
+        case .failure(let failure): throw failure
+        default: throw LuunaReadFailure.undecodable
+        }
+    }
+}
+
 /// A fresh empty directory, removed after the test.
 func makeTemporaryVault(_ testCase: XCTestCase) throws -> URL {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent(
@@ -236,6 +318,7 @@ extension AppModel.Dependencies {
         reminderStore: FakeReminderStore? = nil,
         luunaReader: FakeLuunaReader = FakeLuunaReader(),
         luunaWorkReader: FakeLuunaWorkReader = FakeLuunaWorkReader(),
+        luunaKnowledgeReader: FakeLuunaKnowledgeReader = FakeLuunaKnowledgeReader(),
         luunaKeys: FakeKeyStore = FakeKeyStore(),
         agentTransport: FakeAgentTransport = FakeAgentTransport(),
         assistantKeys: FakeKeyStore = FakeKeyStore(),
@@ -258,6 +341,7 @@ extension AppModel.Dependencies {
             reminderStore: reminderStore ?? FakeReminderStore(),
             luunaReader: luunaReader,
             luunaWorkReader: luunaWorkReader,
+            luunaKnowledgeReader: luunaKnowledgeReader,
             luunaKeyStore: luunaKeys,
             agentTransport: agentTransport,
             assistantKeyStore: assistantKeys,

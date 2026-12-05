@@ -39,6 +39,31 @@ final class ScreenSnapshotTests: XCTestCase {
             workspace.model.navigation.showingAssistantPanel = true
         },
         SnapshotScene(screen: "projects", state: "browsing") { $0.go(.projects) },
+        SnapshotScene(screen: "projects", state: "board") {
+            $0.selectLuunaProject("daily-workspace", tab: .board)
+        },
+        SnapshotScene(screen: "projects", state: "boardTicket") { workspace in
+            workspace.selectLuunaProject("daily-workspace", tab: .board)
+            workspace.model.luunaWork.selectTicket("tkt_7f3a91c2e4b5")
+            RunLoopSpin.spin(for: 0.3)
+        },
+        SnapshotScene(screen: "projects", state: "expertise") {
+            $0.selectLuunaProject("daily-workspace", tab: .expertise)
+        },
+        SnapshotScene(screen: "projects", state: "prompts") {
+            $0.selectLuunaProject("daily-workspace", tab: .prompts)
+        },
+        SnapshotScene(screen: "projects", state: "roots") {
+            $0.selectLuunaProject("daily-workspace", tab: .roots)
+        },
+        SnapshotScene(screen: "projects", state: "context") { workspace in
+            workspace.selectLuunaProject(
+                "daily-workspace", tab: .board, linkHub: SnapshotVault.hubPath)
+            workspace.model.navigation.screenInspector = .projectContext
+        },
+        SnapshotScene(screen: "projects", state: "notConnected", options: SnapshotOptions(luunaConnected: false)) {
+            $0.go(.projects)
+        },
         SnapshotScene(screen: "projects", state: "selected") { workspace in
             workspace.go(.projects)
             workspace.selectProject("daily-workspace", bindLuuna: true)

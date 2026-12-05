@@ -55,7 +55,8 @@ final class SnapshotWorkspace {
         if options.assistantConnected { assistantKeys.key = "sk-ant-snapshot-fixture" }
 
         var dependencies = AppModel.Dependencies.test(
-            directory: directory, reminderStore: reminders, luunaWorkReader: SnapshotLuuna.workReader(),
+            directory: directory, reminderStore: reminders, luunaReader: SnapshotLuuna.reader(),
+            luunaWorkReader: SnapshotLuuna.workReader(), luunaKnowledgeReader: SnapshotLuuna.knowledgeReader(),
             luunaKeys: luunaKeys, agentTransport: SnapshotConversation.transport(today: today),
             assistantKeys: assistantKeys, calendarStore: calendarStore
         ) {
@@ -108,6 +109,17 @@ final class SnapshotWorkspace {
         RunLoopSpin.spin(for: 0.3)
     }
 
+    /// Selects a Luuna project on the Projects screen at `tab`, and waits for its reads.
+    func selectLuunaProject(_ id: String, tab: ProjectTab, linkHub: String? = nil) {
+        go(.projects)
+        model.projects.selectLuuna(LuunaProjectBinding(origin: model.luuna.origin, projectID: id))
+        if let linkHub { _ = model.projects.linkHub(path: linkHub) }
+        model.navigation.projectTab = tab
+        RunLoopSpin.wait { await self.model.luunaWork.refresh() }
+        RunLoopSpin.wait { await self.model.luunaKnowledge.refresh() }
+        RunLoopSpin.spin(for: 0.3)
+    }
+
     /// Asks through the fake transport and waits for the answer to be added to the transcript.
     func ask(_ question: String) {
         let count = model.assistant.turns.count
@@ -127,6 +139,7 @@ final class SnapshotWorkspace {
         RunLoopSpin.wait { await self.model.openLoops.refresh() }
         RunLoopSpin.wait { await self.model.projects.refresh() }
         RunLoopSpin.wait { await self.model.luunaWork.refreshGlobalHome() }
+        RunLoopSpin.wait { await self.model.luuna.refresh() }
         RunLoopSpin.spin(for: 0.2)
     }
 

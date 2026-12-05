@@ -27,6 +27,9 @@ final class ProjectsStore: ObservableObject {
     /// Hubs sorted by title; nil until the first read finishes.
     @Published private(set) var hubs: SourceObservation<[ProjectHub]>?
     @Published private(set) var selectedSlug: String?
+    /// The Luuna project shown on the Projects screen (its list is the runtime's projects). Its vault hub, when an
+    /// association links one, is `selectedSlug` and `detail`.
+    @Published private(set) var selectedLuuna: LuunaProjectBinding?
     /// The selected hub and its association; nil without a selection or when the hub is no longer found.
     @Published private(set) var detail: ProjectDetail?
     @Published private(set) var associations: [ProjectAssociation] = []
@@ -41,7 +44,7 @@ final class ProjectsStore: ObservableObject {
 
     private let registry: AssociationRegistry
     private let luuna: LuunaStore?
-    private let scope: VaultScope
+    let scope: VaultScope
     private let now: () -> Date
 
     init(
@@ -112,45 +115,41 @@ final class ProjectsStore: ObservableObject {
         rederive()
     }
 
-    /// The hub's whole goal, for "Show more" when the reader's length bound cut it. Read-only and off the main
-    /// actor: it reads only `hub.path`, a file the scoped reader already admitted, resolved again right before the
-    /// read under the same rules as every other vault read (`VaultReadPolicy`: inside the vault, in scope, no
-    /// symbolic link and no nested repository on the way), so a file swapped since the scan is not read. Nil when
-    /// the vault changed, the path is refused, or the file cannot be read. `hubs` keeps the bounded goal every other
-    /// reader (the Assistant) sees.
-    func wholeGoal(of hub: ProjectHub) async -> String? {
-        guard let root = vaultRoot else { return nil }
-        let generation = generation
-        let path = hub.path
-        let scope = scope
-        let goal = await Task.detached(priority: .userInitiated) { () -> String? in
-            guard let allowed = try? VaultReadPolicy.resolve(path, root: root, scope: scope),
-                let data = try? Data(contentsOf: allowed.url), let text = String(data: data, encoding: .utf8)
-            else {
-                return nil
-            }
-            return ProjectHubParser.hub(text: text, path: path, maxPurposeLength: .max).purpose
-        }.value
-        return generation == self.generation ? goal : nil
-    }
-
     // MARK: Selection
 
-    /// Select a hub by slug (nil clears). When its association binds a Luuna project, Luuna shows that project.
+    /// Select a hub by slug (nil clears). When its association binds a Luuna project, that project is selected too.
     func select(_ slug: String?) {
+        let hub = slug.flatMap { slug in hubs?.value.first { $0.slug == slug } }
+        selectedLuuna = hub.flatMap { association(forHubPath: $0.path)?.luuna }
         selectedSlug = slug
         rederive()
     }
 
+    /// Select a Luuna project (nil clears). Its linked hub, if an association names one, becomes the detail.
+    func selectLuuna(_ binding: LuunaProjectBinding?) {
+        selectedLuuna = binding
+        selectedSlug = binding.flatMap { hubSlug(for: $0) }
+        rederive()
+    }
+
+    /// The hub an association links to `binding`, if that hub is among the hubs read.
+    func hub(for binding: LuunaProjectBinding) -> ProjectHub? {
+        guard let path = associations.first(where: { $0.luuna == binding })?.hubPath else { return nil }
+        return hubs?.value.first { $0.path == path }
+    }
+
+    private func hubSlug(for binding: LuunaProjectBinding) -> String? { hub(for: binding)?.slug }
+
     private func rederive() {
+        if let binding = selectedLuuna { selectedSlug = hubSlug(for: binding) }
         guard let slug = selectedSlug, let hub = hubs?.value.first(where: { $0.slug == slug }) else {
             detail = nil
-            bindSelectedLuunaProject(nil)
+            bindSelectedLuunaProject(selectedLuuna)
             return
         }
         let association = association(forHubPath: hub.path)
         detail = Self.detail(for: hub, association: association)
-        bindSelectedLuunaProject(association?.luuna)
+        bindSelectedLuunaProject(selectedLuuna ?? association?.luuna)
     }
 
     private func bindSelectedLuunaProject(_ binding: LuunaProjectBinding?) {
@@ -200,12 +199,43 @@ final class ProjectsStore: ObservableObject {
     func bindLuuna(origin: LuunaOrigin, projectID: String) -> String? {
         let id = projectID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !id.isEmpty else { return refuse("Enter the Luuna project ID.") }
-        return edit { $0.luuna = LuunaProjectBinding(origin: origin, projectID: id) }
+        let binding = LuunaProjectBinding(origin: origin, projectID: id)
+        let refusal = edit { $0.luuna = binding }
+        if refusal == nil {
+            selectedLuuna = binding
+            rederive()
+        }
+        return refusal
     }
 
     @discardableResult
     func unbindLuuna() -> String? {
         edit { $0.luuna = nil }
+    }
+
+    /// Link the project note at `hubPath` to the selected Luuna project (Projects › Notes & context). Any other
+    /// hub linked to the same Luuna project is unlinked, so one Luuna project has one hub. Changes only the app's
+    /// `associations.json`; nothing is sent to Luuna.
+    @discardableResult
+    func linkHub(path hubPath: String) -> String? {
+        guard let binding = selectedLuuna else { return refuse("Select a Luuna project first.") }
+        guard hubs?.value.contains(where: { $0.path == hubPath }) == true else {
+            return refuse("That project note is not among the notes read from 01-projects.")
+        }
+        if let reason = readOnlyReason { return refuse(reason) }
+        var next = associations
+        for index in next.indices where next[index].luuna == binding && next[index].hubPath != hubPath {
+            next[index].luuna = nil
+        }
+        next.removeAll { $0.luuna == nil && $0.checkouts.isEmpty }
+        if let index = next.firstIndex(where: { $0.hubPath == hubPath }) {
+            next[index].luuna = binding
+        } else {
+            var association = ProjectAssociation(hubPath: hubPath)
+            association.luuna = binding
+            next.append(association)
+        }
+        return save(next)
     }
 
     /// Applies `change` to the selected hub's association and saves the whole registry atomically. An association
@@ -224,6 +254,10 @@ final class ProjectsStore: ObservableObject {
         case (nil, false): next.append(association)
         case (nil, true): break
         }
+        return save(next)
+    }
+
+    private func save(_ next: [ProjectAssociation]) -> String? {
         guard next != associations else {
             associationMessage = nil
             return nil

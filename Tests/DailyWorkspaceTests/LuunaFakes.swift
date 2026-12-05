@@ -145,3 +145,66 @@ final class FakeLuunaReader: LuunaRuntimeReading, @unchecked Sendable {
 extension LuunaConnection {
     static let fixture = LuunaConnection(origin: .standard, token: "test-token-not-a-secret")
 }
+
+/// Real-shaped `lu memory`, `lu prompts`, `lu intent-show` and `lu intent-proposals` output (checked against the
+/// live runtime and `packages/api-client/src/index.ts`, 2026-12-05).
+enum LuunaKnowledgeFixtures {
+    static let memory = """
+        [{"id":"mem-a78f","scope":"project",
+          "content":"Keep deterministic contracts independent of HTTP and UI. Storage gates authoritative transitions; runtime composes adapters.",
+          "provenance":"Luuna exploration exploration-7000, architecture explorer (pattern, foundational; files crates/luuna-domain/src/lib.rs, Cargo.toml)",
+          "hash":"sha256:72f814a9c82f","created_at":"2026-12-05T01:30:16.379463+00:00"},
+         {"id":"mem-b836","scope":"project",
+          "content":"Separate Cargo build boundaries: root crates and the desktop workspace. Root checks do not cover the native host.",
+          "provenance":"Luuna exploration exploration-7000, architecture explorer (reference; files Cargo.toml, apps/desktop/package.json)",
+          "hash":"sha256:49ac52ea009a","created_at":"2026-12-05T01:30:17.069125+00:00"},
+         {"id":"mem-c101","scope":"process",
+          "content":"Deterministic contracts and authoritative storage transitions are reviewed before each release.",
+          "provenance":"Release review (files docs/RELEASING.md)","hash":"sha256:aa01bb02cc03"},
+         {"id":"mem-d202","scope":"project",
+          "content":"Desktop builds use npm for the frontend only; the native host builds with its own Cargo workspace.",
+          "provenance":"Manual note (files apps/desktop/package.json)","hash":"sha256:bb02cc03dd04"},
+         {"id":"mem-e303","scope":"process",
+          "content":"Baseline checks run cargo test and the contract script before a candidate is reviewed.",
+          "provenance":"Testing explorer (convention; files scripts/check-contracts.mjs, Cargo.toml)","hash":"sha256:cc03dd04ee05"}]
+        """
+
+    static let prompts = """
+        [{"name":"implement","version":3,"hash":"sha256:0c1d2e3f4a5b"},{"name":"implement","version":2,"hash":"sha256:9a8b"},
+         {"name":"review","version":1,"hash":"sha256:9e8f7a6b5c4d"},{"name":"explore","version":4}]
+        """
+
+    static let emptyIntent = """
+        {"settings":{"project":"daily-workspace","version":"1","tier":2,"agent_timeout_seconds":120,
+         "proposal_limit":10,"sprout_limit":5,"questions_per_session":3,"proposal_ttl_days":14,"sprout_ttl_days":30,
+         "view_write":false,"flow_heading":true},"nodes":[],"edges":[]}
+        """
+
+    static let intent = """
+        {"settings":{"project":"daily-workspace","version":"1","tier":2,"agent_timeout_seconds":120,
+                     "proposal_limit":10,"sprout_limit":5,"questions_per_session":3,"proposal_ttl_days":14,
+                     "sprout_ttl_days":30,"view_write":false,"flow_heading":true},
+         "nodes":[{"id":"n-why","kind":"why","slug":"own-the-day","status":"accepted","author":"brody",
+                   "createdAt":"2026-12-01T10:00:00Z"},
+                  {"id":"n-goal","kind":"goal","slug":"one-window","status":"accepted","author":"brody",
+                   "createdAt":"2026-12-01T10:05:00Z","decidedBy":"brody"},
+                  {"id":"n-goal2","kind":"goal","slug":"resume-from-verified-context","status":"accepted",
+                   "author":"brody","createdAt":"2026-12-01T10:07:00Z"},
+                  {"id":"n-idea","kind":"idea","slug":"luuna-first-projects","status":"growing","author":"agent",
+                   "createdAt":"2026-12-02T09:00:00Z"}],
+         "edges":[{"id":"e1","from":"n-goal","to":"n-why","rel":"serves","by":"brody","createdAt":"2026-12-01T10:06:00Z"},
+                  {"id":"e2","from":"n-goal2","to":"n-why","rel":"serves","by":"brody","createdAt":"2026-12-01T10:08:00Z"},
+                  {"id":"e3","from":"n-idea","to":"n-goal","rel":"supports","by":"brody","createdAt":"2026-12-02T09:01:00Z"}]}
+        """
+
+    static let proposals = """
+        [{"id":"prop-1","kind":"link","from":"n-idea","to":"n-goal2","rel":"supports",
+          "reason":"The project board is where a session is resumed.",
+          "cites":[{"node":"n-goal2","quote":"resume from verified context"}],"by":"agent","status":"pending",
+          "createdAt":"2026-12-03T08:00:00Z"}]
+        """
+
+    static func decode<Value: Decodable>(_: Value.Type, _ json: String) -> Result<Value, LuunaReadFailure> {
+        Result { try JSONDecoder().decode(Value.self, from: Data(json.utf8)) }.mapError { _ in .undecodable }
+    }
+}

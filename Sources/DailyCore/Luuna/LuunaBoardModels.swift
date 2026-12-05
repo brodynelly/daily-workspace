@@ -220,7 +220,8 @@ public struct LuunaHomeBlocker: Codable, Equatable, Sendable {
 }
 
 /// Decode native objects without discarding unknown fields or silently turning malformed records into empty ones.
-private struct LuunaRecordFields {
+/// Shared by every native `lu --json` model in DailyCore.
+struct LuunaRecordFields {
     let values: [String: JSONValue]
     let path: [CodingKey]
 
@@ -229,7 +230,7 @@ private struct LuunaRecordFields {
         path = decoder.codingPath
     }
 
-    private init(_ values: [String: JSONValue], path: [CodingKey]) {
+    init(_ values: [String: JSONValue], path: [CodingKey]) {
         self.values = values
         self.path = path
     }
@@ -262,6 +263,7 @@ private struct LuunaRecordFields {
     func int(_ key: String) throws -> Int { try required(key, as: Int.self, extract: \.intValue) }
     func optionalString(_ key: String) throws -> String? { try optional(key, as: String.self, extract: \.stringValue) }
     func optionalInt(_ key: String) throws -> Int? { try optional(key, as: Int.self, extract: \.intValue) }
+    func optionalBool(_ key: String) throws -> Bool? { try optional(key, as: Bool.self, extract: \.boolValue) }
     func optionalStrings(_ key: String) throws -> [String]? {
         try optional(key, as: [String].self, extract: \.stringArray)
     }
@@ -269,6 +271,11 @@ private struct LuunaRecordFields {
     func object(_ key: String) throws -> LuunaRecordFields {
         let result = try required(key, as: [String: JSONValue].self, extract: \.objectValue)
         return LuunaRecordFields(result, path: path + [LuunaRecordKey(key)])
+    }
+
+    /// The objects under `key`, or none when the key is absent or null.
+    func optionalObjects(_ key: String) throws -> [LuunaRecordFields] {
+        nonNull(key) == nil ? [] : try objects(key)
     }
 
     func objects(_ key: String) throws -> [LuunaRecordFields] {
@@ -286,7 +293,7 @@ private struct LuunaRecordFields {
     }
 }
 
-private struct LuunaRecordKey: CodingKey {
+struct LuunaRecordKey: CodingKey {
     let stringValue: String
     let intValue: Int?
 

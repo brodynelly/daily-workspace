@@ -244,6 +244,7 @@ struct ScreenInspectorView: View {
         switch inspector {
         case .backlinks: BacklinksView()
         case .conversationDetails: AssistantDetailsInspector()
+        case .projectContext: ProjectContextInspector()
         }
     }
 }
