@@ -196,3 +196,9 @@ extension AgentStoreStatus {
         }
     }
 }
+
+extension QuickPanelDataRow {
+    var isAgentOrRun: Bool {
+        nativeRunID != nil || id.hasPrefix("agent-session:") || id.hasPrefix("agent:")
+    }
+}

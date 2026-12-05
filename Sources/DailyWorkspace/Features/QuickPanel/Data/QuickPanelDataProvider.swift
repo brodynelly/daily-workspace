@@ -39,10 +39,6 @@ struct QuickPanelDataRow: Identifiable, Equatable, Sendable {
     var alternate: QuickPanelDataAction?
     var remove: QuickPanelDataAction?
 
-    var isAgentOrRun: Bool {
-        nativeRunID != nil || id.hasPrefix("agent-session:") || id.hasPrefix("agent:")
-    }
-
     static func unavailable(_ group: String, _ reason: String) -> Self {
         .init(id: "unavailable:\(group)", title: "\(group) unavailable", detail: reason, group: group)
     }
