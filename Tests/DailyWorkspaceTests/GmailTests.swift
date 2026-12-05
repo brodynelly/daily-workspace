@@ -53,7 +53,7 @@ final class GmailTests: XCTestCase {
         XCTAssertEqual(message.subject, "Lunch?")
         let loop = try XCTUnwrap(GmailOpenLoopReader.loop(message, observedAt: Date()))
         XCTAssertEqual(loop.authority, .gmail)
-        XCTAssertEqual(loop.nativeStatus, GmailOpenLoopReader.starredStatus)
+        XCTAssertEqual(loop.nativeStatus, GmailOpenLoopReader.starredUnreadStatus)
         XCTAssertEqual(MailMessageAction.messageID(of: loop), "18c")
         XCTAssertEqual(MailMessageAction.forKey("s", loop: loop), .unflag)
         XCTAssertTrue(OpenLoopsStore.needsYou(loop))

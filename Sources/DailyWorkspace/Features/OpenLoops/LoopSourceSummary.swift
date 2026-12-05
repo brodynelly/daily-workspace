@@ -176,7 +176,7 @@ struct LoopSourceSummary: Equatable, Identifiable {
     private static func mailWords(_ messages: [OpenLoop]) -> String {
         let flagged = messages.filter { $0.nativeStatus == MailOpenLoopReader.flaggedStatus }.count
         let starred = messages.filter { $0.authority == .gmail && MailMessageAction.isFlagged($0) }.count
-        let unread = messages.filter { $0.nativeStatus == MailOpenLoopReader.unreadStatus }.count
+        let unread = messages.filter(MailMessageAction.isUnread).count
         let parts = [
             flagged > 0 ? "\(flagged) flagged" : nil, starred > 0 ? "\(starred) starred" : nil,
             unread > 0 ? "\(unread) unread" : nil,
