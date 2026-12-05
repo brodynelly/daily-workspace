@@ -38,19 +38,25 @@ final class PriceTableTests: XCTestCase {
 
     func testHaikuFiveFiveSwitchesToItsLongRateCardAbove100KPromptTokens() {
         let atThreshold = cost("claude-haiku-5-5", TokenUsage(input: 100_000, output: 1_000))
-        XCTAssertEqual(atThreshold.usd ?? 0, (100_000 * 0.10 + 1_000 * 0.50) / 1e6, accuracy: 1e-12)
+        let atThresholdMicros: Double = 100_000 * 0.10 + 1_000 * 0.50
+        XCTAssertEqual(atThreshold.usd ?? 0, atThresholdMicros / 1e6, accuracy: 1e-12)
         // Cached prompt tokens count toward the threshold.
         let above = cost(
             "claude-haiku-5-5", TokenUsage(input: 1_000, cacheRead: 99_001, cacheWriteLong: 10, output: 1_000))
-        XCTAssertEqual(above.usd ?? 0, (1_000 * 0.50 + 99_001 * 0.05 + 10 * 1.0 + 1_000 * 2.50) / 1e6, accuracy: 1e-12)
+        let aboveInput: Double = 1_000 * 0.50 + 99_001 * 0.05
+        let aboveRest: Double = 10 * 1.0 + 1_000 * 2.50
+        XCTAssertEqual(above.usd ?? 0, (aboveInput + aboveRest) / 1e6, accuracy: 1e-12)
     }
 
     func testOpenAIRatesDoubleAbove272KPromptTokens() {
         let short = cost("gpt-6.1-sol", TokenUsage(input: 272_000, output: 1_000))
-        XCTAssertEqual(short.usd ?? 0, (272_000 * 2 + 1_000 * 10) / 1e6, accuracy: 1e-12)
+        let shortMicros: Double = 272_000 * 2 + 1_000 * 10
+        XCTAssertEqual(short.usd ?? 0, shortMicros / 1e6, accuracy: 1e-12)
         let long = cost(
             "gpt-6.1-sol", TokenUsage(input: 200_000, cacheRead: 72_000, cacheWriteShort: 1, output: 1_000))
-        XCTAssertEqual(long.usd ?? 0, (200_000 * 4 + 72_000 * 0.20 + 1 * 5 + 1_000 * 15) / 1e6, accuracy: 1e-12)
+        let longInput: Double = 200_000 * 4 + 72_000 * 0.20
+        let longRest: Double = 1 * 5 + 1_000 * 15
+        XCTAssertEqual(long.usd ?? 0, (longInput + longRest) / 1e6, accuracy: 1e-12)
     }
 
     func testFastSpeedDoublesOpusAndIsUnknownWithoutFastRates() {
