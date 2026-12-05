@@ -46,16 +46,18 @@ extension QuickPanelDataProvider {
             row.remove = .closeSession(name)
             return row
         }
+        // Listed under their folder's subheading, so a row names only the file; the path stays searchable.
         result.files = files.compactMap { value -> QuickPanelDataRow? in
             guard let item = value as? [String: Any] else { return nil }
             guard let name = nonempty(item, "name"), let path = nonempty(item, "path") else { return nil }
             var row = QuickPanelDataRow(
-                id: "file:\(path)", title: name,
-                detail: short(path), group: "Files", action: .openFile(path))
+                id: "file:\(path)", title: name, detail: "", group: "Files", action: .openFile(path))
             row.keys = keyString(item["keys"])
             row.badge = (item["open"] as? Bool) == true ? "open" : ""
+            row.section = short((path as NSString).deletingLastPathComponent)
+            row.keywords = short(path)
             return row
-        }
+        }.groupedBySection()
         if !kitty {
             result.notices.append("Kitty is not running")
             result.agents = [.unavailable("Agents", "Kitty is not running")]
@@ -89,14 +91,17 @@ extension QuickPanelDataProvider {
                         id: "target:\(target)", title: name, detail: target,
                         group: "tmux", action: .openTarget(target)))
             } else if target.hasPrefix("/") {
+                // Return opens the folder, ⌘↵ its launch tools; the footer says so, not the row.
                 var row = QuickPanelDataRow(
-                    id: "target:\(target)",
-                    title: URL(fileURLWithPath: target).lastPathComponent, detail: short(target),
-                    group: "Projects", keys: "⌘↵ launch", action: .openTarget(target))
+                    id: "target:\(target)", title: URL(fileURLWithPath: target).lastPathComponent, detail: "",
+                    group: "Projects", action: .openTarget(target))
                 row.alternate = .workspaceActions(target)
+                row.section = short((target as NSString).deletingLastPathComponent)
+                row.keywords = short(target)
                 result.projects.append(row)
             }
         }
+        result.projects = result.projects.groupedBySection()
     }
 
     func parseWorkspaceCatalog(_ data: Data, into result: inout QuickPanelDataSnapshot) {

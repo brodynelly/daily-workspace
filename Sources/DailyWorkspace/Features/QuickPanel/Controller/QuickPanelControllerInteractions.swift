@@ -34,7 +34,11 @@ extension QuickPanelController {
             showToast(preview)
             return
         }
-        if openSessionBoardIfSession(row, alternate: alternate, remove: remove) { return }
+        if openSessionBoardIfSession(row, alternate: alternate, remove: remove)
+            || activateDailyRow(alternate: alternate, remove: remove)
+        {
+            return
+        }
         if currentRoute == .home, workspacePath == nil, !alternate, !remove, let path = workspaceDetailPath(for: row) {
             openWorkspaceDetail(for: row, path: path)
             return

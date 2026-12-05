@@ -13,13 +13,18 @@ extension QuickPanelAgentSessionRows {
         waiting.compactMap { session in
             let current = live?.sessions.first { $0.id == session.id } ?? session
             if let window = current.location.kittyWindowID, excludingKittyWindows.contains(window) { return nil }
-            var row = row(for: current, usage: live?.usage[current.id], home: home)
-            row = QuickPanelDataRow(
-                id: "attention-session:\(current.id)", title: row.title, detail: row.detail,
-                group: "\(attentionGroup) · \(current.agent.label)", badge: badge(current), action: row.action)
-            row.status = LiveState.attention.rawValue
-            row.path = current.cwd ?? ""
-            return row
+            // The group names the agent, so the title drops it. With no directory subheading here, an untitled
+            // session is named by its folder, and the detail keeps the folder's path beside its surface.
+            let cwd = current.cwd ?? ""
+            let detail = [short(cwd, home: home), surfaceLabel(current)].filter { !$0.isEmpty }
+            var entry = QuickPanelDataRow(
+                id: "attention-session:\(current.id)",
+                title: title(of: current) ?? (cwd.isEmpty ? current.agent.label : lastComponent(cwd)),
+                detail: detail.joined(separator: " · "), group: "\(attentionGroup) · \(current.agent.label)",
+                badge: badge(current), action: goTo(current))
+            entry.status = LiveState.attention.rawValue
+            entry.path = current.cwd ?? ""
+            return entry
         }
     }
 

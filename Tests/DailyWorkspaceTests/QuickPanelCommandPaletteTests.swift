@@ -154,14 +154,15 @@ final class QuickPanelCommandPaletteTests: XCTestCase {
         let notice = QuickPanelDataRow(id: "luuna:binding", title: "Choose a project", detail: "", group: "Luuna runs")
         let run = QuickPanelDataRow(
             id: "luuna:run:p:1", title: "Run", detail: "", group: "Luuna runs", nativeRunID: "1")
-        XCTAssertEqual(skin.sectionHeading(in: [notice], at: 0)?.context, "")
-        XCTAssertEqual(skin.sectionHeading(in: [run, notice], at: 0)?.context, "1 run")
+        XCTAssertEqual(skin.sectionHeadings(in: [notice], at: 0).map(\.context), [""])
+        XCTAssertEqual(skin.sectionHeadings(in: [run, notice], at: 0).map(\.context), ["1 run"])
+        XCTAssertEqual(skin.sectionHeadings(in: [run, notice], at: 1), [])
         let rows: [QuickPanelDataRow] = [
             .init(id: "agent-session:a", title: "Claude", detail: "", group: "Agents"),
             .init(id: "agent:3", title: "Kitty", detail: "", group: "Agents"),
             .init(id: "agent-sessions:store", title: "Unavailable", detail: "", group: "Agents"),
         ]
-        XCTAssertEqual(skin.sectionHeading(in: rows, at: 0)?.context, "2 sessions")
+        XCTAssertEqual(skin.sectionHeadings(in: rows, at: 0).map(\.context), ["2 sessions"])
     }
 
     func testPanelFontRespectsExplicitFaceAndUsesSystemByDefault() throws {

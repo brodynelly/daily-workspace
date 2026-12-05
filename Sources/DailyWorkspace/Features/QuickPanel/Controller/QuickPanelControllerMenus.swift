@@ -30,13 +30,16 @@ extension QuickPanelController {
         case "File":
             let workspace =
                 currentRoute.workspaceSection.map { [("Open \($0.title) in Daily Workspace", "workspace")] } ?? []
-            choices =
+            let all =
                 workspace + [
                     ("Open selection", "open"), ("Workspace actions", "alternate"),
+                    ("Add to Today's Note", "note:today"), ("New Fleeting Note", "note:fleeting"),
                     ("Quick AI Chat", "assistant"), ("Dismiss / Close session", "remove"),
                     ("Refresh", "refresh"),
                     ("Close panel", "close"),
                 ]
+            // Daily rows have no workspace actions.
+            choices = onDailyScreen ? all.filter { $0.1 != "alternate" } : all
         case "Edit":
             choices = [
                 ("Find in panel", "find"), ("Clear search", "clear"), ("Back", "back"), ("Go to Home", "route:home"),
@@ -81,6 +84,7 @@ extension QuickPanelController {
         case "alternate": activateSelected(alternate: true)
         case "remove": activateSelected(remove: true)
         case "refresh": refresh()
+        case "note:today", "note:fleeting": performNoteMenu(action)
         case "close": hide(restoreFocus: true)
         case "playpause", "stop", "previous", "next", "shuffle", "endShuffle", "volumeDown", "volumeUp":
             performPanelMusicMenu(action)
@@ -105,6 +109,11 @@ extension QuickPanelController {
         case "help": showHelp()
         default: break
         }
+    }
+
+    /// The note editor's two ways in, from any page.
+    private func performNoteMenu(_ action: String) {
+        if action == "note:today" { openTodayNote() } else { newFleetingNote() }
     }
 
     private func performPanelMusicMenu(_ action: String) {

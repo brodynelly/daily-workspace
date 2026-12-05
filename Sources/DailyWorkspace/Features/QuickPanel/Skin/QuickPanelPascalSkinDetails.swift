@@ -55,12 +55,18 @@ extension QuickPanelPascalSkin {
                     let rows = controller.rows
                     let dots = music || rows.contains { !effectiveDotStatus(for: $0).isEmpty }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-                        if let heading = sectionHeading(in: rows, at: index) {
-                            QuickPanelSectionHeader(title: heading.title, context: heading.context)
-                                .padding(.horizontal, PascalMetrics.rowPadding)
-                                .padding(.top, index == 0 ? 0 : PascalMetrics.sectionSpacing)
+                        // A row and the headings above it are one scroll target, so moving onto a group's first
+                        // row brings its headings into view too, not just the row.
+                        VStack(alignment: .leading, spacing: 0) {
+                            let headings = sectionHeadings(in: rows, at: index)
+                            if !headings.isEmpty {
+                                QuickPanelListHeadings(headings: headings)
+                                    .padding(.horizontal, PascalMetrics.rowPadding)
+                                    .padding(.top, index == 0 ? 0 : PascalMetrics.sectionSpacing)
+                            }
+                            resultRow(row, at: index, dots: dots)
                         }
-                        resultRow(row, at: index, dots: dots)
+                        .id(row.id)
                     }
                 }
                 .padding(.vertical, PascalMetrics.listInset)
@@ -95,10 +101,11 @@ extension QuickPanelPascalSkin {
         ) {
             rowContent(row, dots: dots)
         }
-        .id(row.id)
-        .help([row.title, row.detail, row.keys].filter { !$0.isEmpty }.joined(separator: " · "))
+        .help([row.title, row.detail, row.sectionPath, row.keys].filter { !$0.isEmpty }.joined(separator: " · "))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityLabel("\(displayTitle(for: row)), \(row.detail), \(row.group), \(row.status)")
+        .accessibilityLabel(
+            [displayTitle(for: row), row.detail, row.sectionPath, row.group, row.status].filter { !$0.isEmpty }
+                .joined(separator: ", "))
     }
 
     @ViewBuilder
@@ -194,7 +201,7 @@ extension QuickPanelPascalSkin {
             }
             Spacer(minLength: 8)
             if !row.keys.isEmpty && row.keys != "↵" && !row.id.hasPrefix("agent:") {
-                rowKeyCaps(row.keys)
+                QuickPanelKeyCaps(keys: row.keys)
             }
             statusAccessory(for: row, hasAttention: hasAttention)
         }
@@ -248,16 +255,7 @@ extension QuickPanelPascalSkin {
         }
     }
 
-    // MARK: Section & Row Helpers
-
-    @ViewBuilder
-    func rowKeyCaps(_ keys: String) -> some View {
-        if keys == "⌘↵ launch" {
-            QuickPanelKeyCaps(keys: "⌘↵", label: "launch")
-        } else {
-            QuickPanelKeyCaps(keys: keys)
-        }
-    }
+    // MARK: Row Helpers
 
     private func isShortcutToolRow(_ row: QuickPanelDataRow) -> Bool {
         guard controller.shortcutTool == nil, case .shortcutTool = row.action else { return false }
@@ -274,40 +272,6 @@ extension QuickPanelPascalSkin {
             return ""
         }
         return afterTool
-    }
-
-    func sectionHeading(in rows: [QuickPanelDataRow], at index: Int) -> (title: String, context: String)? {
-        let row = rows[index]
-        let key = controller.resultSectionKey(for: row)
-        if index > 0 && controller.resultSectionKey(for: rows[index - 1]) == key {
-            return nil
-        }
-        let agentList = route == .agents && controller.sessionPage == nil && controller.workspacePath == nil
-        let group = rows[index...].prefix { controller.resultSectionKey(for: $0) == key }
-        let count = agentList ? group.filter(\.isAgentOrRun).count : group.count
-        if music {
-            return (controller.music.selectedPlaylist?.name ?? "Tracks", "\(count) track\(count == 1 ? "" : "s")")
-        }
-        if route == .shortcuts {
-            if controller.shortcutTool != nil {
-                return (key, "")
-            }
-            if let slashRange = row.detail.range(of: " / ") {
-                let toolName = String(row.detail[..<slashRange.lowerBound])
-                return (toolName, "\(count) match\(count == 1 ? "" : "es")")
-            }
-            return (row.group, "")
-        }
-        if route == .attention {
-            if row.id == "attention-status" { return (row.group, "") }
-            return (row.group, row.group == "Not reporting" ? "\(count)" : "\(count) waiting")
-        }
-        if agentList {
-            guard count > 0 else { return (row.group, "") }
-            let unit = row.group == "Agents" ? "session" : "run"
-            return (row.group, "\(count) \(unit)\(count == 1 ? "" : "s")")
-        }
-        return (row.group, count > 0 ? "\(count)" : "")
     }
 
     private func effectiveDotStatus(for row: QuickPanelDataRow) -> String {
@@ -356,8 +320,19 @@ extension QuickPanelPascalSkin {
             if row.remove != nil { return "↵ focus · ⌘⌫ stop" }
             return row.action != nil ? "↵ focus" : nil
         }
+        return openHint(for: row)
+    }
+
+    /// Rows whose Return opens something: `activateSelected` falls through to `row.action`, except Home's
+    /// workspace detail for a row with a folder.
+    private func openHint(for row: QuickPanelDataRow) -> String? {
         if route == .home && !row.path.isEmpty && controller.workspacePath == nil {
             return "↵ open · ⌘↵ go"
+        }
+        // A project (on Projects, or Home's search): Return opens its folder (`row.action`); ⌘↵ is the
+        // `panel.actions` shortcut, `activateSelected(alternate: true)`, which lists its launch tools.
+        if case .workspaceActions? = row.alternate {
+            return "↵ open · ⌘↵ launch"
         }
         if row.remove != nil {
             return "↵ open · ⌘⌫ close"

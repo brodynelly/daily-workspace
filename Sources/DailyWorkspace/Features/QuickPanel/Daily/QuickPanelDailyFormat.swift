@@ -44,54 +44,76 @@ extension QuickPanelDaily {
         return trimmed.contains(where: \.isLetter) ? trimmed.trimmingCharacters(in: ["-"]) : nil
     }
 
-    /// The same shape as the vault's existing capture notes: type/tags front matter, a Captures entry and a
-    /// back-link to the day.
-    nonisolated static func fleetingNote(title: String, body: String, dailyPath: String?, now: Date) -> String {
+    /// A new fleeting note's starting text, in the shape of the vault's capture notes: type/tags front matter, the
+    /// `# title` heading, a Captures entry and a back-link to the day, then an empty line to write on. While the note
+    /// is new, `retitled` keeps the heading in step with the popup's title field.
+    nonisolated static func fleetingNote(title: String, dailyPath: String?, now: Date) -> String {
         let stamp = ISO8601DateFormatter.string(
             from: now, timeZone: .current, formatOptions: [.withInternetDateTime])
-        var text = "---\ntype: note\ntags:\n  - capture\n---\n\n# \(title)\n\n## Captures\n\n"
+        var text = "---\ntype: note\ntags:\n  - capture\n---\n\n\(heading(title))\n\n## Captures\n\n"
         text += "- \(stamp) · Captured in Daily Workspace.\n"
-        if !body.isEmpty { text += "\n\(body)\n" }
         if let dailyPath {
             let link = dailyPath.hasSuffix(".md") ? String(dailyPath.dropLast(3)) : dailyPath
             text += "\nDaily: [[\(link)]]\n"
         }
-        return text
+        return text + "\n"
     }
 
-    /// `## ` headings of a note, in order, without the hashes.
-    nonisolated static func sections(in text: String) -> [String] {
-        var seen = Set<String>()
-        return text.components(separatedBy: .newlines).compactMap { line in
-            guard line.hasPrefix("## ") else { return nil }
-            let name = line.dropFirst(3).trimmingCharacters(in: .whitespaces)
-            return !name.isEmpty && seen.insert(name).inserted ? name : nil
+    /// The `# ` heading line for a title, kept on one line.
+    nonisolated static func heading(_ title: String) -> String {
+        "# " + title.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// `text` with its title heading (the first line after any front matter that starts with `# `) changed from
+    /// `previous` to `title`, only while that line still reads exactly `heading(previous)`: a heading the user edited
+    /// by hand is left alone. Nil when nothing changes. Only that line's characters change; line endings stay.
+    nonisolated static func retitled(_ text: String, from previous: String, to title: String) -> String? {
+        let old = heading(previous)
+        let new = heading(title)
+        guard old != new else { return nil }
+        let note = text as NSString
+        var index = 0
+        var inFrontMatter = false
+        var found: NSRange?
+        let whole = NSRange(location: 0, length: note.length)
+        note.enumerateSubstrings(in: whole, options: .byLines) { line, range, _, stop in
+            guard let line else { return }
+            defer { index += 1 }
+            if index == 0 && line == "---" {
+                inFrontMatter = true
+            } else if inFrontMatter {
+                if line == "---" { inFrontMatter = false }
+            } else if line.hasPrefix("# ") || line == "#" {
+                if line == old { found = range }
+                stop.pointee = true
+            }
         }
+        guard let found else { return nil }
+        return note.replacingCharacters(in: found, with: new)
     }
 
-    /// A Markdown list item; later lines are indented so they stay inside it.
-    nonisolated static func listItem(_ text: String) -> String {
-        let lines = text.components(separatedBy: .newlines)
-        return (["- " + (lines.first ?? "")] + lines.dropFirst().map { "  " + $0 }).joined(separator: "\n")
-    }
-
-    /// `text` with `item` added under `## heading`: after the section's last non-blank line, or as the first
-    /// paragraph of an empty section. "End of note" appends. Nil when the heading is gone.
-    nonisolated static func inserting(_ item: String, under heading: String, in text: String) -> String? {
-        let newline = text.contains("\r\n") ? "\r\n" : "\n"
-        if heading == endOfNote { return NoteVault.appending(item + newline, to: text) }
-        var lines = text.components(separatedBy: newline)
-        guard let start = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "## \(heading)" })
-        else { return nil }
-        var end = start + 1
-        while end < lines.count, !lines[end].hasPrefix("# "), !lines[end].hasPrefix("## ") { end += 1 }
-        let itemLines = item.components(separatedBy: "\n")
-        if let last = (start + 1..<end).last(where: { !lines[$0].trimmingCharacters(in: .whitespaces).isEmpty }) {
-            lines.insert(contentsOf: itemLines, at: last + 1)
-        } else {
-            let closing = end < lines.count || text.hasSuffix(newline) ? [""] : []
-            lines.replaceSubrange(start + 1..<end, with: [""] + itemLines + closing)
+    /// Where the cursor starts in a daily note: the UTF-16 offset at the end of the last non-blank line under
+    /// `## heading` (the heading line itself when the section is empty), or the end of the note without that
+    /// heading. A section ends at the next `#` or `##` heading.
+    nonisolated static func cursor(afterSection heading: String, in text: String) -> Int {
+        let note = text as NSString
+        var inSection = false
+        var end: Int?
+        let whole = NSRange(location: 0, length: note.length)
+        note.enumerateSubstrings(in: whole, options: .byLines) { line, range, _, stop in
+            guard let line else { return }
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if inSection {
+                if line.hasPrefix("# ") || line.hasPrefix("## ") {
+                    stop.pointee = true
+                } else if !trimmed.isEmpty {
+                    end = NSMaxRange(range)
+                }
+            } else if trimmed == "## \(heading)" {
+                inSection = true
+                end = NSMaxRange(range)
+            }
         }
-        return lines.joined(separator: newline)
+        return end ?? note.length
     }
 }

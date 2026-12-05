@@ -174,7 +174,9 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         }
     }
 
-    private func validatedEnvironment(for connection: LuunaConnection) throws -> [String: String] {
+    /// The environment every `lu` call gets, shared with `LuunaCLIWriter`: the validated loopback origin, the token
+    /// and `LUUNA_NO_AUTO_START=1`, so a call never starts or initializes the runtime.
+    func validatedEnvironment(for connection: LuunaConnection) throws -> [String: String] {
         // Do not trust an environment setting or bypass the origin parser: the CLI gets exactly this
         // validated loopback address. Its own HTTP client rejects redirects before reusing the token.
         let origin = connection.origin.description
@@ -211,7 +213,9 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         }
     }
 
-    private func spawn(
+    /// Starts one fixed-argv `lu` process on this reader's executable and runner (shared with `LuunaCLIWriter`).
+    /// Launch failures come back as `LuunaReadFailure`; the output is not checked.
+    func spawn(
         _ arguments: [String], environment: [String: String],
         onStdout: (@Sendable (Data) -> Void)?
     ) async throws -> QuickPanelCommandOutput {
@@ -292,6 +296,8 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         command == "project" || command == "components" || command == "tickets"
             || command == "show-ticket" || command == "run" || command == "memory" || command == "prompts"
             || command == "intent-show" || command == "intent-proposals"
+            || command == "create-ticket" || command == "edit-ticket" || command == "close-ticket"
+            || command == "reopen-ticket"
     }
 
     private static func httpStatus(in text: String) -> Int? {

@@ -1,11 +1,9 @@
 import DailyCore
 import Foundation
 
-/// The Quick Panel's Daily screen: today's note and the last week's plus the `00-inbox/` notes, with a composer
-/// that adds to them. Every save is shown as an exact path and text first and runs only on `y`/Return. A line goes
-/// under a chosen `##` section of today's note through `VaultNoteReview` (snapshot-checked), or through
-/// `AppModel.capture(_:to: .note)` when today's note does not exist yet; a fleeting note is a user-named new
-/// `00-inbox/*.md` (owner-approved T00 row B).
+/// The Quick Panel's Daily screen: today's note and the last week's plus the `00-inbox/` notes, with the selected
+/// note rendered beside the list. Editing happens in the popup note editor (`QuickPanelVaultNote`): `a` opens today's
+/// note, `f` a new fleeting note and Return the selected note; each saves only on ⌘S, to the exact path it shows.
 @MainActor
 final class QuickPanelDaily: ObservableObject {
     enum Kind: Equatable {
@@ -22,33 +20,9 @@ final class QuickPanelDaily: ObservableObject {
         let exists: Bool
     }
 
-    enum Destination: String, CaseIterable {
-        case today, fleeting
-
-        var title: String {
-            switch self {
-            case .today: "Add to today's note"
-            case .fleeting: "New fleeting note in 00-inbox"
-            }
-        }
-    }
-
-    /// The exact change waiting for `y`.
-    struct Review {
-        let destination: Destination
-        let path: String
-        /// The text that will be appended, or the whole new note.
-        let added: String
-        let body: String
-        let note: String
-        let vaultReview: VaultNoteReview?
-        /// For a note that doesn't exist yet: the vault it was reviewed in, so confirming can't save elsewhere.
-        var vaultRoot: URL?
-    }
-
     nonisolated static let inboxFolder = "00-inbox"
     nonisolated static let previewByteLimit = 256 * 1024
-    nonisolated static let endOfNote = "End of note"
+    /// The section of today's note where `a` puts the cursor.
     nonisolated static let defaultSection = "Daily Note"
 
     @Published private(set) var entries: [Entry] = []
@@ -56,23 +30,15 @@ final class QuickPanelDaily: ObservableObject {
     @Published private(set) var previewPath: String?
     @Published private(set) var preview: String?
     @Published private(set) var previewNote: String?
+    /// The preview's top source line (0-based).
     @Published var previewScroll = 0
-    @Published private(set) var composing: Destination?
-    @Published var title = ""
-    @Published var body = ""
-    /// Fleeting notes have a title and a body; Tab moves between them.
-    @Published var editingTitle = false
-    @Published private(set) var review: Review?
-    @Published private(set) var status: String?
-    @Published private(set) var statusIsError = false
-    /// Today's `##` sections plus "End of note"; empty until today's note exists. Tab picks one while composing.
-    @Published private(set) var sections: [String] = []
-    @Published var sectionIndex = 0
 
-    var section: String? { sections.indices.contains(sectionIndex) ? sections[sectionIndex] : nil }
-
-    var todayPath: String? { entries.first { $0.kind == .daily(isToday: true) }?.id }
-    var isTyping: Bool { composing != nil && review == nil }
+    /// Shows a note in the popup editor. Tests replace it so no window opens.
+    var presentNote: @MainActor (QuickPanelNoteDocument) -> Void = { QuickPanelNotePopup.present($0) }
+    /// Where Reload from Disk keeps the user's text first. Tests replace it.
+    var recovery: @MainActor (AppModel) -> RecoveryStoring = { RecoveryStore(folder: $0.directory.recoveryFolder) }
+    /// Copy My Version's pasteboard; nil keeps the general pasteboard. Tests replace it.
+    var copyText: (@MainActor (String) -> Void)?
 
     var rows: [QuickPanelDataRow] {
         entries.map { entry in
@@ -119,27 +85,6 @@ final class QuickPanelDaily: ObservableObject {
         }
         found += Self.inboxEntries(root: vault.root, now: now)
         entries = found
-        loadSections(vault: vault)
-    }
-
-    private func loadSections(vault: NoteVault) {
-        let previous = section
-        guard let path = todayPath, entries.first?.exists == true,
-            let allowed = try? VaultReadPolicy.resolve(path, root: vault.root, scope: .standard),
-            let text = try? vault.load(allowed.url).text
-        else {
-            sections = []
-            sectionIndex = 0
-            return
-        }
-        sections = Self.sections(in: text) + [Self.endOfNote]
-        sectionIndex =
-            sections.firstIndex(of: previous ?? "") ?? sections.firstIndex(of: Self.defaultSection) ?? 0
-    }
-
-    func cycleSection() {
-        guard !sections.isEmpty else { return }
-        sectionIndex = (sectionIndex + 1) % sections.count
     }
 
     /// Reads one listed note for the preview pane. The open editor's text wins over disk so unsaved edits show.
@@ -153,7 +98,8 @@ final class QuickPanelDaily: ObservableObject {
         }
         guard entry.exists else {
             preview = nil
-            previewNote = "Today's note doesn't exist yet. a creates it from your daily template and adds your line."
+            previewNote =
+                "Today's note doesn't exist yet. Press a to start it from your daily template; ⌘S in the editor saves it."
             return
         }
         if model.document.relativePath == entry.id {
@@ -173,137 +119,10 @@ final class QuickPanelDaily: ObservableObject {
         }
     }
 
+    /// Moves the preview's top source line. Lines are counted as `QuickPanelMarkdownDocument.sourceLines` splits them
+    /// (at every LF scalar, so CRLF counts too; `"\r\n"` is one `Character`).
     func scrollPreview(by lines: Int) {
-        let total = (preview ?? "").reduce(into: 1) { count, character in if character == "\n" { count += 1 } }
+        let total = (preview ?? "").unicodeScalars.reduce(into: 1) { count, scalar in if scalar == "\n" { count += 1 } }
         previewScroll = min(max(0, previewScroll + lines), max(0, total - 1))
-    }
-
-    // MARK: Composing
-
-    func begin(_ destination: Destination) {
-        if composing != destination {
-            title = ""
-            body = ""
-        }
-        composing = destination
-        editingTitle = destination == .fleeting && title.isEmpty
-        review = nil
-        status = nil
-    }
-
-    /// Escape: from the review back to editing, then out of the composer (the draft is kept until the next one).
-    func cancel() {
-        if review != nil {
-            review = nil
-        } else {
-            composing = nil
-        }
-    }
-
-    func prepareReview(model: AppModel, now: Date = Date()) {
-        guard let destination = composing else { return }
-        let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        do {
-            switch destination {
-            case .today:
-                guard !text.isEmpty else { throw VaultError.io("Type what to add to today's note.") }
-                review = try reviewToday(text, model: model, now: now)
-            case .fleeting:
-                let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard let slug = Self.slug(name) else { throw VaultError.io("Give the note a title with letters.") }
-                let path = "\(Self.inboxFolder)/\(slug).md"
-                let daily = try? model.resolveDailyNote(for: now).path
-                let note = Self.fleetingNote(title: name, body: text, dailyPath: daily, now: now)
-                let prepared = try VaultNoteReview.prepare(
-                    model: model, path: path, draft: note, mode: .replace, requirement: .new)
-                review = Review(
-                    destination: destination, path: path, added: prepared.after, body: text,
-                    note: "New note; it must not exist yet", vaultReview: prepared)
-            }
-            status = nil
-        } catch {
-            show(error.localizedDescription, error: true)
-        }
-    }
-
-    /// Today's note: under the chosen section when it exists (a full, snapshot-checked replacement of exactly the
-    /// text read), otherwise the Today screen's own capture, which creates it from the daily template.
-    private func reviewToday(_ text: String, model: AppModel, now: Date) throws -> Review {
-        let path = try model.resolveDailyNote(for: now).path
-        let item = Self.listItem(text)
-        guard let vault = model.vaultSession.vault else { throw VaultError.missing }
-        // The exclusion policy decides before anything in today's note is read.
-        let allowed = try VaultReadPolicy.resolve(path, root: vault.root, scope: .standard)
-        guard vault.exists(allowed.url), let section else {
-            return Review(
-                destination: .today, path: path, added: "- \(text)", body: text,
-                note: "Creates today's note from your template, then adds this at the end", vaultReview: nil,
-                vaultRoot: vault.root.standardizedFileURL)
-        }
-        let original = try vault.load(allowed.url).text
-        guard let after = Self.inserting(item, under: section, in: original) else {
-            throw VaultError.io("Today's note no longer has a “\(section)” section. Press r to re-read it.")
-        }
-        let prepared = try VaultNoteReview.prepare(
-            model: model, path: path, draft: after, mode: .replace, requirement: .existing)
-        guard prepared.before == original else { throw VaultError.conflict }
-        return Review(
-            destination: .today, path: path, added: item, body: text,
-            note: section == Self.endOfNote ? "At the end of today's note" : "Under ## \(section)",
-            vaultReview: prepared)
-    }
-
-    /// Saves the reviewed change. Returns the saved path, or nil with the draft kept and the reason shown.
-    @discardableResult
-    func confirm(model: AppModel) -> String? {
-        guard let review else { return nil }
-        self.review = nil
-        if let prepared = review.vaultReview {
-            do {
-                try prepared.commit(model: model)
-            } catch {
-                show("Not saved: \(error.localizedDescription) Your text is kept.", error: true)
-                return nil
-            }
-        } else {
-            if let why = Self.creationDrift(review, model: model) {
-                show("Not saved: \(why) Press a to review it again. Your text is kept.", error: true)
-                return nil
-            }
-            switch model.capture(review.body, to: .note) {
-            case .captured: break
-            case .rejected(let why):
-                show("Not saved: \(why) Your text is kept.", error: true)
-                return nil
-            }
-        }
-        composing = nil
-        title = ""
-        body = ""
-        show("Saved to \(review.path)")
-        load(model: model)
-        return review.path
-    }
-
-    private func show(_ message: String, error: Bool = false) {
-        status = message
-        statusIsError = error
-    }
-}
-
-extension QuickPanelDaily {
-    /// Why a reviewed new daily note can no longer be created where it was reviewed: the day, the vault or the
-    /// daily-note settings changed, or the note appeared meanwhile. Nil when the destination is unchanged.
-    private static func creationDrift(_ review: Review, model: AppModel) -> String? {
-        guard let vault = model.vaultSession.vault, vault.root.standardizedFileURL == review.vaultRoot else {
-            return "The vault changed since the review."
-        }
-        guard let path = try? model.resolveDailyNote(for: Date()).path, path == review.path else {
-            return "Today's note is no longer \(review.path)."
-        }
-        guard let url = try? vault.resolve(relativePath: path), !vault.exists(url) else {
-            return "\(review.path) exists now."
-        }
-        return nil
     }
 }

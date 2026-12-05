@@ -20,30 +20,6 @@ enum QuickPanelDataAction: Equatable, Sendable {
     case activateWindow(bundleID: String, windowID: Int)
 }
 
-struct QuickPanelDataRow: Identifiable, Equatable, Sendable {
-    let id: String
-    let title: String
-    let detail: String
-    let group: String
-    var badge = ""
-    var musicArtist = ""
-    var musicAlbum = ""
-    var nativeRunID: String?
-    var status = ""
-    var keys = ""
-    /// The directory a row belongs to, when it has one (agent cwd, Kitty session path).
-    var path = ""
-    var keywords = ""
-    var keyNames: [String] = []
-    var action: QuickPanelDataAction?
-    var alternate: QuickPanelDataAction?
-    var remove: QuickPanelDataAction?
-
-    static func unavailable(_ group: String, _ reason: String) -> Self {
-        .init(id: "unavailable:\(group)", title: "\(group) unavailable", detail: reason, group: group)
-    }
-}
-
 struct QuickPanelDataSnapshot: Sendable {
     var agents: [QuickPanelDataRow] = []
     var sessions: [QuickPanelDataRow] = []

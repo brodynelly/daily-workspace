@@ -84,7 +84,15 @@ extension QuickPanelController {
         }
     }
 
-    /// Every agent session (store, Claude registry) plus Kitty agent tabs no session claims.
+    /// The headings above the row at `index` in a result list; the list draws them and paging steps over them.
+    /// Home shares one list between sources, so a grouped source shows its own heading above its subheadings there.
+    func resultHeadings(in rows: [QuickPanelDataRow], at index: Int) -> [QuickPanelListSections.Heading] {
+        QuickPanelListSections.headings(
+            in: rows, at: index, nested: currentRoute == .home && workspacePath == nil && sessionPage == nil,
+            sourceKey: { resultSectionKey(for: $0) })
+    }
+
+    /// Every agent session (store, Claude registry) plus Kitty agent tabs no session claims, by directory.
     func agentRows() -> [QuickPanelDataRow] {
         QuickPanelAgentSessionRows.rows(
             snapshot: agentSessions.snapshot, kittyRows: dataProvider.snapshot.agents,

@@ -1,4 +1,5 @@
 import Foundation
+import XCTest
 
 @testable import AgentSessionsCore
 @testable import DailyWorkspace
@@ -11,7 +12,9 @@ enum QuickPanelSnapshotFixtures {
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
 
     static func rows(home: String) -> QuickPanelDataSnapshot {
-        let short = { (path: String) in path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path }
+        let short = { (path: String) in
+            path == home ? "~" : path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
+        }
         var snapshot = QuickPanelDataSnapshot()
         // A Kitty agent tab no session claims: shown as not reporting.
         var agent = QuickPanelDataRow(
@@ -37,25 +40,38 @@ enum QuickPanelSnapshotFixtures {
             return row
         }
         let files = [
-            ("AGENTS.md", "github/misc/daily-workspace/AGENTS.md", "^B A", true),
+            // A Markdown row never comes first: selecting one reads the file, and these paths are under the real home.
             ("init.lua", "github/dotfiles-mac/nvim/init.lua", "^B N", true),
+            ("AGENTS.md", "github/misc/daily-workspace/AGENTS.md", "^B A", true),
             ("kitty.conf", "github/dotfiles-mac/kitty/kitty.conf", "^B K", false),
             ("skhdrc", "github/dotfiles-mac/skhd/skhdrc", "^B S", false),
             ("yabairc", "github/dotfiles-mac/yabai/yabairc", "", false),
             (".zshrc", ".zshrc", "^B Z", false),
         ]
+        // Grouped under their folders the way `parseKitty` and `parseTargets` group them.
         snapshot.files = files.map { name, file, keys, open in
             let path = "\(home)/\(file)"
-            return QuickPanelDataRow(
-                id: "file:\(path)", title: name, detail: short(path), group: "Files", badge: open ? "open" : "",
+            var row = QuickPanelDataRow(
+                id: "file:\(path)", title: name, detail: "", group: "Files", badge: open ? "open" : "",
                 keys: keys, action: .openFile(path))
-        }
-        snapshot.projects = ["github/misc/daily-workspace", "github/luuna/luuna", "github/dotfiles-mac"].map { folder in
+            row.section = short((path as NSString).deletingLastPathComponent)
+            row.keywords = short(path)
+            return row
+        }.groupedBySection()
+        let projects = [
+            "github/misc/daily-workspace", "github/luuna/luuna", "github/dotfiles-mac", "github/misc/kitty-sessions",
+            "github/luuna/luuna-site", "github/misc/sketchybar-config",
+        ]
+        snapshot.projects = projects.map { folder in
             let path = "\(home)/\(folder)"
-            return QuickPanelDataRow(
-                id: "target:\(path)", title: URL(fileURLWithPath: path).lastPathComponent, detail: short(path),
-                group: "Projects", keys: "⌘↵ launch", action: .openTarget(path))
-        }
+            var row = QuickPanelDataRow(
+                id: "target:\(path)", title: URL(fileURLWithPath: path).lastPathComponent, detail: "",
+                group: "Projects", action: .openTarget(path))
+            row.alternate = .workspaceActions(path)
+            row.section = short((path as NSString).deletingLastPathComponent)
+            row.keywords = short(path)
+            return row
+        }.groupedBySection()
         snapshot.desktop = [
             QuickPanelDataRow(
                 id: "desktop:com.anthropic.claudefordesktop", title: "Open Claude desktop",
@@ -173,6 +189,55 @@ enum QuickPanelSnapshotFixtures {
             pid: Int32(pid), cpu: cpu, memoryPercent: Double(kilobytes) / 360_000, residentKB: UInt64(kilobytes),
             name: name)
     }
+
+    /// Files with a Markdown note selected. The note is a temporary file listed under a stand-in folder heading, so
+    /// the rendered preview never reads the owner's files.
+    @MainActor
+    static func markdownFile(_ controller: QuickPanelController, _ test: XCTestCase) throws {
+        let file = try makeTemporaryVault(test).appendingPathComponent("harness-basics.md")
+        try write(markdownNote, to: file)
+        var row = QuickPanelDataRow(
+            id: "file:\(file.path)", title: "harness-basics.md", detail: "", group: "Files", badge: "open",
+            action: .openFile(file.path))
+        row.section = "~/Documents/notes"
+        var snapshot = controller.dataProvider.snapshot
+        snapshot.files = [row] + snapshot.files.filter { !$0.title.hasSuffix(".md") }
+        controller.dataProvider.replaceSnapshot(snapshot)
+        controller.navigate(to: .files)
+    }
+
+    static let markdownNote = """
+        ---
+        type: note
+        tags:
+          - harness
+        ---
+
+        # Deep Dive: Harness Basics
+
+        A harness is everything around the model: **tools**, *context* and the loop that runs them. Start with \
+        [[AGENTS]] and `lu prime`, then ==read the profile==.
+
+        ## Checklist
+
+        - [x] Read the team profile
+        - [ ] Map the affected code
+          - [ ] Agent rows
+          - [ ] Daily composer
+
+        > [!note] Keep it small
+        > One owner per file; seed shared interfaces first.
+
+        ```swift
+        let panel = QuickPanelWindow()
+        panel.makeKeyAndOrderFront(nil)
+        ```
+
+        | Layer | Owner |
+        | --- | --- |
+        | Tickets | Missions |
+        | Memory | Atlas |
+        """
 
     static let terminalPreview = """
         ~/github/atlas-index on main

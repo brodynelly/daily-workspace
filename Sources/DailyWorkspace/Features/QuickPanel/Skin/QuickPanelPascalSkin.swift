@@ -11,11 +11,9 @@ struct QuickPanelPascalSkin: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
     @FocusState var searchFocused: Bool
     @State private var appeared = false
-    @ObservedObject private var daily: QuickPanelDaily
 
     init(controller: QuickPanelController) {
         self.controller = controller
-        self.daily = controller.daily
     }
 
     typealias Ink = PascalInk
@@ -36,20 +34,16 @@ struct QuickPanelPascalSkin: View {
         if controller.workspacePath != nil && controller.workspaceTab != .overview && !controller.searchVisible {
             return false
         }
-        let dailyComposing = daily.isTyping || daily.review != nil
-        if route == .daily && dailyComposing && !controller.searchVisible {
-            return false
-        }
         return true
     }
 
-    /// Pages whose keys are their own (tabs, composers, boards): the footer shows their key hints instead of
-    /// the selected row's actions.
+    /// Pages whose keys are their own (tabs, Daily, boards): the footer shows their key hints instead of the
+    /// selected row's actions.
     var showsSubmodeHints: Bool {
         controller.aiPopup.isVisible
             || (controller.workspacePath != nil && controller.workspaceTab != .overview)
             || controller.sessionPage != nil
-            || (route == .daily && (daily.isTyping || daily.review != nil))
+            || route == .daily
             || route == .board
     }
 
