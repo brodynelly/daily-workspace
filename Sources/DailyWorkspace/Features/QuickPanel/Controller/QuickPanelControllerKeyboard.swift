@@ -63,6 +63,7 @@ extension QuickPanelController {
             handleTextFieldKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
             ?? handleWorkspaceTabKey(keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
             ?? handleDailyKey(keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
+            ?? handleBoardKey(keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
         {
             return handled
         }

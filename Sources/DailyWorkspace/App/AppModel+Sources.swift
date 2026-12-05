@@ -13,6 +13,7 @@ extension AppModel {
         Task { await luuna.refresh() }
         Task { await luunaWork.refreshGlobalHome() }
         Task { await luunaWork.refresh() }
+        Task { await luunaKnowledge.refresh() }
     }
 
     /// Point the vault readers at the current vault and track Mail consent. Preference publishers emit before the
@@ -21,8 +22,7 @@ extension AppModel {
         applyVaultRoot(vaultSession.vault?.root)
         openLoops.setMailEnabled(preferences.mailEnabled)
         if refreshNow { refreshSources() }
-        luunaWorkSubscription = projects.$detail
-            .map { $0?.association?.luuna }
+        luunaWorkSubscription = projects.$selectedLuuna
             .removeDuplicates()
             .sink { [weak self] binding in
                 guard let self else { return }
@@ -61,7 +61,11 @@ extension AppModel {
     private func bindLuunaWork(_ binding: LuunaProjectBinding?) {
         let projectID = binding.flatMap { $0.origin == luuna.origin ? $0.projectID : nil }
         luunaWork.connect(origin: luuna.origin, token: luunaWorkToken, projectID: projectID)
-        if projectID != nil { Task { await luunaWork.refresh() } }
+        luunaKnowledge.connect(origin: luuna.origin, token: luunaWorkToken, projectID: projectID)
+        if projectID != nil {
+            Task { await luunaWork.refresh() }
+            Task { await luunaKnowledge.refresh() }
+        }
     }
 
     // MARK: Luuna
@@ -86,7 +90,7 @@ extension AppModel {
         luunaSettingsNotice = nil
         luuna.connect(origin: origin, token: savedToken)
         luunaWorkToken = savedToken
-        bindLuunaWork(projects.detail?.association?.luuna)
+        bindLuunaWork(projects.selectedLuuna)
         Task { await luunaWork.refreshGlobalHome() }
         Task { await luuna.refresh() }
         return nil
@@ -123,10 +127,11 @@ extension AppModel {
         }
         luuna.connect(origin: origin, token: token)
         luunaWorkToken = token
-        bindLuunaWork(projects.detail?.association?.luuna)
+        bindLuunaWork(projects.selectedLuuna)
         Task { await luuna.refresh() }
         Task { await luunaWork.refreshGlobalHome() }
         Task { await luunaWork.refresh() }
+        Task { await luunaKnowledge.refresh() }
     }
 }
 

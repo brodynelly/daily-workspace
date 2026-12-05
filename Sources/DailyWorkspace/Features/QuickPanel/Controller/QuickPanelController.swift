@@ -8,7 +8,7 @@ import SwiftUI
 /// Routes shared by the reusable Pascal panel and its workspace actions.
 enum QuickPanelRoute: String, CaseIterable, Identifiable {
     case home, agents, sessions, files, projects, workspaces, ssh, tmux, shortcuts, attention, system, monitor, music
-    case calendar, daily, usage
+    case calendar, daily, usage, board
 
     var id: Self { self }
 
@@ -30,6 +30,7 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .calendar: "Calendar"
         case .daily: "Daily note"
         case .usage: "Usage"
+        case .board: "Board"
         }
     }
 
@@ -51,20 +52,10 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .calendar: "calendar"
         case .daily: "note.text"
         case .usage: "chart.bar"
+        case .board: "rectangle.split.3x1"
         }
     }
 
-    var workspaceSection: AppSection? {
-        switch self {
-        case .home, .system, .shortcuts: .today
-        case .agents, .sessions, .tmux, .ssh: .assistant
-        case .files, .daily: .notes
-        case .projects, .workspaces: .projects
-        case .attention: .openLoops
-        case .calendar: .calendar
-        case .music, .monitor, .usage: nil
-        }
-    }
 }
 
 /// One reusable panel; it does not own workspace stores or start another process.
@@ -109,7 +100,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     let palette = QuickPanelCommandPalette()
     let insights = QuickPanelWorkspaceInsights(), monitor = QuickPanelMonitor()
     let aiPopup = QuickPanelAIPopup(), gitHub = QuickPanelGitHub(), harness = QuickPanelHarness()
-    let daily = QuickPanelDaily(), agentSessions = QuickPanelAgentSessions()
+    let daily = QuickPanelDaily(), agentSessions = QuickPanelAgentSessions(), board = QuickPanelBoard()
     let sessionAttention = QuickPanelSessionAttention()
 
     var isVisible: Bool { panel.isVisible }

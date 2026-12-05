@@ -118,6 +118,8 @@ struct RootView: View {
         case .calendar: CalendarView()
         case .assistant: AssistantView()
         case .feed: FeedView()
+        case .mail: OpenLoopsView(screen: .mail)
+        case .reminders: OpenLoopsView(screen: .reminders)
         }
     }
 
@@ -244,6 +246,8 @@ struct ScreenInspectorView: View {
         switch inspector {
         case .backlinks: BacklinksView()
         case .conversationDetails: AssistantDetailsInspector()
+        case .projectContext: ProjectContextInspector()
+        case .loopContext: LoopRelatedInspector()
         }
     }
 }

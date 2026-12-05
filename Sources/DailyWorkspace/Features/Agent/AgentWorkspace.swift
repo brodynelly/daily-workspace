@@ -39,10 +39,13 @@ enum VaultChangeRequest: Equatable, Sendable {
     /// Lines added under `heading` (added at the end when the note has no such heading), or at the end when
     /// `heading` is nil. A missing note is created from `newNoteText` first; without it, a missing note fails.
     case insert(path: String, heading: String?, text: String, newNoteText: String?)
+    /// A Luuna snapshot (`LuunaSnapshotMarkdown`): a new note, or the whole of an earlier snapshot replaced. Never
+    /// from the model; a note without the snapshot marker is refused.
+    case snapshot(path: String, text: String)
 
     var path: String {
         switch self {
-        case .create(let path, _), .append(let path, _): return path
+        case .create(let path, _), .append(let path, _), .snapshot(let path, _): return path
         case .edit(let path, _, _): return path
         case .insert(let path, _, _, _): return path
         }

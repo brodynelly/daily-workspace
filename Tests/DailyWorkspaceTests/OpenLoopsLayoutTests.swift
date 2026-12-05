@@ -222,7 +222,7 @@ final class OpenLoopsLayoutTests: XCTestCase {
         XCTAssertEqual(invalid.state, "1 message, some unreadable")
     }
 
-    func testACappedMailReadHidesTheSidebarBadgeAndTheStripSaysWhy() async {
+    func testACappedMailReadLeavesTheOpenLoopsBadgeAndTheStripSaysWhy() async {
         let rows = (1...MailOpenLoopReader.maximumRows).map {
             ["<m\($0)@mail.example>", "Subject \($0)", MailOpenLoopReader.appleScriptFlagged]
         }
@@ -237,7 +237,7 @@ final class OpenLoopsLayoutTests: XCTestCase {
         await store.refresh()
 
         XCTAssertTrue(MailOpenLoopReader.isCapped(store.observations[.mail]))
-        XCTAssertNil(store.needsYouCount, "No badge is better than a capped count")
+        XCTAssertEqual(store.needsYouCount, 0, "Mail is on its own screen; Open Loops counts local tasks")
         let strip = LoopSourceSummary(
             .mail, observation: store.observations[.mail], reminders: .notRequested, mailEnabled: true)
         XCTAssertEqual(strip.state, "100+ messages, capped")

@@ -44,6 +44,11 @@ public enum JSONValue: Hashable, Sendable, Codable {
         return nil
     }
 
+    public var boolValue: Bool? {
+        if case .bool(let value) = self { return value }
+        return nil
+    }
+
     public var intValue: Int? {
         if case .number(let value) = self { return Int(exactly: value) }
         return nil

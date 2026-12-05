@@ -17,6 +17,8 @@ extension AppModel {
         var luunaReader: LuunaRuntimeReading
         /// Read-only native Luuna board, tickets and Home CLI projections.
         var luunaWorkReader: any LuunaWorkReading
+        /// Read-only Atlas memory, Beacon prompts and intent CLI projections.
+        var luunaKnowledgeReader: any LuunaKnowledgeReading
         /// The Luuna bearer token (Keychain service `app.dailyworkspace.luuna`).
         var luunaKeyStore: APIKeyStore
         /// Anthropic Messages transport and credential. Nothing is sent while the Assistant is disabled.
@@ -63,6 +65,7 @@ extension AppModel {
                 reminderStore: EventKitReminderStore(),
                 luunaReader: LuunaCLIReader(),
                 luunaWorkReader: LuunaCLIReader(),
+                luunaKnowledgeReader: LuunaCLIReader(),
                 luunaKeyStore: KeychainAPIKeyStore.luuna,
                 agentTransport: AnthropicClient(),
                 assistantKeyStore: KeychainAPIKeyStore(service: AssistantSession.keyService),

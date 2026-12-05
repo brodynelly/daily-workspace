@@ -16,7 +16,7 @@ struct NotesBrowser: View {
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var document: NoteDocument
     @EnvironmentObject private var projects: ProjectsStore
-    @StateObject private var search = VaultSearchModel()
+    @StateObject private var search = VaultSearchModel(scope: .browse)
     @State private var query = ""
     /// The row the person chose last, so a note listed twice keeps the highlight where they clicked.
     @State private var chosen: String?

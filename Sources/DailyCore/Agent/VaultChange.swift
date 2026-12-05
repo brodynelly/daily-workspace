@@ -51,6 +51,9 @@ public struct VaultChange: Codable, Equatable, Identifiable, Sendable {
     public var autoApplied: Bool
     public var appliedAt: Date?
     public var failure: String?
+    /// The one missing folder applying this change may create: the note's own folder, by this name, inside an
+    /// existing folder that is not the vault root. Only Luuna snapshots (`01-projects/<hub>/luuna/`) set it.
+    public var createsFolder: String?
 
     public init(
         id: UUID = UUID(), kind: Kind, path: String, before: String?, after: String, summary: String,

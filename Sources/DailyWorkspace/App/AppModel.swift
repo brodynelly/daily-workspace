@@ -17,6 +17,7 @@ final class AppModel: ObservableObject {
     let reminders: RemindersService
     let luuna: LuunaStore
     let luunaWork: LuunaWorkStore
+    let luunaKnowledge: LuunaKnowledgeStore  // Projects › Expertise, Prompts and Roots
     let openLoops: OpenLoopsStore
     let projects: ProjectsStore
     let assistant: AssistantSession
@@ -77,6 +78,8 @@ final class AppModel: ObservableObject {
         luunaWork = LuunaWorkStore(reader: dependencies.luunaWorkReader)
         luunaWorkToken = saved.token
         luunaWork.connect(origin: saved.origin, token: saved.token, projectID: nil)
+        luunaKnowledge = LuunaKnowledgeStore(reader: dependencies.luunaKnowledgeReader)
+        luunaKnowledge.connect(origin: saved.origin, token: saved.token, projectID: nil)
         luunaSettingsNotice = saved.notice
         luunaCredentialLoading = dependencies.observesSystem
         openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders, makeMail: dependencies.makeMail)
@@ -386,6 +389,7 @@ extension View {
             .environmentObject(model.reminders)
             .environmentObject(model.luuna)
             .environmentObject(model.luunaWork)
+            .environmentObject(model.luunaKnowledge)
             .environmentObject(model.openLoops)
             .environmentObject(model.projects)
             .environmentObject(model.assistant)

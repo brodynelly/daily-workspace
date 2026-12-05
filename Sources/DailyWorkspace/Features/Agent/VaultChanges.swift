@@ -65,7 +65,11 @@ final class VaultChanges: ObservableObject {
 
     /// Compute `request` against the note and apply or queue it. A second change to a note that already has one
     /// waiting is folded into it, so review always shows one before/after per note.
-    func propose(_ request: VaultChangeRequest, summary: String, run: AgentRunContext) throws -> VaultChangeOutcome {
+    /// `createsFolder` names the one missing folder (the note's own) that applying it may create; only Luuna
+    /// snapshots pass it, and their run origin (`snapshotOrigin`) always waits for review.
+    func propose(
+        _ request: VaultChangeRequest, summary: String, run: AgentRunContext, createsFolder: String? = nil
+    ) throws -> VaultChangeOutcome {
         let limits = settings()
         guard limits.vaultWrites else { throw ToolFailure("Vault writes are off in Settings → AI → Agent.") }
         if needsHistoryReload {
@@ -74,7 +78,7 @@ final class VaultChanges: ObservableObject {
                 throw ToolFailure("The change history must be readable before proposing a change.")
             }
         }
-        let (vault, allowed) = try target(request.path)
+        let (vault, allowed) = try target(request.path, createsFolder: createsFolder)
         if let editor, editor.relativePath == allowed.path, editor.hasUnsavedEdits {
             throw ToolFailure("\(allowed.path) is open in Notes with unsaved edits. Try again after Brody saves it.")
         }
@@ -103,9 +107,11 @@ final class VaultChanges: ObservableObject {
             change = merged
             event = .updated
         } else {
-            change = VaultChange(
+            var created = VaultChange(
                 kind: kind, path: allowed.path, before: onDisk, after: after, summary: summary, origin: run.origin,
                 conversationID: run.conversationID, vault: vaultID, createdAt: now())
+            created.createsFolder = createsFolder
+            change = created
             event = .proposed
         }
         // The audit event and the before/after text must be on disk before anything can reach the vault.
@@ -141,7 +147,8 @@ final class VaultChanges: ObservableObject {
         }
         do {
             let (vault, allowed) = try target(change.path, for: change)
-            try write(change.after, replacing: change.before, at: allowed, in: vault)
+            try write(
+                change.after, replacing: change.before, at: allowed, in: vault, createsFolder: change.createsFolder)
         } catch {
             fail(id, reason: Self.describe(error))
             throw error
@@ -187,32 +194,6 @@ final class VaultChanges: ObservableObject {
 
     // MARK: Writing
 
-    /// An exact, visible, in-scope Markdown path whose folder exists and is not the vault root. With `change`,
-    /// the selected vault must be the one it was proposed in.
-    private func target(_ path: String, for change: VaultChange? = nil) throws -> (NoteVault, VaultReadPolicy.Allowed) {
-        guard let vault = vault() else { throw ToolFailure("No vault is selected and authorized.") }
-        if let change, change.vault != Self.identity(of: vault) {
-            throw ToolFailure("This change was proposed in another vault. Select that vault to apply or undo it.")
-        }
-        let allowed: VaultReadPolicy.Allowed
-        do {
-            allowed = try VaultReadPolicy.resolve(path, root: vault.root, scope: scope)
-        } catch let failure as ToolFailure {
-            throw ToolFailure(failure.message.replacingOccurrences(of: "was not read", with: "can't be changed"))
-        }
-        guard allowed.url.pathExtension.lowercased() == "md" else {
-            throw ToolFailure("Only Markdown notes (.md) can be written.")
-        }
-        let parent = allowed.url.deletingLastPathComponent()
-        var isFolder: ObjCBool = false
-        guard parent.standardized != vault.root.standardized,
-            FileManager.default.fileExists(atPath: parent.path, isDirectory: &isFolder), isFolder.boolValue
-        else {
-            throw ToolFailure("Notes go in an existing folder inside the vault, never the vault root.")
-        }
-        return (vault, allowed)
-    }
-
     private func load(_ vault: NoteVault, _ url: URL) throws -> String {
         do {
             return try vault.load(url).text
@@ -223,10 +204,16 @@ final class VaultChanges: ObservableObject {
 
     /// Replace the note's text, or create it when `expected` is nil, through the editor when it is open there.
     private func write(
-        _ text: String, replacing expected: String?, at allowed: VaultReadPolicy.Allowed, in vault: NoteVault
+        _ text: String, replacing expected: String?, at allowed: VaultReadPolicy.Allowed, in vault: NoteVault,
+        createsFolder: String? = nil
     ) throws {
         guard let expected else {
             guard !vault.exists(allowed.url) else { throw VaultError.alreadyExists }
+            let parent = allowed.url.deletingLastPathComponent()
+            if let createsFolder, parent.lastPathComponent == createsFolder, !Self.isFolder(parent) {
+                // The one folder a reviewed snapshot may add; its own parent must already exist.
+                try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false)
+            }
             _ = try vault.create(allowed.url, initialText: text, requireExistingParent: true)
             return
         }
@@ -305,63 +292,46 @@ final class VaultChanges: ObservableObject {
 }
 
 extension VaultChanges {
-    // MARK: Computing changes
-
-    /// The change's kind and the note's full text after it.
-    static func compute(_ request: VaultChangeRequest, base: String?, path: String) throws
-        -> (VaultChange.Kind, String)
-    {
-        switch request {
-        case .create(_, let text):
-            guard base == nil else {
-                throw ToolFailure("\(path) already exists. Read it, then use edit_note or append_to_note.")
-            }
-            return (.create, endsWithNewline(text) ? text : text + "\n")
-        case .append(_, let text):
-            guard let base else { throw ToolFailure("There is no note at \(path). Use create_note for a new note.") }
-            let block = matchingLineEndings(endsWithNewline(text) ? text : text + "\n", of: base)
-            return (.append, NoteVault.appending(block, to: base))
-        case .edit(_, let old, let new):
-            guard let base else { throw ToolFailure("There is no note at \(path). Use create_note for a new note.") }
-            let target = matchingLineEndings(old, of: base)
-            guard !target.isEmpty else { throw ToolFailure("old_text must not be empty.") }
-            let count = base.components(separatedBy: target).count - 1
-            guard count == 1 else {
-                throw ToolFailure(
-                    count == 0
-                        ? "old_text was not found in \(path). Read the note again and copy the text exactly."
-                        : "old_text appears \(count) times in \(path). Include more surrounding text so it is unique.")
-            }
-            return (.edit, base.replacingOccurrences(of: target, with: matchingLineEndings(new, of: base)))
-        case .insert(_, let heading, let text, let newNoteText):
-            guard let note = base ?? newNoteText.map({ endsWithNewline($0) || $0.isEmpty ? $0 : $0 + "\n" }) else {
-                throw ToolFailure("There is no note at \(path). Use create_note for a new note.")
-            }
-            let block = matchingLineEndings(endsWithNewline(text) ? text : text + "\n", of: note)
-            let (inserted, after) = try insert(block, under: heading, in: note, path: path)
-            return (base == nil ? .create : (inserted ? .insert : .append), after)
-        }
-    }
-
-    /// Scalars, not Characters: "\r\n" is one Character, so `hasSuffix("\n")` misses a CRLF ending.
-    static func endsWithNewline(_ text: String) -> Bool { text.unicodeScalars.last == "\n" }
-
-    /// `text` with the note's line endings, so a CRLF note stays CRLF (vault invariant 1).
-    static func matchingLineEndings(_ text: String, of note: String) -> String {
-        guard note.contains("\r\n") else { return text }
-        return text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\n", with: "\r\n")
-    }
-
-    /// Which vault a change belongs to.
-    static func identity(of vault: NoteVault) -> String { vault.root.standardizedFileURL.path }
-
-    static func describe(_ error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription ?? "The change could not be written."
-    }
-}
-
-extension VaultChanges {
     // MARK: Policy
+
+    /// The run origin of a "Snapshot to vault" proposal; such changes always wait for review.
+    static let snapshotOrigin = "luuna snapshot"
+
+    /// An exact, visible, in-scope Markdown path whose folder exists and is not the vault root, or, for a change
+    /// carrying `createsFolder`, whose missing folder has that name inside an existing folder that is not the root.
+    /// With `change`, the selected vault must be the one it was proposed in.
+    private func target(_ path: String, for change: VaultChange? = nil, createsFolder: String? = nil) throws -> (
+        NoteVault, VaultReadPolicy.Allowed
+    ) {
+        guard let vault = vault() else { throw ToolFailure("No vault is selected and authorized.") }
+        if let change, change.vault != Self.identity(of: vault) {
+            throw ToolFailure("This change was proposed in another vault. Select that vault to apply or undo it.")
+        }
+        let allowed: VaultReadPolicy.Allowed
+        do {
+            allowed = try VaultReadPolicy.resolve(path, root: vault.root, scope: scope)
+        } catch let failure as ToolFailure {
+            throw ToolFailure(failure.message.replacingOccurrences(of: "was not read", with: "can't be changed"))
+        }
+        guard allowed.url.pathExtension.lowercased() == "md" else {
+            throw ToolFailure("Only Markdown notes (.md) can be written.")
+        }
+        let parent = allowed.url.deletingLastPathComponent()
+        let creatable = (createsFolder ?? change?.createsFolder).map { name in
+            parent.lastPathComponent == name && !Self.isFolder(parent)
+                && parent.deletingLastPathComponent().standardized != vault.root.standardized
+                && Self.isFolder(parent.deletingLastPathComponent())
+        }
+        guard parent.standardized != vault.root.standardized, Self.isFolder(parent) || creatable == true else {
+            throw ToolFailure("Notes go in an existing folder inside the vault, never the vault root.")
+        }
+        return (vault, allowed)
+    }
+
+    private static func isFolder(_ url: URL) -> Bool {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder) && isFolder.boolValue
+    }
 
     /// Why `change` must wait for review, or nil when the policy applies it now.
     func reviewReason(_ change: VaultChange, run: AgentRunContext, limits: AgentSettings) -> String? {
@@ -369,6 +339,7 @@ extension VaultChanges {
             if case .added(let text) = line { return text }
             return nil
         }.joined(separator: "\n")
+        if run.origin == Self.snapshotOrigin { return "Luuna snapshots are always reviewed" }
         if limits.writeApproval == .review { return "every change is reviewed" }
         // In every mode a person reviews rewrites of existing text.
         if change.kind == .edit { return "edits to existing text are always reviewed" }

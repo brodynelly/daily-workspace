@@ -73,7 +73,7 @@ final class ProjectsStoreTests: XCTestCase {
         XCTAssertNil(store.removeCheckout(path: expected))
         XCTAssertNil(store.unbindLuuna())
         XCTAssertEqual(try registry.load().value, [], "An empty association is removed")
-        XCTAssertNil(luuna.selectedProject)
+        XCTAssertEqual(luuna.selectedProject, binding, "The Luuna list, not the note link, selects the runtime project")
     }
 
     func testWholeGoalReadsTheUncutGoalWithoutChangingTheBoundedHubs() async throws {

@@ -74,6 +74,48 @@ final class SearchScopeTests: XCTestCase {
         XCTAssertEqual(result.skippedUnreadable, 0)
     }
 
+    // MARK: Browse scope (Notes list, search and Backlinks only)
+
+    func testBrowseSearchListsExcludedClassesButNeverHiddenOrNestedRepositories() async throws {
+        let root = try fixtureVault()
+        try write("DOTFOLDER_MARKER\n", to: root.appendingPathComponent(".hidden/note.md"))
+        let search = VaultSearchModel(scope: .browse)
+        await search.refresh(root: root)
+
+        let paths = search.results(for: "").map(\.path)
+        XCTAssertEqual(
+            paths,
+            [
+                "_private/secret.md", "00-inbox/automation/generated.md", "00-inbox/remarkable/raw.md",
+                "01-projects/atlas/atlas.md", "01-projects/atlas/index-board.md",
+                "01-projects/atlas/notes/project-state.md", "01-projects/atlas/notes/restart.md",
+                "01-projects/atlas/notes/run.md", "04-archive/old.md", "templates/template.md",
+            ])
+        XCTAssertFalse(paths.contains { $0.hasPrefix("01-projects/nested/") }, "A nested repository stays out")
+        XCTAssertTrue(search.results(for: "DOTFOLDER_MARKER").isEmpty, "Hidden paths stay out")
+    }
+
+    func testBrowseBacklinksIncludeArchiveAndTemplatesButNotHiddenOrNested() throws {
+        let root = try fixtureVault()
+        let target = "01-projects/atlas/atlas.md"
+        for linking in ["04-archive/link.md", "_private/link.md", "templates/link.md", ".hidden/link.md"] {
+            try write("[[atlas]]\n", to: root.appendingPathComponent(linking))
+        }
+        try write("[[atlas]]\n", to: root.appendingPathComponent("01-projects/nested/link.md"))
+        let result = BacklinkResult.read(to: target, root: root, scope: .browse)
+        XCTAssertEqual(result.links.map(\.path), ["_private/link.md", "04-archive/link.md", "templates/link.md"])
+    }
+
+    func testOnlyNotesBrowsesTheWiderScope() {
+        XCTAssertEqual(VaultScope.standard.exclusion(forPath: "04-archive/old.md", isDirectory: false), .archive)
+        XCTAssertNil(VaultScope.browse.exclusion(forPath: "04-archive/old.md", isDirectory: false))
+        XCTAssertNil(VaultScope.browse.exclusion(forPath: "_private/secret.md", isDirectory: false))
+        XCTAssertEqual(VaultScope.browse.exclusion(forPath: ".obsidian/app.md", isDirectory: false), .hidden)
+        XCTAssertEqual(
+            VaultScope.browse.exclusion(forPath: "00-inbox/.ingest/x.md", isDirectory: false), .hidden)
+        XCTAssertEqual(VaultSearchModel().scopeForTests, .standard, "Search defaults to the standard scope")
+    }
+
     // MARK: Excerpts
 
     func testExcerptSkipsFrontMatterAndHeadingsAndStripsMarks() {

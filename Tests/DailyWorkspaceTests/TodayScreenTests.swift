@@ -101,8 +101,8 @@ final class TodayScreenTests: XCTestCase {
         }
         let heavy = try SnapshotWorkspace(
             options: SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true), testCase: self)
-        XCTAssertNil(heavy.model.openLoops.needsYouCount, "A capped read hides the badge")
-        XCTAssertEqual(heavy.model.openLoops.needsYouGap, "Mail read capped at 100")
+        XCTAssertNotNil(heavy.model.openLoops.needsYouCount, "Capped Mail no longer hides the local-task count")
+        XCTAssertNil(heavy.model.openLoops.needsYouGap)
     }
 
     func testTodayNoteLocationRefusesWithoutAFolderAndReportsExistence() throws {

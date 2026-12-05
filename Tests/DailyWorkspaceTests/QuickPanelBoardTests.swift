@@ -1,0 +1,108 @@
+import AppKit
+import DailyCore
+import SwiftUI
+import XCTest
+
+@testable import DailyWorkspace
+
+@MainActor
+final class QuickPanelBoardTests: XCTestCase {
+    private func makePanel(work: FakeLuunaWorkReader = SnapshotLuuna.workReader()) async -> (
+        QuickPanelController, AppModel
+    ) {
+        let keys = FakeKeyStore()
+        keys.key = "fixture-token"
+        let model = AppModel(
+            dependencies: .test(luunaReader: SnapshotLuuna.reader(), luunaWorkReader: work, luunaKeys: keys))
+        await model.luuna.refresh()
+        model.projects.selectLuuna(LuunaProjectBinding(origin: model.luuna.origin, projectID: "daily-workspace"))
+        await model.luunaWork.refresh()
+        let panel = QuickPanelController()
+        panel.model = model
+        return (panel, model)
+    }
+
+    private func press(_ panel: QuickPanelController, _ keys: String) {
+        for key in keys { XCTAssertTrue(panel.handleKey(keyCode: 0, characters: String(key)), "\(key)") }
+    }
+
+    func testVimKeysWalkLanesAndCardsWithoutChangingTheBoard() async throws {
+        let (panel, model) = await makePanel()
+        press(panel, "b")
+        XCTAssertEqual(panel.currentRoute, .board)
+        let board = try XCTUnwrap(model.luunaWork.board.value)
+        let before = board
+        press(panel, "j")
+        XCTAssertEqual(panel.board.cursor.selectedCard(in: board)?.title, "Mail as its own screen")
+        press(panel, "l")
+        XCTAssertEqual(panel.board.cursor.lane, 1, "l moves lanes, not open")
+        XCTAssertEqual(panel.board.cursor.selectedCard(in: board)?.ticketID, "tkt_1a2b3c4d5e6f")
+        press(panel, "h")
+        XCTAssertEqual(panel.currentRoute, .board, "h moves lanes, not back")
+        press(panel, "Ggg")
+        XCTAssertEqual(panel.board.cursor.card, 0)
+        XCTAssertEqual(model.luunaWork.board.value, before, "Keys never change the runtime's board")
+    }
+
+    func testReturnOpensTheTicketDetailAndClosesIt() async {
+        let (panel, model) = await makePanel()
+        press(panel, "b")
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertTrue(panel.board.showsDetail)
+        XCTAssertEqual(model.luunaWork.selectedTicketID, "tkt_5d4c3b2a1f0e")
+        press(panel, "h")
+        XCTAssertFalse(panel.board.showsDetail)
+        XCTAssertEqual(panel.currentRoute, .board)
+    }
+
+    func testBracketsSwitchProjectInTheRuntimesOrderAndAreLeftOutOfTheRouteCycle() async {
+        let (panel, model) = await makePanel()
+        press(panel, "b]")
+        XCTAssertEqual(model.projects.selectedLuuna?.projectID, "luuna")
+        XCTAssertEqual(panel.currentRoute, .board)
+        press(panel, "[[")
+        XCTAssertEqual(model.projects.selectedLuuna?.projectID, "realestaterelated-platform", "[ wraps")
+        panel.navigate(to: .usage)
+        press(panel, "]")
+        XCTAssertNotEqual(panel.currentRoute, .board, "Board is reached with b, not by cycling")
+    }
+
+    func testAnUnreadableBoardSaysWhyAndIsNeverEmpty() {
+        let origin = LuunaOrigin.standard
+        XCTAssertEqual(
+            QuickPanelBoardView.unreadText(.unauthorized, origin: origin, project: "Daily Workspace"),
+            "Board could not be read: the token is missing or was refused (Settings › Luuna).")
+        XCTAssertEqual(
+            QuickPanelBoardView.unreadText(.unavailable(.notChecked), origin: origin, project: "Daily Workspace"),
+            "Reading the board…")
+        XCTAssertEqual(
+            QuickPanelBoardView.unreadText(.populated, origin: origin, project: nil),
+            "Choose a Luuna project with [ or ], or on Projects.")
+    }
+
+    func testTheBoardLaysOutInThePascalSkin() async throws {
+        let (panel, model) = await makePanel()
+        press(panel, "bll")
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        await model.luunaWork.refreshSelectedTicket()
+        XCTAssertEqual(model.luunaWork.selectedTicket.value?.id, "tkt_7f3a91c2e4b5")
+        for appearance in SnapshotAppearance.allCases {
+            // The panel draws over HUD glass; a dark backing stands in for it.
+            let host = NSHostingView(
+                rootView: QuickPanelPascalSkin(controller: panel).workspaceEnvironment(model)
+                    .background(Color.black.opacity(0.85)))
+            host.appearance = appearance.appearance
+            host.frame = NSRect(x: 0, y: 0, width: 1060, height: 680)
+            host.layoutSubtreeIfNeeded()
+            RunLoopSpin.spin(for: 0.2)
+            guard let folder = ProcessInfo.processInfo.environment["DW_SNAPSHOT_DIR"],
+                let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds)
+            else { continue }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try rep.representation(using: .png, properties: [:])?
+                .write(
+                    to: URL(fileURLWithPath: folder).appendingPathComponent(
+                        "quickPanel-board-\(appearance.rawValue)-1060.png"))
+        }
+    }
+}

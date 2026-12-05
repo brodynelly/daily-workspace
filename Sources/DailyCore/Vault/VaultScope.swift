@@ -20,10 +20,13 @@ public struct VaultScope: Hashable, Sendable {
     public var excludedFolders: [String: VaultExclusion]
     /// File-name suffixes of generated or historical boards.
     public var boardSuffixes: [String]
+    /// Whether `_`-prefixed paths are in scope (`browse` only).
+    public var includesUnderscored: Bool
 
-    public init(excludedFolders: [String: VaultExclusion], boardSuffixes: [String]) {
+    public init(excludedFolders: [String: VaultExclusion], boardSuffixes: [String], includesUnderscored: Bool = false) {
         self.excludedFolders = excludedFolders
         self.boardSuffixes = boardSuffixes
+        self.includesUnderscored = includesUnderscored
     }
 
     public static let standard = VaultScope(
@@ -37,6 +40,12 @@ public struct VaultScope: Hashable, Sendable {
         ],
         boardSuffixes: ["-board.md", "-kanban.md"])
 
+    /// What a person browses in Notes (its note list, search and Backlinks only): everything `standard` leaves out
+    /// for reading by default (archive, templates, generated automation, raw ingest, `_`-prefixed paths and
+    /// generated boards), but still never hidden paths (`.obsidian`, `.git`, `00-inbox/.ingest`), nested
+    /// repositories or symbolic links. The Assistant, every write path and every other read keep `standard`.
+    public static let browse = VaultScope(excludedFolders: [:], boardSuffixes: [], includesUnderscored: true)
+
     /// The rule that excludes `path` (vault-relative), checked component by component, or nil when it is in
     /// scope. Nested repositories and symlinks need the file system; `traverse` checks those.
     public func exclusion(forPath path: String, isDirectory: Bool) -> VaultExclusion? {
@@ -47,7 +56,7 @@ public struct VaultScope: Hashable, Sendable {
             return excludedFolders[folder]
         }
         if components.contains(where: { $0.hasPrefix(".") }) { return .hidden }
-        if components.contains(where: { $0.hasPrefix("_") }) { return .underscored }
+        if !includesUnderscored, components.contains(where: { $0.hasPrefix("_") }) { return .underscored }
         guard !isDirectory, let name = components.last?.lowercased() else { return nil }
         return boardSuffixes.contains { name.hasSuffix($0) } ? .generatedBoard : nil
     }
