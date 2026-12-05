@@ -339,19 +339,20 @@ extension AgentDurableSessionTests {
         XCTAssertEqual(reopened.routines.first?.lastRunAt, clock)
     }
 
-    func testAddingARoutinePreservesUnreadableSettingsUntilTheyCanBeLoaded() throws {
+    func testUnreadableRoutinesAreMovedAsideBeforeANewRoutineIsSaved() throws {
         let folder = try makeTemporaryVault(self)
         let store = RoutineStore(url: folder.appendingPathComponent("routines.json"))
-        let original = AgentRoutine(name: "Original", prompt: "Test", createdAt: Date(timeIntervalSince1970: 0))
         let damaged = Data("unreadable routines".utf8)
         try damaged.write(to: store.url)
         let scheduler = RoutineScheduler(store: store, isEnabled: { true })
-        XCTAssertNil(scheduler.add(name: "New", prompt: "Test", schedule: RoutineSchedule()))
-        XCTAssertEqual(try Data(contentsOf: store.url), damaged)
+        XCTAssertNotNil(scheduler.storageError)
 
-        try store.save([original])
         XCTAssertNotNil(scheduler.add(name: "New", prompt: "Test", schedule: RoutineSchedule()))
-        XCTAssertEqual(try store.load().map(\.name), ["Original", "New"])
+        XCTAssertEqual(try store.load().map(\.name), ["New"])
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("routines.corrupt-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(aside.first))), damaged)
     }
 
     func testARestartDraftNeverRunsAWriteTool() async throws {

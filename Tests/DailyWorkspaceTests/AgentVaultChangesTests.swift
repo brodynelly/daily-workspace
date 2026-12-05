@@ -260,35 +260,23 @@ final class AgentVaultChangesTests: XCTestCase {
 }
 
 extension AgentVaultChangesTests {
-    func testUnreadableQueuePreservesHistoryAndCanRecoverBeforeProposing() throws {
+    func testUnreadableQueueIsMovedAsideAndNeverOverwritten() throws {
         settings.writeApproval = .review
         let original = makeChanges()
         _ = try original.propose(.create(path: "00-inbox/first.md", text: "first"), summary: "", run: chat)
-        let saved = try Data(contentsOf: store.url)
-        let journal = try Data(contentsOf: store.journalURL)
         let damaged = Data("unreadable queue".utf8)
         try damaged.write(to: store.url)
         let reopened = makeChanges()
-        let request = VaultChangeRequest.create(path: "00-inbox/new.md", text: "new")
-        let note = root.appendingPathComponent("00-inbox/new.md")
+        XCTAssertNotNil(reopened.storageError, "an unreadable queue is reported, never shown as empty history")
 
-        for approval in [AgentSettings.WriteApproval.review, .autoApplyFolders] {
-            settings.writeApproval = approval
-            XCTAssertThrowsError(try reopened.propose(request, summary: "", run: chat))
-            XCTAssertEqual(try Data(contentsOf: store.url), damaged)
-            XCTAssertEqual(try Data(contentsOf: store.journalURL), journal)
-            XCTAssertFalse(FileManager.default.fileExists(atPath: note.path))
-        }
-
-        try saved.write(to: store.url)
-        settings.writeApproval = .review
-        _ = try reopened.propose(request, summary: "", run: chat)
-        XCTAssertEqual(Set(reopened.pending.map(\.path)), ["00-inbox/first.md", "00-inbox/new.md"])
-        XCTAssertFalse(FileManager.default.fileExists(atPath: note.path))
-        let id = try XCTUnwrap(reopened.pending.first { $0.path == "00-inbox/new.md" }?.id)
-        try reopened.apply(id)
-        XCTAssertEqual(try contents(of: note), "new\n")
-        XCTAssertNil(reopened.storageError)
+        _ = try reopened.propose(.create(path: "00-inbox/new.md", text: "new"), summary: "", run: chat)
+        XCTAssertEqual(reopened.pending.map(\.path), ["00-inbox/new.md"])
+        let folder = store.url.deletingLastPathComponent()
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("changes.corrupt-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(aside.first))), damaged)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("00-inbox/new.md").path))
     }
 }
 

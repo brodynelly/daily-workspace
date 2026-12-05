@@ -177,7 +177,7 @@ final class WorkspaceShellTests: XCTestCase {
     }
 
     func testTypeRolesUseTheSystemFontOnly() {
-        for role in TextRole.allCases where role != .mono {
+        for role in TextRole.allCases where role != .mono && role != .monoCaption {
             XCTAssertEqual(role.family, .text, "\(role)")
         }
     }

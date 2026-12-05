@@ -213,7 +213,10 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(TextRole.body.lineHeightPoints, 16)
         XCTAssertEqual(TextRole.pageTitle.lineHeightPoints, 26)
         XCTAssertEqual(TextRole.mono.family, .mono)
-        for role in TextRole.allCases where role != .mono { XCTAssertEqual(role.family, .text, "\(role)") }
+        XCTAssertEqual(TextRole.monoCaption.family, .mono)
+        for role in TextRole.allCases where role != .mono && role != .monoCaption {
+            XCTAssertEqual(role.family, .text, "\(role)")
+        }
         for role in TextRole.allCases {
             XCTAssertGreaterThanOrEqual(role.leading, 0)
             XCTAssertEqual(role.lineHeight, role.lineHeightPoints / role.size, accuracy: 0.0001)
