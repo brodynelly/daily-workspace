@@ -1,0 +1,147 @@
+import DailyCore
+import SwiftUI
+
+/// Open Loops › Related, in the window inspector: notes, Luuna tickets and events that share words with the selected
+/// local task. Every item is labelled "related" with the words it shares, and a ticket's status is shown as Luuna
+/// wrote it beside the ticket, never as the task's. A source that could not be read says so; it is never "none".
+struct LoopRelatedInspector: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var navigation: AppNavigation
+    @EnvironmentObject private var loops: OpenLoopsStore
+    @EnvironmentObject private var projects: ProjectsStore
+    @EnvironmentObject private var luuna: LuunaStore
+    @EnvironmentObject private var calendar: CalendarService
+    @StateObject private var context = LoopRelatedContext()
+
+    private var loop: OpenLoop? {
+        navigation.relatedLoop.flatMap { id in loops.loops.first { $0.id == id && $0.authority == .local } }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.s5) {
+                HStack {
+                    Text("Related")
+                        .textRole(.sectionTitle, lineBox: false)
+                        .foregroundStyle(Theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if loop != nil {
+                        RowIconButton(symbol: "arrow.clockwise", label: "Read related items again") {
+                            context.invalidate()
+                            Task { await load() }
+                        }
+                    }
+                }
+                if let loop {
+                    Text(verbatim: loop.title)
+                        .textRole(.bodyStrong, lineBox: false)
+                        .foregroundStyle(Theme.ink)
+                    Text(
+                        context.terms.isEmpty
+                            ? "This task has no words long enough to match."
+                            : "Items that share at least \(RelatedMatch.required(for: context.terms)) of: "
+                                + context.terms.joined(separator: ", ") + ". Related is a hint, not a status."
+                    )
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    section("Notes", context.notes) { note in
+                        Button {
+                            model.openNote(note.path)
+                        } label: {
+                            row(note.title, detail: note.path, shared: note.shared)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Open \(note.path) in Notes")
+                    }
+                    section("Luuna tickets", context.tickets) { ticket in
+                        VStack(alignment: .leading, spacing: Space.sHalf) {
+                            row(ticket.title, detail: "\(ticket.projectID) · \(ticket.ticketID)", shared: ticket.shared)
+                            if let status = ticket.status {
+                                Text(verbatim: "Ticket status in Luuna: \(status)")
+                                    .textRole(.caption, lineBox: false)
+                                    .foregroundStyle(Theme.inkMuted)
+                            }
+                        }
+                    }
+                    section("Events", context.events) { event in
+                        row(
+                            event.title,
+                            detail: event.isAllDay
+                                ? event.start.formatted(.dateTime.weekday().month().day()) + ", all day"
+                                : event.start.formatted(.dateTime.weekday().month().day().hour().minute()),
+                            shared: event.shared)
+                    }
+                } else {
+                    Text("Select a local task to see notes, tickets and events that share its words.")
+                        .textRole(.bodySmall, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(Space.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(Theme.surface)
+        .task(id: loop?.id) { await load() }
+    }
+
+    private func load() async {
+        guard let loop else {
+            context.clear()
+            return
+        }
+        let bindings = Array(
+            Set(projects.associations.compactMap(\.luuna).filter { $0.origin == luuna.origin })
+        ).sorted { $0.projectID < $1.projectID }
+        await context.load(
+            loop, vaultRoot: model.vaultSession.vault?.root, bindings: bindings, work: model.luunaWork,
+            upcoming: calendar.upcomingEvents())
+    }
+
+    @ViewBuilder
+    private func section<Value: Identifiable & Equatable, Row: View>(
+        _ title: String, _ read: LoopRelatedContext.Read<Value>, @ViewBuilder row: @escaping (Value) -> Row
+    ) -> some View {
+        VStack(alignment: .leading, spacing: Space.s2) {
+            Text(title)
+                .textRole(.label, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            switch read {
+            case .idle, .reading:
+                Text("Reading…").textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
+            case .unavailable(let reason):
+                ReasonNote(reason, tone: .attention)
+            case .read(let values, let missing):
+                if values.isEmpty {
+                    Text("Nothing shares enough words.")
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                ForEach(values) { row($0) }
+                if let missing { ReasonNote(missing, tone: .attention) }
+            }
+        }
+    }
+
+    private func row(_ title: String, detail: String, shared: [String]) -> some View {
+        VStack(alignment: .leading, spacing: Space.sHalf) {
+            Text(verbatim: title)
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .multilineTextAlignment(.leading)
+            Text(verbatim: detail)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Text(verbatim: "Related: shares " + shared.joined(separator: ", "))
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+}

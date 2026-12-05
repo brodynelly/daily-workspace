@@ -41,6 +41,10 @@ final class LuunaWorkStore: ObservableObject {
 
     private var refreshingGeneration: Int?
 
+    /// The connection reads use now, for `readTickets(projectID:)`.
+    var currentConnection: LuunaConnection? { connection }
+    var ticketReader: any LuunaWorkReading { reader }
+
     /// Identity of the project currently owning the board and ticket observations.
     var observedProjectBinding: LuunaProjectBinding? {
         guard let connection, let projectID else { return nil }

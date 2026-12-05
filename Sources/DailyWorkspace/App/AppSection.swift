@@ -1,10 +1,11 @@
+import DailyCore
 import SwiftUI
 
-/// Sidebar screens. Order defines the sidebar, the Go menu and the ⌘1…⌘7 shortcuts.
+/// Sidebar screens. Order defines the sidebar, the Go menu and the ⌘1…⌘9 shortcuts.
 /// The window title is the screen's `title`; `description` says what it is for in the palette, Help and VoiceOver,
 /// never as a sentence under the title.
 enum AppSection: String, CaseIterable, Identifiable {
-    case today, projects, openLoops, notes, calendar, assistant, feed
+    case today, projects, openLoops, notes, calendar, assistant, feed, mail, reminders
 
     var id: String { rawValue }
 
@@ -17,6 +18,8 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .calendar: return "Calendar"
         case .assistant: return "Assistant"
         case .feed: return "Feed"
+        case .mail: return "Mail"
+        case .reminders: return "Reminders"
         }
     }
 
@@ -28,7 +31,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .projects:
             return "Each project's purpose, decisions and where you left off, read from the vault."
         case .openLoops:
-            return "Review tasks, reminders and mail from your connected sources."
+            return "Your local tasks, with the notes, tickets and events related to each."
         case .notes:
             return "Write in your vault's Markdown notes, and search their names and contents."
         case .calendar:
@@ -37,6 +40,10 @@ enum AppSection: String, CaseIterable, Identifiable {
             return "Ask about your workspace and see the records behind each answer."
         case .feed:
             return "AI news, lessons and catch-up items ranked for your projects and interests."
+        case .mail:
+            return "Flagged and unread messages from Apple Mail, read only when you opt in."
+        case .reminders:
+            return "Your Apple Reminders, completed only in Reminders and only when you confirm."
         }
     }
 
@@ -49,9 +56,21 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .calendar: return "calendar"
         case .assistant: return "bubble.left.and.bubble.right"
         case .feed: return "newspaper"
+        case .mail: return "envelope"
+        case .reminders: return "checklist"
         }
     }
 
+    /// The Open Loops sources a list screen shows, or nil for screens that are not loop lists. Open Loops lists
+    /// only local tasks; Mail and Reminders each have their own screen.
+    var loopAuthorities: [LoopAuthority]? {
+        switch self {
+        case .openLoops: return [.local]
+        case .mail: return [.mail]
+        case .reminders: return [.reminders]
+        default: return nil
+        }
+    }
 }
 
 /// Window identifiers shared by scenes and the commands that open them.
@@ -85,6 +104,9 @@ enum ScreenInspector: String, CaseIterable {
     /// The selected Luuna project's vault hub, where you left off, repositories and runtime facts (Projects:
     /// `ProjectContextInspector`).
     case projectContext
+    /// Notes, Luuna tickets and events that share words with the selected local task (Open Loops:
+    /// `LoopRelatedInspector`). Related, never a status.
+    case loopContext
 }
 
 /// The window's navigation state. The active screen stays selected while Settings is open, so Back (the toolbar
@@ -119,6 +141,8 @@ final class AppNavigation: ObservableObject {
     @Published var notesMode: NotesMode = .editor
     /// The Projects detail's tab (Board, Expertise, Prompts, Roots); kept across navigation.
     @Published var projectTab: ProjectTab = .board
+    /// The local task Open Loops has selected, for the related-context inspector.
+    @Published var relatedLoop: String?
     @Published var reviewedAssistantNote: AssistantNoteDraft?
     @Published var showQuickCapture = false
     @Published var showCommandPalette = false

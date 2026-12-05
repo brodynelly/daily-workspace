@@ -144,7 +144,7 @@ final class WorkspaceShellTests: XCTestCase {
         let preferences = Preferences(store: InMemorySettings())
         let router = MainWindowShortcutRouter()
         XCTAssertEqual(router.accept(ShortcutStroke("g"), preferences: preferences, at: 10), .waiting)
-        XCTAssertEqual(router.pendingHint, "Go to: T P O N C A F", "Words, not only the accent colour")
+        XCTAssertEqual(router.pendingHint, "Go to: T P O N C A F M R", "Words, not only the accent colour")
         XCTAssertNotEqual(router.pendingHint, "Go to…", "Distinct from the idle field")
         router.reset()
         XCTAssertNil(router.pendingHint)
@@ -191,38 +191,32 @@ extension OpenLoopsStoreTests {
         ["<unread@mail.example>", "Newsletter", MailOpenLoopReader.appleScriptUnread],
     ]
 
-    func testBadgeCountsOpenLocalTasksRemindersAndFlaggedMailNeverUnread() async throws {
+    func testBadgeCountsOnlyOpenLocalTasks() async throws {
         let mail = FakeMailResponseSource(.data(rows: Self.flaggedAndUnread, incomplete: false))
         let store = makeStore(root: nil, mailEnabled: true, mail: mail)
 
         await store.refresh()
 
-        // Two open local tasks (the completed one is not counted), two reminders, one flagged message.
-        XCTAssertEqual(store.needsYouCount, 5)
+        // Two open local tasks; the completed one, the reminders and the flagged message are not counted, because
+        // Open Loops lists local tasks only (Mail and Reminders have their own screens).
+        XCTAssertEqual(store.needsYouCount, 2)
     }
 
-    func testBadgeHidesWhenMailWasCappedOrNotReadYet() async throws {
+    func testACappedOrUnreadMailReadNoLongerHidesTheOpenLoopsBadge() async throws {
         let capped = FakeMailResponseSource(.data(rows: Self.flaggedAndUnread, incomplete: true))
         let store = makeStore(root: nil, mailEnabled: true, mail: capped)
-        XCTAssertNil(store.needsYouCount, "Mail is opted in but has not been read")
+        XCTAssertEqual(store.needsYouCount, 2, "Mail not read yet is Mail's concern, on its own screen")
 
         await store.refresh()
-        XCTAssertEqual(store.observations[.mail]?.state.isReadable, true)
-        XCTAssertNil(store.needsYouCount, "A capped Mail read cannot give an exact count")
+        XCTAssertEqual(store.needsYouCount, 2)
     }
 
-    func testBadgeCountsOnlyThisStoresSources() {
-        // The badge counts `authorities`. If Open Loops starts listing Luuna items (or anything else), count them
-        // in `needsYouCount` too, then update this list.
+    func testBadgeCountsOnlyTheSourcesOpenLoopsLists() {
+        // The store still reads all three; the badge counts what the Open Loops screen lists. If Open Loops lists
+        // more sources, add them to `AppSection.loopAuthorities` and update this list.
         XCTAssertEqual(OpenLoopsStore.authorities, [.local, .reminders, .mail])
-    }
-
-    func testBadgeLeavesOutSourcesThatAreNotConnected() async throws {
-        let store = makeStore(root: nil, mailEnabled: false)
-
-        await store.refresh()
-
-        XCTAssertEqual(store.observations[.mail]?.state, .unauthorized)
-        XCTAssertEqual(store.needsYouCount, 4, "Mail off adds nothing; local tasks and reminders still count")
+        XCTAssertEqual(OpenLoopsStore.badgeAuthorities, [.local])
+        XCTAssertEqual(AppSection.mail.loopAuthorities, [.mail])
+        XCTAssertEqual(AppSection.reminders.loopAuthorities, [.reminders])
     }
 }

@@ -2,12 +2,13 @@ import AppKit
 import DailyCore
 import SwiftUI
 
-/// Open Loops: local tasks, Reminders and opted-in Mail, with native statuses and source states.
+/// One loop list screen (`AppSection.loopAuthorities`): Open Loops lists local tasks only, Mail lists opted-in
+/// Apple Mail and Reminders lists Apple Reminders, each with native statuses and its source state.
 ///
-/// A source strip says what each source is (read, not allowed, off, capped) with its one fix. Then one list
-/// (`OpenLoopsList`): what needs you (open local tasks, reminders and flagged mail), unread mail folded by subject,
-/// and done items when the filter shows them. Filters and actions are in the toolbar; actions for a source that is not
-/// connected are hidden, and its fix is offered in the strip instead.
+/// A source strip says what the source is (read, not allowed, off, capped) with its one fix. Then one list
+/// (`OpenLoopsList`): what needs you, unread mail folded by subject, and done items when the filter shows them.
+/// Filters and actions are in the toolbar; actions for a source that is not connected are hidden, and its fix is
+/// offered in the strip instead. On Open Loops the inspector shows what is related to the selected task.
 struct OpenLoopsView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: AppNavigation
@@ -23,19 +24,28 @@ struct OpenLoopsView: View {
     @State private var deleting: TaskItem?
     /// A reminder Space asked to complete, waiting for the person to confirm.
     @State private var completing: OpenLoop?
+    /// The screen this list is: Open Loops, Mail or Reminders.
+    let screen: AppSection
 
     /// The screen as it first appears. The defaults are what the app shows; the others are for review renders.
     init(
-        filter: OpenLoopsFilter = OpenLoopsFilter(), composer: LoopComposer.Owner? = nil,
-        expandedGroups: Set<String> = []
+        screen: AppSection = .openLoops, filter: OpenLoopsFilter = OpenLoopsFilter(),
+        composer: LoopComposer.Owner? = nil, expandedGroups: Set<String> = []
     ) {
+        self.screen = screen
         _filter = State(initialValue: filter)
         _composer = State(initialValue: composer)
         _expandedGroups = State(initialValue: expandedGroups)
     }
 
+    /// The sources this screen lists.
+    private var authorities: [LoopAuthority] { screen.loopAuthorities ?? [.local] }
+
+    /// The loops of this screen's sources, in the store's order.
+    private var shown: [OpenLoop] { loops.loops.filter { authorities.contains($0.authority) } }
+
     var body: some View {
-        let sections = OpenLoopsSections(filter.apply(to: loops.loops))
+        let sections = OpenLoopsSections(filter.apply(to: shown))
         Page(scrolls: false) {
             if let composer {
                 LoopComposer(owner: composer) { self.composer = nil }
@@ -63,7 +73,7 @@ struct OpenLoopsView: View {
                 }
             }
         }
-        .screenTitle(AppSection.openLoops.title, subtitle: subtitle)
+        .screenTitle(screen.title, subtitle: subtitle)
         .screenToolbar { toolbarActions }
         .sheet(item: $editing) { TaskEditSheet(task: $0) }
         .confirmationDialog(
@@ -79,17 +89,17 @@ struct OpenLoopsView: View {
         .task {
             if loops.observations[.reminders] == nil { await loops.refresh() }
         }
+        .onAppear { if screen == .openLoops, selection == nil { selection = navigation.relatedLoop } }
+        .onChange(of: selection) { _, id in
+            if screen == .openLoops { navigation.relatedLoop = id }
+        }
     }
 
     // MARK: Toolbar
 
     @ViewBuilder private var toolbarActions: some View {
         Menu {
-            Picker("Source", selection: $filter.source) {
-                ForEach(LoopSourceFilter.offered, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.inline)
-            let projects = OpenLoopsFilter.projects(in: loops.loops)
+            let projects = OpenLoopsFilter.projects(in: shown)
             if !projects.isEmpty {
                 Picker("Project", selection: $filter.project) {
                     Text("All projects").tag(String?.none)
@@ -107,42 +117,54 @@ struct OpenLoopsView: View {
                 systemImage: filter.isDefault
                     ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
         }
-        .help("Filter by source, project or done items")
+        .help("Filter by project or done items")
+        if screen == .openLoops {
+            Toggle(isOn: inspectorShown) {
+                Label("Related", systemImage: "sidebar.right")
+            }
+            .help("Show notes, Luuna tickets and events that share words with the selected task")
+        }
         Button {
             Task { await loops.refresh() }
         } label: {
             Label("Refresh", systemImage: "arrow.clockwise")
         }
         .disabled(loops.isRefreshing)
-        .help("Refresh Reminders and Mail when opted in")
-        // One add action. Reminders that are not allowed offer their fix in the source strip, not an add that
-        // cannot work, so New reminder is in the menu only once Reminders is allowed.
-        if reminders.status == .authorized {
-            Menu {
-                Button("New task") { composer = .task }
-                Button("New reminder") { composer = .reminder }
-            } label: {
-                Label("New", systemImage: "plus")
-            } primaryAction: {
-                composer = .task
-            }
-            .help("New local task in tasks.json; choose New reminder from the menu to add to Apple Reminders")
-        } else {
+        .help(screen == .mail ? "Read Mail again when opted in" : "Refresh tasks and Reminders")
+        // One add action per screen. Reminders that are not allowed offer their fix in the source strip, not an
+        // add that cannot work. Mail has no add.
+        if screen == .openLoops {
             Button {
                 composer = .task
             } label: {
                 Label("New task", systemImage: "plus")
             }
             .help("New local task in tasks.json")
+        } else if screen == .reminders, reminders.status == .authorized {
+            Button {
+                composer = .reminder
+            } label: {
+                Label("New reminder", systemImage: "plus")
+            }
+            .help("New reminder in Apple Reminders")
         }
+    }
+
+    private var inspectorShown: Binding<Bool> {
+        Binding(
+            get: { navigation.screenInspector == .loopContext },
+            set: { navigation.screenInspector = $0 ? .loopContext : nil })
     }
 
     /// Today's dated work, from the owners' own dates: "2 due today, 1 overdue".
     private var subtitle: String? {
-        let counts = loops.counts
+        guard screen != .mail else { return nil }
+        let today = model.today
+        let dueToday = loops.dueOn(today).filter { authorities.contains($0.authority) }.count
+        let overdue = loops.overdue(before: today).filter { authorities.contains($0.authority) }.count
         let parts = [
-            counts.dueToday > 0 ? "\(counts.dueToday) due today" : nil,
-            counts.overdue > 0 ? "\(counts.overdue) overdue" : nil,
+            dueToday > 0 ? "\(dueToday) due today" : nil,
+            overdue > 0 ? "\(overdue) overdue" : nil,
         ].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
@@ -150,7 +172,7 @@ struct OpenLoopsView: View {
     // MARK: Sources
 
     private var summaries: [LoopSourceSummary] {
-        OpenLoopsStore.authorities.map { authority in
+        authorities.map { authority in
             LoopSourceSummary(
                 authority, observation: loops.observations[authority], reminders: reminders.status,
                 mailEnabled: loops.mailEnabled, isRefreshing: loops.isRefreshing)
@@ -175,12 +197,12 @@ struct OpenLoopsView: View {
 
     /// Whether Mail's counts here are lower bounds (the read stopped at its cap) and the filter shows Mail.
     private var mailCapped: Bool {
-        (filter.source == .all || filter.source == .mail) && MailOpenLoopReader.isCapped(loops.observations[.mail])
+        authorities.contains(.mail) && MailOpenLoopReader.isCapped(loops.observations[.mail])
     }
 
     /// The sources whose latest read is missing or failed, so their items are unknown rather than none.
     private var unreadSources: [LoopAuthority] {
-        OpenLoopsStore.authorities.filter { loops.observations[$0]?.state.isReadable != true }
+        authorities.filter { loops.observations[$0]?.state.isReadable != true }
     }
 
     private var nothingNeedsYou: String {
@@ -220,13 +242,15 @@ struct OpenLoopsView: View {
     // MARK: Empty
 
     @ViewBuilder private var emptyList: some View {
-        if filter.source == .reminders, reminders.status != .authorized {
+        if screen == .reminders, reminders.status != .authorized {
             RemindersAccessState()
-        } else if let authority = filter.source.authority, loops.observations[authority]?.state.isReadable != true {
+        } else if let authority = authorities.first, authorities.count == 1,
+            loops.observations[authority]?.state.isReadable != true
+        {
             let summary = summaries.first { $0.authority == authority }
             EmptyState(
                 "\(LoopSourceSummary.name(of: authority)): \(summary?.state ?? "not read")",
-                description: summary?.detail, systemImage: AppSection.openLoops.symbol, tone: summary?.tone
+                description: summary?.detail, systemImage: screen.symbol, tone: summary?.tone
             ) {
                 if let fix = summary?.fix {
                     Button(fix.title) { perform(fix) }.buttonStyle(.secondary)
@@ -235,11 +259,7 @@ struct OpenLoopsView: View {
         } else {
             EmptyState(
                 (filter.showDone ? "No items" : "Nothing open") + (filter.project.map { " for project:\($0)" } ?? ""),
-                description: unreadSources.isEmpty || filter.source != .all
-                    ? nil
-                    : "\(unreadSources.map(LoopSourceSummary.name(of:)).formatted(.list(type: .and))) were not read, "
-                        + "so their items are not counted here.",
-                systemImage: AppSection.openLoops.symbol)
+                description: nil, systemImage: screen.symbol)
         }
     }
 

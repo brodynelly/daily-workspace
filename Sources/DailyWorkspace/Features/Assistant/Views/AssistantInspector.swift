@@ -117,11 +117,13 @@ struct AssistantInspector: View {
         switch navigation.section {
         case .today: return "What needs my attention today?"
         case .projects: return "What is the current state of this project?"
-        case .openLoops: return "What is still open across my sources?"
+        case .openLoops: return "Which of my local tasks are due soon?"
         case .notes: return "What does the open note say about this topic?"
         case .calendar: return "What is on my calendar for the selected day?"
         case .assistant: return "What changed since my last project session?"
         case .feed: return "Which of these headlines matter for my projects?"
+        case .mail: return "Which flagged messages need a reply?"
+        case .reminders: return "Which reminders are due this week?"
         }
     }
 }

@@ -74,6 +74,27 @@ final class ScreenSnapshotTests: XCTestCase {
         SnapshotScene(screen: "openLoops", state: "mailHeavy", options: mail(SnapshotMail.heavy, incomplete: true)) {
             $0.go(.openLoops)
         },
+        // Open Loops lists local tasks only; the inspector shows what shares the selected task's words.
+        SnapshotScene(screen: "openLoops", state: "related") { workspace in
+            workspace.selectLuunaProject("daily-workspace", tab: .board, linkHub: SnapshotVault.hubPath)
+            workspace.go(.openLoops)
+            _ = workspace.model.tasks.add(title: "Finish the snapshot harness for the native toolbar", due: nil)
+            RunLoopSpin.spin(for: 0.2)
+            workspace.model.navigation.relatedLoop =
+                workspace.model.openLoops.loops.first { $0.title.hasPrefix("Finish the snapshot") }?.id
+            workspace.model.navigation.screenInspector = .loopContext
+            RunLoopSpin.spin(for: 0.6)
+        },
+        SnapshotScene(screen: "mail", state: "populated", options: mail(SnapshotMail.couple)) { $0.go(.mail) },
+        SnapshotScene(screen: "mail", state: "capped", options: mail(SnapshotMail.heavy, incomplete: true)) {
+            $0.go(.mail)
+        },
+        SnapshotScene(screen: "mail", state: "off") { $0.go(.mail) },
+        SnapshotScene(
+            screen: "reminders", state: "allowed",
+            options: SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)
+        ) { $0.go(.reminders) },
+        SnapshotScene(screen: "reminders", state: "notAllowed") { $0.go(.reminders) },
         SnapshotScene(screen: "notes", state: "editor") { $0.openNote(SnapshotVault.longNotePath) },
         SnapshotScene(screen: "notes", state: "backlinks") { workspace in
             workspace.openNote(SnapshotVault.longNotePath)

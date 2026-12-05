@@ -20,7 +20,13 @@ struct AssistantPageFocus {
             hint = "Explore project hubs in the selected vault."
         case .openLoops:
             detail = nil
-            hint = "Explore open loops through available read-only sources."
+            hint = "Explore local tasks through available read-only sources."
+        case .mail:
+            detail = nil
+            hint = "Explore opted-in Mail through available read-only sources."
+        case .reminders:
+            detail = nil
+            hint = "Explore Apple Reminders through available read-only sources."
         case .notes:
             detail = selectedNote(in: model).flatMap { quoted($0).map { "Note path: \($0)" } }
             hint = "Explore notes in the selected vault."

@@ -100,6 +100,15 @@ final class CalendarService: ObservableObject {
         lastRefreshed = Date()
     }
 
+    /// Today's events that have not ended and the next `days` days' events, read-only, for Open Loops' related
+    /// context. Nil while Calendar is not allowed, so "no access" is never read as "no events".
+    func upcomingEvents(days: Int = 14, at now: Date = Date(), calendar: Calendar = .current) -> [AgendaEvent]? {
+        guard store.authorization == .authorized else { return nil }
+        let start = calendar.startOfDay(for: now)
+        guard let end = calendar.date(byAdding: .day, value: days + 1, to: start) else { return nil }
+        return store.events(from: start, to: end).filter { $0.end > now }
+    }
+
     /// Read-only panel snapshot. This deliberately does not change the Calendar screen's selected day.
     /// EventKit queries are bounded to today and, if needed, the following seven days.
     func todayAgenda(at now: Date = Date(), calendar: Calendar = .current) -> QuickPanelCalendarSnapshot {

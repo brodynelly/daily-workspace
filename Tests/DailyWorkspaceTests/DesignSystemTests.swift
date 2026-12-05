@@ -9,14 +9,14 @@ import XCTest
 final class DesignSystemTests: XCTestCase {
     // MARK: Screens
 
-    func testSectionsAreTheSevenScreensInOrder() {
+    func testSectionsAreTheNineScreensInOrder() {
         XCTAssertEqual(
             AppSection.allCases.map(\.title),
-            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed"])
+            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed", "Mail", "Reminders"])
     }
 
     @MainActor
-    func testDefaultSectionShortcutsAreCommandOneToSeven() throws {
+    func testDefaultSectionShortcutsAreCommandOneToNine() throws {
         let preferences = Preferences(store: InMemorySettings())
         for (index, section) in AppSection.allCases.enumerated() {
             let command = AppCommand.go(section)
@@ -39,12 +39,12 @@ final class DesignSystemTests: XCTestCase {
     func testRebindingUpdatesMenuShortcutAndDisplayedKeycap() {
         let preferences = Preferences(store: InMemorySettings())
         let command = AppCommand.go(.today)
-        let custom = ShortcutBinding(ShortcutStroke("9", modifiers: .command))
+        let custom = ShortcutBinding(ShortcutStroke("0", modifiers: .command))
         if case .failure(let error) = KeyboardShortcutCatalog.set(custom, for: command.id, preferences: preferences) {
             XCTFail("Unexpected shortcut conflict: \(error)")
         }
-        XCTAssertEqual(command.configuredShortcut(using: preferences)?.key.character, "9")
-        XCTAssertEqual(command.configuredLabel(using: preferences), "⌘9")
+        XCTAssertEqual(command.configuredShortcut(using: preferences)?.key.character, "0")
+        XCTAssertEqual(command.configuredLabel(using: preferences), "⌘0")
     }
 
     @MainActor
