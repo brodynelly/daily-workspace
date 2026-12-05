@@ -2,9 +2,9 @@ import DailyCore
 import SwiftUI
 
 /// The window inspector's Backlinks: the notes that link to the open note, as browser rows (a row opens its note).
-/// The vault is read under the exclusion policy (`VaultScope.standard`), so a link from an excluded note (archive,
-/// templates, generated automation, raw ingest, `_`-prefixed or hidden paths, nested repositories, generated
-/// boards) is never read or listed.
+/// The vault is read under `VaultScope.browse`, so links from archive, templates, generated automation, raw ingest,
+/// `_`-prefixed notes and generated boards are listed too; hidden paths, nested repositories and symbolic links are
+/// never read.
 struct BacklinksView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var vaultSession: VaultSession
@@ -69,7 +69,7 @@ struct BacklinksView: View {
         }
         result = nil
         let found = await Task.detached(priority: .userInitiated) {
-            BacklinkResult.read(to: path, root: root, scope: .standard)
+            BacklinkResult.read(to: path, root: root, scope: .browse)
         }.value
         guard !Task.isCancelled else { return }
         result = found

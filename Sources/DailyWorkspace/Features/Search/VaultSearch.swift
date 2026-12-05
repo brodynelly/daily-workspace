@@ -1,10 +1,10 @@
 import DailyCore
 import Foundation
 
-/// Vault search for the Notes browser: note names and contents. The vault is read under the exclusion policy
-/// (`VaultScope.standard`, SYSTEM-INVENTORY §8.5), the scope every other vault read in the app uses, so archive,
-/// templates, generated automation, raw ingest, `_`-prefixed and hidden paths, nested repositories, symbolic links
-/// and generated boards are never read, listed or excerpted.
+/// Vault search: note names and contents, read under the scope it is given. The default, `VaultScope.standard`,
+/// leaves out archive, templates, generated automation, raw ingest, `_`-prefixed and hidden paths, nested
+/// repositories, symbolic links and generated boards. The Notes browser passes `VaultScope.browse`, which lists
+/// all but hidden paths, nested repositories and symbolic links.
 @MainActor
 final class VaultSearchModel: ObservableObject {
     /// The last finished read of the current vault; nil before the first one.
@@ -20,6 +20,8 @@ final class VaultSearchModel: ObservableObject {
     init(scope: VaultScope = .standard) {
         self.scope = scope
     }
+
+    var scopeForTests: VaultScope { scope }
 
     /// Reads the vault at `root` again off the main actor (nil forgets the index). A read for another vault, or
     /// one overtaken by a newer refresh, is dropped.
