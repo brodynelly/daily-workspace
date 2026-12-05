@@ -32,7 +32,13 @@ enum HookCommand {
 
     static func record(_ outcome: IngestOutcome, paths: AgentPaths) {
         let now = Clock.nowMilliseconds()
-        if outcome.resolvesAttentionOnly == true, !awaitsUser(outcome.patch, paths: paths) { return }
+        // Skip a pure resolution only when nothing is spooled: a spooled attention event for this session
+        // would otherwise be drained later, after its resolution was dropped.
+        if outcome.resolvesAttentionOnly == true, Spool.count(paths.spool) == 0,
+            !awaitsUser(outcome.patch, paths: paths)
+        {
+            return
+        }
         do {
             let store = try AgentStore(paths: paths, busyTimeoutMilliseconds: 250)
             Spool.drain(paths.spool, into: store, nowMs: now)

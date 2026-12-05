@@ -107,6 +107,23 @@ final class CodexRolloutParserTests: XCTestCase {
         XCTAssertEqual(chunk.records.map(\.model), ["gpt-6.1-sol", "gpt-6.2-astra", "gpt-6.2-astra"])
     }
 
+    func testLegacyTokenCountsOfASubThreadAreKeptApartFromTheParent() {
+        let total = Fixture.codexUsage(input: 100, cached: 40, output: 10, reasoning: 4)
+        let parent = parseLines(
+            CodexRolloutParser.self,
+            [Fixture.codexMeta(), Fixture.codexTokenCount(total: total, at: fixtureBaseMs + 1)]
+        ).chunk
+        let child = parseLines(
+            CodexRolloutParser.self,
+            [Fixture.codexMeta(thread: "T2"), Fixture.codexTokenCount(total: total, at: fixtureBaseMs + 1)]
+        ).chunk
+        XCTAssertEqual(parent.records.map(\.responseKey), ["tc:S:110"])
+        XCTAssertEqual(child.records.map(\.responseKey), ["tc:S:T2:110"])
+        XCTAssertEqual(parent.records.first?.isSidechain, false)
+        XCTAssertEqual(child.records.first?.isSidechain, true)
+        XCTAssertEqual(child.records.first?.subagentID, "T2")
+    }
+
     func testLegacyTokenCountsBecomeDeltasOfTheRunningTotal() {
         let first = Fixture.codexUsage(input: 100, cached: 40, output: 10, reasoning: 4)
         let second = Fixture.codexUsage(input: 250, cached: 100, output: 30, reasoning: 10)

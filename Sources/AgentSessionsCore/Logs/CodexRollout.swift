@@ -121,11 +121,15 @@ public struct CodexRolloutParser: LogParser {
         // Totals only grow; a repeated or smaller total adds nothing.
         guard current.total > previous.total else { return }
         state.lastTotals = current
+        // A sub-thread shares the session ID, so its key carries the thread; the root thread's key is unchanged.
+        let subagent = state.threadID.flatMap { $0 == sessionID ? nil : $0 }
+        let scope = subagent.map { "\(sessionID):\($0)" } ?? sessionID
+        let key = "tc:\(scope):\(current.total)"
         chunk.records.append(
             UsageRecord(
-                agent: .codex, responseKey: "tc:\(sessionID):\(current.total)", sessionID: sessionID,
-                provider: "openai", model: state.currentModel ?? "unknown", timestampMs: timestamp,
-                usage: Self.difference(current, minus: previous)))
+                agent: .codex, responseKey: key, sessionID: sessionID, isSidechain: subagent != nil,
+                subagentID: subagent, provider: "openai", model: state.currentModel ?? "unknown",
+                timestampMs: timestamp, usage: Self.difference(current, minus: previous)))
     }
 
     static func difference(_ lhs: TokenUsage, minus rhs: TokenUsage) -> TokenUsage {

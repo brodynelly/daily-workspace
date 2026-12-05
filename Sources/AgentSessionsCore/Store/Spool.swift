@@ -14,13 +14,21 @@ public enum Spool {
             let data = try? JSONEncoder().encode(outcome), data.count <= maxFileBytes
         else { return false }
         trim(directory, keeping: maxFiles - 1)
-        let name = "\(Clock.nowMicroseconds())-\(getpid())-\(UInt32.random(in: 0...UInt32.max)).json"
-        let path = directory.appendingPathComponent(name).path
-        let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        let name = "\(Clock.nowMicroseconds())-\(getpid())-\(UInt32.random(in: 0...UInt32.max))"
+        // Written under a name drain ignores, then published whole by an atomic rename, so a concurrent
+        // drain never sees (and removes) a half-written entry.
+        let staging = directory.appendingPathComponent(name + ".tmp").path
+        let final = directory.appendingPathComponent(name + ".json").path
+        let descriptor = open(staging, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         guard descriptor >= 0 else { return false }
-        defer { close(descriptor) }
         let written = data.withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
-        return written == data.count
+        let closed = close(descriptor) == 0
+        guard written == data.count, closed, link(staging, final) == 0 else {
+            unlink(staging)
+            return false
+        }
+        unlink(staging)
+        return true
     }
 
     /// Bounds the spool when the store stays unavailable: the oldest events go first, since a newer

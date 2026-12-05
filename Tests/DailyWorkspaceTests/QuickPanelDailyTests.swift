@@ -148,6 +148,40 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertEqual(daily.section, "Work", "The chosen section is remembered")
     }
 
+    func testANewDailyNoteIsSavedOnlyWhereItWasReviewed() throws {
+        let daily = QuickPanelDaily()
+        daily.load(model: model)
+        daily.begin(.today)
+        daily.body = "Reviewed here"
+        daily.prepareReview(model: model)
+        XCTAssertEqual(daily.review?.path, try todayPath)
+        try write(
+            #"{"folder": "260-daily", "format": "YYYY-MM-DD", "template": "templates/daily-note"}"#,
+            to: root.appendingPathComponent(".obsidian/daily-notes.json"))
+
+        XCTAssertNil(daily.confirm(model: model), "A moved destination needs a new review")
+        XCTAssertTrue(daily.statusIsError)
+        XCTAssertEqual(daily.body, "Reviewed here")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("260-daily").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(try todayPath).path))
+    }
+
+    func testAnExcludedDailyNoteFolderIsNeverRead() throws {
+        try write(
+            #"{"folder": "_private", "format": "YYYY-MM-DD", "template": "templates/daily-note"}"#,
+            to: root.appendingPathComponent(".obsidian/daily-notes.json"))
+        let path = "_private/" + (try MomentFormat().string("YYYY-MM-DD", for: Date())) + ".md"
+        try write("# Today\n\n## Secret heading\n", to: root.appendingPathComponent(path))
+        let daily = QuickPanelDaily()
+        daily.load(model: model)
+        XCTAssertEqual(daily.sections, [], "No heading of an excluded note reaches the picker")
+        daily.begin(.today)
+        daily.body = "Something"
+        daily.prepareReview(model: model)
+        XCTAssertNil(daily.review)
+        XCTAssertTrue(daily.statusIsError)
+    }
+
     func testPanelKeysComposeReviewAndSave() throws {
         let panel = QuickPanelController()
         panel.model = model

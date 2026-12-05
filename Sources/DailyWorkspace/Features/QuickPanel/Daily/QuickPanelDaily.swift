@@ -42,6 +42,8 @@ final class QuickPanelDaily: ObservableObject {
         let body: String
         let note: String
         let vaultReview: VaultNoteReview?
+        /// For a note that doesn't exist yet: the vault it was reviewed in, so confirming can't save elsewhere.
+        var vaultRoot: URL?
     }
 
     nonisolated static let inboxFolder = "00-inbox"
@@ -123,7 +125,8 @@ final class QuickPanelDaily: ObservableObject {
     private func loadSections(vault: NoteVault) {
         let previous = section
         guard let path = todayPath, entries.first?.exists == true,
-            let text = try? vault.load(try vault.resolve(relativePath: path)).text
+            let allowed = try? VaultReadPolicy.resolve(path, root: vault.root, scope: .standard),
+            let text = try? vault.load(allowed.url).text
         else {
             sections = []
             sectionIndex = 0
@@ -228,14 +231,16 @@ final class QuickPanelDaily: ObservableObject {
     private func reviewToday(_ text: String, model: AppModel, now: Date) throws -> Review {
         let path = try model.resolveDailyNote(for: now).path
         let item = Self.listItem(text)
-        guard let vault = model.vaultSession.vault, vault.exists(try vault.resolve(relativePath: path)),
-            let section
-        else {
+        guard let vault = model.vaultSession.vault else { throw VaultError.missing }
+        // The exclusion policy decides before anything in today's note is read.
+        let allowed = try VaultReadPolicy.resolve(path, root: vault.root, scope: .standard)
+        guard vault.exists(allowed.url), let section else {
             return Review(
                 destination: .today, path: path, added: "- \(text)", body: text,
-                note: "Creates today's note from your template, then adds this at the end", vaultReview: nil)
+                note: "Creates today's note from your template, then adds this at the end", vaultReview: nil,
+                vaultRoot: vault.root.standardizedFileURL)
         }
-        let original = try vault.load(try vault.resolve(relativePath: path)).text
+        let original = try vault.load(allowed.url).text
         guard let after = Self.inserting(item, under: section, in: original) else {
             throw VaultError.io("Today's note no longer has a “\(section)” section. Press r to re-read it.")
         }
@@ -261,6 +266,10 @@ final class QuickPanelDaily: ObservableObject {
                 return nil
             }
         } else {
+            if let why = Self.creationDrift(review, model: model) {
+                show("Not saved: \(why) Press a to review it again. Your text is kept.", error: true)
+                return nil
+            }
             switch model.capture(review.body, to: .note) {
             case .captured: break
             case .rejected(let why):
@@ -279,5 +288,22 @@ final class QuickPanelDaily: ObservableObject {
     private func show(_ message: String, error: Bool = false) {
         status = message
         statusIsError = error
+    }
+}
+
+extension QuickPanelDaily {
+    /// Why a reviewed new daily note can no longer be created where it was reviewed: the day, the vault or the
+    /// daily-note settings changed, or the note appeared meanwhile. Nil when the destination is unchanged.
+    private static func creationDrift(_ review: Review, model: AppModel) -> String? {
+        guard let vault = model.vaultSession.vault, vault.root.standardizedFileURL == review.vaultRoot else {
+            return "The vault changed since the review."
+        }
+        guard let path = try? model.resolveDailyNote(for: Date()).path, path == review.path else {
+            return "Today's note is no longer \(review.path)."
+        }
+        guard let url = try? vault.resolve(relativePath: path), !vault.exists(url) else {
+            return "\(review.path) exists now."
+        }
+        return nil
     }
 }
