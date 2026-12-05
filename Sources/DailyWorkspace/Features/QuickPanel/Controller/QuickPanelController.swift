@@ -90,7 +90,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
 
     override init() {
         panel = QuickPanelWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1060, height: 680),
+            contentRect: NSRect(origin: .zero, size: PascalMetrics.panelSize),
             styleMask: [.borderless], backing: .buffered, defer: false
         )
         super.init()
@@ -321,39 +321,37 @@ extension QuickPanelController {
 }
 
 extension QuickPanelController {
+    /// The window's backdrop under the SwiftUI skin: the `.hudWindow` behind-window blur in dark appearance, which
+    /// the skin's translucent `PascalInk.overlay` base tints, or the opaque `PascalInk.overlayOpaque` when glass is
+    /// off or Reduce Transparency is on. Both are clipped to `PascalMetrics.panelCornerRadius`.
     func installBackground() {
+        let bounds = NSRect(origin: .zero, size: panel.frame.size)
         let hosting = NSHostingView(rootView: QuickPanelPascalSkin(controller: self))
-        hosting.frame = panel.contentView?.bounds ?? NSRect(origin: .zero, size: panel.frame.size)
+        hosting.frame = bounds
         hosting.autoresizingMask = [.width, .height]
         hosting.sizingOptions = []
+        let backdrop: NSView
         if configuration.glass, !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-            let glass = NSVisualEffectView(frame: panel.contentView?.bounds ?? panel.frame)
+            let glass = NSVisualEffectView(frame: bounds)
             glass.material = .hudWindow
             glass.blendingMode = .behindWindow
             glass.state = .active
+            glass.isEmphasized = false
             glass.appearance = NSAppearance(named: .darkAqua)
-            glass.wantsLayer = true
-            glass.layer?.cornerRadius = PascalMetrics.panelCornerRadius
-            glass.layer?.cornerCurve = .continuous
-            glass.layer?.masksToBounds = true
-            hosting.frame = glass.bounds
-            glass.addSubview(hosting)
-            panel.contentView = glass
+            backdrop = glass
         } else {
-            let background = NSView(frame: panel.contentView?.bounds ?? panel.frame)
-            background.wantsLayer = true
-            background.layer?.cornerRadius = PascalMetrics.panelCornerRadius
-            background.layer?.cornerCurve = .continuous
-            background.layer?.masksToBounds = true
-            background.layer?.backgroundColor =
-                NSColor(
-                    srgbRed: 44 / 255, green: 44 / 255, blue: 47 / 255, alpha: 1
-                ).cgColor
-            hosting.frame = background.bounds
-            hosting.autoresizingMask = [.width, .height]
-            background.addSubview(hosting)
-            panel.contentView = background
+            backdrop = NSView(frame: bounds)
+            backdrop.wantsLayer = true
+            backdrop.layer?.backgroundColor = NSColor(PascalInk.overlayOpaque).cgColor
         }
+        backdrop.wantsLayer = true
+        backdrop.layer?.cornerRadius = PascalMetrics.panelCornerRadius
+        backdrop.layer?.cornerCurve = .continuous
+        backdrop.layer?.masksToBounds = true
+        backdrop.autoresizingMask = [.width, .height]
+        backdrop.addSubview(hosting)
+        panel.contentView = backdrop
+        panel.invalidateShadow()
     }
 }
 

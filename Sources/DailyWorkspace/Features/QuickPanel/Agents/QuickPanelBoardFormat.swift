@@ -41,16 +41,6 @@ enum QuickPanelBoardFormat {
         }
     }
 
-    static func color(_ state: LiveState) -> Color {
-        typealias Ink = QuickPanelPascalSkin.Ink
-        switch state {
-        case .attention: return Ink.coral
-        case .running: return Ink.cyan
-        case .stale: return Ink.gold
-        default: return Ink.meta
-        }
-    }
-
     /// Label/value pairs for the details box, in reading order; absent facts are left out.
     static func details(_ data: QuickPanelSessionBoardData) -> [(String, String)] {
         let session = data.session

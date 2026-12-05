@@ -7,6 +7,14 @@ struct QuickPanelProcessTable: View {
     @ObservedObject var monitor: QuickPanelMonitor
     private typealias Ink = QuickPanelPascalSkin.Ink
 
+    /// Column widths, shared by the header and the rows so they line up.
+    private enum Column {
+        static let pid: CGFloat = 56
+        static let memory: CGFloat = 80
+        static let cpu: CGFloat = 140
+        static let spacing: CGFloat = 14
+    }
+
     private var displayedProcesses: [QuickPanelProcess] {
         guard !controller.query.trimmingCharacters(in: .whitespaces).isEmpty else {
             return monitor.sortedProcesses
@@ -22,29 +30,29 @@ struct QuickPanelProcessTable: View {
         let processes = displayedProcesses
         let total = monitor.sortedProcesses.count
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                heading(.pid, width: 60, alignment: .trailing)
+            HStack(spacing: Column.spacing) {
+                heading(.pid, width: Column.pid, alignment: .trailing)
                 heading(.name, width: nil, alignment: .leading)
-                heading(.memory, width: 86, alignment: .trailing)
-                heading(.cpu, width: 150, alignment: .leading)
+                heading(.memory, width: Column.memory, alignment: .trailing)
+                heading(.cpu, width: Column.cpu, alignment: .leading)
             }
-            .padding(.horizontal, 10)
-            .frame(height: 28)
+            .padding(.horizontal, PascalMetrics.rowPadding)
+            .frame(height: 26)
 
-            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+            QuickPanelHairline()
 
             ScrollViewReader { proxy in
                 ScrollView {
-                    LazyVStack(spacing: 1) {
+                    LazyVStack(spacing: 0) {
                         if processes.isEmpty {
                             Text(
                                 monitor.processes.isEmpty
                                     ? (monitor.processError ?? "Reading processes…") : "No matching processes"
                             )
-                            .panelFont(13)
-                            .foregroundStyle(Ink.empty)
+                            .panelText(.body)
+                            .foregroundStyle(Ink.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(10)
+                            .padding(PascalMetrics.rowPadding)
                         }
                         ForEach(Array(processes.enumerated()), id: \.element.pid) { index, process in
                             row(process, selected: index == controller.selectedIndex)
@@ -54,14 +62,23 @@ struct QuickPanelProcessTable: View {
                     }
                     .padding(.vertical, 4)
                 }
+                .scrollIndicators(.never)
                 .onChange(of: controller.selectedIndex) { _, index in
                     if processes.indices.contains(index) { proxy.scrollTo(processes[index].pid) }
                 }
             }
 
-            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+            QuickPanelHairline()
 
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
+                Text(
+                    (processes.count == total
+                        ? "\(total) processes" : "\(processes.count) of \(total) processes") + " · read-only"
+                )
+                .monospacedDigit()
+                .panelText(.caption)
+                .foregroundStyle(Ink.tertiary)
+                Spacer(minLength: 0)
                 QuickPanelKeyCaps(keys: "< >", label: "Sort")
                 Button {
                     controller.focusedPane = "document"
@@ -70,18 +87,11 @@ struct QuickPanelProcessTable: View {
                     QuickPanelKeyCaps(keys: "i", label: monitor.descending ? "Descending" : "Ascending")
                 }
                 .buttonStyle(.plain)
-                Spacer(minLength: 0)
-                Text(
-                    (processes.count == total
-                        ? "\(total) processes" : "\(processes.count) of \(total) processes") + " · read-only"
-                )
-                .panelFont(11.5)
-                .foregroundStyle(Ink.meta)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, PascalMetrics.rowPadding)
             .padding(.top, 8)
         }
-        .panelFont(12)
+        .panelText(.callout)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Processes sorted by \(monitor.sort.title)")
     }
@@ -94,13 +104,23 @@ struct QuickPanelProcessTable: View {
             controller.focusedPane = "document"
             monitor.selectSort(sort)
         } label: {
-            Text(sort.title.uppercased() + (active ? (monitor.descending ? " ▼" : " ▲") : ""))
-                .panelFont(11, weight: .semibold)
-                .foregroundStyle(active ? Ink.title : Ink.meta)
-                .frame(maxWidth: .infinity, alignment: alignment)
-                .contentShape(Rectangle())
+            HStack(spacing: 3) {
+                Text(sort.columnTitle)
+                    .panelText(.section)
+                if active {
+                    Image(systemName: monitor.descending ? "chevron.down" : "chevron.up")
+                        .panelIcon(.micro)
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(active ? Ink.title : Ink.secondary)
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: alignment)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help("Sort by \(sort.columnTitle.lowercased())")
+        .accessibilityLabel(sort.columnTitle)
         .accessibilityAddTraits(active ? .isSelected : [])
         if let width {
             label.frame(width: width, alignment: alignment)
@@ -111,36 +131,51 @@ struct QuickPanelProcessTable: View {
 
     private func row(_ process: QuickPanelProcess, selected: Bool) -> some View {
         let fraction = min(1, process.cpu / 100)
-        return HStack(spacing: 14) {
+        return HStack(spacing: Column.spacing) {
             Text(verbatim: String(process.pid))
-                .panelMonoFont(11.5)
-                .foregroundStyle(Ink.meta)
-                .frame(width: 60, alignment: .trailing)
+                .panelText(.codeSmall)
+                .foregroundStyle(Ink.tertiary)
+                .frame(width: Column.pid, alignment: .trailing)
             Text(process.name)
-                .panelFont(13)
-                .foregroundStyle(Ink.primary)
+                .panelText(.callout)
+                .foregroundStyle(selected ? Ink.title : Ink.primary)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(QuickPanelMonitor.bytes(process.residentKB * 1024))
-                .panelMonoFont(11.5)
-                .foregroundStyle(Ink.footer)
-                .frame(width: 86, alignment: .trailing)
+                .panelText(.codeSmall)
+                .foregroundStyle(Ink.secondary)
+                .lineLimit(1)
+                .frame(width: Column.memory, alignment: .trailing)
             HStack(spacing: 8) {
-                QuickPanelMeter(fraction: fraction).frame(width: 90, height: 6)
+                QuickPanelMeter(fraction: fraction).frame(height: 4)
                 Text(String(format: "%5.1f", process.cpu))
-                    .panelMonoFont(11.5, weight: .medium)
+                    .panelText(.codeSmall, weight: .medium)
                     .foregroundStyle(QuickPanelMeter.color(fraction))
+                    .fixedSize()
             }
-            .frame(width: 150, alignment: .leading)
+            .frame(width: Column.cpu, alignment: .leading)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, PascalMetrics.rowPadding)
         .frame(height: 28)
         .pascalSelection(selected)
         .contentShape(Rectangle())
     }
 }
 
-/// A frosted translucent card container used across Monitor, Session Board, and Workspace Insights.
+extension QuickPanelMonitor.Sort {
+    /// The process table's column heading (the sort's `title` stays the accessibility and row wording).
+    var columnTitle: String {
+        switch self {
+        case .pid: "PID"
+        case .name: "Program"
+        case .memory: "Memory"
+        case .cpu: "CPU %"
+        }
+    }
+}
+
+/// A frosted translucent Monitor card: a quiet sentence-case label with an optional tertiary note, over the card's
+/// content.
 struct QuickPanelMonitorBox<Content: View>: View {
     let title: String
     var trailing = ""
@@ -148,25 +183,35 @@ struct QuickPanelMonitorBox<Content: View>: View {
     @ViewBuilder let content: Content
     private typealias Ink = QuickPanelPascalSkin.Ink
 
+    /// `cpu` → `Cpu`, `14 days` stays: only the first letter is raised, so callers can pass acronyms as they are.
+    static func label(_ title: String) -> String {
+        title.prefix(1).uppercased() + title.dropFirst()
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title.uppercased())
-                    .panelFont(11, weight: .semibold)
-                    .foregroundStyle(Ink.inactiveTitle)
+                Text(Self.label(title))
+                    .panelText(.section)
+                    .foregroundStyle(Ink.secondary)
                     .lineLimit(1)
+                    .layoutPriority(1)
                 Spacer(minLength: 4)
                 if !trailing.isEmpty {
                     Text(trailing)
-                        .panelMonoFont(11)
-                        .foregroundStyle(Ink.meta)
+                        .monospacedDigit()
+                        .panelText(.caption)
+                        .foregroundStyle(Ink.tertiary)
                         .lineLimit(1)
+                        .truncationMode(.head)
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             content
                 .frame(maxHeight: fill ? .infinity : nil, alignment: .topLeading)
         }
-        .padding(12)
+        .padding(PascalMetrics.paneInsets)
         .frame(maxWidth: .infinity, maxHeight: fill ? .infinity : nil, alignment: .topLeading)
         .background(
             RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
@@ -242,10 +287,10 @@ struct QuickPanelAreaGraph: View {
             context.stroke(line, with: .color(tint ?? Ink.cyan), lineWidth: 1.5)
         }
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Ink.pane)
+            RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                .fill(Ink.footerBar)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous))
     }
 }
 
@@ -275,9 +320,9 @@ struct QuickPanelSparkGraph: View {
             }
         }
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(QuickPanelPascalSkin.Ink.pane)
+            RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                .fill(QuickPanelPascalSkin.Ink.footerBar)
         )
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous))
     }
 }

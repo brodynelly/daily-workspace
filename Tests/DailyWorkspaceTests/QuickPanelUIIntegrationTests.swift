@@ -12,7 +12,7 @@ final class QuickPanelUIIntegrationTests: XCTestCase {
         let panel = QuickPanelController()
         panel.navigate(to: .system)
         let host = NSHostingView(rootView: QuickPanelPascalSkin(controller: panel))
-        host.frame = NSRect(x: 0, y: 0, width: 1060, height: 680)
+        host.frame = NSRect(origin: .zero, size: PascalMetrics.panelSize)
         host.layoutSubtreeIfNeeded()
         XCTAssertEqual(host.rootView.controller.rows.count, QuickPanelSystemAction.allCases.count)
     }
@@ -365,4 +365,33 @@ extension QuickPanelUIIntegrationTests {
         XCTAssertNil(panel.error)
     }
 
+    func testPanelOpensAtPopupSizeAndInterfaceSizeScalesTheWindowWithinTheScreen() {
+        XCTAssertEqual(QuickPanelController().panel.frame.size, PascalMetrics.panelSize)
+        let base = PascalMetrics.panelSize
+        XCTAssertEqual(QuickPanelPascalSkin.bodyHeight(forPanelHeight: base.height), base.height - 52 - 40 - 1)
+        let roomy = NSRect(x: 0, y: 0, width: 2560, height: 1440)
+        for size in QuickPanelInterfaceSize.allCases {
+            let expected = CGSize(width: round(base.width * size.scale), height: round(base.height * size.scale))
+            XCTAssertEqual(QuickPanelController.panelSize(for: size, in: roomy), expected, size.title)
+        }
+        let small = NSRect(x: 0, y: 0, width: 900, height: 560)
+        XCTAssertEqual(QuickPanelController.panelSize(for: .larger, in: small), CGSize(width: 864, height: 524))
+    }
+
+    func testSettingInterfaceSizeResizesTheVisiblePanelAroundItsCentre() {
+        let panel = QuickPanelController()
+        panel.model = AppModel(dependencies: .test())
+        let start = NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: PascalMetrics.panelSize)
+        panel.panel.setFrame(start, display: false)
+        panel.panel.orderFront(nil)
+        defer { panel.panel.orderOut(nil) }
+        panel.setInterfaceSize(.large)
+        XCTAssertEqual(panel.renderScale(for: panel.zoomKey), QuickPanelInterfaceSize.large.scale, accuracy: 0.0001)
+        XCTAssertEqual(panel.panel.frame.midX, start.midX, accuracy: 1)
+        XCTAssertEqual(panel.panel.frame.midY, start.midY, accuracy: 1)
+        XCTAssertGreaterThan(panel.panel.frame.width, start.width)
+        panel.setInterfaceSize(.standard)
+        XCTAssertNil(panel.model?.preferences.quickPanelZoom[QuickPanelInterfaceSize.preferenceKey])
+        XCTAssertEqual(panel.panel.frame.size, PascalMetrics.panelSize)
+    }
 }

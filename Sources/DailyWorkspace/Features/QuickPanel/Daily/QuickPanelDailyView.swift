@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// The Daily screen: notes on the left, the selected note on the right, and the composer underneath.
+/// The Daily screen: notes on the left, the selected note on the right, and the composer underneath. Laid out like a
+/// Raycast list with its detail: quiet section labels over 36 pt rows, a hairline, then the note as read.
 @MainActor
 struct QuickPanelDailyView: View {
     @ObservedObject var controller: QuickPanelController
@@ -9,41 +10,25 @@ struct QuickPanelDailyView: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             header
             if let reason = daily.unavailable, daily.entries.isEmpty {
-                Text(reason)
-                    .panelFont(13.5)
-                    .foregroundStyle(Ink.coral)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                QuickPanelDailyMessage(symbol: "calendar.badge.exclamationmark", text: reason, tint: Ink.coral)
             } else {
                 GeometryReader { geometry in
-                    HStack(alignment: .top, spacing: 12) {
-                        QuickPanelFrameBox(
-                            title: "Notes",
-                            trailing: "\(controller.rows.count)",
-                            active: !daily.isTyping && daily.review == nil
-                        ) {
-                            list
-                        }
-                        .frame(width: max(220, geometry.size.width * 0.32))
-                        QuickPanelFrameBox(title: previewTitle, trailing: daily.previewPath ?? "") {
-                            if let text = daily.preview {
-                                QuickPanelDiffLines(
-                                    lines: Self.lines(text), scroll: daily.previewScroll, plain: true)
-                            } else {
-                                Text(daily.previewNote ?? "")
-                                    .panelFont(12.5)
-                                    .foregroundStyle(Ink.empty)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            }
-                        }
+                    HStack(alignment: .top, spacing: 0) {
+                        list
+                            .frame(width: Self.listWidth(geometry.size.width))
+                        QuickPanelHairline(vertical: true)
+                            .padding(.leading, 8)
+                        preview
+                            .padding(.leading, PascalMetrics.edgeInset)
                     }
                 }
                 QuickPanelDailyComposer(controller: controller, daily: daily)
             }
         }
-        .panelFont(12)
+        .panelText(.callout)
         .task(id: selectionKey) { controller.loadDailyPreview() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Daily notes")
@@ -52,6 +37,11 @@ struct QuickPanelDailyView: View {
     static func lines(_ text: String) -> [QuickPanelGitPreviewLine] {
         text.split(separator: "\n", omittingEmptySubsequences: false).prefix(5_000).enumerated()
             .map { .init(id: $0.offset, text: String($0.element)) }
+    }
+
+    /// The note list's share of the row: wide enough for a title and its path, the rest for the note.
+    static func listWidth(_ available: CGFloat) -> CGFloat {
+        min(max(240, available * 0.34), 380)
     }
 
     private var selectionKey: String {
@@ -63,21 +53,19 @@ struct QuickPanelDailyView: View {
     private var previewTitle: String { controller.selectedDailyEntry?.title ?? "Note" }
 
     private var header: some View {
-        HStack(spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .panelFont(14, weight: .semibold)
+                .panelText(.title)
                 .foregroundStyle(Ink.title)
-            if let path = daily.todayPath {
-                QuickPanelBadgePill(text: path)
-            }
+                .layoutPriority(1)
             Spacer(minLength: 8)
             if let status = daily.status {
                 Text(status)
-                    .panelFont(12)
+                    .panelText(.callout)
                     .foregroundStyle(daily.statusIsError ? Ink.coral : Ink.cyan)
             } else if let reason = daily.unavailable {
                 Text(reason)
-                    .panelFont(12)
+                    .panelText(.callout)
                     .foregroundStyle(Ink.coral)
             }
         }
@@ -87,21 +75,20 @@ struct QuickPanelDailyView: View {
 
     private var list: some View {
         let rows = controller.rows
+        let counts = Dictionary(rows.map { ($0.group, 1) }, uniquingKeysWith: +)
+        let focused = !daily.isTyping && daily.review == nil
         return ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 1) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         if index == 0 || rows[index - 1].group != row.group {
-                            Text(row.group)
-                                .panelFont(11, weight: .semibold)
-                                .foregroundStyle(Ink.meta)
-                                .padding(.horizontal, 8)
-                                .padding(.top, index == 0 ? 2 : 10)
-                                .padding(.bottom, 2)
+                            QuickPanelSectionHeader(title: row.group, context: "\(counts[row.group] ?? 0)")
+                                .padding(.horizontal, PascalMetrics.rowPadding)
                         }
                         QuickPanelDailyRow(
                             row: row,
                             selected: index == controller.selectedIndex,
+                            focused: focused,
                             onSelect: { controller.selectResultFromPointer(index) },
                             onOpen: {
                                 controller.selectResultFromPointer(index)
@@ -111,19 +98,144 @@ struct QuickPanelDailyView: View {
                         .id(row.id)
                     }
                 }
+                .padding(.bottom, 4)
             }
+            .scrollIndicators(.never)
             .onChange(of: controller.selectedIndex) { _, index in
                 guard rows.indices.contains(index) else { return }
                 proxy.scrollTo(rows[index].id)
             }
-            .overlay {
+            .overlay(alignment: .topLeading) {
                 if rows.isEmpty {
                     Text(controller.query.isEmpty ? "No daily or inbox notes yet." : "No matching notes.")
-                        .panelFont(12)
-                        .foregroundStyle(Ink.empty)
-                        .padding(8)
+                        .panelText(.body)
+                        .foregroundStyle(Ink.secondary)
+                        .padding(.horizontal, PascalMetrics.rowPadding)
+                        .padding(.top, 10)
                 }
             }
+        }
+    }
+
+    private var preview: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(previewTitle)
+                    .panelText(.headline)
+                    .foregroundStyle(Ink.title)
+                    .layoutPriority(1)
+                if let path = daily.previewPath {
+                    Text(verbatim: path)
+                        .panelText(.codeSmall)
+                        .foregroundStyle(Ink.tertiary)
+                        .truncationMode(.middle)
+                }
+                Spacer(minLength: 0)
+            }
+            .lineLimit(1)
+            .padding(.top, 10)
+            if let text = daily.preview {
+                QuickPanelDailyNoteLines(lines: Self.lines(text), scroll: daily.previewScroll)
+            } else {
+                QuickPanelDailyMessage(symbol: "doc.text", text: daily.previewNote ?? "", tint: Ink.tertiary)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+/// A centred empty or unavailable state: a light symbol over one line of text.
+private struct QuickPanelDailyMessage: View {
+    let symbol: String
+    let text: String
+    let tint: Color
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: symbol)
+                .panelIcon(.hero)
+                .foregroundStyle(tint)
+                .accessibilityHidden(true)
+            Text(text)
+                .panelText(.subtitle)
+                .foregroundStyle(Ink.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 360)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The selected note's text exactly as read, set like a Markdown preview: headings stand out; front matter, quotes
+/// and done items recede; fenced code stays monospaced. Scrolled by `scroll` (a line index).
+private struct QuickPanelDailyNoteLines: View {
+    let lines: [QuickPanelGitPreviewLine]
+    let scroll: Int
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    enum Style { case heading, prose, quiet, code }
+
+    /// One style per line. Front matter is the block between a first-line `---` and the next one.
+    static func styles(_ lines: [QuickPanelGitPreviewLine]) -> [Style] {
+        var styles: [Style] = []
+        styles.reserveCapacity(lines.count)
+        var inFrontMatter = lines.first?.text.trimmingCharacters(in: .whitespaces) == "---"
+        var inFence = false
+        for (index, line) in lines.enumerated() {
+            let trimmed = line.text.trimmingCharacters(in: .whitespaces)
+            if inFrontMatter {
+                styles.append(.quiet)
+                if index > 0 && trimmed == "---" { inFrontMatter = false }
+            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                inFence.toggle()
+                styles.append(.code)
+            } else if inFence {
+                styles.append(.code)
+            } else if trimmed.hasPrefix("#") {
+                styles.append(.heading)
+            } else if trimmed == "---" || trimmed.hasPrefix(">") || trimmed.hasPrefix("- [x]")
+                || trimmed.hasPrefix("- [X]")
+            {
+                styles.append(.quiet)
+            } else {
+                styles.append(.prose)
+            }
+        }
+        return styles
+    }
+
+    var body: some View {
+        let styles = Self.styles(lines)
+        ScrollViewReader { proxy in
+            ScrollView([.vertical]) {
+                LazyVStack(alignment: .leading, spacing: 3) {
+                    ForEach(lines) { line in
+                        styled(line, styles.indices.contains(line.id) ? styles[line.id] : .prose)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id(line.id)
+                    }
+                }
+                .padding(.bottom, 8)
+                .textSelection(.enabled)
+            }
+            .onChange(of: scroll) { _, line in proxy.scrollTo(line, anchor: .top) }
+        }
+    }
+
+    @ViewBuilder
+    private func styled(_ line: QuickPanelGitPreviewLine, _ style: Style) -> some View {
+        let text = Text(verbatim: line.text.isEmpty ? " " : line.text)
+        switch style {
+        case .heading:
+            text.panelText(.headline).foregroundStyle(Ink.title).padding(.top, 4)
+        case .prose:
+            text.panelText(.subtitle).foregroundStyle(Ink.primary)
+        case .quiet:
+            text.panelText(.subtitle).foregroundStyle(Ink.tertiary)
+        case .code:
+            // Wraps like prose: the preview scrolls only vertically, so no part of a long line is hidden.
+            text.panelText(.code).foregroundStyle(Ink.secondary)
         }
     }
 }
@@ -132,6 +244,7 @@ struct QuickPanelDailyView: View {
 private struct QuickPanelDailyRow: View {
     let row: QuickPanelDataRow
     let selected: Bool
+    let focused: Bool
     let onSelect: () -> Void
     let onOpen: () -> Void
 
@@ -140,26 +253,45 @@ private struct QuickPanelDailyRow: View {
     @State private var lastTapTime: TimeInterval = 0
     private typealias Ink = QuickPanelPascalSkin.Ink
 
+    private var missing: Bool { !row.badge.isEmpty }
+
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: PascalMetrics.rowSpacing) {
+            Image(systemName: row.group == "Inbox" ? "tray" : "calendar")
+                .panelIcon(.inline)
+                .foregroundStyle(selected ? Ink.primary : Ink.secondary)
+                .frame(width: 16)
+                .accessibilityHidden(true)
             Text(row.title)
-                .panelFont(12.5)
-                .foregroundStyle(row.badge.isEmpty ? Ink.primary : Ink.meta)
+                .panelText(.body)
+                .foregroundStyle(missing ? Ink.secondary : (selected ? Ink.title : Ink.primary))
+                .layoutPriority(1)
+            if !row.detail.isEmpty {
+                Text(verbatim: row.detail)
+                    .panelText(.subtitle)
+                    .foregroundStyle(Ink.secondary)
+                    .truncationMode(.middle)
+            }
             Spacer(minLength: 4)
-            if !row.badge.isEmpty {
-                QuickPanelBadgePill(text: row.badge, tint: Ink.coral, background: Ink.coral.opacity(0.14))
+            if missing {
+                QuickPanelBadgePill(text: row.badge, tint: Ink.coral, background: Ink.coralSoft)
             }
         }
         .lineLimit(1)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+        .padding(.horizontal, PascalMetrics.rowPadding)
+        .frame(maxWidth: .infinity, minHeight: PascalMetrics.rowHeight, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                .fill(selected ? Ink.selection : (hovered ? Ink.pane : .clear))
+                .fill(
+                    selected
+                        ? (focused ? Ink.selection : Ink.selection.opacity(0.5)) : (hovered ? Ink.hover : .clear))
         )
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .onTapGesture { handleTap() }
+        .help(row.detail)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityAction { onOpen() }
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: selected)
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
@@ -175,161 +307,5 @@ private struct QuickPanelDailyRow: View {
             lastTapTime = now
             onSelect()
         }
-    }
-}
-
-@MainActor
-private struct QuickPanelDailyComposer: View {
-    @ObservedObject var controller: QuickPanelController
-    @ObservedObject var daily: QuickPanelDaily
-    @FocusState private var focus: Field?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private typealias Ink = QuickPanelPascalSkin.Ink
-
-    private enum Field { case title, body }
-
-    var body: some View {
-        if let review = daily.review {
-            reviewBox(review)
-        } else if let destination = daily.composing {
-            composingBox(destination)
-        } else {
-            idleHints
-        }
-    }
-
-    private func reviewBox(_ review: QuickPanelDaily.Review) -> some View {
-        QuickPanelFrameBox(title: "Review · \(review.destination.title)", trailing: review.note, active: true) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(review.path).panelMonoFont(11.5).foregroundStyle(Ink.title)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(QuickPanelDailyView.lines(review.added)) { line in
-                            Text("+ \(line.text)").panelMonoFont(11.5).foregroundStyle(Ink.cyan)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                HStack(spacing: 8) {
-                    reviewPillButton("Save", accent: true) { controller.confirmDailyReview() }
-                    reviewPillButton("Edit") { daily.cancel() }
-                    Text("y or ↵ saves exactly this · n or esc goes back to editing")
-                        .panelFont(11.5)
-                        .foregroundStyle(Ink.notice)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .frame(height: 190)
-    }
-
-    private func composingBox(_ destination: QuickPanelDaily.Destination) -> some View {
-        QuickPanelFrameBox(title: destination.title, active: true) {
-            VStack(alignment: .leading, spacing: 8) {
-                if destination == .fleeting {
-                    field("Title", text: $daily.title, field: .title, vertical: false)
-                } else if let section = daily.section {
-                    HStack(spacing: 8) {
-                        Text("Under")
-                            .panelFont(12, weight: .medium)
-                            .foregroundStyle(Ink.inactiveTitle)
-                            .frame(width: 50, alignment: .trailing)
-                        Button {
-                            daily.cycleSection()
-                        } label: {
-                            QuickPanelBadgePill(
-                                text: section == QuickPanelDaily.endOfNote ? section : "## \(section)",
-                                tint: Ink.cyan
-                            )
-                        }
-                        .buttonStyle(.plain)
-                        .help("Click or press Tab to change section")
-                        Text("tab changes · \(daily.sections.count) places")
-                            .panelFont(11.5)
-                            .foregroundStyle(Ink.meta)
-                    }
-                }
-                field(destination == .fleeting ? "Note" : "Line", text: $daily.body, field: .body, vertical: true)
-            }
-        }
-        .frame(height: destination == .fleeting || daily.section != nil ? 126 : 98)
-        .onAppear(perform: syncFocus)
-        .onChange(of: daily.composing) { _, _ in syncFocus() }
-        .onChange(of: daily.editingTitle) { _, _ in syncFocus() }
-        .onChange(of: focus) { _, newFocus in
-            guard let newFocus else { return }
-            if controller.focusedPane == "command" { controller.focusedPane = "document" }
-            if daily.composing == .fleeting {
-                let isTitle = newFocus == .title
-                if daily.editingTitle != isTitle { daily.editingTitle = isTitle }
-            }
-        }
-    }
-
-    private var idleHints: some View {
-        HStack(spacing: 16) {
-            Button {
-                if controller.focusedPane == "command" { controller.focusedPane = "document" }
-                daily.begin(.today)
-            } label: {
-                QuickPanelKeyCaps(keys: "a", label: "Add to today's note (tab picks section)")
-            }
-            .buttonStyle(.plain)
-            Button {
-                if controller.focusedPane == "command" { controller.focusedPane = "document" }
-                daily.begin(.fleeting)
-            } label: {
-                QuickPanelKeyCaps(keys: "f", label: "New fleeting note in 00-inbox")
-            }
-            .buttonStyle(.plain)
-        }
-        .frame(height: 24)
-    }
-
-    private func reviewPillButton(_ title: String, accent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .panelFont(11.5, weight: .medium)
-                .foregroundStyle(accent ? Ink.title : Ink.footer)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 3)
-                .background(Capsule().fill(accent ? Ink.activePill : Ink.header))
-                .overlay(Capsule().strokeBorder(accent ? Ink.activeRule : Ink.subtleRule, lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func field(_ label: String, text: Binding<String>, field: Field, vertical: Bool) -> some View {
-        let focused = focus == field
-        return HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(label)
-                .panelFont(12, weight: .medium)
-                .foregroundStyle(Ink.inactiveTitle)
-                .frame(width: 50, alignment: .trailing)
-            TextField(label, text: text, axis: vertical ? .vertical : .horizontal)
-                .textFieldStyle(.plain)
-                .panelFont(13)
-                .foregroundStyle(Ink.primary)
-                .lineLimit(vertical ? 1...4 : 1...1)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                        .fill(Ink.pane)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                        .strokeBorder(focused ? Ink.activeRule : Ink.searchRule, lineWidth: focused ? 1 : 0.5)
-                )
-                .animation(reduceMotion ? nil : PascalMetrics.motion, value: focused)
-                .focused($focus, equals: field)
-                .accessibilityLabel(label)
-        }
-    }
-
-    private func syncFocus() {
-        if controller.focusedPane == "command" { controller.focusedPane = "document" }
-        let wanted: Field = daily.composing == .fleeting && daily.editingTitle ? .title : .body
-        DispatchQueue.main.async { focus = wanted }
     }
 }

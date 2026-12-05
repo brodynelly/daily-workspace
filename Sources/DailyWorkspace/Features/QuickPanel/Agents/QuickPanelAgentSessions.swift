@@ -148,6 +148,13 @@ final class QuickPanelAgentSessions: ObservableObject {
         board = nil
     }
 
+    /// Installs a board directly (tests and snapshots), as `replaceSnapshot` does for the session list.
+    func replaceBoard(_ value: Result<QuickPanelSessionBoardData, AgentStoreReadError>?, sessionID: String?) {
+        boardGeneration += 1
+        boardSessionID = sessionID
+        board = value
+    }
+
     /// The live merged session for an id, from the latest snapshot.
     func session(id: String) -> MergedSession? { snapshot?.sessions.first { $0.id == id } }
 

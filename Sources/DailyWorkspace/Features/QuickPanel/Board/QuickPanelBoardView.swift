@@ -13,46 +13,78 @@ struct QuickPanelBoardView: View {
     @ObservedObject var luuna: LuunaStore
     @ObservedObject var projects: ProjectsStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The first lane shown when more lanes exist than fit; it follows the cursor's lane (h/l) and the pager.
+    @State private var firstLane = 0
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            if let value = controller.currentBoard {
-                if value.columns.isEmpty && !controller.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("No matching cards").foregroundStyle(Ink.empty)
-                }
-                GeometryReader { geometry in
-                    let detailWidth = board.showsDetail ? max(260, geometry.size.width * 0.38) : 0
+        GeometryReader { geometry in
+            let value = controller.currentBoard
+            let detail = board.showsDetail && value != nil
+            let detailWidth = detail ? Self.detailWidth(geometry.size.width) : 0
+            let layout = LaneLayout(
+                available: geometry.size.width - detailWidth - (detail ? 12 : 0),
+                count: value?.columns.count ?? 0, cursor: board.cursor.lane, remembered: firstLane)
+            VStack(alignment: .leading, spacing: 12) {
+                header(layout)
+                if let value {
+                    if value.columns.isEmpty
+                        && !controller.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    {
+                        Text("No matching cards")
+                            .panelText(.body)
+                            .foregroundStyle(Ink.secondary)
+                    }
                     HStack(alignment: .top, spacing: 12) {
-                        lanes(
-                            value,
-                            width: Self.laneWidth(
-                                available: geometry.size.width - detailWidth - (board.showsDetail ? 12 : 0),
-                                lanes: value.columns.count))
-                        if board.showsDetail {
-                            QuickPanelFrameBox(title: "Ticket", trailing: work.selectedTicketID ?? "", active: true) {
-                                detail
+                        lanes(value, layout: layout)
+                        if detail {
+                            HStack(alignment: .top, spacing: PascalMetrics.edgeInset) {
+                                QuickPanelHairline(vertical: true)
+                                QuickPanelBoardTicketDetail(board: board, work: work, luuna: luuna)
                             }
                             .frame(width: detailWidth)
                             .transition(
                                 reduceMotion ? .identity : .opacity.combined(with: .move(edge: .trailing)))
                         }
                     }
+                    .frame(maxHeight: .infinity, alignment: .top)
                     .animation(reduceMotion ? nil : PascalMetrics.motion, value: board.showsDetail)
-                }
-            } else {
-                Text(Self.unreadText(work.board.state, origin: luuna.origin, project: projectName))
-                    .panelFont(13.5)
-                    .foregroundStyle(
-                        projectName == nil || work.board.state == .unavailable(.notChecked) ? Ink.empty : Ink.coral
+                    .onChange(of: board.cursor.lane) { _, lane in
+                        firstLane = Self.firstVisibleLane(
+                            remembered: firstLane, cursor: lane, visible: layout.visible, count: layout.count)
+                    }
+                } else {
+                    QuickPanelBoardMessage(
+                        symbol: "rectangle.split.3x1",
+                        text: Self.unreadText(work.board.state, origin: luuna.origin, project: projectName),
+                        color: projectName == nil || work.board.state == .unavailable(.notChecked)
+                            ? Ink.secondary : Ink.coral
                     )
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
-        .panelFont(12)
+        .panelText(.callout)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Luuna board")
+    }
+
+    /// Which lanes show: as many whole lanes as fit, starting where the cursor's lane stays in view.
+    struct LaneLayout {
+        let count: Int
+        let width: CGFloat
+        let visible: Int
+        let first: Int
+
+        init(available: CGFloat, count: Int, cursor: Int, remembered: Int) {
+            self.count = count
+            width = QuickPanelBoardView.laneWidth(available: available, lanes: count)
+            visible = QuickPanelBoardView.visibleLanes(available: available, lanes: count)
+            first = QuickPanelBoardView.firstVisibleLane(
+                remembered: remembered, cursor: cursor, visible: visible, count: count)
+        }
+
+        var overflows: Bool { count > visible }
+        var shown: Range<Int> { first..<min(count, first + visible) }
     }
 
     private var projectName: String? {
@@ -60,78 +92,167 @@ struct QuickPanelBoardView: View {
         return luuna.projects.value?.first { $0.id == id }?.name ?? id
     }
 
-    private var header: some View {
-        HStack(spacing: 10) {
+    /// Native ticket records by ID, for the status, priority and labels on each card (as the main window shows them).
+    private var ticketsByID: [String: LuunaTicketRecord] {
+        Dictionary((work.tickets.value ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    private func header(_ layout: LaneLayout) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(projectName ?? "No Luuna project")
-                .panelFont(14, weight: .semibold)
+                .panelText(.title)
                 .foregroundStyle(Ink.title)
+                .layoutPriority(1)
             if let id = projects.selectedLuuna?.projectID {
-                QuickPanelBadgePill(text: id)
+                Text(verbatim: id)
+                    .panelText(.codeSmall)
+                    .foregroundStyle(Ink.tertiary)
             }
             Spacer(minLength: 8)
             Text(Self.observedText(work.board, origin: luuna.origin))
-                .panelFont(11.5)
-                .foregroundStyle(work.board.isShowingRetainedValue ? Ink.notice : Ink.meta)
+                .panelText(.callout)
+                .foregroundStyle(work.board.isShowingRetainedValue ? Ink.gold : Ink.tertiary)
+            if layout.overflows {
+                lanePager(layout)
+            }
         }
         .lineLimit(1)
         .truncationMode(.middle)
     }
 
-    /// Lanes share the room so whole lanes show (at least 200 pt each); the rest scroll into view with the cursor.
-    static func laneWidth(available: CGFloat, lanes: Int) -> CGFloat {
-        let fitting = max(1, min(lanes, Int((available + 10) / 210)))
+    /// The ticket detail's share of the row beside the lanes.
+    static func detailWidth(_ available: CGFloat) -> CGFloat {
+        min(max(280, available * 0.38), 420)
+    }
+
+    /// How many whole lanes fit in `available` points (at least 200 pt each, 10 pt apart).
+    nonisolated static func visibleLanes(available: CGFloat, lanes: Int) -> Int {
+        max(1, min(lanes, Int((available + 10) / 210)))
+    }
+
+    /// Lanes share the room so whole lanes show (at least 200 pt each); the rest come into view with the cursor.
+    nonisolated static func laneWidth(available: CGFloat, lanes: Int) -> CGFloat {
+        let fitting = visibleLanes(available: available, lanes: lanes)
         return max(200, (available - CGFloat(fitting - 1) * 10) / CGFloat(fitting))
     }
 
-    private func lanes(_ value: QuickPanelBoardResults, width: CGFloat) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(Array(value.columns.enumerated()), id: \.offset) { index, lane in
-                        QuickPanelFrameBox(
-                            title: lane.column.title, trailing: "\(lane.cards.count)",
-                            active: index == board.cursor.lane
-                        ) {
-                            cards(lane, laneIndex: index)
-                        }
-                        .frame(width: width)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if lane.cards.isEmpty {
-                                controller.selectBoardCard(lane: index, card: 0, openDetail: false)
-                            }
-                        }
-                        .id(index)
+    /// The first lane to show so that `visible` lanes fill the row and the cursor's lane is one of them.
+    nonisolated static func firstVisibleLane(remembered: Int, cursor: Int, visible: Int, count: Int) -> Int {
+        guard count > visible else { return 0 }
+        var first = min(max(0, remembered), count - visible)
+        if cursor < first {
+            first = cursor
+        } else if cursor >= first + visible {
+            first = cursor - visible + 1
+        }
+        return max(0, min(first, count - visible))
+    }
+
+    /// The lanes that fit, side by side. When there are more, the window follows the cursor's lane and the header's
+    /// pager moves it; lanes never sit half-clipped at an edge.
+    private func lanes(_ value: QuickPanelBoardResults, layout: LaneLayout) -> some View {
+        laneRow(value, lanes: layout.shown, width: layout.width)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    /// "1–4 of 5 lanes" with back and forward buttons that move the cursor to the lane just out of view.
+    private func lanePager(_ layout: LaneLayout) -> some View {
+        let first = layout.first
+        let end = layout.shown.upperBound
+        return HStack(spacing: 4) {
+            Text("\(first + 1)–\(end) of \(layout.count) lanes")
+                .monospacedDigit()
+                .panelText(.callout)
+                .foregroundStyle(Ink.secondary)
+                .padding(.trailing, 2)
+            QuickPanelCircleButton(systemName: "chevron.left", label: "Previous lane") {
+                guard first > 0 else { return }
+                controller.selectBoardCard(lane: first - 1, card: 0, openDetail: false)
+            }
+            .opacity(first > 0 ? 1 : 0.4)
+            QuickPanelCircleButton(systemName: "chevron.right", label: "Next lane") {
+                guard end < layout.count else { return }
+                controller.selectBoardCard(lane: end, card: 0, openDetail: false)
+            }
+            .opacity(end < layout.count ? 1 : 0.4)
+        }
+        .fixedSize()
+    }
+
+    private func laneRow(_ value: QuickPanelBoardResults, lanes: Range<Int>, width: CGFloat) -> some View {
+        let tickets = ticketsByID
+        return HStack(alignment: .top, spacing: PascalMetrics.cardSpacing) {
+            ForEach(Array(lanes), id: \.self) { index in
+                let lane = value.columns[index]
+                VStack(alignment: .leading, spacing: 4) {
+                    laneHeader(lane, active: index == board.cursor.lane)
+                    cards(lane, laneIndex: index, tickets: tickets)
+                }
+                .frame(width: width)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    if lane.cards.isEmpty {
+                        controller.selectBoardCard(lane: index, card: 0, openDetail: false)
                     }
                 }
             }
-            .onChange(of: board.cursor.lane) { _, lane in proxy.scrollTo(lane) }
         }
     }
 
-    /// One lane's cards; the cursor's lane scrolls to keep the selected card (j/k, gg/G) in view.
-    private func cards(_ lane: QuickPanelBoardResults.Lane, laneIndex: Int) -> some View {
+    /// A lane's quiet label with its card count; the cursor's lane reads brighter.
+    private func laneHeader(_ lane: QuickPanelBoardResults.Lane, active: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(lane.column.title)
+                .panelText(.section)
+                .foregroundStyle(active ? Ink.title : Ink.secondary)
+                .lineLimit(1)
+            Text("\(lane.cards.count)")
+                .panelText(.section, weight: .regular)
+                .foregroundStyle(Ink.tertiary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 2)
+        .frame(height: 22, alignment: .bottomLeading)
+        .help("Column ID: \(lane.column.id)")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    /// One lane's cards; the cursor's lane scrolls to keep the selected card (j/k, gg/G) in view. Lanes paged into
+    /// view are new views, so they also scroll on appear (`initial`) to the card row h/l kept.
+    private func cards(
+        _ lane: QuickPanelBoardResults.Lane, laneIndex: Int, tickets: [String: LuunaTicketRecord]
+    ) -> some View {
         ScrollViewReader { proxy in
-            cardList(lane, laneIndex: laneIndex)
-                .onChange(of: board.cursor) { _, cursor in
+            cardList(lane, laneIndex: laneIndex, tickets: tickets)
+                .onChange(of: board.cursor, initial: true) { _, cursor in
                     guard cursor.lane == laneIndex else { return }
                     proxy.scrollTo(cursor.card)
                 }
         }
     }
 
-    private func cardList(_ lane: QuickPanelBoardResults.Lane, laneIndex: Int) -> some View {
+    private func cardList(
+        _ lane: QuickPanelBoardResults.Lane, laneIndex: Int, tickets: [String: LuunaTicketRecord]
+    ) -> some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 6) {
+            LazyVStack(alignment: .leading, spacing: 8) {
                 if lane.cards.isEmpty {
                     Text("No cards")
-                        .panelFont(12)
-                        .foregroundStyle(Ink.empty)
+                        .panelText(.callout)
+                        .foregroundStyle(Ink.tertiary)
+                        .frame(maxWidth: .infinity, minHeight: PascalMetrics.rowHeight)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
+                                .strokeBorder(Ink.subtleRule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                        )
                 }
                 ForEach(Array(lane.cards.enumerated()), id: \.offset) { index, card in
                     let selected = laneIndex == board.cursor.lane && index == board.cursor.card
                     QuickPanelBoardCard(
                         card: card,
+                        ticket: card.ticketID.flatMap { tickets[$0] },
                         selected: selected,
                         onSelect: { controller.selectBoardCard(lane: laneIndex, card: index, openDetail: false) },
                         onOpen: { controller.selectBoardCard(lane: laneIndex, card: index, openDetail: true) }
@@ -139,68 +260,9 @@ struct QuickPanelBoardView: View {
                     .id(index)
                 }
             }
+            .padding(.bottom, 4)
         }
-    }
-
-    @ViewBuilder private var detail: some View {
-        if let ticket = work.selectedTicket.value, ticket.id == work.selectedTicketID {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .top, spacing: 8) {
-                        Text(ticket.title)
-                            .panelFont(15, weight: .semibold)
-                            .foregroundStyle(Ink.title)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        QuickPanelCircleButton(systemName: "xmark", label: "Close detail") {
-                            board.showsDetail = false
-                        }
-                    }
-                    HStack(spacing: 8) {
-                        if let status = ticket.status {
-                            QuickPanelBadgePill(text: status.rawValue, tint: Ink.cyan)
-                        }
-                        QuickPanelBadgePill(text: "rev \(ticket.revision)")
-                    }
-                    if let intent = ticket.intent, !intent.isEmpty {
-                        Text(intent)
-                            .panelFont(12.5)
-                            .foregroundStyle(Ink.primary)
-                    }
-                    if let criteria = ticket.acceptanceCriteria, !criteria.isEmpty {
-                        Text("Acceptance criteria")
-                            .panelFont(12, weight: .semibold)
-                            .foregroundStyle(Ink.inactiveTitle)
-                            .padding(.top, 2)
-                        ForEach(Array(criteria.enumerated()), id: \.offset) { _, line in
-                            HStack(alignment: .top, spacing: 6) {
-                                Text("•").panelFont(12).foregroundStyle(Ink.cyan)
-                                Text(line).panelFont(12).foregroundStyle(Ink.footer)
-                            }
-                        }
-                    }
-                    if let updated = ticket.updatedAt {
-                        Text("Updated \(updated)")
-                            .panelFont(11)
-                            .foregroundStyle(Ink.meta)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Spacer(minLength: 0)
-                    QuickPanelCircleButton(systemName: "xmark", label: "Close detail") {
-                        board.showsDetail = false
-                    }
-                }
-                Text(Self.unreadText(work.selectedTicket.state, origin: luuna.origin, project: nil, name: "Ticket"))
-                    .panelFont(12.5)
-                    .foregroundStyle(work.selectedTicket.state == .unavailable(.notChecked) ? Ink.empty : Ink.coral)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
-        }
+        .scrollIndicators(.never)
     }
 
     /// Why nothing is shown: never "empty" for a read that did not succeed.
@@ -220,73 +282,5 @@ struct QuickPanelBoardView: View {
         }
         if let last = observation.lastSuccessAt { return "Read \(ObservedSource.time(last)) · read-only" }
         return ""
-    }
-}
-
-@MainActor
-private struct QuickPanelBoardCard: View {
-    let card: LuunaBoardCard
-    let selected: Bool
-    let onSelect: () -> Void
-    let onOpen: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hovered = false
-    @State private var lastTapTime: TimeInterval = 0
-    private typealias Ink = QuickPanelPascalSkin.Ink
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(card.title)
-                .panelFont(12.5, weight: selected ? .medium : .regular)
-                .foregroundStyle(selected ? Ink.title : Ink.primary)
-                .lineLimit(3)
-            HStack(spacing: 6) {
-                if let state = card.state {
-                    QuickPanelStatusDot(status: state.rawValue)
-                    Text("run \(state.rawValue)")
-                        .panelFont(11)
-                        .foregroundStyle(Ink.cyan)
-                }
-                Spacer(minLength: 4)
-                if let id = card.ticketID {
-                    QuickPanelBadgePill(text: id)
-                }
-            }
-            .lineLimit(1)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                .fill(selected ? Ink.activePill : (hovered ? Ink.hover.opacity(0.65) : Ink.pane))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
-                .strokeBorder(
-                    selected ? Ink.activeRule : (hovered ? Ink.idleRule : Ink.subtleRule),
-                    lineWidth: 0.5
-                )
-        )
-        .contentShape(RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous))
-        .onHover { hovered = $0 }
-        .onTapGesture { handleTap() }
-        .accessibilityAction { onOpen() }
-        .animation(reduceMotion ? nil : PascalMetrics.motion, value: selected)
-        .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func handleTap() {
-        let now = ProcessInfo.processInfo.systemUptime
-        let clickCount = NSApp.currentEvent?.type == .leftMouseUp ? (NSApp.currentEvent?.clickCount ?? 0) : 0
-        if lastTapTime > 0 && (clickCount >= 2 || now - lastTapTime <= NSEvent.doubleClickInterval) {
-            lastTapTime = 0
-            onOpen()
-        } else {
-            lastTapTime = now
-            onSelect()
-        }
     }
 }

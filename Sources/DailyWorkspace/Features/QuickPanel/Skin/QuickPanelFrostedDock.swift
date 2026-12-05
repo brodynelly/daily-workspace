@@ -2,92 +2,7 @@ import Foundation
 import SwiftUI
 
 extension QuickPanelPascalSkin {
-    // MARK: Header & Search
-
-    var headerBar: some View {
-        HStack(spacing: 10) {
-            if controller.canGoBack {
-                QuickPanelCircleButton(systemName: "chevron.left", label: "Back") {
-                    controller.goBack()
-                }
-                .transition(reduceMotion ? .identity : .opacity.combined(with: .scale(scale: 0.85)))
-            }
-
-            Text(documentTitle)
-                .panelFont(20, weight: .semibold)
-                .foregroundStyle(Ink.title)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .accessibilityAddTraits(.isHeader)
-
-            Spacer(minLength: 12)
-
-            QuickPanelStatsBar(controller: controller, attention: controller.attention)
-
-            QuickPanelCircleButton(systemName: "xmark", label: "Close") {
-                controller.hide(restoreFocus: true)
-            }
-        }
-        .frame(height: 28)
-    }
-
-    var searchPill: some View {
-        let active = searchFocused || controller.focusedPane == "command"
-        return HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(active ? Ink.primary : Ink.inactiveTitle)
-                .padding(.leading, 12)
-
-            ZStack(alignment: .leading) {
-                if controller.query.isEmpty {
-                    Text(searchPlaceholder)
-                        .panelFont(14.25)
-                        .foregroundStyle(Ink.empty)
-                        .lineLimit(1)
-                        .allowsHitTesting(false)
-                }
-                TextField("", text: $controller.query)
-                    .textFieldStyle(.plain)
-                    .panelFont(14.25)
-                    .foregroundStyle(Ink.primary)
-                    .focused($searchFocused)
-                    .accessibilityLabel("Search \(route.title)")
-            }
-
-            if !controller.query.isEmpty {
-                Button {
-                    controller.query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Ink.meta)
-                }
-                .buttonStyle(.plain)
-                .padding(.trailing, 10)
-                .help("Clear search")
-                .accessibilityLabel("Clear search")
-            } else if !active {
-                QuickPanelKeyCaps(keys: "/")
-                    .padding(.trailing, 10)
-            } else {
-                Spacer().frame(width: 12)
-            }
-        }
-        .frame(height: PascalMetrics.searchHeight)
-        .background(Capsule().fill(Ink.pane.opacity(active ? 1.0 : 0.6)))
-        .overlay(Capsule().strokeBorder(active ? Ink.activeRule : Ink.searchRule, lineWidth: 1))
-        .contentShape(Capsule())
-        .onTapGesture { controller.focusSearch() }
-        .onAppear {
-            if controller.focusedPane == "command" {
-                DispatchQueue.main.async { searchFocused = true }
-            }
-        }
-        .animation(reduceMotion ? nil : PascalMetrics.motion, value: active)
-    }
-
-    // MARK: Floating Dock & Toast
+    // MARK: Footer Action Bar
 
     private static let dockRoutes: [(route: QuickPanelRoute, title: String)] = [
         (.home, "Home"),
@@ -100,57 +15,129 @@ extension QuickPanelPascalSkin {
         (.music, "Music"),
     ]
 
-    var modeDock: some View {
-        ViewThatFits(in: .horizontal) {
-            dockItems
-            ScrollView(.horizontal, showsIndicators: false) {
-                dockItems
-            }
+    /// One bar along the bottom (the Claude palette's footer): route tabs on the left, the selected row's actions
+    /// (or the page's own keys) and `Actions ⌘K` on the right. The route row stays the same on every page: when space
+    /// runs out the actions drop first, then the tabs turn to their symbols (the current one keeps its name), and
+    /// they scroll last, so nothing clips.
+    var footerBar: some View {
+        let hints = footerHints
+        return ViewThatFits(in: .horizontal) {
+            footerRow(routeTabs(), hints: hints)
+            footerRow(routeTabs(), hints: Array(hints.prefix(4)))
+            footerRow(routeTabs(), hints: Array(hints.prefix(3)))
+            footerRow(routeTabs(), hints: Array(hints.prefix(2)))
+            footerRow(routeTabs(), hints: Array(hints.prefix(1)))
+            footerRow(routeTabs(), hints: [])
+            footerRow(routeTabs(symbols: true), hints: Array(hints.prefix(2)))
+            footerRow(routeTabs(symbols: true), hints: [])
+            footerRow(ScrollView(.horizontal, showsIndicators: false) { routeTabs(symbols: true) }, hints: [])
         }
-        .background(
-            Capsule()
-                .fill(Ink.band)
-                .overlay(Capsule().strokeBorder(Ink.idleRule, lineWidth: 0.5))
-                .shadow(color: .black.opacity(0.4), radius: 14, y: 6)
-        )
+        .padding(.horizontal, PascalMetrics.listInset)
+        .frame(height: PascalMetrics.footerHeight)
+        .frame(maxWidth: .infinity)
+        .background(Ink.footerBar)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Panel footer")
     }
 
-    private var dockItems: some View {
-        let currentInDock = Self.dockRoutes.contains { $0.route == route }
-        return HStack(spacing: 4) {
+    private func footerRow(_ tabs: some View, hints: [QuickPanelFooterHintItem]) -> some View {
+        HStack(spacing: PascalMetrics.rowSpacing) {
+            tabs
+            Spacer(minLength: 0)
+            if !hints.isEmpty {
+                HStack(spacing: showsSubmodeHints ? 10 : 4) {
+                    ForEach(Array(hints.enumerated()), id: \.offset) { index, hint in
+                        QuickPanelFooterHint(
+                            item: hint, primary: index == 0 && !showsSubmodeHints, compact: showsSubmodeHints)
+                    }
+                }
+                .fixedSize()
+            }
+            QuickPanelHairline(vertical: true)
+                .frame(height: 16)
+            actionsButton
+        }
+    }
+
+    /// The route tabs and AI. With `symbols`, every tab but the current one shows only its route's symbol.
+    private func routeTabs(symbols: Bool = false) -> some View {
+        let aiVisible = controller.aiPopup.isVisible
+        let currentShown = Self.dockRoutes.contains { $0.route == route }
+        return HStack(spacing: 2) {
             ForEach(Self.dockRoutes, id: \.route) { entry in
-                QuickPanelDockButton(
+                let active = !aiVisible && route == entry.route
+                QuickPanelFooterTab(
                     title: entry.title,
-                    active: !controller.aiPopup.isVisible && route == entry.route,
+                    systemName: symbols ? entry.route.symbol : nil,
+                    showsTitle: !symbols || active,
+                    active: active,
                     showsPip: entry.route == .attention && controller.waitingCount > 0
                 ) {
-                    if controller.aiPopup.isVisible { controller.toggleAIPopup() }
+                    if aiVisible { controller.toggleAIPopup() }
                     controller.navigate(to: entry.route)
                 }
             }
 
-            if !currentInDock && !controller.aiPopup.isVisible {
-                QuickPanelDockButton(title: route.title, active: true, showsPip: false) {
+            if !currentShown && !aiVisible {
+                QuickPanelFooterTab(
+                    title: route.title, systemName: symbols ? route.symbol : nil, showsTitle: true, active: true,
+                    showsPip: false
+                ) {
                     controller.navigate(to: route)
                 }
             }
 
-            Rectangle()
-                .fill(Ink.idleRule)
-                .frame(width: 0.5, height: 14)
-                .padding(.horizontal, 2)
+            QuickPanelHairline(vertical: true)
+                .frame(height: 14)
+                .padding(.horizontal, 4)
 
-            QuickPanelDockButton(
-                title: "AI",
-                systemName: "sparkles",
-                active: controller.aiPopup.isVisible,
+            QuickPanelFooterTab(
+                title: "AI", systemName: "sparkles", showsTitle: !symbols || aiVisible, active: aiVisible,
                 showsPip: false
             ) {
                 controller.toggleAIPopup()
             }
         }
-        .padding(4)
+        .fixedSize()
     }
+
+    /// The selected row's actions, or the page's own keys on pages that take the keyboard.
+    private var footerHints: [QuickPanelFooterHintItem] {
+        if showsSubmodeHints {
+            return controller.vimHints
+                .filter { $0.0 != "⌘K" }
+                .map { QuickPanelFooterHintItem(label: $0.1, keys: $0.0, action: nil) }
+        }
+        guard controller.rows.indices.contains(controller.selectedIndex) else { return [] }
+        return actionHints(for: controller.rows[controller.selectedIndex]).map { hint in
+            QuickPanelFooterHintItem(label: hint.label, keys: hint.keys, action: footerAction(for: hint.keys))
+        }
+    }
+
+    /// Clicking a footer action does what its key does.
+    private func footerAction(for keys: String) -> (() -> Void)? {
+        switch keys {
+        case "↵": return { controller.activateSelected() }
+        case "⌘↵": return { controller.activateSelected(alternate: true) }
+        case "⌘⌫": return { controller.activateSelected(remove: true) }
+        default: return nil
+        }
+    }
+
+    private var actionsButton: some View {
+        let ai = controller.aiPopup.isVisible
+        return QuickPanelFooterHint(
+            item: QuickPanelFooterHintItem(
+                label: "Actions", keys: "⌘K",
+                action: {
+                    if ai { controller.aiPopup.show(.actions) } else { controller.toggleCommandPalette() }
+                }),
+            primary: true, compact: false
+        )
+        .help(ai ? "Actions (⌘K)" : "Commands (⌘K)")
+    }
+
+    // MARK: Toast
 
     struct ToastPayload: Equatable {
         let text: String
@@ -163,31 +150,29 @@ extension QuickPanelPascalSkin {
         return nil
     }
 
+    /// A notice or error floating just above the footer; clicking it dismisses it.
     func toastPill(text: String, isError: Bool) -> some View {
-        HStack(spacing: 6) {
-            if isError {
-                Circle()
-                    .fill(Ink.coral)
-                    .frame(width: 6, height: 6)
-            }
+        let shape = RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
+        return HStack(spacing: 8) {
+            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                .panelIcon(.small)
+                .foregroundStyle(isError ? Ink.coral : Ink.secondary)
             Text(text)
-                .panelFont(12.5, weight: .medium)
+                .panelText(.callout, weight: .medium)
                 .foregroundStyle(isError ? Ink.coral : Ink.primary)
-                .lineLimit(1)
+                .lineLimit(2)
                 .truncationMode(.middle)
-            if isError {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Ink.coral.opacity(0.8))
-            }
+            Image(systemName: "xmark")
+                .panelIcon(.micro)
+                .foregroundStyle(Ink.tertiary)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .frame(maxWidth: 520)
-        .background(Capsule().fill(Ink.toast))
-        .overlay(Capsule().strokeBorder(isError ? Ink.coral.opacity(0.45) : Ink.idleRule, lineWidth: 0.5))
-        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
-        .contentShape(Capsule())
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(shape.fill(Ink.toast))
+        .overlay(shape.strokeBorder(isError ? Ink.coral.opacity(0.4) : Ink.idleRule, lineWidth: 0.5))
+        .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentShape(shape)
         .onTapGesture {
             if isError {
                 controller.reportError(nil)
@@ -198,63 +183,73 @@ extension QuickPanelPascalSkin {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Dismiss \(isError ? "error" : "notice"): \(text)")
     }
+}
 
-    // MARK: Titles & Search Placeholders
+/// One action in the footer: its label, then its keys as caps (Raycast's `Open ↵`).
+struct QuickPanelFooterHintItem {
+    let label: String
+    let keys: String
+    let action: (() -> Void)?
+}
 
-    private var documentTitle: String {
-        if controller.aiPopup.isVisible {
-            return "Assistant"
-        }
-        if let toolID = controller.shortcutTool {
-            let tools = controller.dataProvider.snapshot.shortcutTools
-            if let tool = tools.first(where: { $0.id == "shortcut:\(toolID)" }) {
-                return tool.title
-            }
-            return toolID.capitalized
-        }
-        if let workspacePath = controller.workspacePath {
-            return (workspacePath as NSString).lastPathComponent
-        }
-        if controller.sessionPage != nil {
-            if case .success(let data)? = controller.agentSessions.board {
-                let s = data.session
-                let name = s.title ?? s.cwd.map { ($0 as NSString).lastPathComponent } ?? String(s.sessionID.prefix(8))
-                return "\(s.agent.label) · \(name)"
-            }
-            return "Session"
-        }
-        switch route {
-        case .shortcuts: return "Keyboard Shortcuts"
-        case .agents: return "Agent Workspace"
-        default: return route.title
+@MainActor
+private struct QuickPanelFooterHint: View {
+    let item: QuickPanelFooterHintItem
+    let primary: Bool
+    let compact: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+    private typealias Ink = PascalInk
+
+    private var label: String {
+        let trimmed = item.label.trimmingCharacters(in: .whitespaces)
+        return trimmed.prefix(1).uppercased() + trimmed.dropFirst()
+    }
+
+    /// ⌘⌫ closes a session or dismisses an attention item, so it reads in the attention colour, never like Open.
+    private var destructive: Bool { item.keys == "⌘⌫" }
+
+    var body: some View {
+        if let action = item.action {
+            Button(action: action) { content }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 }
+                .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
+        } else {
+            content
         }
     }
 
-    private var searchPlaceholder: String {
-        if let toolID = controller.shortcutTool {
-            let name =
-                controller.dataProvider.snapshot.shortcutTools
-                .first(where: { $0.id == "shortcut:\(toolID)" })?.title ?? toolID.capitalized
-            return "Search \(name) shortcuts..."
+    private var content: some View {
+        HStack(spacing: 6) {
+            Text(label)
+                .panelText(compact ? .caption : .callout, weight: compact ? nil : .medium)
+                .foregroundStyle(destructive ? Ink.coral : primary || hovered ? Ink.primary : Ink.secondary)
+                .lineLimit(1)
+            QuickPanelKeyCaps(keys: item.keys)
         }
-        if controller.workspacePath != nil {
-            return "Filter workspace actions..."
-        }
-        switch route {
-        case .shortcuts: return "Search tools or shortcuts..."
-        case .agents: return "Filter agent sessions..."
-        case .attention: return "Filter waiting agents..."
-        case .music: return "Search tracks..."
-        default: return "Filter \(route.title.lowercased())..."
-        }
+        .padding(.horizontal, compact ? 0 : 6)
+        .frame(height: PascalMetrics.controlSize)
+        .background(
+            RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                .fill(hovered ? Ink.hover : .clear)
+        )
+        .contentShape(Rectangle())
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(label), \(item.keys)")
+        .accessibilityAddTraits(item.action == nil ? [] : .isButton)
     }
 }
 
-/// A single pill button inside the floating mode switcher dock.
+/// A route tab in the footer: a text chip (or just its symbol when space is short), filled while it is the current
+/// page.
 @MainActor
-private struct QuickPanelDockButton: View {
+private struct QuickPanelFooterTab: View {
     let title: String
     var systemName: String?
+    var showsTitle = true
     let active: Bool
     let showsPip: Bool
     let action: () -> Void
@@ -268,12 +263,14 @@ private struct QuickPanelDockButton: View {
             HStack(spacing: 5) {
                 if let systemName {
                     Image(systemName: systemName)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(active ? Ink.cyan : Ink.inactiveTitle)
+                        .panelIcon(.small)
+                        .foregroundStyle(active ? Ink.cyan : (hovered ? Ink.primary : Ink.inactiveTitle))
                 }
-                Text(title)
-                    .panelFont(12.5, weight: .medium)
-                    .foregroundStyle(active ? Ink.title : (hovered ? Ink.primary : Ink.inactiveTitle))
+                if showsTitle {
+                    Text(title)
+                        .panelText(.callout, weight: .medium)
+                        .foregroundStyle(active ? Ink.title : (hovered ? Ink.primary : Ink.inactiveTitle))
+                }
                 if showsPip {
                     Circle()
                         .fill(Ink.coral)
@@ -281,17 +278,19 @@ private struct QuickPanelDockButton: View {
                         .frame(width: 6, height: 6)
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 8)
+            .frame(minWidth: PascalMetrics.controlSize, minHeight: PascalMetrics.controlSize)
             .background(
-                Capsule().fill(active ? Ink.activePill : (hovered ? Ink.hover.opacity(0.75) : .clear))
+                RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                    .fill(active ? Ink.activePill : (hovered ? Ink.hover : .clear))
             )
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
         .animation(reduceMotion ? nil : PascalMetrics.motion, value: active)
+        .help(showsTitle ? "" : title)
         .accessibilityAddTraits(active ? .isSelected : [])
         .accessibilityLabel(showsPip ? "\(title), waiting attention" : title)
     }

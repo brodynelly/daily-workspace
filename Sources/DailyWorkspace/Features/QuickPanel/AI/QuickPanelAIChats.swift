@@ -125,7 +125,7 @@ extension QuickPanelController {
     }
 }
 
-/// The left pane: the current chat and earlier chats from this app run, then the provider and model.
+/// The Chats pane: the open chat, then earlier chats newest first, then where chats are kept.
 @MainActor
 struct QuickPanelAIChatsView: View {
     @ObservedObject var controller: QuickPanelController
@@ -134,21 +134,23 @@ struct QuickPanelAIChatsView: View {
     @ObservedObject var preferences: Preferences
     private typealias Ink = QuickPanelPascalSkin.Ink
 
+    private var focused: Bool { popup.layer == .chat && popup.section == .chats }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            QuickPanelAIPaneLabel(title: "Chats", active: focused)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         row(
                             0, title: assistant.turns.first?.question ?? assistant.pendingQuestion ?? "New chat",
-                            detail: "current · \(answers(assistant.turns.count))", current: true)
+                            detail: assistant.turns.isEmpty ? "Current" : "Current · \(answers(assistant.turns.count))",
+                            current: true)
                         if !popup.chats.isEmpty {
-                            Text("Earlier")
-                                .panelFont(11.5, weight: .semibold)
-                                .foregroundStyle(Ink.meta)
-                                .padding(.top, 10)
-                                .padding(.bottom, 2)
-                                .padding(.horizontal, 6)
+                            QuickPanelAIPaneLabel(title: "Earlier", context: "\(popup.chats.count)", active: false)
+                                .padding(.horizontal, PascalMetrics.rowPadding)
+                                .padding(.top, 12)
+                                .padding(.bottom, 4)
                         }
                         ForEach(Array(popup.chats.enumerated()), id: \.element.id) { index, chat in
                             row(
@@ -162,67 +164,50 @@ struct QuickPanelAIChatsView: View {
                 .onChange(of: popup.chatIndex) { _, index in proxy.scrollTo(index) }
             }
 
-            Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
+            QuickPanelHairline()
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text(preferences.assistantProvider.title)
-                    .panelFont(11, weight: .semibold)
-                    .foregroundStyle(Ink.meta)
-                Button {
-                    controller.showModelPicker()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "cpu")
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(Ink.cyan)
-                        Text(preferences.selectedAssistantModel)
-                            .panelFont(12, weight: .medium)
-                            .foregroundStyle(Ink.primary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(Ink.header))
-                }
-                .buttonStyle(.plain)
-                .help("Change model (⇧⌘M)")
-                Text("Chats stay until the app quits")
-                    .panelFont(10.5)
-                    .foregroundStyle(Ink.context)
-            }
+            Text(preferences.agent.saveConversations ? "Chats are saved on this Mac" : "Chats stay until the app quits")
+                .panelText(.caption)
+                .foregroundStyle(Ink.tertiary)
+                .lineLimit(1)
+                .help("Settings → AI → Agent")
         }
     }
 
+    /// The keyboard row is fully highlighted while Chats has the keyboard; otherwise the open chat keeps a dim one.
     private func row(_ index: Int, title: String, detail: String, current: Bool) -> some View {
-        let selected = popup.section == .chats && popup.chatIndex == index
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                if current {
-                    QuickPanelStatusDot(status: "running")
-                }
-                Text(title)
-                    .panelFont(13, weight: selected || current ? .medium : .regular)
-                    .lineLimit(1)
-                    .foregroundStyle(selected || current ? Ink.title : Ink.primary)
-            }
-            Text(detail)
-                .panelFont(11)
-                .lineLimit(1)
-                .foregroundStyle(Ink.context)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pascalSelection(selected)
-        .contentShape(Rectangle())
-        .id(index)
-        .onTapGesture {
+        let cursor = popup.section == .chats && popup.chatIndex == index
+        let highlighted = cursor || (current && popup.section != .chats)
+        let open = {
             popup.section = .chats
             popup.chatIndex = index
             controller.openAIChatRow(index)
         }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                if current && assistant.isStreaming {
+                    QuickPanelStatusDot(status: "running")
+                }
+                Text(title)
+                    .panelText(.body, weight: current ? .medium : nil)
+                    .foregroundStyle(highlighted ? Ink.title : Ink.primary)
+            }
+            Text(detail)
+                .panelText(.callout)
+                .foregroundStyle(Ink.secondary)
+        }
+        .lineLimit(1)
+        .padding(.horizontal, PascalMetrics.rowPadding)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .pascalSelection(highlighted, focused: cursor)
+        .contentShape(Rectangle())
+        .id(index)
+        .onTapGesture(perform: open)
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title), \(detail)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(cursor ? [.isSelected, .isButton] : .isButton)
+        .accessibilityAction { open() }
     }
 
     private func answers(_ count: Int) -> String { "\(count) \(count == 1 ? "answer" : "answers")" }
@@ -234,5 +219,97 @@ struct QuickPanelAIChatsView: View {
         let now = Date()
         return now.timeIntervalSince(date) < 60
             ? "just now" : formatter.localizedString(for: min(date, now), relativeTo: now)
+    }
+}
+
+/// A pane's quiet sentence-case label (11 pt semibold), brighter while the pane has the keyboard, with an optional
+/// tertiary count or context. Matches `PascalPane`'s own header.
+struct QuickPanelAIPaneLabel: View {
+    let title: String
+    var context = ""
+    let active: Bool
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .panelText(.section)
+                .foregroundStyle(active ? Ink.footer : Ink.secondary)
+            if !context.isEmpty {
+                Text(context)
+                    .panelText(.section, weight: .regular)
+                    .foregroundStyle(Ink.tertiary)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// A centred empty or unavailable state: a light symbol, a title and one line of detail, then any actions.
+struct QuickPanelAIEmptyState<Actions: View>: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    @ViewBuilder var actions: Actions
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol)
+                .panelIcon(.hero)
+                .foregroundStyle(Ink.tertiary)
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+            Text(title)
+                .panelText(.title)
+                .foregroundStyle(Ink.title)
+            Text(detail)
+                .panelText(.subtitle)
+                .foregroundStyle(Ink.secondary)
+                .multilineTextAlignment(.center)
+                .lineSpacing(2)
+                .frame(maxWidth: 340)
+                .fixedSize(horizontal: false, vertical: true)
+            actions
+                .padding(.top, 8)
+        }
+        .padding(PascalMetrics.edgeInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension QuickPanelAIEmptyState where Actions == EmptyView {
+    init(symbol: String, title: String, detail: String) {
+        self.init(symbol: symbol, title: title, detail: detail) { EmptyView() }
+    }
+}
+
+/// A small rounded text button on the `activePill` ground (24 pt, control radius).
+struct QuickPanelAIControlButton: View {
+    let title: String
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .panelText(.callout, weight: .medium)
+                .foregroundStyle(Ink.title)
+                .padding(.horizontal, 10)
+                .frame(height: PascalMetrics.controlSize)
+                .background(
+                    RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)
+                        .fill(hovered ? Ink.selection : Ink.activePill)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: hovered)
     }
 }

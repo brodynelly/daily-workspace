@@ -8,10 +8,10 @@ Daily Workspace has two visual systems, each in one place:
   text and DM Mono for identities, all bundled under `Resources/Fonts` (SIL OFL 1.1). The six tones still pair a
   colour with a shape. Its tokens live in `Shared/Theme`, its components in `Shared/Components` and
   `Shared/Shell`.
-- **The Quick Panel** uses the macOS Frosted Panel design system (`frosted_panel.lua`): translucent graphite HUD
-  glass (`20 pt` continuous corner radius), SF Pro system typography with SF Mono badges/commands, pill search and
-  floating mode dock, status dots with attention glow, and smooth `0.14 s` ease-out transitions. Its tokens and
-  frosted chrome live in `Features/QuickPanel/Skin/QuickPanelPascalTheme.swift`.
+- **The Quick Panel** is a Raycast-grade frosted popup: dark translucent HUD glass (`16 pt` continuous corners), a
+  search-first top bar, one footer action bar, a single SF Pro type scale (`PanelText`) with SF Mono only for code,
+  status dots with attention glow, and `0.14 s` ease-out transitions. Its tokens and frosted chrome live in
+  `Features/QuickPanel/Skin/QuickPanelPascalTheme.swift`; see "Quick Panel" below.
 
 A view never draws with literals. `DesignSystemTests.testMainWindowViewsUseTokensNotLiterals` fails on
 `Color(red:)`, numeric `.font(.system(size:))`, numeric `RoundedRectangle(cornerRadius:)`, system text styles
@@ -57,14 +57,66 @@ When a view needs a piece that two features would share, add it here rather than
 
 ## Quick Panel (`QuickPanelPascalTheme.swift`)
 
+The Quick Panel is a popup, not a page, and is measured against Raycast and the Claude command palette:
+
+1. **Search is the header.** A borderless 18 pt search field sits in a 52 pt top bar with a hairline under it; there
+   is no large page title. Where a screen has no search, the bar shows its title at 15 pt (`.title`).
+2. **One footer action bar.** A 40 pt bar with a hairline above it: route tabs on the left (the Claude palette's
+   All / Chats / Actions row), the selected row's actions (`Open ↵`) and `Actions ⌘K` on the right. Key hints live
+   there, never inline in rows or in floating capsules over content.
+3. **One type scale.** Text is sized only through `PanelText` roles with `.panelText(_:weight:)` and symbols only
+   through `PanelIcon` with `.panelIcon(_:)`. Hierarchy comes from the four colour tiers (`title`, `primary`,
+   `secondary`, `tertiary`) and weight, not from new sizes.
+4. **SF Pro by default.** SF Mono (`.code`, `.codeSmall`) is for code, commands, terminal output, ids, hashes and
+   numeric columns only. Tags, counts, badges, tabs and labels are SF Pro.
+5. **Quiet structure.** Section labels are 11 pt semibold secondary text with a tertiary count, in sentence case.
+   Cards are 10 pt rounded `pane` fills with a 0.5 pt `subtleRule`; one card never sits inside another.
+6. **Signals keep their meaning.** Blue (`cyan`) running, coral attention, amber (`gold`) stale; a tag is the signal
+   colour on its soft ground (`cyanSoft`, `coralSoft`, `goldSoft`). Green stays reserved (see the main window rules).
+7. **Accessories are plain text unless they carry a signal.** A row's right side shows key caps and a tinted tag only
+   for running, attention or stale; neutral statuses (idle, ended) and data (tab counts, costs, times) are plain
+   `.callout` text. Rows reserve a 16 pt leading dot column only in lists where a dot can appear, so titles align.
+   Empty, loading, unavailable and no-match states use `QuickPanelListEmptyView` (hero symbol, `.headline` title,
+   `.subtitle` message) and stay distinct from one another.
+8. **Popovers are action panels.** The ⌘K panel and the AI menus open bottom-trailing above the footer on an opaque
+   `titleBox`, `modalCornerRadius`, with a search field, quiet group labels and `menuRowHeight` (32 pt) rows.
+9. **Interface Size scales everything.** Raycast-style Default / Large / Larger (`QuickPanelInterfaceSize`, stored as
+   `quickPanelZoom["interface"]`, chosen in the ⌘K panel's Appearance group) scales the window and every element
+   together; ⌘+ / ⌘- / ⌘0 zoom one view on top.
+10. **Motion fades.** Panels and pages appear with opacity only. An animated scale over a `ScrollView` leaves its
+    AppKit scroll view a few points scrolled, which clips the first row; the static Interface Size scale is fine.
+
+`QuickPanelDesignTokenTests` fails on a numeric font size anywhere in the Quick Panel outside the two theme files.
+Review a change with `DW_SNAPSHOT_DIR=<abs dir> swift test --filter QuickPanelSnapshotTests` (every screen at Default
+and Large; `DW_SNAPSHOT_FILTER=<name>` renders a subset).
+
+| Role (`PanelText`) | Size, weight | Use |
+| --- | --- | --- |
+| `display` | 26 semibold, tabular | Hero numbers on stat tiles |
+| `search` | 18 regular | The search field, the AI composer |
+| `title` / `metric` | 15 semibold (metric tabular) | Headings in the top bar, detail and card headings; secondary numbers |
+| `headline` / `body` | 14 semibold / regular | Row titles, list text, prose |
+| `subtitle` | 13 regular | Row subtitles, secondary lines |
+| `callout` | 12 regular | Accessories, metadata, footer and tab labels |
+| `section` / `caption` | 11 semibold / regular | Section and tile labels; captions, hints, axis labels |
+| `tag` / `keycap` | 11 medium | Status tags and count badges; key caps |
+| `code` / `codeSmall` | 12 / 11 monospaced | Code, commands, paths in previews; ids and numeric columns |
+
+`PanelIcon`: `micro` 9 (chevrons, glyphs in tags), `small` 11 (beside 11–12 pt text), `inline` 13 (beside body text,
+in 24 pt buttons), `leading` 16 (search glass, row-leading symbols), `hero` 28 light (empty states).
+
+Migrating an old literal: 20, 16, 15 → `.title`; 14.25, 14, 13.5 → `.body` (or `.headline`, or `weight:`);
+13 → `.subtitle`; 12.5, 12 → `.callout`; 11.5, 11, 10.5 → `.caption`, `.section` or `.tag`; mono 12, 11.5 →
+`.code`; mono 11 and below → `.codeSmall`; mono 19, 22 → `.display` or `.metric`.
+
 | Piece | What it is |
 | --- | --- |
-| `PascalInk` | Frosted panel palette: surfaces (`overlay`, `band`, `toast`, `pane`, `header`, `titleBox`, `selection`, `hover`, `activePill`, `scrim`), hairlines (`activeRule`, `searchRule`, `idleRule`, `subtleRule`), text hierarchy (`title`, `primary`, `footer`, `inactiveTitle`, `empty`, `meta`, `context`) and signals (`cyan` running blue, `gold` amber, `coral` attention red, `notice`, `dotIdle`). `QuickPanelPascalSkin.Ink` is an alias. |
-| `PascalType` | SF Pro system sans for UI copy (`.panelFont(_:)` in `QuickPanelFont.swift`) and SF Mono for badges, commands, metrics, and code (`.panelMonoFont(_:)`). |
-| `PascalMetrics` | Panel (`20 pt`), modal (`16 pt`), card (`12 pt`), row (`8 pt`), and search (`16 pt`) radii, `36 pt` row height, `40 pt` section height, `32 pt` search pill height, and `0.14 s` / `0.16 s` ease-out motion tokens. |
-| `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `12 pt` rounded frosted cards with `0.5 pt` hairline rules. |
-| `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `.pascalSelection` | Shared frosted status dots, monospaced capsule badges, section headers, circular hover icon buttons, chord-split key cap pills, and `8 pt` rounded selection highlights. |
-| `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and `6 pt` rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
+| `PascalInk` | Frosted palette: surfaces (`overlay` over the `.hudWindow` glass, `overlayOpaque`, `footerBar`, `pane`, `header`, `titleBox` for popovers, `selection` 10 %, `hover` 6 %, `activePill`, `scrim`), hairlines (`separator`, `activeRule`, `idleRule`, `subtleRule`), the four text tiers plus older in-between names (`footer`, `inactiveTitle`, `meta`) and signals with soft grounds. `QuickPanelPascalSkin.Ink` is an alias. |
+| `PanelText`, `PanelIcon` | The type scale and symbol sizes above (`.panelText`, `.panelIcon` in `QuickPanelFont.swift`; `PanelText.font(preferred:)` and `.nsFont()` for attributed and AppKit text). |
+| `PascalMetrics` | `panelSize` 880 × 560 at Default; radii panel 16, modal 12, card 10, row 8, control 6, tag 5, key cap 4; `topBarHeight` 52, `footerHeight` 40, `rowHeight` 36, `sectionHeight` 30; insets `listInset` 8, `edgeInset` 16, `rowPadding` 10, `rowSpacing` 10, `cardSpacing` 10; `menuRowHeight` 32, `tagHeight` 18, `keycapSize` 20, `controlSize` 24; `0.14 s` / `0.16 s` ease-out motion. |
+| `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `10 pt` rounded frosted cards with `0.5 pt` hairline rules. |
+| `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `QuickPanelHairline`, `.pascalSelection` | Status dots, SF Pro tags, quiet section labels, 24 pt rounded icon buttons, per-key square key caps (`⇧⌘P` → ⇧ ⌘ P), hairline separators and `8 pt` rounded selection highlights. |
+| `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
 
 ## Playground (2026-12-05)
 
