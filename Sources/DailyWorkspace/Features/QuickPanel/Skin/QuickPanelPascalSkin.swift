@@ -2,12 +2,14 @@ import AppKit
 import CoreText
 import SwiftUI
 
-/// A panel-only rendering surface. The main Daily Workspace window keeps its own visual system.
+/// The Quick Panel's frosted macOS surface (`frosted_panel.lua`).
+/// The main Daily Workspace window keeps its own design system.
 @MainActor
 struct QuickPanelPascalSkin: View {
     @ObservedObject var controller: QuickPanelController
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @FocusState var searchFocused: Bool
+    @State private var appeared = false
 
     typealias Ink = PascalInk
     typealias Typography = PascalType
@@ -16,10 +18,45 @@ struct QuickPanelPascalSkin: View {
     var music: Bool { route == .music }
     var previewTitle: String {
         switch route {
-        case .calendar: return "CALENDAR PREVIEW"
-        case .agents: return "RUN PREVIEW"
-        default: return "TERMINAL PREVIEW"
+        case .calendar: return "Calendar Preview"
+        case .agents: return "Run Preview"
+        default: return "Terminal Preview"
         }
+    }
+
+    var waitingCount: Int {
+        max(controller.attention.rows.count, controller.sessionAttention.sessions.count)
+    }
+
+    private var showsTopSearchPill: Bool {
+        guard !controller.aiPopup.isVisible, !controller.zoomed else { return false }
+        if controller.workspacePath != nil && controller.workspaceTab != .overview && !controller.searchVisible {
+            return false
+        }
+        let dailyComposing = controller.daily.isTyping || controller.daily.review != nil
+        if route == .daily && dailyComposing && !controller.searchVisible {
+            return false
+        }
+        return true
+    }
+
+    private var showsSubmodeHints: Bool {
+        controller.aiPopup.isVisible
+            || (controller.workspacePath != nil && controller.workspaceTab != .overview)
+            || controller.sessionPage != nil
+            || (route == .daily && (controller.daily.isTyping || controller.daily.review != nil))
+            || route == .board
+    }
+
+    private var pageIdentity: String {
+        if controller.aiPopup.isVisible { return "ai" }
+        return [
+            route.rawValue,
+            controller.shortcutTool ?? "",
+            controller.workspacePath ?? "",
+            controller.workspacePath != nil ? controller.workspaceTab.rawValue : "",
+            controller.sessionPage ?? "",
+        ].joined(separator: "|")
     }
 
     var body: some View {
@@ -27,128 +64,220 @@ struct QuickPanelPascalSkin: View {
             let scale = controller.zoomScale(for: controller.zoomKey)
             let width = geometry.size.width / scale
             let height = geometry.size.height / scale
-            let musicSidebar = music && !controller.zoomed ? round(width * 0.28) : 0
-            let x = musicSidebar > 0 ? musicSidebar + 15 : 7.0
-            let contentWidth = max(0, width - x - 7)
-            let commandY = height - 122
-            let showsPreview = controller.showsPreview
-            let bottom = height - 38
-            let documentBottom = controller.searchVisible ? bottom - 96 : bottom
-            let documentHeight =
-                showsPreview
-                ? max(100, min(210, (documentBottom - 40) * 0.45))
-                : max(100, documentBottom - 40)
-            let previewY = 52 + documentHeight
-            let previewHeight = showsPreview ? max(80, documentBottom - 64 - documentHeight) : 0
+            let musicSidebar = music && !controller.zoomed ? round(min(260, width * 0.25)) : 0
+            let showsPreview = controller.showsPreview && !controller.aiPopup.isVisible
+            let bodyHeight = max(120, height - (showsTopSearchPill ? 108 : 66) - (showsSubmodeHints ? 84 : 56))
+            let previewHeight = showsPreview ? max(110, min(220, bodyHeight * 0.42)) : 0
 
-            ZStack(alignment: .topLeading) {
-                Ink.overlay
-                Ink.band.frame(height: 29)
-                Ink.band.frame(height: 28).offset(y: height - 28)
+            ZStack(alignment: .top) {
+                RoundedRectangle(cornerRadius: PascalMetrics.panelCornerRadius, style: .continuous)
+                    .fill(Ink.overlay)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: PascalMetrics.panelCornerRadius, style: .continuous)
+                            .strokeBorder(Ink.idleRule, lineWidth: 0.5)
+                    )
 
-                QuickPanelStatsBar(controller: controller, attention: controller.attention)
-                    .frame(width: width, height: 29)
+                VStack(spacing: 0) {
+                    headerBar
+                        .padding(.top, 16)
+                        .padding(.horizontal, 20)
 
-                if controller.aiPopup.isVisible {
-                    aiPage(width: width, height: height)
-                }
-
-                if musicSidebar > 0 && !controller.aiPopup.isVisible {
-                    pane("PLAYLISTS", active: controller.focusedPane == "playlists") {
-                        playlistList
+                    if showsTopSearchPill {
+                        searchPill
+                            .padding(.top, 12)
+                            .padding(.horizontal, 20)
                     }
-                    .frame(width: musicSidebar, height: max(0, height - 78))
-                    .offset(x: 7, y: 40)
-                }
 
-                if !controller.aiPopup.isVisible {
-                    pane(documentTitle, active: controller.focusedPane == "document") {
-                        VStack(spacing: 12) {
-                            if controller.workspacePath != nil {
-                                QuickPanelWorkspacePageView(controller: controller) { documentTable }
-                            } else if controller.sessionPage != nil {
-                                QuickPanelSessionBoardView(controller: controller, sessions: controller.agentSessions) {
-                                    documentTable
-                                }
-                            } else if route == .daily {
-                                QuickPanelDailyView(controller: controller, daily: controller.daily)
-                                    .padding(.top, 6)
-                            } else if route == .board, let model = controller.model {
-                                QuickPanelBoardView(
-                                    controller: controller, board: controller.board, work: model.luunaWork,
-                                    luuna: model.luuna, projects: model.projects
-                                )
-                                .padding(.top, 6)
-                            } else if route == .monitor {
-                                QuickPanelMonitorView(controller: controller, monitor: controller.monitor)
-                                    .frame(height: max(240, documentHeight * 0.54))
-                                    .padding(.top, 8)
-                                QuickPanelProcessTable(controller: controller, monitor: controller.monitor)
-                            } else {
-                                documentTable
+                    contentArea(
+                        width: width, bodyHeight: bodyHeight, musicSidebar: musicSidebar,
+                        previewHeight: previewHeight
+                    )
+                    .id(pageIdentity)
+                    .transition(
+                        reduceMotion
+                            ? .identity
+                            : .opacity.combined(with: .scale(scale: 0.985, anchor: .center))
+                    )
+                    .padding(.top, showsTopSearchPill ? 12 : 10)
+                    .padding(.bottom, showsSubmodeHints ? 84 : 56)
+                }
+                .frame(width: width, height: height, alignment: .top)
+
+                VStack(spacing: 8) {
+                    if showsSubmodeHints {
+                        ViewThatFits(in: .horizontal) {
+                            footer
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                footer
                             }
                         }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5)
+                        .background(Capsule().fill(Ink.band))
+                        .overlay(Capsule().strokeBorder(Ink.idleRule, lineWidth: 0.5))
+                        .transition(reduceMotion ? .identity : .opacity)
                     }
-                    .frame(width: contentWidth, height: documentHeight)
-                    .offset(x: x, y: 40)
+                    modeDock
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 14)
+                .frame(width: width, height: height, alignment: .bottom)
 
-                    if showsPreview {
-                        pane(previewTitle, active: controller.focusedPane == "preview") {
-                            ScrollView { preview }
-                        }
-                        .frame(width: contentWidth, height: previewHeight)
-                        .offset(x: x, y: previewY)
-                    }
-
-                    if controller.searchVisible {
-                        pane("FIND IN \(route.title.uppercased())", active: controller.focusedPane == "command") {
-                            command
-                        }
-                        .frame(width: contentWidth, height: 84)
-                        .offset(x: x, y: commandY)
-                    }
+                if let toast = activeToast {
+                    toastPill(text: toast.text, isError: toast.isError)
+                        .padding(.top, 14)
+                        .zIndex(30)
+                        .transition(
+                            reduceMotion
+                                ? .identity
+                                : .move(edge: .top).combined(with: .opacity)
+                        )
                 }
 
-                footer
-                    .frame(width: width - 24, height: 24, alignment: .leading)
-                    .offset(x: 12, y: height - 27)
-
                 if controller.palette.isVisible {
-                    QuickPanelCommandPaletteOverlay(controller: controller, palette: controller.palette)
-                        .padding(Space.s5)
-                        .frame(width: width, height: height)
-                        .background(Ink.scrim)
+                    ZStack {
+                        Ink.scrim
+                            .contentShape(Rectangle())
+                            .onTapGesture { controller.toggleCommandPalette() }
+                        QuickPanelCommandPaletteOverlay(controller: controller, palette: controller.palette)
+                            .padding(20)
+                    }
+                    .frame(width: width, height: height)
+                    .zIndex(40)
+                    .transition(
+                        reduceMotion
+                            ? .identity
+                            : .opacity.combined(with: .scale(scale: 0.975, anchor: .center))
+                    )
                 }
             }
             .frame(width: width, height: height)
+            .clipShape(RoundedRectangle(cornerRadius: PascalMetrics.panelCornerRadius, style: .continuous))
+            .opacity(appeared ? 1 : 0)
+            .scaleEffect(appeared ? 1 : 0.975)
             .scaleEffect(scale, anchor: .topLeading)
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .clipped()
-            .font(Typography.font(13, preferred: controller.panelFont))
+            .font(Typography.font(13.5, preferred: controller.panelFont))
             .environment(\.quickPanelFont, controller.panelFont)
             .foregroundStyle(Ink.primary)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: pageIdentity)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: controller.canGoBack)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: controller.palette.isVisible)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: controller.showsPreview)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: controller.zoomed)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: showsTopSearchPill)
+            .animation(reduceMotion ? nil : PascalMetrics.motion, value: showsSubmodeHints)
+            .animation(reduceMotion ? nil : PascalMetrics.toastMotion, value: activeToast)
             .transaction { transaction in
                 if reduceMotion { transaction.disablesAnimations = true }
             }
+            .onAppear {
+                if reduceMotion {
+                    appeared = true
+                } else {
+                    withAnimation(PascalMetrics.motion) { appeared = true }
+                }
+            }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Daily Workspace Pascal panel, \(route.title)")
+        .accessibilityLabel("Daily Workspace frosted panel, \(route.title)")
         .onChange(of: controller.focusedPane) { _, pane in searchFocused = pane == "command" }
         .onChange(of: controller.searchRequest) { _, _ in searchFocused = true }
+        .onChange(of: controller.aiPopup.isVisible) { _, visible in
+            if !visible && controller.focusedPane == "command" {
+                DispatchQueue.main.async { searchFocused = true }
+            }
+        }
+        .onChange(of: searchFocused) { _, focused in
+            if focused && controller.focusedPane != "command" {
+                controller.focusedPane = "command"
+            }
+        }
     }
+}
 
-    private var documentTitle: String {
-        let name =
-            controller.shortcutTool ?? controller.workspacePath.map { ($0 as NSString).lastPathComponent }
-            ?? controller.sessionPage.map { _ in "SESSION" }
-            ?? (route == .home
-                ? "WORKSPACE" : route == .music ? "LIBRARY" : route == .monitor ? "MONITOR" : route.rawValue)
-        return "\(name.uppercased()).PAS"
+extension QuickPanelPascalSkin {
+    // MARK: Content Area
+
+    @ViewBuilder
+    private func contentArea(
+        width: CGFloat, bodyHeight: CGFloat, musicSidebar: CGFloat, previewHeight: CGFloat
+    ) -> some View {
+        if controller.aiPopup.isVisible {
+            aiPage(width: width - 40, height: bodyHeight)
+                .padding(.horizontal, 20)
+        } else if controller.workspacePath != nil {
+            QuickPanelWorkspacePageView(controller: controller) { documentTable }
+                .padding(.horizontal, 20)
+        } else if controller.sessionPage != nil {
+            QuickPanelSessionBoardView(controller: controller, sessions: controller.agentSessions) {
+                documentTable
+            }
+            .padding(.horizontal, 20)
+        } else if route == .daily {
+            QuickPanelDailyView(controller: controller, daily: controller.daily)
+                .padding(.horizontal, 20)
+        } else if route == .board {
+            if let model = controller.model {
+                QuickPanelBoardView(
+                    controller: controller, board: controller.board, work: model.luunaWork,
+                    luuna: model.luuna, projects: model.projects
+                )
+                .padding(.horizontal, 20)
+            } else {
+                pane("Board", active: true) {
+                    Text("Luuna board is unavailable.")
+                        .panelFont(14)
+                        .foregroundStyle(Ink.empty)
+                }
+                .padding(.horizontal, 20)
+            }
+        } else if route == .monitor {
+            VStack(spacing: 12) {
+                QuickPanelMonitorView(controller: controller, monitor: controller.monitor)
+                    .frame(height: max(220, bodyHeight * 0.52))
+                pane("Processes", active: controller.focusedPane == "document") {
+                    QuickPanelProcessTable(controller: controller, monitor: controller.monitor)
+                }
+            }
+            .padding(.horizontal, 20)
+        } else if musicSidebar > 0 {
+            HStack(alignment: .top, spacing: 12) {
+                pane("Playlists", active: controller.focusedPane == "playlists", showsHeader: true) {
+                    playlistList
+                }
+                .frame(width: musicSidebar)
+                VStack(spacing: 12) {
+                    documentTable
+                    if controller.showsPreview {
+                        pane(previewTitle, active: controller.focusedPane == "preview", showsHeader: true) {
+                            ScrollView { preview }
+                        }
+                        .frame(height: previewHeight)
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+        } else {
+            VStack(spacing: 12) {
+                documentTable
+                    .padding(.horizontal, 12)
+                if controller.showsPreview {
+                    pane(previewTitle, active: controller.focusedPane == "preview", showsHeader: true) {
+                        ScrollView { preview }
+                    }
+                    .frame(height: previewHeight)
+                    .padding(.horizontal, 20)
+                    .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
+        }
     }
 
     func pane<Content: View>(
-        _ title: String, active: Bool, @ViewBuilder content: () -> Content
+        _ title: String, active: Bool, showsHeader: Bool = false, @ViewBuilder content: () -> Content
     ) -> some View {
-        PascalPane(title, active: active, content: content)
+        PascalPane(title, active: active, showsHeader: showsHeader, content: content)
     }
 }

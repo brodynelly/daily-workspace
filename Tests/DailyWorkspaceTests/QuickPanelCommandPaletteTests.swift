@@ -85,5 +85,11 @@ final class QuickPanelCommandPaletteTests: XCTestCase {
         XCTAssertEqual(QuickPanelKeyCaps.strokes("^B D"), ["⌃B", "D"])
         XCTAssertEqual(QuickPanelKeyCaps.strokes("[ ]"), ["[", "]"])
         XCTAssertEqual(QuickPanelKeyCaps.strokes(" j/k "), ["j/k"])
+
+        XCTAssertEqual(QuickPanelKeyCaps.alternatives("⌥H / ⌥L"), [["⌥H"], ["⌥L"]])
+        XCTAssertEqual(QuickPanelKeyCaps.alternatives("Space f f / ⌃^"), [["Space", "f", "f"], ["⌃^"]])
+        XCTAssertEqual(QuickPanelKeyCaps.alternatives("j/k"), [["j/k"]])
+        XCTAssertEqual(QuickPanelKeyCaps.alternatives(""), [])
+        XCTAssertEqual(QuickPanelKeyCaps.alternatives("   "), [])
     }
 }

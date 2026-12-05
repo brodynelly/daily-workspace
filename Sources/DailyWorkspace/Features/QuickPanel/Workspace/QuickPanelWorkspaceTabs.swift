@@ -25,6 +25,7 @@ extension QuickPanelController {
         workspaceTab = .overview
         gitHub.close()
         harness.close()
+        if workspacePath == nil { insights.clear() }
     }
 
     func selectWorkspaceTab(_ tab: QuickPanelWorkspaceTab) {
@@ -77,6 +78,7 @@ extension QuickPanelController {
         case "copy":
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(path, forType: .string)
+            showToast("Copied path")
         default: return false
         }
         return true

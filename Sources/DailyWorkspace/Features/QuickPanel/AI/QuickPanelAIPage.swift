@@ -1,124 +1,50 @@
 import DailyCore
 import SwiftUI
 
-/// ⌘J / `?`: the AI chat takes over the panel's panes, in the panel's own style. CHATS lists the current and
-/// earlier chats (⌘[ / ⌘] step between them), AI CHAT shows the answers, ASK is the composer.
+/// ⌘J / `?`: the AI chat takes over the frosted panel content area. Chats lists the current and
+/// earlier chats (⌘[ / ⌘] step between them), Conversation shows answers, Ask is the composer.
 extension QuickPanelPascalSkin {
     @ViewBuilder func aiPage(width: CGFloat, height: CGFloat) -> some View {
         if let model = controller.model {
-            let left = round(min(300, width * 0.26))
-            let x = left + 15
-            let contentWidth = max(0, width - x - 7)
-            pane("CHATS", active: controller.aiPopup.section == .chats) {
-                QuickPanelAIChatsView(
-                    controller: controller, popup: controller.aiPopup, assistant: model.assistant,
-                    preferences: model.preferences)
-            }
-            .frame(width: left, height: max(0, height - 78))
-            .offset(x: 7, y: 40)
-            pane("AI CHAT.PAS", active: controller.aiPopup.section == .conversation) {
-                QuickPanelAIConversationView(
-                    controller: controller, popup: controller.aiPopup, assistant: model.assistant,
-                    key: model.assistantKey, navigation: model.navigation, preferences: model.preferences)
-            }
-            .frame(width: contentWidth, height: max(0, height - 78 - 96))
-            .offset(x: x, y: 40)
-            pane("ASK", active: controller.aiPopup.section == .ask) {
-                QuickPanelAIComposerView(
-                    controller: controller, popup: controller.aiPopup, assistant: model.assistant,
-                    key: model.assistantKey, navigation: model.navigation, preferences: model.preferences)
-            }
-            .frame(width: contentWidth, height: 84)
-            .offset(x: x, y: height - 122)
-        } else {
-            pane("AI CHAT.PAS", active: true) {
-                Text("The Assistant is unavailable.").foregroundStyle(Ink.meta)
-            }
-            .frame(width: width - 14, height: max(0, height - 78))
-            .offset(x: 7, y: 40)
-        }
-    }
-}
+            let left = round(min(280, max(200, width * 0.27)))
+            HStack(alignment: .top, spacing: 12) {
+                pane(
+                    "Chats",
+                    active: controller.aiPopup.layer == .chat && controller.aiPopup.section == .chats,
+                    showsHeader: true
+                ) {
+                    QuickPanelAIChatsView(
+                        controller: controller, popup: controller.aiPopup, assistant: model.assistant,
+                        preferences: model.preferences)
+                }
+                .frame(width: left)
 
-/// The left pane: the current chat and earlier chats from this app run, then the provider and model.
-@MainActor
-struct QuickPanelAIChatsView: View {
-    @ObservedObject var controller: QuickPanelController
-    @ObservedObject var popup: QuickPanelAIPopup
-    @ObservedObject var assistant: AssistantSession
-    @ObservedObject var preferences: Preferences
-    private typealias Ink = QuickPanelPascalSkin.Ink
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 2) {
-                        row(
-                            0, title: assistant.turns.first?.question ?? assistant.pendingQuestion ?? "New chat",
-                            detail: "current · \(answers(assistant.turns.count))", current: true)
-                        if !popup.chats.isEmpty {
-                            Text("EARLIER").foregroundStyle(Ink.cyan).panelFont(10)
-                                .padding(.top, 8).padding(.horizontal, 6)
-                        }
-                        ForEach(Array(popup.chats.enumerated()), id: \.element.id) { index, chat in
-                            row(
-                                index + 1, title: chat.title,
-                                detail: "\(answers(chat.turns.count)) · \(Self.age(chat.archivedAt))"
-                                    + (chat.model == preferences.selectedAssistantModel ? "" : " · \(chat.model)"),
-                                current: false)
-                        }
+                VStack(spacing: 12) {
+                    pane(
+                        "Conversation",
+                        active: controller.aiPopup.layer == .chat && controller.aiPopup.section == .conversation
+                    ) {
+                        QuickPanelAIConversationView(
+                            controller: controller, popup: controller.aiPopup, assistant: model.assistant,
+                            key: model.assistantKey, navigation: model.navigation, preferences: model.preferences)
                     }
+                    pane("Ask", active: controller.aiPopup.layer == .chat && controller.aiPopup.section == .ask) {
+                        QuickPanelAIComposerView(
+                            controller: controller, popup: controller.aiPopup, assistant: model.assistant,
+                            key: model.assistantKey, navigation: model.navigation, preferences: model.preferences)
+                    }
+                    .frame(height: 76)
                 }
-                .onChange(of: popup.chatIndex) { _, index in proxy.scrollTo(index) }
             }
-            Rectangle().fill(Ink.idleRule.opacity(0.4)).frame(height: 1)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(preferences.assistantProvider.title.uppercased()).foregroundStyle(Ink.cyan)
-                Button {
-                    controller.showModelPicker()
-                } label: {
-                    Text(preferences.selectedAssistantModel).foregroundStyle(Ink.title).lineLimit(1)
-                }
-                .buttonStyle(.plain)
-                .help("Change model (⇧⌘M)")
-                Text("chats stay until the app quits").foregroundStyle(Ink.meta)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            pane("Assistant", active: true) {
+                Text("The Assistant is unavailable.")
+                    .panelFont(14)
+                    .foregroundStyle(Ink.empty)
             }
-            .panelFont(11)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-    }
-
-    private func row(_ index: Int, title: String, detail: String, current: Bool) -> some View {
-        let selected = popup.section == .chats && popup.chatIndex == index
-        return VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-                if current { Circle().fill(Ink.gold).frame(width: 5, height: 5) }
-                Text(title).lineLimit(1).foregroundStyle(selected || current ? Ink.title : Ink.primary)
-            }
-            Text(detail).lineLimit(1).foregroundStyle(Ink.meta).panelFont(10.5)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .pascalSelection(selected)
-        .contentShape(Rectangle())
-        .id(index)
-        .onTapGesture {
-            popup.section = .chats
-            popup.chatIndex = index
-            controller.openAIChatRow(index)
-        }
-    }
-
-    private func answers(_ count: Int) -> String { "\(count) \(count == 1 ? "answer" : "answers")" }
-
-    static func age(_ date: Date) -> String {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .short
-        formatter.dateTimeStyle = .named
-        let now = Date()
-        return now.timeIntervalSince(date) < 60
-            ? "just now" : formatter.localizedString(for: min(date, now), relativeTo: now)
     }
 }
 
@@ -131,6 +57,7 @@ struct QuickPanelAIConversationView: View {
     @ObservedObject var key: AssistantKey
     @ObservedObject var navigation: AppNavigation
     @ObservedObject var preferences: Preferences
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
@@ -145,19 +72,22 @@ struct QuickPanelAIConversationView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .overlay(alignment: .bottomTrailing) { cornerList }
-        .panelFont(13)
+        .animation(reduceMotion ? nil : PascalMetrics.motion, value: popup.layer)
+        .panelFont(13.5)
     }
 
     private var transcript: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
+                LazyVStack(alignment: .leading, spacing: 18) {
                     if assistant.turns.isEmpty && !assistant.isStreaming {
                         intro
                     }
                     ForEach(Array(assistant.turns.enumerated()), id: \.element.id) { index, turn in
-                        exchange(turn.question, turn.answer, sources: turn.citations.count)
-                            .id(index)
+                        exchange(turn.question, turn.answer, sources: turn.citations.count) {
+                            if popup.layer == .chat { popup.section = .conversation }
+                        }
+                        .id(index)
                     }
                     if assistant.isStreaming {
                         exchange(
@@ -165,25 +95,33 @@ struct QuickPanelAIConversationView: View {
                             assistant.liveText.isEmpty ? "Thinking…" : assistant.liveText, sources: 0)
                     }
                     if let error = assistant.error {
-                        Text(error).foregroundStyle(Ink.coral)
+                        Text(error)
+                            .panelFont(13)
+                            .foregroundStyle(Ink.coral)
                     }
                     Color.clear.frame(height: 1).id("end")
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 6)
             }
             .onChange(of: assistant.liveText) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: assistant.turns.count) { _, _ in proxy.scrollTo("end", anchor: .bottom) }
             .onChange(of: popup.focusedTurn) { _, turn in
-                if let turn { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(turn, anchor: .top) } }
+                if let turn {
+                    withAnimation(reduceMotion ? nil : PascalMetrics.motion) {
+                        proxy.scrollTo(turn, anchor: .top)
+                    }
+                }
             }
         }
     }
 
     private var intro: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Ask about your projects, notes, calendar or agents.").foregroundStyle(Ink.footer)
-            HStack(spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Ask about your projects, notes, calendar, or agents.")
+                .panelFont(14)
+                .foregroundStyle(Ink.footer)
+            ChipFlow(spacing: 12) {
                 QuickPanelKeyCaps(keys: "/", label: "Commands")
                 QuickPanelKeyCaps(keys: "⌘K", label: "Actions")
                 QuickPanelKeyCaps(keys: "⇧⌘M", label: "Model")
@@ -192,25 +130,37 @@ struct QuickPanelAIConversationView: View {
             }
             .panelFont(11)
         }
-        .padding(.top, 6)
+        .padding(.top, 4)
     }
 
-    private func exchange(_ question: String, _ answer: String, sources: Int) -> some View {
+    private func exchange(
+        _ question: String, _ answer: String, sources: Int, onTapQuestion: (() -> Void)? = nil
+    ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(">").foregroundStyle(Ink.gold)
-                Text(question).foregroundStyle(Ink.title).fixedSize(horizontal: false, vertical: true)
+                Circle()
+                    .fill(Ink.cyan)
+                    .frame(width: 6, height: 6)
+                    .offset(y: -2)
+                Text(question)
+                    .panelFont(14, weight: .semibold)
+                    .foregroundStyle(Ink.title)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .panelFont(13, weight: .medium)
+            .contentShape(Rectangle())
+            .onTapGesture { onTapQuestion?() }
             VStack(alignment: .leading, spacing: 6) {
                 QuickPanelMarkdownView(text: answer)
                 if sources > 0 {
                     Text("\(sources) \(sources == 1 ? "source" : "sources") cited · open in Daily Workspace to inspect")
-                        .foregroundStyle(Ink.meta).panelFont(11)
+                        .panelFont(11.5)
+                        .foregroundStyle(Ink.meta)
                 }
             }
-            .padding(.leading, 16)
-            .overlay(alignment: .leading) { Rectangle().fill(Ink.idleRule.opacity(0.35)).frame(width: 1) }
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(Ink.idleRule).frame(width: 1)
+            }
         }
     }
 
@@ -221,27 +171,35 @@ struct QuickPanelAIConversationView: View {
                     ? "Add an API key in Settings → AI to chat here."
                     : "The Assistant is off. Nothing is sent until you turn it on in Settings → AI."
             )
+            .panelFont(13.5)
             .foregroundStyle(Ink.footer)
-            Button("Open Settings → AI") {
+            Button {
                 navigation.showSettings(tab: .ai)
                 controller.toggleAIPopup()
                 controller.open(navigation.section)
+            } label: {
+                Text("Open Settings → AI")
+                    .panelFont(12.5, weight: .medium)
+                    .foregroundStyle(Ink.title)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(Capsule().fill(Ink.activePill))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Ink.cyan)
         }
-        .padding(8)
+        .padding(4)
     }
 
     @ViewBuilder private var cornerList: some View {
         switch popup.layer {
         case .actions:
             QuickPanelAIList(
-                title: "ACTIONS",
+                title: "Actions",
                 rows: controller.aiFilteredActions.map {
                     .init(id: $0.id, title: $0.title, symbol: $0.symbol, keys: $0.keys, destructive: $0.destructive)
                 },
-                selected: popup.listIndex, query: popup.listQuery, placeholder: "Search for actions…", status: nil
+                selected: popup.listIndex, query: popup.listQuery, placeholder: "Search actions…", status: nil,
+                onClose: { popup.layer = .chat }
             ) { index in
                 let actions = controller.aiFilteredActions
                 guard actions.indices.contains(index) else { return }
@@ -250,15 +208,16 @@ struct QuickPanelAIConversationView: View {
             }
         case .models:
             QuickPanelAIList(
-                title: "MODELS",
+                title: "Models",
                 rows: controller.aiModelOptions.map { option in
                     .init(
                         id: option.id, title: option.name,
                         symbol: option.id == preferences.selectedAssistantModel ? "checkmark" : "cpu",
-                        keys: option.name == option.id ? "" : option.id)
+                        detail: option.name == option.id ? "" : option.id)
                 },
                 selected: popup.listIndex, query: popup.listQuery, placeholder: "Search models…",
-                status: popup.modelsStatus
+                status: popup.modelsStatus,
+                onClose: { popup.layer = .chat }
             ) { index in
                 let options = controller.aiModelOptions
                 if options.indices.contains(index) { controller.selectModel(options[index]) }
@@ -267,7 +226,7 @@ struct QuickPanelAIConversationView: View {
             let slash = controller.aiSlashActions
             if !slash.isEmpty {
                 QuickPanelAIList(
-                    title: "COMMANDS",
+                    title: "Commands",
                     rows: slash.map { .init(id: $0.id, title: $0.title, symbol: $0.symbol, keys: $0.keys) },
                     selected: popup.listIndex, query: nil, placeholder: "", status: nil
                 ) { index in
@@ -278,7 +237,7 @@ struct QuickPanelAIConversationView: View {
     }
 }
 
-/// The ASK pane: the shared draft. Return asks; `/` shows commands.
+/// The Ask pane: the shared draft. Return asks; `/` shows commands.
 @MainActor
 struct QuickPanelAIComposerView: View {
     @ObservedObject var controller: QuickPanelController
@@ -292,10 +251,14 @@ struct QuickPanelAIComposerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 9) {
-                Text(">").foregroundStyle(Ink.title)
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Ink.cyan)
                 TextField("Ask anything, or / for commands…", text: $navigation.assistantDraft)
                     .textFieldStyle(.plain)
+                    .panelFont(14)
+                    .foregroundStyle(Ink.primary)
                     .focused($fieldFocused)
                     .disabled(!(preferences.assistantEnabled && key.isSaved))
                     .accessibilityLabel("Ask AI")
@@ -309,13 +272,28 @@ struct QuickPanelAIComposerView: View {
                         .foregroundStyle(Ink.meta)
                 }
             }
-            .panelFont(11)
+            .panelFont(11.5)
             .lineLimit(1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if popup.layer == .chat {
+                popup.section = .ask
+                focus()
+            }
+        }
         .onAppear { focus() }
         .onChange(of: popup.layer) { _, _ in focus() }
         .onChange(of: popup.section) { _, _ in focus() }
+        .onChange(of: fieldFocused) { _, focused in
+            if focused && popup.layer == .chat && popup.section != .ask {
+                popup.section = .ask
+            }
+        }
+        .onChange(of: navigation.assistantDraft) { _, _ in
+            if popup.layer == .chat { popup.listIndex = 0 }
+        }
     }
 
     private func focus() {

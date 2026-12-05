@@ -105,6 +105,21 @@ extension QuickPanelController {
         Task { await model.luunaWork.refreshSelectedTicket() }
     }
 
+    func selectBoardCard(lane: Int, card: Int, openDetail: Bool) {
+        guard let value = currentBoard, value.columns.indices.contains(lane) else { return }
+        board.cursor.lane = lane
+        board.cursor.card = min(max(0, card), max(0, value.columns[lane].cards.count - 1))
+        if openDetail {
+            openSelectedBoardCard()
+        } else if board.showsDetail {
+            if value.columns[lane].cards.indices.contains(card), value.columns[lane].cards[card].ticketID != nil {
+                openSelectedBoardCard()
+            } else {
+                board.showsDetail = false
+            }
+        }
+    }
+
     /// [ / ]: the previous or next runtime project, in `lu projects` order. Selecting it is the same selection as
     /// the Projects screen, so the main window follows.
     func cycleBoardProject(reverse: Bool) {

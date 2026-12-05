@@ -10,7 +10,7 @@ extension QuickPanelController {
 
     /// Opens the board for an agent session row; returns false for any other row.
     func openSessionBoardIfSession(_ row: QuickPanelDataRow, alternate: Bool, remove: Bool) -> Bool {
-        if sessionPage != nil, workspacePath == nil, activateBoardRow(row) { return true }
+        if sessionPage != nil, workspacePath == nil, !alternate, !remove, activateBoardRow(row) { return true }
         guard !alternate, !remove, sessionPage == nil, workspacePath == nil,
             row.id.hasPrefix(Self.sessionRowPrefix)
         else { return false }
@@ -28,6 +28,7 @@ extension QuickPanelController {
         updateRows()
         Task {
             await agentSessions.openBoard(session)
+            guard sessionPage == id else { return }
             updateRows()
         }
     }
@@ -41,6 +42,7 @@ extension QuickPanelController {
         }
         Task {
             await agentSessions.openBoard(session)
+            guard sessionPage == id else { return }
             updateRows()
         }
     }
@@ -96,6 +98,7 @@ extension QuickPanelController {
         case "board:copy":
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(row.detail, forType: .string)
+            showToast("Copied session id")
         case "board:transcript":
             guard let path = boardTranscript else { return true }
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])

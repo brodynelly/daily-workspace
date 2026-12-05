@@ -6,8 +6,10 @@ Daily Workspace has two visual systems, each in one place:
   Mantine's default-theme colours in light and dark, the system font for text and Outfit for headings, six tones
   that pair a colour with a shape, hover by background only. Its tokens live in `Shared/Theme`, its components in
   `Shared/Components` and `Shared/Shell`.
-- **The Quick Panel** is a Turbo Pascal-style IDE over the desktop (owner decision, 2026-11-26: keep the Pascal
-  panel style). Its palette, type and pane chrome live in `Features/QuickPanel/QuickPanelPascalTheme.swift`.
+- **The Quick Panel** uses the macOS Frosted Panel design system (`frosted_panel.lua`): translucent graphite HUD
+  glass (`20 pt` continuous corner radius), SF Pro system typography with SF Mono badges/commands, pill search and
+  floating mode dock, status dots with attention glow, and smooth `0.14 s` ease-out transitions. Its tokens and
+  frosted chrome live in `Features/QuickPanel/Skin/QuickPanelPascalTheme.swift`.
 
 A view never draws with literals. `DesignSystemTests.testMainWindowViewsUseTokensNotLiterals` fails on
 `Color(red:)`, numeric `.font(.system(size:))`, numeric `RoundedRectangle(cornerRadius:)`, system text styles
@@ -52,11 +54,12 @@ When a view needs a piece that two features would share, add it here rather than
 
 | Piece | What it is |
 | --- | --- |
-| `PascalInk` | The panel palette: grounds (`overlay`, `band`, `pane`, `header`, `titleBox`, `selection`, `scrim`), rules (`activeRule`, `idleRule`), text (`primary`, `footer`, `meta`, `title`, `inactiveTitle`) and signals (`cyan`, `gold`, `coral`, `notice`). `QuickPanelPascalSkin.Ink` is an alias. |
-| `PascalType` | The VGA face (or the configured font) with a monospaced fallback; `.panelFont(size)` reads it from the environment. |
-| `PascalMetrics` | Band, row and header heights, pane insets, the title's lift into the rule. |
-| `PascalPane(title, active:)` | One IDE window: double rule, boxed title, accessible heading. |
-| `.pascalSelection(selected, focused:)` | The selected-row band, dimmed when its pane is not focused. |
+| `PascalInk` | Frosted panel palette: surfaces (`overlay`, `band`, `toast`, `pane`, `header`, `titleBox`, `selection`, `hover`, `activePill`, `scrim`), hairlines (`activeRule`, `searchRule`, `idleRule`, `subtleRule`), text hierarchy (`title`, `primary`, `footer`, `inactiveTitle`, `empty`, `meta`, `context`) and signals (`cyan` running blue, `gold` amber, `coral` attention red, `notice`, `dotIdle`). `QuickPanelPascalSkin.Ink` is an alias. |
+| `PascalType` | SF Pro system sans for UI copy (`.panelFont(_:)` in `QuickPanelFont.swift`) and SF Mono for badges, commands, metrics, and code (`.panelMonoFont(_:)`). |
+| `PascalMetrics` | Panel (`20 pt`), modal (`16 pt`), card (`12 pt`), row (`8 pt`), and search (`16 pt`) radii, `36 pt` row height, `40 pt` section height, `32 pt` search pill height, and `0.14 s` / `0.16 s` ease-out motion tokens. |
+| `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `12 pt` rounded frosted cards with `0.5 pt` hairline rules. |
+| `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `.pascalSelection` | Shared frosted status dots, monospaced capsule badges, section headers, circular hover icon buttons, chord-split key cap pills, and `8 pt` rounded selection highlights. |
+| `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and `6 pt` rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
 
 ## Review notes (2026-11-26)
 
@@ -75,5 +78,6 @@ controls. Fixed in this pass:
 - Symbol sizes were literal (10, 11, 13, 15, 16, 28). Now `IconRole`, matched to the text beside them.
 - Two unused views (`InfoBanner`, `TaskRow`) used system colours outside the palette and were removed.
 
-Deliberately kept: Settings stays in the main window and Quick Panel keeps its Pascal look (owner decisions in
-AGENTS.md); sentence-case button titles, which are the app's convention throughout.
+Deliberately kept: Settings stays in the main window (owner decision in AGENTS.md); sentence-case button titles,
+which are the app's convention throughout. Quick Panel was overhauled from the Pascal theme to the macOS Frosted
+Panel design system (`frosted_panel.lua`).

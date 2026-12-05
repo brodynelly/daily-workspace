@@ -29,6 +29,11 @@ extension QuickPanelController {
     func activateSelected(alternate: Bool = false, remove: Bool = false) {
         guard rows.indices.contains(selectedIndex) else { return }
         let row = rows[selectedIndex]
+        if currentRoute == .shortcuts, shortcutTool != nil, !remove {
+            let preview = row.keys.isEmpty ? row.title : "\(row.title) · \(row.keys)"
+            showToast(preview)
+            return
+        }
         if openSessionBoardIfSession(row, alternate: alternate, remove: remove) { return }
         if currentRoute == .home, workspacePath == nil, !alternate, !remove, let path = workspaceDetailPath(for: row) {
             openWorkspaceDetail(for: row, path: path)
@@ -42,7 +47,7 @@ extension QuickPanelController {
             return
         }
         if let identity = attentionIdentities[row.id] {
-            activateAttention(identity, alternate: alternate, remove: remove)
+            activateAttention(identity, title: row.title, alternate: alternate, remove: remove)
             return
         }
         if activateSystem(row, remove: remove) { return }
@@ -101,7 +106,9 @@ extension QuickPanelController {
         }
     }
 
-    private func activateAttention(_ identity: QuickPanelAttentionIdentity, alternate: Bool, remove: Bool) {
+    private func activateAttention(
+        _ identity: QuickPanelAttentionIdentity, title: String, alternate: Bool, remove: Bool
+    ) {
         if !remove && !alternate && attentionPreview == nil {
             loadAttentionPreview(identity)
             return
@@ -110,6 +117,8 @@ extension QuickPanelController {
             do {
                 if remove {
                     try await attention.dismiss(identity)
+                    reportError(nil)
+                    showToast("Dismissed \(title)")
                     guard currentRoute == .attention else { return }
                     if attention.rows.isEmpty {
                         hide(restoreFocus: true)
@@ -120,6 +129,7 @@ extension QuickPanelController {
                     }
                 } else {
                     try await attention.goToAgent(identity)
+                    reportError(nil)
                     hide(restoreFocus: false)
                 }
             } catch { reportError(error.localizedDescription) }
@@ -135,6 +145,7 @@ extension QuickPanelController {
                     attentionIdentities[rows[selectedIndex].id] == identity,
                     attentionPreview != nil
                 else { return }
+                reportError(nil)
                 attentionPreview = text
             } catch {
                 guard isVisible, currentRoute == .attention, rows.indices.contains(selectedIndex),
@@ -188,17 +199,25 @@ extension QuickPanelController {
             attentionPreview = nil
             return
         }
-        if let previous = navigationHistory.popLast() {
-            currentRoute = previous.route
-            shortcutTool = previous.shortcutTool
-            workspacePath = previous.workspacePath
-            restoreSessionPage(previous.sessionPage)
-            music.setVisible(isVisible && currentRoute == .music)
-            if isVisible && currentRoute == .music { reloadMusic() }
-            if previous.route == .calendar { loadCalendar() } else { updateRows() }
+        if popNavigationHistory() {
+            updateRows()
             return
         }
         hide(restoreFocus: true)
+    }
+
+    @discardableResult
+    func popNavigationHistory() -> Bool {
+        guard let previous = navigationHistory.popLast() else { return false }
+        currentRoute = previous.route
+        shortcutTool = previous.shortcutTool
+        workspacePath = previous.workspacePath
+        restoreSessionPage(previous.sessionPage)
+        attentionPreview = nil
+        music.setVisible(isVisible && currentRoute == .music)
+        if isVisible && currentRoute == .music { reloadMusic() }
+        if previous.route == .calendar { calendarSnapshot = model?.calendar.todayAgenda() }
+        return true
     }
 
     func cyclePane(reverse: Bool = false) {
@@ -254,7 +273,7 @@ extension QuickPanelController {
             "ok": true,
             "visible": isVisible, "view": currentRoute.rawValue, "query": query,
             "rows": rows.count, "selected": rows.isEmpty ? -1 : selectedIndex,
-            "ready": true, "layout": "pascal-panes", "focus_pane": focusedPane,
+            "ready": true, "layout": "frosted-panel", "focus_pane": focusedPane,
             "music_preview": music.preview, "font": panelFont,
             "preview_visible": attentionPreview != nil,
         ]
@@ -296,7 +315,9 @@ extension QuickPanelController {
     }
 
     func navigate(to route: QuickPanelRoute) {
+        palette.close()
         if currentRoute != route || shortcutTool != nil || workspacePath != nil || sessionPage != nil {
+            dismissToast()
             navigationHistory.append(
                 .init(
                     route: currentRoute, shortcutTool: shortcutTool, workspacePath: workspacePath,

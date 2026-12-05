@@ -125,8 +125,10 @@ extension QuickPanelController {
 
     private func attentionRows() -> [QuickPanelDataRow] {
         let source: [QuickPanelDataRow] = attention.rows.map { item in
+            let agent = item.agent
             let id =
-                "attention:\(item.agent.id):\(item.agent.generation):\(item.agent.instance.utf8.count):\(item.agent.instance):\(item.agent.reason)"
+                "attention:\(agent.id):\(agent.generation):\(agent.instance.utf8.count):"
+                + "\(agent.instance):\(agent.reason)"
             attentionIdentities[id] = item.id
             return .init(
                 id: id, title: item.agent.displayTitle, detail: item.agent.cwd,

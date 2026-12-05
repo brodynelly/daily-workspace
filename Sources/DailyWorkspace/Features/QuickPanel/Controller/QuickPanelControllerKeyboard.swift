@@ -43,7 +43,9 @@ extension QuickPanelController {
                 && (event.keyCode == 51 || event.keyCode == 117
                     || (!modifiers.contains(.option) && !modifiers.contains(.control)
                         && event.characters?.isEmpty == false
-                        && event.characters?.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }) == true)))
+                        && event.characters?.unicodeScalars.allSatisfy {
+                            $0.value >= 32 && $0.value < 0xF700
+                        } == true)))
         }
         return handleKey(
             keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
@@ -112,19 +114,27 @@ extension QuickPanelController {
             return true
         }
         return handleFallbackKey(
-            keyCode, characters: typedCharacters ?? characters, command: command, option: option)
+            keyCode, characters: typedCharacters ?? characters, command: command, option: option,
+            control: modifiers.contains(.control))
     }
 
     /// Popups, zoom and the AI field get keys before panel shortcuts; `nil` continues normal handling.
     private func handleLayerKey(
         keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags, typedCharacters: String?
     ) -> Bool? {
+        let stroke = ShortcutStroke(keyCode: keyCode, characters: characters, modifierFlags: modifiers)
+        if palette.isVisible {
+            if let stroke, commandPaletteBinding?.strokes == [stroke] {
+                toggleCommandPalette()
+                return true
+            }
+            return handlePaletteKey(
+                keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
+        }
         if aiPopup.isVisible {
             return handleAIPopupKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
         }
-        if let stroke = ShortcutStroke(keyCode: keyCode, characters: characters, modifierFlags: modifiers),
-            commandPaletteBinding?.strokes == [stroke]
-        {
+        if let stroke, commandPaletteBinding?.strokes == [stroke] {
             toggleCommandPalette()
             return true
         }
@@ -134,22 +144,20 @@ extension QuickPanelController {
         {
             return true
         }
-        if palette.isVisible {
-            return handlePaletteKey(
-                keyCode: keyCode, characters: typedCharacters ?? characters, modifiers: modifiers)
-        }
         return nil
     }
 
-    private func handleFallbackKey(_ keyCode: UInt16, characters: String, command: Bool, option: Bool) -> Bool {
+    private func handleFallbackKey(
+        _ keyCode: UInt16, characters: String, command: Bool, option: Bool, control: Bool
+    ) -> Bool {
         if currentRoute == .music ? handleMusicFunctionKey(keyCode) : handleRouteFunctionKey(keyCode) {
             return true
         }
-        if characters == "?", !command, !option, focusedPane != "command" {
+        if characters == "?", !command, !option, !control, focusedPane != "command" {
             toggleAIPopup()
             return true
         }
-        guard !command, !option, !characters.isEmpty,
+        guard !command, !option, !control, !characters.isEmpty,
             characters.unicodeScalars.allSatisfy({ $0.value >= 32 && $0.value < 0xF700 }),
             focusedPane != "command"
         else { return false }

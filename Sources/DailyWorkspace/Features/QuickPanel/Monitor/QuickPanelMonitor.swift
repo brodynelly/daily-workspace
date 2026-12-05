@@ -83,6 +83,16 @@ final class QuickPanelMonitor: ObservableObject {
         owner?.updateRows()
     }
 
+    func selectSort(_ target: Sort) {
+        if sort == target {
+            descending.toggle()
+        } else {
+            sort = target
+            descending = target != .name && target != .pid
+        }
+        owner?.updateRows()
+    }
+
     func start(owner: QuickPanelController) {
         self.owner = owner
         guard task == nil else { return }
@@ -186,7 +196,7 @@ struct QuickPanelMonitorView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let left = (geometry.size.width - 12) * 0.56
+            let left = max(0, (geometry.size.width - 12) * 0.56)
             HStack(alignment: .top, spacing: 12) {
                 cpuBox.frame(width: left, height: geometry.size.height)
                 VStack(spacing: 12) {
@@ -199,6 +209,11 @@ struct QuickPanelMonitorView: View {
         .panelFont(11)
         .onAppear { monitor.start(owner: controller) }
         .onDisappear { monitor.stop() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification, object: controller.panel)
+        ) { _ in
+            if controller.currentRoute == .monitor { monitor.start(owner: controller) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("System monitor")
     }
@@ -207,14 +222,16 @@ struct QuickPanelMonitorView: View {
         QuickPanelMonitorBox(
             title: "cpu",
             trailing: "load \(reading.loadAverage.map { String(format: "%.2f", $0) }.joined(separator: " "))"
-                + "  up \(QuickPanelMonitor.duration(reading.uptime))", fill: true
+                + " · up \(QuickPanelMonitor.duration(reading.uptime))", fill: true
         ) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(String(format: "%.0f%%", reading.totalLoad * 100))
-                        .panelFont(22, weight: .semibold)
+                        .panelMonoFont(22, weight: .semibold)
                         .foregroundStyle(QuickPanelMeter.color(reading.totalLoad))
-                    Text("total · \(reading.coreLoads.count) cores").foregroundStyle(Ink.meta)
+                    Text("total · \(reading.coreLoads.count) cores")
+                        .panelFont(12)
+                        .foregroundStyle(Ink.meta)
                 }
                 QuickPanelAreaGraph(values: monitor.cpuHistory, maximum: 1, length: QuickPanelMonitor.historyLength)
                     .frame(minHeight: 40, maxHeight: .infinity)
@@ -225,7 +242,7 @@ struct QuickPanelMonitorView: View {
 
     private var cores: some View {
         let cores = reading.coreLoads
-        let columns = cores.count > 8 ? 2 : 1
+        let columns = cores.count > 16 ? 3 : (cores.count > 8 ? 2 : 1)
         let perColumn = max(1, (cores.count + columns - 1) / columns)
         return HStack(alignment: .top, spacing: 16) {
             ForEach(0..<columns, id: \.self) { column in
@@ -233,9 +250,12 @@ struct QuickPanelMonitorView: View {
                     let slice = Array(cores.enumerated().dropFirst(column * perColumn).prefix(perColumn))
                     ForEach(slice, id: \.offset) { core in
                         HStack(spacing: 6) {
-                            Text(String(format: "C%-2d", core.offset)).foregroundStyle(Ink.meta)
+                            Text(String(format: "C%-2d", core.offset))
+                                .panelMonoFont(10.5)
+                                .foregroundStyle(Ink.meta)
                             QuickPanelMeter(fraction: core.element).frame(height: 6)
                             Text(String(format: "%3.0f%%", core.element * 100))
+                                .panelMonoFont(10.5)
                                 .foregroundStyle(QuickPanelMeter.color(core.element))
                                 .frame(width: 34, alignment: .trailing)
                         }
@@ -247,10 +267,13 @@ struct QuickPanelMonitorView: View {
 
     private var memoryBox: some View {
         let total = Double(max(1, reading.memoryTotal))
-        let free = reading.memoryTotal &- reading.memoryUsed &- reading.memoryCached
+        let remaining = reading.memoryTotal > reading.memoryUsed ? reading.memoryTotal - reading.memoryUsed : 0
+        let free = remaining > reading.memoryCached ? remaining - reading.memoryCached : 0
         let diskUsed = max(0, reading.diskTotal - reading.diskFree)
-        return QuickPanelMonitorBox(title: "mem", trailing: QuickPanelMonitor.bytes(reading.memoryTotal), fill: true) {
-            VStack(spacing: 7) {
+        return QuickPanelMonitorBox(
+            title: "memory", trailing: QuickPanelMonitor.bytes(reading.memoryTotal), fill: true
+        ) {
+            VStack(spacing: 6) {
                 meterRow("used", Double(reading.memoryUsed) / total, QuickPanelMonitor.bytes(reading.memoryUsed))
                 meterRow(
                     "cached", Double(reading.memoryCached) / total, QuickPanelMonitor.bytes(reading.memoryCached),
@@ -259,7 +282,7 @@ struct QuickPanelMonitorView: View {
                 meterRow(
                     "swap", reading.swapTotal == 0 ? 0 : Double(reading.swapUsed) / Double(reading.swapTotal),
                     QuickPanelMonitor.bytes(reading.swapUsed))
-                Rectangle().fill(Ink.idleRule.opacity(0.3)).frame(height: 1)
+                Rectangle().fill(Ink.subtleRule).frame(height: 0.5)
                 meterRow(
                     "disk /", reading.diskTotal == 0 ? 0 : Double(diskUsed) / Double(reading.diskTotal),
                     "\(QuickPanelMonitor.bytes(reading.diskFree)) free")
@@ -279,7 +302,7 @@ struct QuickPanelMonitorView: View {
 
     private var networkBox: some View {
         QuickPanelMonitorBox(
-            title: "net",
+            title: "network",
             trailing: "session ▼\(QuickPanelMonitor.bytes(Int64(monitor.sessionIn))) "
                 + "▲\(QuickPanelMonitor.bytes(Int64(monitor.sessionOut)))"
         ) {
@@ -292,13 +315,16 @@ struct QuickPanelMonitorView: View {
 
     private func netRow(_ arrow: String, _ color: Color, _ rate: Double, _ history: [Double]) -> some View {
         HStack(spacing: 8) {
-            Text(arrow).foregroundStyle(color)
+            Text(arrow).panelMonoFont(11, weight: .semibold).foregroundStyle(color)
             VStack(alignment: .leading, spacing: 1) {
-                Text(QuickPanelMonitor.rate(rate)).foregroundStyle(Ink.primary)
-                Text("peak \(QuickPanelMonitor.rate(history.max() ?? 0))").foregroundStyle(Ink.meta)
-                    .panelFont(9.5)
+                Text(QuickPanelMonitor.rate(rate))
+                    .panelMonoFont(11, weight: .medium)
+                    .foregroundStyle(Ink.primary)
+                Text("peak \(QuickPanelMonitor.rate(history.max() ?? 0))")
+                    .panelMonoFont(10)
+                    .foregroundStyle(Ink.meta)
             }
-            .frame(width: 104, alignment: .leading)
+            .frame(width: 108, alignment: .leading)
             QuickPanelAreaGraph(
                 values: history, maximum: max(1, history.max() ?? 1), length: QuickPanelMonitor.historyLength,
                 tint: color)
@@ -310,9 +336,13 @@ struct QuickPanelMonitorView: View {
         _ name: String, _ fraction: Double, _ value: String, tint: Color? = nil
     ) -> some View {
         HStack(spacing: 8) {
-            Text(name).foregroundStyle(Ink.meta).frame(width: 50, alignment: .leading)
-            QuickPanelMeter(fraction: fraction, tint: tint).frame(height: 7)
-            Text(value).foregroundStyle(Ink.primary).lineLimit(1).frame(width: 112, alignment: .trailing)
+            Text(name).panelFont(11.5).foregroundStyle(Ink.meta).frame(width: 50, alignment: .leading)
+            QuickPanelMeter(fraction: fraction, tint: tint).frame(height: 6)
+            Text(value)
+                .panelMonoFont(11)
+                .foregroundStyle(Ink.primary)
+                .lineLimit(1)
+                .frame(width: 112, alignment: .trailing)
         }
     }
 }
