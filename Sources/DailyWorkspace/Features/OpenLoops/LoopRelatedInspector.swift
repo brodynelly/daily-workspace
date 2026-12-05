@@ -101,7 +101,7 @@ struct LoopRelatedInspector: View {
     }
 
     @ViewBuilder
-    private func section<Value: Identifiable & Equatable, Row: View>(
+    private func section<Value: Identifiable & Equatable & Sendable, Row: View>(
         _ title: String, _ read: LoopRelatedContext.Read<Value>, @ViewBuilder row: @escaping (Value) -> Row
     ) -> some View {
         VStack(alignment: .leading, spacing: Space.s2) {

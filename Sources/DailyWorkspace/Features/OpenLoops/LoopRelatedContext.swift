@@ -8,21 +8,21 @@ import Foundation
 @MainActor
 final class LoopRelatedContext: ObservableObject {
     /// One section's read: not started, under way, read (with what may be missing), or not readable and why.
-    enum Read<Value>: Equatable where Value: Equatable {
+    enum Read<Value>: Equatable, Sendable where Value: Equatable & Sendable {
         case idle
         case reading
         case read([Value], missing: String?)
         case unavailable(String)
     }
 
-    struct Note: Identifiable, Equatable {
+    struct Note: Identifiable, Equatable, Sendable {
         let path: String
         let shared: [String]
         var id: String { path }
         var title: String { URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent }
     }
 
-    struct Ticket: Identifiable, Equatable {
+    struct Ticket: Identifiable, Equatable, Sendable {
         let projectID: String
         let ticketID: String
         let title: String
@@ -32,7 +32,7 @@ final class LoopRelatedContext: ObservableObject {
         var id: String { "\(projectID)/\(ticketID)" }
     }
 
-    struct Event: Identifiable, Equatable {
+    struct Event: Identifiable, Equatable, Sendable {
         let id: String
         let title: String
         let start: Date

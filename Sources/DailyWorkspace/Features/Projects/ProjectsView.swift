@@ -43,6 +43,9 @@ struct ProjectsView: View {
     @State private var query = ""
     @State private var width: CGFloat = 0
     @State private var listRequested = false
+    /// The hub a confirmed "Snapshot to vault" writes under, while its confirmation is shown.
+    @State private var snapshotHub: String?
+    @State private var snapshotMessage: String?
 
     private var hasSelection: Bool { projects.selectedLuuna != nil || projects.detail != nil }
 
@@ -59,6 +62,22 @@ struct ProjectsView: View {
             }
             .screenTitle(title)
             .screenToolbar { toolbarItems }
+            .confirmationDialog(
+                "Propose Luuna snapshots for review?",
+                isPresented: Binding(get: { snapshotHub != nil }, set: { if !$0 { snapshotHub = nil } })
+            ) {
+                Button("Propose for review") { if let snapshotHub { snapshot(hubPath: snapshotHub) } }
+            } message: {
+                Text(snapshotHub.map(Self.snapshotDescription) ?? "")
+            }
+            .alert(
+                "Snapshot to vault",
+                isPresented: Binding(get: { snapshotMessage != nil }, set: { if !$0 { snapshotMessage = nil } })
+            ) {
+                Button("OK") {}
+            } message: {
+                Text(snapshotMessage ?? "")
+            }
             .task {
                 if projects.hubs == nil { await projects.refresh() }
                 if luuna.projects.value == nil, !luuna.isRefreshing { await luuna.refresh() }
@@ -85,6 +104,14 @@ struct ProjectsView: View {
             }
             .help("Show the project note, where you left off, repositories and runtime facts")
         }
+        if projects.selectedLuuna != nil {
+            Button {
+                startSnapshot()
+            } label: {
+                Label("Snapshot to vault", systemImage: "square.and.arrow.down.on.square")
+            }
+            .help("Propose the board, expertise, prompts and roots as notes in the project's luuna folder, for review")
+        }
         Button {
             refresh()
         } label: {
@@ -92,6 +119,31 @@ struct ProjectsView: View {
         }
         .disabled(luuna.isRefreshing || luunaWork.isRefreshing || knowledge.isRefreshing)
         .help("Read the projects and the selected project from Luuna again")
+    }
+
+    private func startSnapshot() {
+        guard let binding = projects.selectedLuuna else { return }
+        switch LuunaVaultSnapshot.hubPath(for: binding, associations: projects.associations) {
+        case .success(let hub): snapshotHub = hub
+        case .failure(let refusal): snapshotMessage = refusal.message
+        }
+    }
+
+    private func snapshot(hubPath: String) {
+        guard let binding = projects.selectedLuuna else { return }
+        let target = LuunaVaultSnapshot.Target(binding: binding, name: title, hubPath: hubPath)
+        snapshotMessage =
+            LuunaVaultSnapshot.propose(
+                target, work: luunaWork, knowledge: knowledge, changes: model.vaultChanges
+            ).summary
+    }
+
+    static func snapshotDescription(hubPath: String) -> String {
+        let folder =
+            LuunaSnapshotMarkdown.path(for: .board, hubPath: hubPath)
+            .map { ($0 as NSString).deletingLastPathComponent } ?? hubPath
+        return "Board, Expertise, Prompts and Roots, as last read from Luuna, become board.md, expertise.md, "
+            + "prompts.md and roots.md in \(folder)/. Each waits in the Assistant’s Changes until you apply it."
     }
 
     private func refresh() {
