@@ -54,13 +54,25 @@ struct GmailSettingsSection: View {
         .onAppear { gmail.reload() }
     }
 
-    private var status: (label: String, tone: Tone, detail: String) {
+    private struct Status {
+        let label: String
+        let tone: Tone
+        let detail: String
+
+        init(_ label: String, _ tone: Tone, _ detail: String) {
+            self.label = label
+            self.tone = tone
+            self.detail = detail
+        }
+    }
+
+    private var status: Status {
         switch gmail.state {
-        case .needsClient: return ("Not set up", .neutral, "Add your Google OAuth client first.")
-        case .signedOut: return ("Not connected", .neutral, "Connect to sign in with Google.")
-        case .signingIn: return ("Waiting for Google", .active, "Finish signing in in your browser.")
-        case .connected: return ("Connected", .success, "The refresh token is in the Keychain.")
-        case .failed(let reason): return ("Not connected", .attention, reason)
+        case .needsClient: return Status("Not set up", .neutral, "Add your Google OAuth client first.")
+        case .signedOut: return Status("Not connected", .neutral, "Connect to sign in with Google.")
+        case .signingIn: return Status("Waiting for Google", .active, "Finish signing in in your browser.")
+        case .connected: return Status("Connected", .success, "The refresh token is in the Keychain.")
+        case .failed(let reason): return Status("Not connected", .attention, reason)
         }
     }
 }

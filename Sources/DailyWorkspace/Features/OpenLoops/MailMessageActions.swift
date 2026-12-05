@@ -25,7 +25,8 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .open: return "↵"
         case .archive: return "e"
-        case .markRead, .markUnread: return "u"
+        case .markRead: return "u"
+        case .markUnread: return "⇧U"
         case .flag, .unflag: return "s"
         case .reply: return "r"
         }

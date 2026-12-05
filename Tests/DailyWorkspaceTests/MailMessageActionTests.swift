@@ -20,6 +20,8 @@ final class MailMessageActionTests: XCTestCase {
         XCTAssertEqual(MailMessageAction.forKey("s", loop: unread), .flag)
         XCTAssertEqual(MailMessageAction.forKey("s", loop: flagged), .unflag)
         XCTAssertNil(MailMessageAction.forKey("x", loop: unread))
+        XCTAssertEqual(MailMessageAction.markRead.key, "u")
+        XCTAssertEqual(MailMessageAction.markUnread.key, "⇧U")
     }
 
     func testOnlyMailRowsOfferMailActions() {

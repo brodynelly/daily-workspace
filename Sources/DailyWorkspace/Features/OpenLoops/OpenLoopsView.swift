@@ -216,8 +216,11 @@ struct OpenLoopsView: View {
     private var nothingNeedsYou: String {
         unreadSources.isEmpty ? "Nothing needs you." : "Nothing open in the sources that were read."
     }
+}
 
-    // MARK: Feedback from the app's own stores
+// MARK: Feedback from the app's own stores
+
+extension OpenLoopsView {
 
     @ViewBuilder private var feedback: some View {
         if let mailResult {

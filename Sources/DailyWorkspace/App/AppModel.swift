@@ -270,9 +270,11 @@ final class AppModel: ObservableObject {
             return .rejected("Could not add to today's note: \(error.localizedDescription)")
         }
     }
+}
 
-    // MARK: System observers
+// MARK: System observers
 
+extension AppModel {
     private func startObserving() {
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
             $0.systemReduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
