@@ -136,8 +136,9 @@ extension LuunaAgentTurn {
                 beginRequest()
                 finishRequest(response)
                 outcome.usage += response.usage
-                outcome.contextTokens = response.usage.totalInputTokens
             }
+            // The last message's request sets the context size, whether or not it was received as an event.
+            if response.usage.totalInputTokens > 0 { outcome.contextTokens = response.usage.totalInputTokens }
             append(response)
             if !response.toolUses.isEmpty {
                 outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: response.toolUses)))

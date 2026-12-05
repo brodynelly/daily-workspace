@@ -187,6 +187,10 @@ enum HostLine {
         #"{"type":"deleted","reply_to":"\#(id)"}"#
     }
 
+    static func deletedAll(_ id: String, count: Int) -> String {
+        #"{"type":"deleted","reply_to":"\#(id)","count":\#(count)}"#
+    }
+
     /// A pending call as `opened.pending_tool_calls` lists it.
     static func pending(_ call: String, _ name: String, input: String, park: String) -> String {
         #"{"turn_id":"t1","call_id":"\#(call)","name":"\#(name)","input":\#(input),"park_token":"\#(park)"}"#

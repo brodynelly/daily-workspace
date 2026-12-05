@@ -149,45 +149,78 @@ final class LuunaAgentEngine: AssistantRunEngine {
         deleteOnHost([luuna])
     }
 
-    /// Every saved chat was deleted: discard every conversation this app session knows, except `kept`.
+    /// Every saved chat was deleted: discard every conversation this app session knows, except `kept`, and ask Luuna
+    /// to delete every other conversation of this app's profile, including copies from earlier launches (A11).
     func discardAll(except kept: UUID?) {
         let gone = conversations.filter { $0.key != kept }
         carriedNotices = carriedNotices.filter { $0.key == kept }
+        unconfirmedPartials = unconfirmedPartials.filter { $0.key == kept }
         for (conversation, luuna) in gone {
             conversations[conversation] = nil
             answered[luuna] = nil
         }
-        deleteOnHost(gone.values.sorted())
+        let keep = kept.flatMap { conversations[$0] }.map { [$0] } ?? []
+        schedule { try await self.deleteAll(keep: keep, known: gone.values.sorted()) }
     }
 
     private func deleteOnHost(_ ids: [String]) {
         guard !ids.isEmpty else { return }
+        schedule { try await self.delete(ids) }
+    }
+
+    /// Run `work` after any earlier delete; a failure is logged by code only.
+    private func schedule(_ work: @escaping @MainActor () async throws -> Void) {
         let previous = deletion
         deletion = Task { @MainActor in
             await previous?.value
             do {
-                try await self.delete(ids)
+                try await work()
             } catch {
                 Log.assistant.error("Luuna conversation delete failed: \(Log.code(error), privacy: .public)")
             }
         }
     }
 
-    /// One connection: `hello`, then a `delete` per conversation. `not_found` counts as deleted.
-    private func delete(_ ids: [String]) async throws {
-        guard let token = try credentials.token() else { return }
+    /// A `hello`ed connection for deleting; nil when no token is saved.
+    private func deletingClient() async throws -> LuunaAgentClient? {
+        guard let token = try credentials.token() else { return nil }
         let sealKey = try credentials.sealKey()
         let connection = try await connector.connect(to: try await socket())
         let client = LuunaAgentClient(connection: connection)
-        defer { client.close() }
         let hello = try await client.request(
             .hello(token: token, sealKey: sealKey, clientVersion: clientVersion))
-        guard case .helloOK = hello else { throw Self.failure(hello) }
+        guard case .helloOK = hello else {
+            client.close()
+            throw Self.failure(hello)
+        }
+        return client
+    }
+
+    /// One connection: `hello`, then a `delete` per conversation. `not_found` counts as deleted.
+    private func delete(_ ids: [String]) async throws {
+        guard let client = try await deletingClient() else { return }
+        defer { client.close() }
+        try await delete(ids, on: client)
+    }
+
+    private func delete(_ ids: [String], on client: LuunaAgentClient) async throws {
         for id in ids {
             let reply = try await client.request(.delete(conversationID: id))
             if case .error(let code) = reply, code != "not_found" {
                 Log.assistant.error("Luuna refused a conversation delete: \(code, privacy: .public)")
             }
+        }
+    }
+
+    /// `delete_all` keeping `keep`; a host that predates it (`unknown_type`) gets a `delete` per `known` id instead.
+    private func deleteAll(keep: [String], known: [String]) async throws {
+        guard let client = try await deletingClient() else { return }
+        defer { client.close() }
+        let reply = try await client.request(.deleteAll(keep: keep))
+        switch reply {
+        case .deleted: return
+        case .error(code: "unknown_type"): try await delete(known, on: client)
+        default: throw Self.failure(reply)
         }
     }
 

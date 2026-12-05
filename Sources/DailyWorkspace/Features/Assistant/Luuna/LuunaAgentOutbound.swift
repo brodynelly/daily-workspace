@@ -14,6 +14,9 @@ enum LuunaAgentOutbound {
     case cancel(conversationID: String, keepPartial: Bool = false)
     case history(conversationID: String)
     case delete(conversationID: String)
+    /// Amendment A11: delete every conversation of this app's profile except `keep`, including copies from earlier
+    /// launches whose ids the app never kept.
+    case deleteAll(keep: [String])
 
     static let protocolVersion = 1
     static let clientName = "daily-workspace"
@@ -27,6 +30,7 @@ enum LuunaAgentOutbound {
         case .cancel: return "cancel"
         case .history: return "history"
         case .delete: return "delete"
+        case .deleteAll: return "delete_all"
         }
     }
 
@@ -62,6 +66,8 @@ enum LuunaAgentOutbound {
             return members
         case .history(let conversationID), .delete(let conversationID):
             return [("conversation_id", .string(conversationID))]
+        case .deleteAll(let keep):
+            return [("keep", .array(keep.map { .string($0) }))]
         }
     }
 }

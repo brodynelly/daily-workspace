@@ -206,6 +206,7 @@ final class LuunaAgentRecoveryTests: XCTestCase {
         XCTAssertEqual(session.lastRunSummary?.requests, 1)
         XCTAssertEqual(session.lastRunSummary?.usage.outputTokens, 7)
         XCTAssertEqual(session.lastRunSummary?.usage.inputTokens, 30)
+        XCTAssertEqual(session.turns.first?.contextTokens, 30, "the last message sets the context size")
     }
 
     func testStopAfterAWriteKeepsItAndCancelsKeepingTheCompletedPart() async throws {

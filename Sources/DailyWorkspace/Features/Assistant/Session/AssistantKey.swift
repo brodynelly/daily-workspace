@@ -19,6 +19,7 @@ final class AssistantKey: ObservableObject {
     private let deferInitialRead: Bool
     private var hasStartedRead = false
     private var refreshGeneration = 0
+    private var agentTokenGeneration = 0
     private var provider: AssistantProvider = .anthropic
     /// The engine Settings chose: it decides which credential `canAsk` needs.
     @Published private(set) var engine = AssistantEngine.local
@@ -64,18 +65,37 @@ final class AssistantKey: ObservableObject {
     }
 
     /// Read whether Luuna's agent token is saved. Only while the engine is `luuna`, so the local engine never
-    /// touches the Luuna Keychain service.
+    /// touches the Luuna Keychain service. With background reads the Keychain is read off the main actor, and a
+    /// result that a newer read or engine change superseded is dropped.
     func refreshAgentToken() {
+        agentTokenGeneration += 1
         guard engine == .luuna, let agentTokenStore else {
             agentTokenSaved = false
             return
         }
+        guard backgroundReads else {
+            agentTokenSaved = Self.agentTokenSaved(in: agentTokenStore)
+            return
+        }
+        let generation = agentTokenGeneration
+        Task.detached { [weak self] in
+            let saved = Self.agentTokenSaved(in: agentTokenStore)
+            await self?.finishAgentTokenRefresh(generation: generation, saved: saved)
+        }
+    }
+
+    private func finishAgentTokenRefresh(generation: Int, saved: Bool) {
+        guard agentTokenGeneration == generation, engine == .luuna else { return }
+        agentTokenSaved = saved
+    }
+
+    private nonisolated static func agentTokenSaved(in store: APIKeyStore) -> Bool {
         do {
-            let token = try agentTokenStore.read()?.trimmingCharacters(in: .whitespacesAndNewlines)
-            agentTokenSaved = token?.isEmpty == false
+            let token = try store.read()?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return token?.isEmpty == false
         } catch {
             Log.assistant.error("Luuna agent token could not be read: \(Log.code(error), privacy: .public)")
-            agentTokenSaved = false
+            return false
         }
     }
 
