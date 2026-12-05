@@ -31,6 +31,9 @@ final class GmailAccount: ObservableObject {
     private var loopback: GmailLoopback?
     /// Counts sign-in attempts; Cancel sign-in moves it on so a late answer is ignored.
     private var signInAttempt = 0
+    /// Moves on whenever the account or client changes, so a token or address fetched for the old one is dropped.
+    private var accountGeneration = 0
+    private var address: String?
 
     init(
         store: AccountKeyStore = KeychainAPIKeyStore(service: keyService),
@@ -63,7 +66,7 @@ final class GmailAccount: ObservableObject {
             // A token belongs to the client that issued it: a new client needs a new sign-in.
             if changed {
                 try store.account("refresh-token").save("")
-                tokens = nil
+                forgetAccount()
             }
             try store.account("client-id").save(id)
             try store.account("client-secret").save(secret)
@@ -110,6 +113,7 @@ final class GmailAccount: ObservableObject {
             guard attempt == signInAttempt else { return }
             guard let refresh = tokens.refresh else { throw GmailOAuth.Failure.token("no refresh token") }
             try store.account("refresh-token").save(refresh)
+            forgetAccount()
             self.tokens = tokens
             state = .connected
             NSApp.activate()
@@ -133,7 +137,7 @@ final class GmailAccount: ObservableObject {
     func disconnect() {
         let refresh = try? refreshToken()
         try? store.account("refresh-token").save("")
-        tokens = nil
+        forgetAccount()
         reload()
         onChange?()
         guard let refresh, !refresh.isEmpty, let revoke = URL(string: "https://oauth2.googleapis.com/revoke") else {
@@ -197,9 +201,10 @@ final class GmailAccount: ObservableObject {
     /// Runs one action on a Gmail message. Nil once Gmail confirmed it, or the reason it did not happen.
     func perform(_ action: MailMessageAction, messageID: String) async -> String? {
         guard let change = GmailOpenLoopReader.labelChange(action) else {
-            guard let url = GmailOpenLoopReader.webURL(messageID: messageID), NSWorkspace.shared.open(url) else {
-                return "Gmail could not be opened."
-            }
+            guard let account = await emailAddress(),
+                let url = GmailOpenLoopReader.webURL(messageID: messageID, account: account),
+                NSWorkspace.shared.open(url)
+            else { return "Gmail could not be opened." }
             return nil
         }
         guard let refresh = try? refreshToken(), !refresh.isEmpty else { return "Gmail is not connected." }
@@ -221,9 +226,36 @@ final class GmailAccount: ObservableObject {
         guard let id = try clientID(), let secret = try store.account("client-secret").read() else {
             throw GmailClient.Failure.unauthorized
         }
+        let generation = accountGeneration
         let fresh = try await GmailOAuth.refresh(token: refresh, clientID: id, secret: secret, session: session)
+        // A disconnect, new client or new sign-in while Google answered: this token is for an account that is gone.
+        guard generation == accountGeneration else { throw GmailClient.Failure.unauthorized }
         tokens = fresh
         return fresh.access
+    }
+
+    /// The connected account's address, read once per account.
+    private func emailAddress() async -> String? {
+        if let address { return address }
+        guard let refresh = try? refreshToken(), !refresh.isEmpty else { return nil }
+        let generation = accountGeneration
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        guard
+            let found = try? await GmailClient(
+                token: try await accessToken(refresh: refresh, session: session), session: session
+            ).emailAddress(),
+            generation == accountGeneration
+        else { return nil }
+        address = found
+        return found
+    }
+
+    /// Forgets the cached token and address and makes any request in flight stale.
+    private func forgetAccount() {
+        accountGeneration += 1
+        tokens = nil
+        address = nil
     }
 
     private func clientID() throws -> String? { try store.account("client-id").read() }

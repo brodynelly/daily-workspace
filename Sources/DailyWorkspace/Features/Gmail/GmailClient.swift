@@ -37,6 +37,14 @@ struct GmailClient: Sendable {
         return (ids, object["nextPageToken"] != nil)
     }
 
+    /// The connected account's address, so web links open that mailbox and not the browser's first account.
+    func emailAddress() async throws -> String {
+        guard let address = try await json(URL(string: Self.base + "/profile"))["emailAddress"] as? String,
+            !address.isEmpty
+        else { throw Failure.unauthorized }
+        return address
+    }
+
     /// One message's subject and labels (metadata only).
     func message(_ id: String) async throws -> Message {
         var components = URLComponents(string: Self.base + "/messages/" + Self.pathSegment(id))
@@ -130,7 +138,13 @@ enum GmailOpenLoopReader {
     }
 
     /// The message in Gmail on the web, where Open and Reply take the person (replies are sent from there).
-    static func webURL(messageID: String) -> URL? {
-        URL(string: "https://mail.google.com/mail/u/0/#all/" + GmailClient.pathSegment(messageID))
+    /// `account` (the connected address) picks the mailbox through `authuser`; `/u/0/` would be whichever account
+    /// the browser has first.
+    static func webURL(messageID: String, account: String) -> URL? {
+        var components = URLComponents(string: "https://mail.google.com/mail/")
+        // Fully escaped, so a "+" in the address is not read as a space.
+        components?.percentEncodedQuery = "authuser=" + GmailClient.pathSegment(account)
+        components?.fragment = "all/" + GmailClient.pathSegment(messageID)
+        return components?.url
     }
 }

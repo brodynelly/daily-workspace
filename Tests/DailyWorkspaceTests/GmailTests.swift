@@ -66,4 +66,12 @@ final class GmailTests: XCTestCase {
         XCTAssertEqual(GmailOpenLoopReader.labelChange(.flag)?.add, ["STARRED"])
         XCTAssertNil(GmailOpenLoopReader.labelChange(.reply))
     }
+
+    func testWebLinksOpenTheConnectedAccount() {
+        let url = GmailOpenLoopReader.webURL(messageID: "18c2abc", account: "me+work@example.com")
+        XCTAssertEqual(url?.host, "mail.google.com")
+        let items = url.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.queryItems }
+        XCTAssertEqual(items?.first { $0.name == "authuser" }?.value, "me+work@example.com")
+        XCTAssertEqual(url?.fragment, "all/18c2abc")
+    }
 }
