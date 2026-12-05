@@ -89,6 +89,7 @@ extension AppModel {
         luunaCredentialGeneration += 1
         luunaCredentialLoading = false
         luunaSettingsNotice = nil
+        Self.logMissingLuunaToken(savedToken, origin: origin)
         luuna.connect(origin: origin, token: savedToken)
         luunaWorkToken = savedToken
         bindLuunaWork(projects.selectedLuuna)
@@ -121,6 +122,13 @@ extension AppModel {
         }
     }
 
+    /// Without a token the app makes no `lu` calls, so the Debug Log would otherwise stay silent. Logged once per
+    /// connection change (launch credential load or a save); names only the origin, never a token.
+    static func logMissingLuunaToken(_ token: String?, origin: LuunaOrigin) {
+        guard token?.isEmpty ?? true else { return }
+        Log.luuna.notice("Luuna: no token saved for \(origin.description, privacy: .public)")
+    }
+
     private func applyLuunaCredentialLoad(
         token: String?, notice: String?, origin: LuunaOrigin, generation: Int
     ) {
@@ -129,6 +137,7 @@ extension AppModel {
         if let notice {
             luunaSettingsNotice = [luunaSettingsNotice, notice].compactMap { $0 }.joined(separator: " ")
         }
+        Self.logMissingLuunaToken(token, origin: origin)
         luuna.connect(origin: origin, token: token)
         luunaWorkToken = token
         bindLuunaWork(projects.selectedLuuna)
