@@ -129,6 +129,29 @@ final class QuickPanelBoardTests: XCTestCase {
             "Choose a Luuna project with [ or ], or on Projects.")
     }
 
+    /// The lanes that fit always include the cursor's lane, fill the row and never start past the end.
+    func testTheLaneWindowAlwaysShowsTheCursorsLane() {
+        for count in 0...11 {
+            for visible in 1...6 {
+                for remembered in -1...12 {
+                    for cursor in 0..<max(1, count) {
+                        let first = QuickPanelBoardView.firstVisibleLane(
+                            remembered: remembered, cursor: cursor, visible: visible, count: count)
+                        XCTAssertGreaterThanOrEqual(first, 0)
+                        guard count > visible else {
+                            XCTAssertEqual(first, 0)
+                            continue
+                        }
+                        XCTAssertLessThanOrEqual(first + visible, count, "the window is always full")
+                        XCTAssertTrue((first..<first + visible).contains(cursor), "the cursor's lane is shown")
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(QuickPanelBoardView.visibleLanes(available: 880, lanes: 5), 4)
+        XCTAssertEqual(QuickPanelBoardView.visibleLanes(available: 100, lanes: 5), 1)
+    }
+
     func testTheBoardLaysOutInThePascalSkin() async throws {
         let (panel, model) = await makePanel()
         press(panel, "bll")

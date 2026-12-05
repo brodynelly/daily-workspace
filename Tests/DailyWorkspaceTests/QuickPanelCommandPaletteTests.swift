@@ -43,6 +43,72 @@ final class QuickPanelCommandPaletteTests: XCTestCase {
         XCTAssertTrue(panel.visiblePaletteItems.allSatisfy { $0.group == "File" })
     }
 
+    func testInterfaceSizeItemsCheckTheCurrentSizeAndStoreTheChoice() {
+        let model = AppModel(dependencies: .test())
+        let panel = QuickPanelController()
+        panel.model = model
+        let groups = panel.paletteItems.map(\.group).reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+        XCTAssertEqual(groups, ["Go to", "Actions", "Appearance", "Daily Workspace"], "each group is contiguous")
+        let sizes = panel.paletteItems.filter { $0.id.hasPrefix("interfaceSize:") }
+        XCTAssertEqual(
+            sizes.map(\.title), ["Interface Size: Default", "Interface Size: Large", "Interface Size: Larger"])
+        XCTAssertEqual(sizes.map(\.checked), [true, false, false])
+        XCTAssertTrue(sizes.allSatisfy { $0.group == "Appearance" })
+
+        XCTAssertTrue(panel.handleKey(keyCode: 40, characters: "k", modifiers: .command))
+        for character in "larger" {
+            XCTAssertTrue(panel.handleKey(keyCode: 0, characters: String(character)))
+        }
+        XCTAssertEqual(panel.visiblePaletteItems.map(\.id), ["interfaceSize:larger"])
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertFalse(panel.palette.isVisible)
+        XCTAssertEqual(panel.interfaceSize, .larger)
+        XCTAssertEqual(model.preferences.quickPanelZoom[QuickPanelInterfaceSize.preferenceKey], 1.25)
+        XCTAssertEqual(panel.paletteItems.filter(\.checked).map(\.id), ["interfaceSize:larger"])
+
+        panel.paletteItems.first { $0.id == "interfaceSize:standard" }?.perform()
+        XCTAssertEqual(panel.interfaceSize, .standard)
+        XCTAssertNil(model.preferences.quickPanelZoom[QuickPanelInterfaceSize.preferenceKey])
+    }
+
+    func testActionPanelSizesToItsRows() {
+        typealias Layout = QuickPanelCommandPaletteOverlay.Layout
+        let item = { (id: String, group: String) in
+            QuickPanelPaletteItem(id: id, title: id, symbol: "circle", group: group) {}
+        }
+        XCTAssertEqual(Layout.listHeight(for: []), Layout.emptyHeight)
+        let items = [item("a", "One"), item("b", "One"), item("c", "Two")]
+        XCTAssertEqual(
+            Layout.listHeight(for: items), 3 * Layout.rowHeight + 2 * Layout.labelHeight + 2 * Layout.listInset)
+    }
+
+    func testOnlyRunningAttentionAndStaleStatusesAreTintedTags() {
+        XCTAssertEqual(QuickPanelRowSignal(status: "running"), .running)
+        XCTAssertEqual(QuickPanelRowSignal(status: "Busy"), .running)
+        XCTAssertEqual(QuickPanelRowSignal(status: "attention"), .attention)
+        XCTAssertEqual(QuickPanelRowSignal(status: "stale"), .stale)
+        for neutral in ["idle", "ended", "completed", "not reporting", "", "1 tabs · current"] {
+            XCTAssertNil(QuickPanelRowSignal(status: neutral), neutral)
+        }
+        let panel = QuickPanelController()
+        let skin = QuickPanelPascalSkin(controller: panel)
+        var row = QuickPanelDataRow(id: "agent-session:a", title: "Claude", detail: "", group: "Agents")
+        row.status = "idle"
+        XCTAssertEqual(skin.badgeGround(for: row, hasAttention: false), PascalInk.header)
+        XCTAssertEqual(skin.badgeGround(for: row, hasAttention: true), PascalInk.coralSoft)
+        row.status = "running"
+        XCTAssertEqual(skin.badgeTint(for: row, hasAttention: false), PascalInk.cyan)
+        XCTAssertEqual(skin.badgeGround(for: row, hasAttention: false), PascalInk.cyanSoft)
+    }
+
+    func testMusicRowsKeepTheirPlayHintInTheFooter() {
+        let panel = QuickPanelController()
+        panel.currentRoute = .music
+        let row = QuickPanelDataRow(id: "music:1", title: "Song", detail: "", group: "Music")
+        XCTAssertEqual(
+            QuickPanelPascalSkin(controller: panel).actionHints(for: row), [.init(keys: "↵", label: "play")])
+    }
+
     func testQuestionMarkOpensAIPageAndSlashOpensSearch() {
         let panel = QuickPanelController()
         XCTAssertTrue(panel.handleKey(keyCode: 44, characters: "/"))

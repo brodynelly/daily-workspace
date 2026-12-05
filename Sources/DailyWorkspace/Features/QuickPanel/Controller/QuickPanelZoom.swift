@@ -1,5 +1,53 @@
 import Foundation
 
+/// Raycast-style Interface Size: one setting that scales the panel window and everything in it together.
+/// Stored under `quickPanelZoom["interface"]` in settings.json, beside the per-view zoom levels it multiplies.
+enum QuickPanelInterfaceSize: String, CaseIterable, Identifiable {
+    case standard, large, larger
+
+    static let preferenceKey = "interface"
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .standard: "Default"
+        case .large: "Large"
+        case .larger: "Larger"
+        }
+    }
+
+    var scale: Double {
+        switch self {
+        case .standard: 1
+        case .large: 1.12
+        case .larger: 1.25
+        }
+    }
+}
+
+extension QuickPanelController {
+    /// The panel-wide size every view and the window scale by.
+    var interfaceSize: QuickPanelInterfaceSize {
+        let value = model?.preferences.quickPanelZoom[QuickPanelInterfaceSize.preferenceKey] ?? 1
+        return QuickPanelInterfaceSize.allCases.first { abs($0.scale - value) < 0.001 } ?? .standard
+    }
+
+    func setInterfaceSize(_ size: QuickPanelInterfaceSize) {
+        guard let preferences = model?.preferences else { return }
+        if size == .standard {
+            preferences.quickPanelZoom.removeValue(forKey: QuickPanelInterfaceSize.preferenceKey)
+        } else {
+            preferences.quickPanelZoom[QuickPanelInterfaceSize.preferenceKey] = size.scale
+        }
+        objectWillChange.send()
+        if isVisible { resizePanelForInterfaceSize() }
+    }
+
+    /// What a view renders at: the interface size times that view's own ⌘+ / ⌘- zoom.
+    func renderScale(for key: String) -> Double { interfaceSize.scale * zoomScale(for: key) }
+}
+
 /// ⌘+ / ⌘- / ⌘0 zoom the view you are on. Each panel view (and the AI chat popup) keeps its own level in
 /// Settings, so Monitor can stay large while Home stays compact.
 extension QuickPanelController {

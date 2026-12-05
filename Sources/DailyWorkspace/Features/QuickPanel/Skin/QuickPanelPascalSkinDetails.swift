@@ -1,6 +1,10 @@
 import SwiftUI
 
 extension QuickPanelPascalSkin {
+    /// Width of the leading status column. When any row in a list can show a status dot, every row in that list
+    /// reserves it, so titles line up whether or not a row has a dot; a list without dots (shortcuts) drops it.
+    static let rowLeadingColumn: CGFloat = 16
+
     func displayTitle(for row: QuickPanelDataRow) -> String {
         route == .attention && controller.attentionIdentities[row.id] != nil ? "! \(row.title)" : row.title
     }
@@ -13,17 +17,20 @@ extension QuickPanelPascalSkin {
                     Button {
                         controller.selectPlaylistFromPointer(playlist.id)
                     } label: {
-                        HStack(spacing: 8) {
-                            QuickPanelStatusDot(status: active ? "running" : "")
+                        HStack(spacing: PascalMetrics.rowSpacing) {
+                            leadingDot(active ? "running" : "")
                             Text(playlist.name)
-                                .panelFont(13.5, weight: active ? .medium : .regular)
-                                .foregroundStyle(active ? Ink.title : Ink.footer)
+                                .panelText(.body, weight: active ? .medium : nil)
+                                .foregroundStyle(active ? Ink.title : Ink.primary)
                                 .lineLimit(1)
                             Spacer(minLength: 4)
-                            QuickPanelBadgePill(text: "\(playlist.tracks.count)")
+                            Text("\(playlist.tracks.count)")
+                                .panelText(.callout)
+                                .monospacedDigit()
+                                .foregroundStyle(Ink.tertiary)
                         }
                         .frame(height: PascalMetrics.playlistRowHeight)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, PascalMetrics.rowPadding)
                         .pascalSelection(active, focused: controller.focusedPane == "playlists")
                         .contentShape(Rectangle())
                     }
@@ -39,21 +46,24 @@ extension QuickPanelPascalSkin {
         .accessibilityLabel("Music playlists")
     }
 
+    /// The result list. It adds no horizontal inset of its own: the page places it `listInset` from the panel edge,
+    /// rows pad their content by `rowPadding`, and section labels use the same padding so they line up with rows.
     var documentTable: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     let rows = controller.rows
+                    let dots = music || rows.contains { !effectiveDotStatus(for: $0).isEmpty }
                     ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
                         if let heading = sectionHeading(in: rows, at: index) {
                             QuickPanelSectionHeader(title: heading.title, context: heading.context)
-                                .padding(.horizontal, 8)
+                                .padding(.horizontal, PascalMetrics.rowPadding)
                                 .padding(.top, index == 0 ? 0 : PascalMetrics.sectionSpacing)
                         }
-                        resultRow(row, at: index)
+                        resultRow(row, at: index, dots: dots)
                     }
                 }
-                .padding(.bottom, 12)
+                .padding(.vertical, PascalMetrics.listInset)
             }
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height
@@ -65,19 +75,13 @@ extension QuickPanelPascalSkin {
                 proxy.scrollTo(controller.rows[index].id)
             }
         }
-        .overlay(alignment: .topLeading) {
-            if controller.rows.isEmpty {
-                Text(controller.query.isEmpty ? emptyMessage : "No matches. Try a different search.")
-                    .panelFont(14.25)
-                    .foregroundStyle(Ink.empty)
-                    .padding(.horizontal, 8)
-                    .padding(.top, 10)
-            }
+        .overlay {
+            if controller.rows.isEmpty { listEmptyView }
         }
         .accessibilityLabel("\(route.title) results")
     }
 
-    private func resultRow(_ row: QuickPanelDataRow, at index: Int) -> some View {
+    private func resultRow(_ row: QuickPanelDataRow, at index: Int, dots: Bool) -> some View {
         let selected = controller.selectedIndex == index
         return QuickPanelFrostedRow(
             selected: selected,
@@ -89,7 +93,7 @@ extension QuickPanelPascalSkin {
                 controller.activateSelected()
             }
         ) {
-            rowContent(row, selected: selected)
+            rowContent(row, dots: dots)
         }
         .id(row.id)
         .help([row.title, row.detail, row.keys].filter { !$0.isEmpty }.joined(separator: " · "))
@@ -98,85 +102,76 @@ extension QuickPanelPascalSkin {
     }
 
     @ViewBuilder
-    private func rowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+    private func rowContent(_ row: QuickPanelDataRow, dots: Bool) -> some View {
         if music {
-            musicRowContent(row, selected: selected)
+            musicRowContent(row)
         } else if route == .shortcuts && isShortcutToolRow(row) {
-            shortcutToolRowContent(row)
+            shortcutToolRowContent(row, dots: dots)
         } else if route == .shortcuts {
-            shortcutEntryRowContent(row)
+            shortcutEntryRowContent(row, dots: dots)
         } else {
-            standardRowContent(row, selected: selected)
+            standardRowContent(row, dots: dots)
         }
     }
 
-    private func musicRowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+    // MARK: Rows
+    //
+    // Raycast's list row: a fixed leading column, the title in `.body`, a `.subtitle` beside it that truncates
+    // first, then right-aligned accessories (key caps, plain `.callout` text, and a tinted tag only for a signal).
+    // Key hints for the selected row live in the footer action bar, never in the row.
+
+    private func musicRowContent(_ row: QuickPanelDataRow) -> some View {
         let trackID = row.id.split(separator: ":").last.map(String.init)
         let isPlaying = trackID != nil && controller.music.status?.playingTrackID == trackID
         let isShuffling = trackID != nil && controller.music.animationTrackID == trackID
         let dotState = isShuffling ? "attention" : (isPlaying ? "running" : "")
         let context = [row.musicArtist, row.musicAlbum].filter { !$0.isEmpty }.joined(separator: " · ")
 
-        return HStack(spacing: 10) {
-            QuickPanelStatusDot(status: dotState)
+        return HStack(spacing: PascalMetrics.rowSpacing) {
+            leadingDot(dotState)
             Text(row.title)
-                .panelFont(14.25, weight: isPlaying ? .medium : .regular)
+                .panelText(.body, weight: isPlaying ? .medium : nil)
                 .foregroundStyle(isPlaying ? Ink.cyan : Ink.primary)
                 .lineLimit(1)
             if !context.isEmpty {
-                Text(context)
-                    .panelFont(13)
-                    .foregroundStyle(Ink.context)
-                    .lineLimit(1)
-                    .layoutPriority(-1)
+                rowSubtitle(context)
             }
             Spacer(minLength: 8)
-            if selected {
-                Text("↵ play")
-                    .panelFont(12)
-                    .foregroundStyle(Ink.meta)
-                    .fixedSize()
-            }
             if !row.badge.isEmpty {
-                QuickPanelBadgePill(text: row.badge)
+                accessoryText(row.badge, tint: Ink.tertiary)
+                    .monospacedDigit()
             }
         }
     }
 
-    private func shortcutToolRowContent(_ row: QuickPanelDataRow) -> some View {
-        HStack(spacing: 12) {
+    private func shortcutToolRowContent(_ row: QuickPanelDataRow, dots: Bool) -> some View {
+        HStack(spacing: PascalMetrics.rowSpacing) {
+            leadingDot("", reserved: dots)
             Text(row.title)
-                .panelFont(14.25, weight: .medium)
+                .panelText(.body)
                 .foregroundStyle(Ink.primary)
                 .lineLimit(1)
-            Spacer(minLength: 16)
-            HStack(spacing: 10) {
-                if !row.detail.isEmpty {
-                    Text(row.detail)
-                        .panelFont(13)
-                        .foregroundStyle(Ink.meta)
-                        .lineLimit(1)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Ink.meta)
+            if !row.detail.isEmpty {
+                rowSubtitle(row.detail)
             }
+            Spacer(minLength: 16)
+            Image(systemName: "chevron.right")
+                .panelIcon(.micro)
+                .foregroundStyle(Ink.tertiary)
+                .accessibilityHidden(true)
         }
     }
 
-    private func shortcutEntryRowContent(_ row: QuickPanelDataRow) -> some View {
+    private func shortcutEntryRowContent(_ row: QuickPanelDataRow, dots: Bool) -> some View {
         let context = shortcutNote(for: row)
-        return HStack(spacing: 12) {
+        return HStack(spacing: PascalMetrics.rowSpacing) {
+            leadingDot("", reserved: dots)
             Text(row.title)
-                .panelFont(14.25)
-                .foregroundStyle(Ink.footer)
+                .panelText(.body)
+                .foregroundStyle(Ink.primary)
                 .lineLimit(1)
             if !context.isEmpty {
-                Text(context)
-                    .panelFont(13)
-                    .foregroundStyle(Ink.context)
-                    .lineLimit(1)
-                    .layoutPriority(-1)
+                rowSubtitle(context)
             }
             Spacer(minLength: 16)
             if !row.keys.isEmpty {
@@ -185,43 +180,70 @@ extension QuickPanelPascalSkin {
         }
     }
 
-    private func standardRowContent(_ row: QuickPanelDataRow, selected: Bool) -> some View {
+    private func standardRowContent(_ row: QuickPanelDataRow, dots: Bool) -> some View {
         let hasAttention = route == .attention && controller.attentionIdentities[row.id] != nil
-        let dotState = effectiveDotStatus(for: row)
-        let badgeText = row.badge.isEmpty ? row.status : row.badge
 
-        return HStack(spacing: 10) {
-            if !dotState.isEmpty {
-                QuickPanelStatusDot(status: dotState)
-            }
+        return HStack(spacing: PascalMetrics.rowSpacing) {
+            leadingDot(effectiveDotStatus(for: row), reserved: dots)
             Text(row.title)
-                .panelFont(14.25, weight: hasAttention ? .medium : .regular)
+                .panelText(.body, weight: hasAttention ? .medium : nil)
                 .foregroundStyle(hasAttention ? Ink.coral : Ink.primary)
                 .lineLimit(1)
             if !row.detail.isEmpty {
-                Text(row.detail)
-                    .panelFont(13)
-                    .foregroundStyle(Ink.context)
-                    .lineLimit(1)
-                    .truncationMode(QuickPanelColumns.isPath(row.detail) ? .middle : .tail)
-                    .layoutPriority(-1)
+                rowSubtitle(row.detail, middle: QuickPanelColumns.isPath(row.detail))
             }
             Spacer(minLength: 8)
-            if selected, let hint = selectionHint(for: row) {
-                Text(hint)
-                    .panelFont(12)
-                    .foregroundStyle(Ink.meta)
-                    .fixedSize()
-            }
             if !row.keys.isEmpty && row.keys != "↵" && !row.id.hasPrefix("agent:") {
                 rowKeyCaps(row.keys)
             }
-            if !badgeText.isEmpty {
-                QuickPanelBadgePill(
-                    text: badgeText,
-                    tint: badgeTint(for: row, hasAttention: hasAttention),
-                    background: hasAttention ? Ink.coral.opacity(0.14) : Ink.header
-                )
+            statusAccessory(for: row, hasAttention: hasAttention)
+        }
+    }
+
+    /// The fixed leading column: a status dot, or nothing, always the same width while the list reserves it.
+    @ViewBuilder
+    private func leadingDot(_ status: String, reserved: Bool = true) -> some View {
+        if reserved {
+            ZStack {
+                if !status.isEmpty { QuickPanelStatusDot(status: status) }
+            }
+            .frame(width: Self.rowLeadingColumn)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private func rowSubtitle(_ text: String, middle: Bool = false) -> some View {
+        Text(text)
+            .panelText(.subtitle)
+            .foregroundStyle(Ink.secondary)
+            .lineLimit(1)
+            .truncationMode(middle ? .middle : .tail)
+            .layoutPriority(-1)
+    }
+
+    private func accessoryText(_ text: String, tint: Color) -> some View {
+        Text(text)
+            .panelText(.callout)
+            .foregroundStyle(tint)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    /// The row's status or badge: a tinted tag only when it states a running, attention or stale status; quiet
+    /// text for everything else. A badge that carries data (`3 tabs · current`) stays plain even on a running row,
+    /// whose dot already shows the status.
+    @ViewBuilder
+    private func statusAccessory(for row: QuickPanelDataRow, hasAttention: Bool) -> some View {
+        let text = row.badge.isEmpty ? row.status : row.badge
+        let statesStatus =
+            row.badge.isEmpty || hasAttention || row.badge.hasPrefix("needs you")
+            || (!row.status.isEmpty && row.badge.lowercased().hasPrefix(row.status.lowercased()))
+        if !text.isEmpty {
+            if statesStatus, let signal = rowSignal(for: row, hasAttention: hasAttention) {
+                QuickPanelBadgePill(text: text, tint: signal.tint, background: signal.ground)
+            } else {
+                // A bare status word (idle, ended) is quieter than a badge that carries data (counts, tabs, cost).
+                accessoryText(text, tint: statesStatus ? Ink.tertiary : Ink.secondary)
             }
         }
     }
@@ -299,19 +321,40 @@ extension QuickPanelPascalSkin {
         return ""
     }
 
+    /// The selected row's actions as key and label pairs (`↵ inspect · ⌘↵ go` → [↵ inspect, ⌘↵ go]), for the
+    /// footer action bar. The first pair is the row's primary action.
+    func actionHints(for row: QuickPanelDataRow) -> [QuickPanelActionHint] {
+        guard let hint = selectionHint(for: row) else { return [] }
+        return hint.components(separatedBy: " · ").compactMap { part in
+            let pieces = part.split(separator: " ", maxSplits: 1).map(String.init)
+            guard pieces.count == 2 else { return nil }
+            return QuickPanelActionHint(keys: pieces[0], label: pieces[1])
+        }
+    }
+
     private func selectionHint(for row: QuickPanelDataRow) -> String? {
+        if music {
+            return "↵ play"
+        }
         if route == .attention {
             if controller.attentionIdentities[row.id] != nil {
                 return "↵ jump · ⌘⌫ dismiss"
             }
             return row.action != nil ? "↵ focus" : nil
         }
+        // Inside a shortcut tool, Return only shows the entry's keys in a toast; there is nothing to open.
+        if route == .shortcuts && controller.shortcutTool != nil {
+            return nil
+        }
+        // Return opens the session board (`openSessionBoardIfSession`) on every route; ⌘↵ goes to the session.
+        if row.id.hasPrefix(QuickPanelController.sessionRowPrefix) && controller.sessionPage == nil
+            && controller.workspacePath == nil
+        {
+            return row.remove != nil ? "↵ inspect · ⌘↵ go · ⌘⌫ stop" : "↵ inspect · ⌘↵ go"
+        }
         if route == .agents {
             if row.remove != nil { return "↵ focus · ⌘⌫ stop" }
             return row.action != nil ? "↵ focus" : nil
-        }
-        if row.id.hasPrefix("agent-session:") {
-            return "↵ inspect · ⌘↵ go"
         }
         if route == .home && !row.path.isEmpty && controller.workspacePath == nil {
             return "↵ open · ⌘↵ go"
@@ -325,28 +368,23 @@ extension QuickPanelPascalSkin {
         return nil
     }
 
+    /// The signal colour of a row's status tag; quiet `footer` text for a status without a signal.
     func badgeTint(for row: QuickPanelDataRow, hasAttention: Bool) -> Color {
-        if hasAttention || row.status == "attention" { return Ink.coral }
-        if row.status == "running" || row.status == "busy" || row.status == "active" { return Ink.cyan }
-        if row.status == "stale" { return Ink.gold }
-        return Ink.footer
+        rowSignal(for: row, hasAttention: hasAttention)?.tint ?? Ink.footer
     }
 
-    private var emptyMessage: String {
-        if route == .calendar {
-            switch controller.calendarSnapshot {
-            case nil: return "Loading calendar…"
-            case .access: return "Calendar access unavailable. See Preview for its status."
-            case .agenda: return "No events today. See the next event in Preview."
-            }
-        }
-        if route == .music {
-            if controller.musicLoading { return "Loading Music library…" }
-            return controller.music.errorMessage
-                ?? (controller.music.library == nil
-                    ? "Music library unavailable" : "No songs in this playlist")
-        }
-        if case .ready = controller.dataProvider.refreshState { return "Nothing here yet. ⌘R to refresh." }
-        return "Loading source results…"
+    /// The soft ground behind a row's status tag (`header` for a status without a signal).
+    func badgeGround(for row: QuickPanelDataRow, hasAttention: Bool) -> Color {
+        rowSignal(for: row, hasAttention: hasAttention)?.ground ?? Ink.header
     }
+
+    private func rowSignal(for row: QuickPanelDataRow, hasAttention: Bool) -> QuickPanelRowSignal? {
+        hasAttention ? .attention : QuickPanelRowSignal(status: row.status)
+    }
+}
+
+/// One action a row offers, as shown in the footer action bar: `Inspect ↵`.
+struct QuickPanelActionHint: Hashable {
+    let keys: String
+    let label: String
 }

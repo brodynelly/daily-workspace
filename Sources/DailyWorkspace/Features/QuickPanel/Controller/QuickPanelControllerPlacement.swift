@@ -124,21 +124,48 @@ extension QuickPanelController {
         }
     }
 
+    /// The window size for an Interface Size: `PascalMetrics.panelSize` times its scale, kept 18 pt inside each
+    /// edge of the screen's visible frame.
+    static func panelSize(for size: QuickPanelInterfaceSize, in visibleFrame: NSRect) -> CGSize {
+        let base = PascalMetrics.panelSize
+        return CGSize(
+            width: round(min(base.width * size.scale, max(1, visibleFrame.width - 36))),
+            height: round(min(base.height * size.scale, max(1, visibleFrame.height - 36))))
+    }
+
     func positionPanelOnScreen() {
         let mouse = NSEvent.mouseLocation
         let screen =
             NSScreen.screens.first(where: { $0.frame.contains(mouse) })
             ?? NSScreen.main ?? NSScreen.screens.first
         if let area = screen?.visibleFrame {
-            let width = min(1060, max(1, area.width - 36))
-            let height = min(680, max(1, area.height - 36))
-            var frame = NSRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height)
+            let size = Self.panelSize(for: interfaceSize, in: area)
+            var frame = NSRect(
+                x: round(area.midX - size.width / 2), y: round(area.midY - size.height / 2),
+                width: size.width, height: size.height)
             if currentRoute == .system {
-                frame.origin.x = max(area.minX + 12, min(mouse.x - 40, area.maxX - width - 12))
-                frame.origin.y = area.maxY - height - 10
+                frame.origin.x = max(area.minX + 12, min(mouse.x - 40, area.maxX - size.width - 12))
+                frame.origin.y = area.maxY - size.height - 10
             }
             panel.setFrame(frame, display: false)
+            panel.invalidateShadow()
         }
+    }
+
+    /// Resizes the panel to the current Interface Size around its centre, staying on its screen.
+    func resizePanelForInterfaceSize() {
+        let current = panel.frame
+        guard let area = (panel.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame else { return }
+        let size = Self.panelSize(for: interfaceSize, in: area)
+        var frame = NSRect(
+            x: round(current.midX - size.width / 2), y: round(current.midY - size.height / 2),
+            width: size.width, height: size.height)
+        if panel.screen != nil {
+            frame.origin.x = min(max(frame.minX, area.minX), area.maxX - size.width)
+            frame.origin.y = min(max(frame.minY, area.minY), area.maxY - size.height)
+        }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
     }
 }
 
