@@ -104,7 +104,8 @@ struct TodayMailSection: View {
         TodaySection("Mail", wash: Wash.rose.color) {
             TodayLink("Mail", accessibilityLabel: "Open Mail") { navigation.section = .mail }
         } content: {
-            let summary = Self.summary(openLoops.observations[.mail])
+            let summary = Self.summary(
+                openLoops.observations[.mail], mailEnabled: openLoops.mailEnabled, isRefreshing: openLoops.isRefreshing)
             VStack(alignment: .leading, spacing: Space.s1) {
                 if let count = summary.count {
                     Text(verbatim: count)
@@ -121,15 +122,16 @@ struct TodayMailSection: View {
         }
     }
 
-    /// The card's count ("12", "100+") and its words, from Mail's observation. Pure, for tests.
-    static func summary(_ observation: SourceObservation<[OpenLoop]>?) -> (count: String?, words: String) {
-        guard let observation else { return (nil, "Mail is off. Turn it on in Settings → Permissions.") }
-        guard observation.state.isReadable else {
-            switch observation.state {
-            case .unauthorized: return (nil, "Mail access is not allowed yet.")
-            case .unavailable(let reason), .refused(let reason): return (nil, reason)
-            default: return (nil, "Mail has not been read yet.")
-            }
+    /// The card's count ("12", "100+") and its words, from Mail's observation and the opt-in. Off, not allowed,
+    /// being read and unreadable each say so in Open Loops' own words (`LoopSourceSummary`). Pure, for tests.
+    static func summary(
+        _ observation: SourceObservation<[OpenLoop]>?, mailEnabled: Bool, isRefreshing: Bool = false
+    ) -> (count: String?, words: String) {
+        guard mailEnabled, let observation, observation.state.isReadable else {
+            let source = LoopSourceSummary(
+                .mail, observation: observation, reminders: .authorized, mailEnabled: mailEnabled,
+                isRefreshing: isRefreshing)
+            return (nil, observation == nil && mailEnabled ? "\(source.state)" : source.detail)
         }
         let count = observation.value.count
         let noun = count == 1 ? "flagged or unread message" : "flagged or unread messages"

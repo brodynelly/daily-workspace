@@ -37,12 +37,19 @@ final class MarkdownReadingTests: XCTestCase {
         let issue = SourceIssue(message: "One mailbox could not be read.")
         let partial = SourceObservation<[OpenLoop]>(
             state: .partial(issues: [issue]), value: [], observedAt: Date(), lastSuccessAt: nil)
-        let summary = TodayMailSection.summary(partial)
+        let summary = TodayMailSection.summary(partial, mailEnabled: true)
         XCTAssertEqual(summary.count, "0+")
         XCTAssertTrue(summary.words.contains("could not be read"))
 
         let empty = SourceObservation<[OpenLoop]>(state: .empty, value: [], observedAt: Date(), lastSuccessAt: nil)
-        XCTAssertEqual(TodayMailSection.summary(empty).count, "0")
-        XCTAssertEqual(TodayMailSection.summary(empty).words, "flagged or unread messages")
+        XCTAssertEqual(TodayMailSection.summary(empty, mailEnabled: true).count, "0")
+        XCTAssertEqual(TodayMailSection.summary(empty, mailEnabled: true).words, "flagged or unread messages")
+
+        // Off, being read, and not allowed are three different states, never "off" for a read in progress.
+        XCTAssertTrue(TodayMailSection.summary(empty, mailEnabled: false).words.hasPrefix("Mail is off"))
+        XCTAssertNil(TodayMailSection.summary(empty, mailEnabled: false).count)
+        XCTAssertEqual(TodayMailSection.summary(nil, mailEnabled: true, isRefreshing: true).words, "Reading…")
+        let denied = SourceObservation<[OpenLoop]>(state: .unauthorized, value: [], observedAt: Date())
+        XCTAssertTrue(TodayMailSection.summary(denied, mailEnabled: true).words.contains("has not allowed"))
     }
 }
