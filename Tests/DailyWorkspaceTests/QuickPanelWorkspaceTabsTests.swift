@@ -274,3 +274,21 @@ final class QuickPanelWorkspaceTabsTests: XCTestCase {
         XCTAssertNil(model.assistant.attachment, "Closing without asking drops it")
     }
 }
+
+extension QuickPanelWorkspaceTabsTests {
+    func testHarnessPreviewScrollsThroughACRLFFile() async throws {
+        let project = try temporaryDirectory()
+        try write("# Agents\r\none\r\ntwo\r\nthree\r\n", to: project.appendingPathComponent("AGENTS.md"))
+        let harness = QuickPanelHarness()
+        harness.home = try temporaryDirectory()
+        harness.open(path: project.path, readOnlyReason: nil)
+        await waitUntil { !harness.loading && harness.content != nil }
+        XCTAssertEqual(harness.previewScroll, 0)
+        harness.scrollPreview(by: 3)
+        XCTAssertEqual(harness.previewScroll, 3, "CRLF endings are line breaks: \"\\r\\n\" is one Character")
+        harness.scrollPreview(by: 10)
+        XCTAssertEqual(harness.previewScroll, 4, "The preview stops on the last line")
+        harness.scrollPreview(by: -10)
+        XCTAssertEqual(harness.previewScroll, 0)
+    }
+}

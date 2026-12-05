@@ -89,6 +89,8 @@ extension QuickPanelController {
                 self?.hide(restoreFocus: true)
             },
         ]
+        items += notePaletteItems
+        if onDailyScreen { items.removeAll { $0.id == "alternate" } }  // Daily rows have no workspace actions.
         items += appearancePaletteItems
         if let section = currentRoute.workspaceSection {
             items.append(
@@ -167,6 +169,7 @@ extension QuickPanelController {
     private static let menuSymbols: [String: String] = [
         "open": "arrow.turn.down.left", "alternate": "ellipsis.rectangle", "assistant": "sparkles",
         "workspace": "macwindow", "remove": "xmark.bin", "refresh": "arrow.clockwise", "close": "xmark.circle",
+        "note:today": "calendar.badge.plus", "note:fleeting": "square.and.pencil",
         "find": "magnifyingglass", "clear": "delete.left", "back": "chevron.left", "help": "questionmark.circle",
         "playpause": "playpause", "stop": "stop", "previous": "backward", "next": "forward",
         "shuffle": "shuffle", "endShuffle": "shuffle", "volumeDown": "speaker.wave.1", "volumeUp": "speaker.wave.3",

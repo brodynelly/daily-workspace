@@ -152,7 +152,9 @@ final class QuickPanelSessionAttentionTests: XCTestCase {
         let rows = QuickPanelAgentSessionRows.attentionRows(
             waiting, live: snapshot, excludingKittyWindows: [5], home: "/Users/me")
         XCTAssertEqual(rows.map(\.id), ["attention-session:claude:a"])
-        XCTAssertEqual(rows.first?.title, "CC · fix tests")
+        XCTAssertEqual(rows.first?.title, "fix tests", "the Attention · Claude Code group names the agent")
+        XCTAssertEqual(rows.first?.detail, "/w · Kitty 9", "no directory subheading here, so the folder stays")
+        XCTAssertEqual(rows.first?.section, "")
         XCTAssertEqual(rows.first?.action, .focusAgent(9))
         XCTAssertEqual(rows.first?.badge, "needs you: permission")
     }

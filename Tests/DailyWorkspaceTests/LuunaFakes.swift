@@ -208,3 +208,109 @@ enum LuunaKnowledgeFixtures {
         Result { try JSONDecoder().decode(Value.self, from: Data(json.utf8)) }.mapError { _ in .undecodable }
     }
 }
+
+/// A scripted `LuunaTicketWriting` for Board ticket changes; it never launches `lu`. Unscripted writes answer with a
+/// real-shaped ticket at the next revision.
+final class FakeLuunaTicketWriter: LuunaTicketWriting, @unchecked Sendable {
+    struct Call: Equatable {
+        let command: String
+        let ticketID: String?
+        let projectID: String?
+        let key: String?
+        let draft: LuunaTicketDraft?
+        let edit: LuunaTicketEdit?
+        let reason: String?
+        let revision: Int?
+        let connection: LuunaConnection
+    }
+
+    private let lock = NSLock()
+    private var log: [Call] = []
+    private var results: [String: [Result<LuunaTicketRecord, LuunaWriteFailure>]] = [:]
+    private var gates: [String: LuunaGate] = [:]
+
+    var calls: [Call] { lock.withLock { log } }
+
+    /// Queues answers for `command` ("create", "edit", "close", "reopen"), used in order.
+    func script(_ command: String, _ answers: Result<LuunaTicketRecord, LuunaWriteFailure>...) {
+        lock.withLock { results[command, default: []].append(contentsOf: answers) }
+    }
+
+    func hold(_ command: String) -> LuunaGate {
+        let gate = LuunaGate()
+        lock.withLock { gates[command] = gate }
+        return gate
+    }
+
+    static func ticket(
+        _ id: String, project: String = "daily-workspace", revision: Int, title: String = "Ticket",
+        status: String? = nil
+    ) -> LuunaTicketRecord {
+        var object: [String: Any] = [
+            "id": id, "project_id": project, "revision": revision, "title": title, "intent": "Why",
+            "acceptance_criteria": ["Done"],
+        ]
+        if let status { object["status"] = status }
+        do {
+            let data = try JSONSerialization.data(withJSONObject: object)
+            return try JSONDecoder().decode(LuunaTicketRecord.self, from: data)
+        } catch {
+            preconditionFailure("Ticket fixture does not decode: \(error)")
+        }
+    }
+
+    func createTicket(_ draft: LuunaTicketDraft, projectID: String, key: String, _ connection: LuunaConnection)
+        async throws -> LuunaTicketRecord
+    {
+        try await answer(
+            Call(
+                command: "create", ticketID: nil, projectID: projectID, key: key, draft: draft, edit: nil,
+                reason: nil, revision: nil, connection: connection),
+            fallback: Self.ticket("tkt_new000000001", project: projectID, revision: 1, title: draft.title))
+    }
+
+    func editTicket(_ ticketID: String, _ edit: LuunaTicketEdit, revision: Int, _ connection: LuunaConnection)
+        async throws -> LuunaTicketRecord
+    {
+        try await answer(
+            Call(
+                command: "edit", ticketID: ticketID, projectID: nil, key: nil, draft: nil, edit: edit,
+                reason: nil, revision: revision, connection: connection),
+            fallback: Self.ticket(ticketID, revision: revision + 1, title: edit.title))
+    }
+
+    func closeTicket(_ ticketID: String, reason: String?, revision: Int, _ connection: LuunaConnection)
+        async throws -> LuunaTicketRecord
+    {
+        try await answer(
+            Call(
+                command: "close", ticketID: ticketID, projectID: nil, key: nil, draft: nil, edit: nil, reason: reason,
+                revision: revision, connection: connection),
+            fallback: Self.ticket(ticketID, revision: revision + 1, status: "closed"))
+    }
+
+    func reopenTicket(_ ticketID: String, reason: String?, revision: Int, _ connection: LuunaConnection)
+        async throws -> LuunaTicketRecord
+    {
+        try await answer(
+            Call(
+                command: "reopen", ticketID: ticketID, projectID: nil, key: nil, draft: nil, edit: nil, reason: reason,
+                revision: revision, connection: connection),
+            fallback: Self.ticket(ticketID, revision: revision + 1, status: "open"))
+    }
+
+    private func answer(_ call: Call, fallback: LuunaTicketRecord) async throws -> LuunaTicketRecord {
+        let gate = lock.withLock {
+            log.append(call)
+            return gates[call.command]
+        }
+        await gate?.wait()
+        let scripted: Result<LuunaTicketRecord, LuunaWriteFailure>? = lock.withLock {
+            guard var queue = results[call.command], !queue.isEmpty else { return nil }
+            let first = queue.removeFirst()
+            results[call.command] = queue
+            return first
+        }
+        return try (scripted ?? .success(fallback)).get()
+    }
+}

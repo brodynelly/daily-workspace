@@ -3,9 +3,11 @@ import DailyCore
 import SwiftUI
 
 /// The selected ticket beside the lanes, as `lu show-ticket` returned it: status, revision, priority and labels
-/// verbatim as tags, then intent and acceptance criteria. A ticket that could not be read says why.
+/// verbatim as tags, then the intent and acceptance criteria rendered as Markdown. While the Board can write, its
+/// buttons do what e, x and o do. A ticket that could not be read says why.
 @MainActor
 struct QuickPanelBoardTicketDetail: View {
+    @ObservedObject var controller: QuickPanelController
     @ObservedObject var board: QuickPanelBoard
     @ObservedObject var work: LuunaWorkStore
     @ObservedObject var luuna: LuunaStore
@@ -13,79 +15,52 @@ struct QuickPanelBoardTicketDetail: View {
 
     var body: some View {
         if let ticket = work.selectedTicket.value, ticket.id == work.selectedTicketID {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .center, spacing: 8) {
-                        Text(verbatim: ticket.id)
-                            .panelText(.codeSmall)
-                            .foregroundStyle(Ink.tertiary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer(minLength: 0)
-                        QuickPanelCircleButton(systemName: "xmark", label: "Close detail") {
-                            board.showsDetail = false
-                        }
-                    }
-                    Text(ticket.title)
-                        .panelText(.title)
-                        .foregroundStyle(Ink.title)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    ChipFlow(spacing: 4) {
-                        if let status = ticket.status {
-                            QuickPanelBoardTag.native(status.rawValue)
-                                .accessibilityLabel(Text(verbatim: "Ticket status \(status.rawValue)"))
-                        }
-                        QuickPanelBadgePill(text: "rev \(ticket.revision)")
-                        if let priority = ticket.nativePriority {
-                            QuickPanelBadgePill(text: "Priority \(priority)")
-                        }
-                        ForEach(ticket.nativeLabels, id: \.self) { QuickPanelBadgePill(text: $0) }
-                    }
-                    if let intent = ticket.intent, !intent.isEmpty {
-                        Text(intent)
-                            .panelText(.body)
-                            .foregroundStyle(Ink.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    if let criteria = ticket.acceptanceCriteria, !criteria.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
-                                Text("Acceptance criteria")
-                                    .panelText(.section)
-                                    .foregroundStyle(Ink.secondary)
-                                Text("\(criteria.count)")
-                                    .panelText(.section, weight: .regular)
-                                    .foregroundStyle(Ink.tertiary)
-                            }
-                            .padding(.top, 2)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityAddTraits(.isHeader)
-                            ForEach(Array(criteria.enumerated()), id: \.offset) { _, line in
-                                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                    Image(systemName: "circle")
-                                        .panelIcon(.micro)
-                                        .foregroundStyle(Ink.tertiary)
-                                        .accessibilityHidden(true)
-                                    Text(line)
-                                        .panelText(.subtitle)
-                                        .foregroundStyle(Ink.primary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                            }
-                        }
-                    }
-                    if let updated = ticket.updatedAt {
-                        Text("Updated \(updated)")
-                            .panelText(.caption)
-                            .foregroundStyle(Ink.tertiary)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(verbatim: ticket.id)
+                        .panelText(.codeSmall)
+                        .foregroundStyle(Ink.tertiary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    Spacer(minLength: 0)
+                    changeButtons(ticket)
+                    QuickPanelCircleButton(systemName: "xmark", label: "Close detail") {
+                        board.showsDetail = false
                     }
                 }
-                .padding(.bottom, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
+                Text(ticket.title)
+                    .panelText(.title)
+                    .foregroundStyle(Ink.title)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                ChipFlow(spacing: 4) {
+                    if let status = ticket.status {
+                        QuickPanelBoardTag.native(status.rawValue)
+                            .accessibilityLabel(Text(verbatim: "Ticket status \(status.rawValue)"))
+                    }
+                    QuickPanelBadgePill(text: "rev \(ticket.revision)")
+                    if let priority = ticket.nativePriority {
+                        QuickPanelBadgePill(text: "Priority \(priority)")
+                    }
+                    ForEach(ticket.nativeLabels, id: \.self) { QuickPanelBadgePill(text: $0) }
+                }
+                let markdown = QuickPanelTicketText.compose(
+                    intent: ticket.intent ?? "", criteria: ticket.acceptanceCriteria ?? [])
+                if !markdown.isEmpty {
+                    QuickPanelMarkdownDocumentView(text: markdown)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                if let updated = ticket.updatedAt {
+                    Text("Updated \(updated)")
+                        .panelText(.caption)
+                        .foregroundStyle(Ink.tertiary)
+                }
             }
-            .scrollIndicators(.never)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         } else {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -108,6 +83,63 @@ struct QuickPanelBoardTicketDetail: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+        }
+    }
+
+    /// Edit, and close or reopen by the ticket's native status: the same actions as e, x and o. None while the
+    /// Board is read-only.
+    @ViewBuilder
+    private func changeButtons(_ ticket: LuunaTicketRecord) -> some View {
+        if controller.boardReadOnlyReason == nil {
+            QuickPanelCircleButton(systemName: "pencil", label: "Edit ticket (e)") { controller.editBoardTicket() }
+            if ticket.status?.rawValue == "closed" {
+                QuickPanelCircleButton(systemName: "arrow.uturn.backward", label: "Reopen ticket (o)") {
+                    controller.askBoardChange(.reopen)
+                }
+            } else {
+                QuickPanelCircleButton(systemName: "checkmark.circle", label: "Close ticket (x)") {
+                    controller.askBoardChange(.close)
+                }
+            }
+        }
+    }
+}
+
+/// A close or reopen waiting for y, or why the last ticket key did nothing or a change failed. Never hidden: an error
+/// stays until the next Board key.
+@MainActor
+struct QuickPanelBoardChangeLine: View {
+    @ObservedObject var controller: QuickPanelController
+    @ObservedObject var board: QuickPanelBoard
+    private typealias Ink = QuickPanelPascalSkin.Ink
+
+    var body: some View {
+        if let confirmation = board.confirmation {
+            HStack(spacing: 8) {
+                QuickPanelStatusDot(status: "attention")
+                Text(confirmation.prompt)
+                    .panelText(.callout, weight: .medium)
+                    .foregroundStyle(Ink.title)
+                    .truncationMode(.middle)
+                    .layoutPriority(-1)
+                Spacer(minLength: 8)
+                QuickPanelCircleButton(systemName: "checkmark", label: "\(confirmation.change.verb) ticket") {
+                    controller.confirmBoardChange()
+                }
+                QuickPanelCircleButton(systemName: "xmark", label: "Cancel") { board.confirmation = nil }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 12)
+            .frame(height: PascalMetrics.rowHeight)
+            .background(
+                RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous).fill(Ink.coralSoft))
+        } else if let notice = board.notice {
+            Text(notice)
+                .panelText(.callout)
+                .foregroundStyle(Ink.coral)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityAddTraits(.updatesFrequently)
         }
     }
 }

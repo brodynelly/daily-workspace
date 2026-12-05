@@ -126,8 +126,10 @@ final class QuickPanelHarness: ObservableObject {
         loadSelected()
     }
 
+    /// Moves the preview by source lines. Lines are counted by LF scalars: `"\r\n"` is one `Character`, so a
+    /// character count would find no lines at all in a CRLF file.
     func scrollPreview(by lines: Int) {
-        let total = (content ?? "").reduce(into: 1) { count, character in if character == "\n" { count += 1 } }
+        let total = (content ?? "").unicodeScalars.reduce(into: 1) { count, scalar in if scalar == "\n" { count += 1 } }
         previewScroll = min(max(0, previewScroll + lines), max(0, total - 1))
     }
 

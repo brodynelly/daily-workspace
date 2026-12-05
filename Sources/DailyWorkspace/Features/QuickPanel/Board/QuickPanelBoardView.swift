@@ -3,8 +3,10 @@ import DailyCore
 import SwiftUI
 
 /// The Quick Panel Board screen: the selected Luuna project's board (`lu board --project <id> --json`) as lanes in
-/// the runtime's order, with the selected ticket's detail beside them. Read-only: cards never move here, and
-/// statuses and run states are shown verbatim. A board that cannot be read says why; it is never shown as empty.
+/// the runtime's order, with the selected ticket's detail beside them. Cards never move here, and statuses and run
+/// states are shown verbatim. Tickets are created, edited, closed and reopened only through `lu` (approved
+/// 2026-12-05); when that cannot run, the header says the Board is read-only and why. A board that cannot be read
+/// says why; it is never shown as empty.
 @MainActor
 struct QuickPanelBoardView: View {
     @ObservedObject var controller: QuickPanelController
@@ -27,6 +29,7 @@ struct QuickPanelBoardView: View {
                 count: value?.columns.count ?? 0, cursor: board.cursor.lane, remembered: firstLane)
             VStack(alignment: .leading, spacing: 12) {
                 header(layout)
+                QuickPanelBoardChangeLine(controller: controller, board: board)
                 if let value {
                     if value.columns.isEmpty
                         && !controller.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -40,7 +43,8 @@ struct QuickPanelBoardView: View {
                         if detail {
                             HStack(alignment: .top, spacing: PascalMetrics.edgeInset) {
                                 QuickPanelHairline(vertical: true)
-                                QuickPanelBoardTicketDetail(board: board, work: work, luuna: luuna)
+                                QuickPanelBoardTicketDetail(
+                                    controller: controller, board: board, work: work, luuna: luuna)
                             }
                             .frame(width: detailWidth)
                             .transition(
@@ -109,7 +113,7 @@ struct QuickPanelBoardView: View {
                     .foregroundStyle(Ink.tertiary)
             }
             Spacer(minLength: 8)
-            Text(Self.observedText(work.board, origin: luuna.origin))
+            Text(Self.observedText(work.board, origin: luuna.origin, readOnly: controller.boardReadOnlyReason))
                 .panelText(.callout)
                 .foregroundStyle(work.board.isShowingRetainedValue ? Ink.gold : Ink.tertiary)
             if layout.overflows {
@@ -274,13 +278,17 @@ struct QuickPanelBoardView: View {
         return "\(name) could not be read: \(LuunaStatusWords.describe(state, origin: origin).text)."
     }
 
-    /// The header's source line: when the board was read, or that what is shown is stale and why.
-    static func observedText(_ observation: LuunaObservation<LuunaBoard>, origin: LuunaOrigin) -> String {
+    /// The header's source line: when the board was read, or that what is shown is stale and why; and, when ticket
+    /// changes cannot run, that the Board is read-only and why.
+    static func observedText(
+        _ observation: LuunaObservation<LuunaBoard>, origin: LuunaOrigin, readOnly: String? = nil
+    ) -> String {
         if observation.isShowingRetainedValue, let last = observation.lastSuccessAt {
             let words = LuunaStatusWords.describe(observation.state, origin: origin).text
-            return "Stale, read \(ObservedSource.time(last)); latest read: \(words)"
+            return "Stale, read \(ObservedSource.time(last)); latest read: \(words) · read-only"
         }
-        if let last = observation.lastSuccessAt { return "Read \(ObservedSource.time(last)) · read-only" }
-        return ""
+        guard let last = observation.lastSuccessAt else { return "" }
+        let read = "Read \(ObservedSource.time(last))"
+        return readOnly.map { "\(read) · read-only: \($0)" } ?? read
     }
 }

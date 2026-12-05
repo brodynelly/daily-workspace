@@ -40,6 +40,8 @@ final class QuickPanelSnapshotTests: XCTestCase {
             stage.controller.updateRows()
         },
         PanelScene(name: "files") { $0.go(.files) },
+        PanelScene(name: "filesMarkdown") { try QuickPanelSnapshotFixtures.markdownFile($0.controller, $0.test) },
+        PanelScene(name: "projects") { $0.go(.projects) },
         PanelScene(name: "sessions") { $0.go(.sessions) },
         PanelScene(name: "daily") { $0.go(.daily) },
         PanelScene(name: "board") { stage in
@@ -160,7 +162,7 @@ final class QuickPanelSnapshotTests: XCTestCase {
 private final class PanelStage {
     let workspace: SnapshotWorkspace
     let controller = QuickPanelController()
-    private let test: XCTestCase
+    let test: XCTestCase
     var home: String { controller.dataProvider.home.path }
 
     init(workspace: SnapshotWorkspace, test: XCTestCase) {

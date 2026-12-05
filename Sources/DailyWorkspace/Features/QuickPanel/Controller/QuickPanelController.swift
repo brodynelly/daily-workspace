@@ -70,7 +70,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     var searchVisible: Bool { !zoomed && (focusedPane == "command" || !query.isEmpty) }
     var showsPreview: Bool {
         guard !zoomed else { return false }
-        if currentRoute == .calendar || attentionPreview != nil { return true }
+        if currentRoute == .calendar || attentionPreview != nil || markdownPreviewPath != nil { return true }
         return currentRoute == .agents && rows.indices.contains(selectedIndex)
             && rows[selectedIndex].nativeRunID != nil
     }

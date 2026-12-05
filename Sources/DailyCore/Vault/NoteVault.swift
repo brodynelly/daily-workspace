@@ -189,7 +189,7 @@ public struct NoteVault {
     /// `String(data:encoding:)` and `String(bytes:encoding:)` drop a leading byte-order mark, so a save would lose
     /// it; decoding keeps it as U+FEFF, and the round-trip check refuses anything the decoder would have repaired.
     /// (`String(validating:as:)` also keeps it, but needs macOS 15.)
-    static func decode(_ data: Data) -> String? {
+    public static func decode(_ data: Data) -> String? {
         // swiftlint:disable:next optional_data_string_conversion
         let text = String(decoding: data, as: UTF8.self)
         return text.utf8.elementsEqual(data) ? text : nil
