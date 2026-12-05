@@ -41,7 +41,7 @@ struct QuickPanelNoteModeBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: mode.symbol)
-                .font(.system(size: 9, weight: .bold))
+                .panelIcon(.micro)
                 .accessibilityHidden(true)
             Text(mode.label)
                 .panelText(.caption, weight: .semibold)
