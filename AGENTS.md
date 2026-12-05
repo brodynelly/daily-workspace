@@ -4,11 +4,15 @@
 
 Daily Workspace is a native macOS app (Swift, SwiftUI + AppKit): one window over the systems that already own Brody's day. It shows each item with its source and native status, routes every action back to its owner, and helps resume a project from verified context. Claude Code and Codex both work in this repo; this file is the shared brief.
 
-## Read first
+## Docs
 
-1. [docs/SYSTEM-INVENTORY.md](docs/SYSTEM-INVENTORY.md): the named system, the closed loop, sources of truth, fallbacks and delivery increments. Build against it; don't invent a parallel shape.
-2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): where code goes, stores, protocol boundaries, persistence.
-3. [CONTRIBUTING.md](CONTRIBUTING.md): build, lint and test commands, vault-safety invariants, commit rules.
+This file holds the commands and the rules every change keeps. Read the doc for the area you are changing:
+
+- [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): the app's two visual systems, theme tokens and shared components.
+- [docs/AGENT-RUNTIME.md](docs/AGENT-RUNTIME.md): how the Assistant runs a question, its limits and how to extend it.
+- [docs/DURABLE-AGENT.md](docs/DURABLE-AGENT.md): Assistant vault writes, memory, saved conversations and routines.
+- [docs/VAULT-COMMANDS.md](docs/VAULT-COMMANDS.md): the Assistant's slash commands and the vault tools behind them.
+- [docs/AGENT-SESSIONS.md](docs/AGENT-SESSIONS.md): agent sessions, usage and `agentctl`.
 
 ## Commands
 
@@ -33,10 +37,16 @@ Report the real exit status of `swift test`, not filtered output.
 **The vault** (`~/github/brodynelly-brain`, chosen by the user through a security-scoped bookmark)
 - Do not edit the vault's `AGENTS.md` or change task ownership rules from this repo.
 - Daily-note paths come from `.obsidian/daily-notes.json`. Never guess a path and never write to the vault root.
-- Apply the exclusion policy (SYSTEM-INVENTORY §8.5) before reading any content: archive, templates, generated automation, raw ingest, `_`-prefixed paths, nested repos and generated boards.
+- Apply the exclusion policy (`VaultScope`) before reading any content: archive, templates, generated automation, raw ingest, `_`-prefixed paths, nested repos and generated boards.
 - Use the verified runtime CLI at `~/.local/bin/lu` for project work; do not restore retired tooling or use local component commands to bypass runtime policy.
 - Never run direct component commands from an arbitrary vault directory; verify the selected existing store and source identity first.
-- Never delete, rename or move vault files (CONTRIBUTING invariants 1–6).
+- Every change that touches notes keeps the vault safety invariants:
+  1. A note is saved as exactly the loaded bytes plus the user's edits. No normalization, smart quotes or line-ending changes.
+  2. Saves are atomic, and they refuse to overwrite a file that changed on disk since it was loaded (`NoteVault.save(_:to:expecting:)`).
+  3. Never delete, rename or move vault files. Refuse files that are not UTF-8.
+  4. Nothing resolves outside the vault, symlinks included (`NoteVault.resolve`).
+  5. A discarded conflict version goes to the recovery folder first; if that fails, discard nothing.
+  6. Anything that reports success to the user (capture, task add) has already reached disk.
 
 **Luuna** (Increment 3)
 - The app reads runtime-backed project and ticket data only through fixed-argv `~/.local/bin/lu … --json`, with source identity checks, distinct source states and stale-response rejection. Resolve the executable to an absolute path; never start or initialize the runtime from the app.
@@ -61,6 +71,7 @@ Report the real exit status of `swift test`, not filtered output.
 
 Add one dated line per session for any decision a future agent would otherwise re-litigate.
 
+- 2026-12-04: Owner removed `CHANGELOG.md`, `CONTRIBUTING.md`, the ARCHITECTURE, SYSTEM-INVENTORY, TESTING, RELEASING, RESEARCH and ASSISTANT-EVAL docs, the archive and handoff docs, the native-ui-overhaul and write-adapters proposals, and the vendored tac-final plugin; don't restore them without asking. Their rules live here now: the vault safety invariants are under The vault, and signing is documented at the top of `scripts/bundle.sh`. Older entries that cite a removed doc describe it as it was; read it with `git show 6ee7615:<path>`.
 - 2026-12-04: Owner asked to merge every open branch into `main`. Merged the native macOS UI overhaul (with the Mac checkout's previously uncommitted UI research pass), `feat/agent-sessions` and `codex/durable-storage-reliability`. The native overhaul's main window supersedes the 2026-11-26 design polish's Luuna-styled components where they collide; its token rule still holds (no colour, size, radius or system-style literals outside the theme files, `DesignSystemTests`), and later main work (vault commands, Changes, Runtime/Agent settings as native Form sections, Feed on the unified toolbar with G then F) was ported onto the native views.
 - 2026-12-02: Owner asked for an Apple-grade audit of the whole codebase. Shipped as PRs #10–#15: app-owned state that cannot be decoded is moved aside as `*.corrupt-<seconds>.json` and never overwritten (tasks, vault change queue, routines); journal appends terminate a torn last line; Search and Backlinks index with `VaultScope.standard` (excluded folders no longer appear there) and never claim "empty" after an incomplete scan; recovery stashes are 0600 and never replaced; key-bearing requests use `MessagesAPIClient.ephemeralSession` (no cache, cookies or redirects); test dependencies never use live transports or the Keychain. Deferred because they touched in-flight work or need a Mac to verify: a `canSave` guard in VaultChanges/RoutineScheduler, the ConversationCipher malformed-key case, moving the 2-second note poll and archive sealing off the main actor, incremental Markdown restyling, and Quick Panel git-panel error states.
 - 2026-12-02: Owner asked for a suite of Assistant commands that take full actions in the vault, designed around ADHD note-taking research. Built 14 slash commands (playbooks sent in the user turn, never the cached system prompt) and the tools `get_daily_note`, `list_notes`, `get_backlinks`, `resurface_notes`, `capture` and `add_under_heading`. Heading inserts are a new `VaultChange.Kind.insert` that only adds lines and follows the append policy; moves, renames and deletes stay out. Commands never count undone work or treat old checkboxes as tasks. See docs/VAULT-COMMANDS.md.

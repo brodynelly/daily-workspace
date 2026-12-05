@@ -33,7 +33,7 @@ public struct LuunaRefusal: Equatable, Sendable {
     }
 }
 
-/// The source states of AGENTS.md and SYSTEM-INVENTORY §8.3, for one Luuna read. Each maps one-to-one onto the
+/// The source states of AGENTS.md (UI and state), for one Luuna read. Each maps one-to-one onto the
 /// app-wide `SourceState`; `partial` is the "partial/stale" state.
 public enum LuunaReadState: Equatable, Sendable {
     /// This runtime build does not serve the endpoint (404 without a record-specific reason, 405, 501), or what

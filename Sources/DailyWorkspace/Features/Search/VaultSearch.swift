@@ -2,7 +2,7 @@ import DailyCore
 import Foundation
 
 /// Vault search for the Notes browser: note names and contents. The vault is read under the exclusion policy
-/// (`VaultScope.standard`, SYSTEM-INVENTORY §8.5), the scope every other vault read in the app uses, so archive,
+/// (`VaultScope.standard`), the scope every other vault read in the app uses, so archive,
 /// templates, generated automation, raw ingest, `_`-prefixed and hidden paths, nested repositories, symbolic links
 /// and generated boards are never read, listed or excerpted.
 @MainActor

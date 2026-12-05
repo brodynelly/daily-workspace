@@ -2,7 +2,7 @@ import DailyCore
 import Foundation
 
 /// Where the Assistant may read in the vault: a vault-relative path that `NoteVault.resolve` accepts, that the
-/// exclusion policy (SYSTEM-INVENTORY §8.5) leaves in scope, with no symbolic link and no nested repository on
+/// exclusion policy (`VaultScope`) leaves in scope, with no symbolic link and no nested repository on
 /// the way. Decided from paths and the file system's metadata alone, so refused content is never read.
 enum VaultReadPolicy {
     /// A path the policy allows: its URL and its normalized vault-relative path.

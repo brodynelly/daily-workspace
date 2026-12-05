@@ -1,7 +1,7 @@
 # UI research and improvements
 
 Date: 2026-11-26. Status: the first set is implemented on `main`'s working tree (uncommitted); the rest is
-proposed. Builds on [native-ui-overhaul.md](native-ui-overhaul.md); every meaning rule there still holds.
+proposed. Builds on the native UI overhaul; every meaning rule in its 2026-11-26 AGENTS.md entry still holds.
 
 ## How the screens were reviewed
 

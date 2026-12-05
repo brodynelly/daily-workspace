@@ -4,7 +4,7 @@ import Foundation
 /// What the Assistant is told. Everything here is stable for a conversation, so it sits in the cached prefix;
 /// the date and time zone go into each user turn instead (`contextBlock`).
 enum AssistantPrompt {
-    /// The app's rules (SYSTEM-INVENTORY §8) for the read-only Assistant. Never interpolate volatile values here.
+    /// The app's rules (AGENTS.md) for the read-only Assistant. Never interpolate volatile values here.
     static let rules = """
         You are the Assistant in Daily Workspace, a Mac app that shows Brody's day across the systems that own it: \
         Apple Calendar and Reminders, Luuna/Missions (project issues and plans), \

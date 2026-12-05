@@ -1,6 +1,6 @@
 # Assistant agent runtime
 
-How the Assistant runs a question: the loop, its limits, how to configure them and how to extend it. Read with [SYSTEM-INVENTORY.md](SYSTEM-INVENTORY.md) §4–§10; the rules there (statuses from adapters, no logged content) are unchanged. Vault writes, memory, saved conversations and routines are described in [DURABLE-AGENT.md](DURABLE-AGENT.md).
+How the Assistant runs a question: the loop, its limits, how to configure them and how to extend it. The rules in [AGENTS.md](../AGENTS.md) (statuses from adapters, no logged content) still apply. Vault writes, memory, saved conversations and routines are described in [DURABLE-AGENT.md](DURABLE-AGENT.md).
 
 ## Shape
 
