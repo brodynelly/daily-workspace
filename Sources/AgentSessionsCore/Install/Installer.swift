@@ -97,7 +97,7 @@ public struct Installer {
         let path = target(agent)
         let before = try read(path)
         guard let current = before else { return InstallChange(agent: agent, path: path, before: nil, after: nil) }
-        if let entry = manifest()[path.path], entry.afterHash == Self.hash(current) {
+        if let entry = manifest()[path.path], entry.backupIsCurrent != false, entry.afterHash == Self.hash(current) {
             let original = try entry.backup.map { try String(contentsOf: URL(fileURLWithPath: $0), encoding: .utf8) }
             return InstallChange(
                 agent: agent, path: path, before: current, after: original,
@@ -139,6 +139,10 @@ public struct Installer {
                 return url.path
             }
             entries[change.path.path] = ManifestEntry(agent: change.agent.rawValue, backup: backup, afterHash: "")
+        } else if installing, let entry = entries[change.path.path], entry.afterHash != Self.hash(change.before ?? "") {
+            // The file changed since the last install, so the backup no longer holds what the person has now:
+            // from here on, uninstall removes only agentctl's entries.
+            entries[change.path.path]?.backupIsCurrent = false
         }
         if let after = change.after {
             try FileManager.default.createDirectory(
@@ -159,6 +163,9 @@ public struct Installer {
         /// Pre-install bytes, or nil when the file didn't exist.
         var backup: String?
         var afterHash: String
+        /// False once the file was edited between installs, so restoring the backup would lose those edits.
+        /// Missing (older manifests) means current.
+        var backupIsCurrent: Bool?
     }
 
     func manifest() -> [String: ManifestEntry] {

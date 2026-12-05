@@ -57,6 +57,24 @@ final class InstallerTests: XCTestCase {
         XCTAssertFalse(text(hooks)?.contains("agentctl") ?? true)
     }
 
+    func testReinstallAfterEditsNeverLetsUninstallRestoreTheOldBackup() throws {
+        let workspace = try TempWorkspace()
+        let installer = Installer(paths: workspace.paths)
+        try installer.apply(try installer.planInstall(.codex), installing: true, nowMs: 1)
+        let hooks = workspace.paths.codexHooks
+        // The person adds a setting and removes the hook; then agentctl installs again.
+        try Data("{\n  \"note\": \"mine\",\n  \"hooks\": {}\n}\n".utf8).write(to: hooks)
+        try installer.apply(try installer.planInstall(.codex), installing: true, nowMs: 2)
+        XCTAssertEqual(installer.manifest()[hooks.path]?.backupIsCurrent, false)
+
+        let undo = try installer.planUninstall(.codex)
+        XCTAssertNotNil(undo.after, "the file is kept, not deleted because it did not exist before the first install")
+        try installer.apply(undo, installing: false, nowMs: 3)
+        let left = try XCTUnwrap(text(hooks))
+        XCTAssertTrue(left.contains("\"note\": \"mine\""), left)
+        XCTAssertFalse(left.contains("agentctl"), left)
+    }
+
     func testAdaptersAreWrittenOnlyOverTheirOwnFiles() throws {
         let workspace = try TempWorkspace()
         let installer = Installer(paths: workspace.paths)
