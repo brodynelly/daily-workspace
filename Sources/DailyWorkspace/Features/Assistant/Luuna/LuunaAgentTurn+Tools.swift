@@ -123,28 +123,64 @@ extension LuunaAgentTurn {
         default:
             break
         }
-        // Messages received as events are already counted; the rest are new requests. They are told apart by the
-        // provider's message id, since a message can be missed in the middle of a turn, not only at its end.
+        rebuild(from: responses, leavingLastRoundOpen: false)
+        return try complete()
+    }
+
+    /// After a reconnect re-offered a call whose message never arrived: rebuild the turn so far from `history`, with
+    /// a last round still waiting for results left open, and publish it. Best effort: the final `resync` reads it
+    /// again, and a failure here only leaves the snapshot as it was.
+    func recoverRounds() async {
+        guard let client, let turnID else { return }
+        let request = LuunaAgentOutbound.history(conversationID: conversationID, turnID: turnID)
+        guard case .history(let turns)? = try? await client.request(request),
+            let turn = turns.first(where: { $0.turnID == turnID }),
+            let responses = try? turn.assistant.map({ try Self.historyResponse($0) })
+        else { return }
+        rebuild(from: responses, leavingLastRoundOpen: true)
+        publishProgress()
+    }
+
+    /// The turn's assistant messages exactly as Luuna committed them, each tool round followed by the results this
+    /// app sent. Usage and tool calls already counted are kept. Messages received as events are already counted; the
+    /// rest are new requests, told apart by the provider's message id, since a message can be missed in the middle
+    /// of a turn, not only at its end.
+    private func rebuild(from responses: [AgentResponse], leavingLastRoundOpen: Bool) {
         var rebuilt = AssistantSession.LoopOutcome(appended: [run.opening])
         rebuilt.toolCalls = outcome.toolCalls
         rebuilt.usage = outcome.usage
         rebuilt.contextTokens = outcome.contextTokens
         outcome = rebuilt
         openRound = nil
-        for response in responses {
+        for (index, response) in responses.enumerated() {
             if response.id.map({ !receivedMessageIDs.contains($0) }) ?? true {
                 beginRequest()
                 finishRequest(response)
                 outcome.usage += response.usage
+                if let id = response.id { receivedMessageIDs.insert(id) }
             }
             // The last message's request sets the context size, whether or not it was received as an event.
             if response.usage.totalInputTokens > 0 { outcome.contextTokens = response.usage.totalInputTokens }
             append(response)
-            if !response.toolUses.isEmpty {
+            guard !response.toolUses.isEmpty else { continue }
+            let unanswered = response.toolUses.contains {
+                offered.contains($0.name) && engine.answer(for: $0.id, in: conversationID) == nil
+            }
+            if leavingLastRoundOpen, index == responses.count - 1, unanswered {
+                openRound = response.toolUses
+            } else {
                 outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: response.toolUses)))
             }
         }
-        return try complete()
+    }
+
+    /// A round whose results were gathered outside `answerRound` (calls re-offered after a reconnect) ends when the
+    /// next assistant message arrives: its results go in first, in the model's order.
+    func closeOpenRound() {
+        guard let round = openRound else { return }
+        trace?.noteToolRound()
+        outcome.appended.append(AgentMessage(role: .user, content: resultBlocks(for: round)))
+        openRound = nil
     }
 
     /// Why a turn `history` lists as failed ended; `history` carries no code, so it is read from the last message.
@@ -162,7 +198,7 @@ extension LuunaAgentTurn {
     }
 
     /// One raw assistant message of `history`: its content blocks unchanged, with its stop reason.
-    private static func historyResponse(_ message: Data) throws -> AgentResponse {
+    static func historyResponse(_ message: Data) throws -> AgentResponse {
         guard let members = RawJSON.members(of: message), let bytes = members["content"],
             let content = RawJSON.elements(of: bytes)
         else { throw LuunaAgentLinkError.malformed }

@@ -40,6 +40,8 @@ final class LuunaAgentTurn {
     var openRound: [AgentToolUse]?
     /// Provider ids of the assistant messages received as events, so `resync` counts only the others.
     var receivedMessageIDs: Set<String> = []
+    /// Every tool use in the transcript so far, so a call re-offered from a message never received is noticed.
+    var seenToolUseIDs: Set<String> = []
 
     /// Stop reasons after which Luuna commits the message and then fails the turn with `stopped` (amendment A3).
     static let stoppingReasons: Set<String> = ["refusal", "max_tokens", "model_context_window_exceeded"]
@@ -191,17 +193,22 @@ final class LuunaAgentTurn {
         for call in opened.pending { latest[call.callID] = call }
         client?.enqueueFirst(opened.pending.map { .toolCall($0) })
         if turnID != nil, !opened.active { settledWhileAway = true }
+        // A re-offered call from a message this connection never received: read that message first, so a Stop or
+        // failure keeps the round it belongs to.
+        if turnID != nil, opened.pending.contains(where: { !seenToolUseIDs.contains($0.callID) }) {
+            await recoverRounds()
+        }
     }
 
     private func submit() async throws {
         guard let client else { throw LuunaAgentLinkError.dropped }
         // The same request id on a resubmit after a reconnect: Luuna answers `duplicate` with the same turn.
-        // A note about changes a failed earlier answer made goes first, sent to Luuna only (`carriedNotice`).
+        // A note about changes a failed earlier answer made goes first, sent to Luuna only (`carriedNotice`). It is
+        // kept until a turn carrying it is kept by Luuna: a turn that fails or is cancelled is dropped from replay.
         let note = engine.carriedNotice(for: key).map { [AgentContentBlock.text($0).raw] } ?? []
         let reply = try await client.request(
             .submit(conversationID: conversationID, requestID: requestID, content: note + run.opening.content))
         guard case .accepted(let turnID, let duplicate) = reply else { throw LuunaAgentEngine.failure(reply) }
-        engine.clearCarriedNotice(for: key)
         self.turnID = turnID
         // A duplicate while the conversation was idle at the reconnect's `open`: the turn ended while away and no
         // event for it will come, so it is read back from `history` instead of waited for.
@@ -271,6 +278,7 @@ final class LuunaAgentTurn {
         // `turn_failed` that follows is never read, since this connection closes with the run.
         if let reason = response.stopReason, Self.stoppingReasons.contains(reason) { finished = true }
         try AssistantSession.checkStop(response, provider: .anthropic)
+        closeOpenRound()
         append(response)
         if let generation, !response.text.isEmpty {
             session.receive(.text(response.text), generation: generation)
@@ -283,6 +291,7 @@ final class LuunaAgentTurn {
 
     func append(_ response: AgentResponse) {
         outcome.appended.append(AgentMessage(role: .assistant, content: response.replayableContent.map(\.raw)))
+        seenToolUseIDs.formUnion(response.toolUses.map(\.id))
         outcome.texts.append(response.text)
         outcome.finalText = response.text
         outcome.model = response.model

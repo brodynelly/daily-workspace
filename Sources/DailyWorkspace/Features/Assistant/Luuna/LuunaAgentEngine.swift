@@ -45,7 +45,8 @@ final class LuunaAgentEngine: AssistantRunEngine {
     /// Reconnects allowed per run after the stream drops.
     var maxReconnects = 2
 
-    private var socketPath: String?
+    /// The socket `lu agent socket` gave, with the runtime connection it was read for.
+    private var socketCache: (connection: LuunaConnection, path: String)?
     private var conversations: [UUID: String] = [:]
     /// Notes for the next question of a chat whose Luuna copy was dropped by `dropAfterFailedChange`.
     private var carriedNotices: [UUID: String] = [:]
@@ -80,6 +81,8 @@ final class LuunaAgentEngine: AssistantRunEngine {
         do {
             let outcome = try await turn.perform()
             turn.close()
+            // The turn that carried a notice is now part of what Luuna replays.
+            carriedNotices[turn.key] = nil
             return outcome
         } catch {
             abandoning = turn.abandon()
@@ -94,26 +97,32 @@ final class LuunaAgentEngine: AssistantRunEngine {
     /// repeat it. Luuna's copy is discarded instead, and the next question in this chat starts a new Luuna
     /// conversation whose first message names the changes.
     private func dropAfterFailedChange(_ turn: LuunaAgentTurn) {
+        let notice = notice(for: turn)
         discard(turn.key)
-        carriedNotices[turn.key] = Self.carriedNotice(turn.outcome.toolCalls)
+        carriedNotices[turn.key] = notice
+    }
+
+    /// The note naming `turn`'s changes, after any note the turn itself carried and Luuna has now dropped with it.
+    private func notice(for turn: LuunaAgentTurn) -> String {
+        [carriedNotices[turn.key], Self.carriedNotice(turn.outcome.toolCalls)].compactMap { $0 }
+            .joined(separator: "\n\n")
     }
 
     /// `abandon` is about to ask Luuna to keep a turn's completed part; until it confirms, the chat counts as one
     /// whose Luuna copy may have lost the change.
     func expectPartialCancel(_ turn: LuunaAgentTurn) {
-        unconfirmedPartials[turn.key] = Self.carriedNotice(turn.outcome.toolCalls)
+        unconfirmedPartials[turn.key] = notice(for: turn)
     }
 
+    /// Luuna kept the turn's completed part, and with it any notice the turn carried.
     func confirmPartialCancel(_ conversation: UUID) {
         unconfirmedPartials[conversation] = nil
-    }
-
-    /// The note for the next question after `dropAfterFailedChange`, until Luuna accepts that question.
-    func carriedNotice(for conversation: UUID) -> String? { carriedNotices[conversation] }
-
-    func clearCarriedNotice(for conversation: UUID) {
         carriedNotices[conversation] = nil
     }
+
+    /// The note for the next question after `dropAfterFailedChange`, until a turn carrying it is kept by Luuna (it
+    /// finishes, or Luuna confirms keeping its completed part).
+    func carriedNotice(for conversation: UUID) -> String? { carriedNotices[conversation] }
 
     static func carriedNotice(_ calls: [AssistantToolCall]) -> String {
         let changes = calls.filter { !$0.isError && AssistantTool(rawValue: $0.name)?.isReadOnly == false }
@@ -230,17 +239,22 @@ final class LuunaAgentEngine: AssistantRunEngine {
         answered[luuna, default: [:]][result.call.id] = result
     }
 
-    /// The socket path, read once with `lu agent socket --json` and reused until a connection finds nothing there.
+    /// The socket path, read with `lu agent socket --json` and reused while the runtime connection stays the same,
+    /// until a connection finds nothing there. A path read for a connection that changed meanwhile is not used.
     func socket() async throws -> String {
-        if let socketPath { return socketPath }
-        guard let connection = runtimeConnection() else { throw LuunaAgentSetupError.noRuntimeConnection }
-        let socket = try await locator.agentSocket(connection)
-        guard socket.isUsable else { throw LuunaAgentSetupError.unusableSocket }
-        socketPath = socket.socket
-        return socket.socket
+        for _ in 0..<3 {
+            guard let connection = runtimeConnection() else { throw LuunaAgentSetupError.noRuntimeConnection }
+            if let socketCache, socketCache.connection == connection { return socketCache.path }
+            let socket = try await locator.agentSocket(connection)
+            guard socket.isUsable else { throw LuunaAgentSetupError.unusableSocket }
+            guard runtimeConnection() == connection else { continue }
+            socketCache = (connection, socket.socket)
+            return socket.socket
+        }
+        throw LuunaAgentSetupError.noRuntimeConnection
     }
 
     func forgetSocket() {
-        socketPath = nil
+        socketCache = nil
     }
 }
