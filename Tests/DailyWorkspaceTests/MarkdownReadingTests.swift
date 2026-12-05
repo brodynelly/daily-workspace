@@ -1,3 +1,4 @@
+import DailyCore
 import XCTest
 
 @testable import DailyWorkspace
@@ -22,5 +23,26 @@ final class MarkdownReadingTests: XCTestCase {
     func testCommentsBlockIdsAndCodeFences() {
         let text = "Keep %%hidden%%this ^abc12\n```\n[[raw]] %%kept%%\n```"
         XCTAssertEqual(MarkdownReading.readable(text), "Keep this\n```\n[[raw]] %%kept%%\n```")
+    }
+
+    func testInlineCodeSpansStayAsWritten() {
+        XCTAssertEqual(
+            MarkdownReading.readableLine("Examples: `[[Note]]` and `%%comment%%`, see [[Plan]]."),
+            "Examples: `[[Note]]` and `%%comment%%`, see *Plan*.")
+        XCTAssertEqual(MarkdownReading.readableLine("A stray ` before [[Plan]]"), "A stray ` before *Plan*")
+    }
+
+    @MainActor
+    func testTodayMailSummaryKeepsPartialReadsDistinct() {
+        let issue = SourceIssue(message: "One mailbox could not be read.")
+        let partial = SourceObservation<[OpenLoop]>(
+            state: .partial(issues: [issue]), value: [], observedAt: Date(), lastSuccessAt: nil)
+        let summary = TodayMailSection.summary(partial)
+        XCTAssertEqual(summary.count, "0+")
+        XCTAssertTrue(summary.words.contains("could not be read"))
+
+        let empty = SourceObservation<[OpenLoop]>(state: .empty, value: [], observedAt: Date(), lastSuccessAt: nil)
+        XCTAssertEqual(TodayMailSection.summary(empty).count, "0")
+        XCTAssertEqual(TodayMailSection.summary(empty).words, "flagged or unread messages")
     }
 }

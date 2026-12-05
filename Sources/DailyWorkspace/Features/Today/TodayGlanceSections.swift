@@ -27,6 +27,10 @@ struct TodayProjectsSection: View {
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                 }
+                // A failed refresh keeps the last list: say it is stale, and when it was read.
+                if luuna.projects.isShowingRetainedValue {
+                    LuunaObservedNote(name: "Projects", observation: luuna.projects, origin: luuna.origin)
+                }
             } else if luuna.projects.value != nil, luuna.projects.state.isSuccess {
                 quiet("The runtime has no registered project.")
             } else {
@@ -90,7 +94,7 @@ struct ProjectSwatch: View {
 }
 
 /// Today's Mail card (Playroom rose): how many flagged and unread messages Mail reported, with "+" when the read
-/// stopped at its cap, and the way into Mail. Mail off, unauthorised or unreadable each say so; the count is never
+/// stopped at its cap or part of Mail could not be read, and the way into Mail. Mail off, unauthorised or unreadable each say so; the count is never
 /// shown as zero for a source that was not read.
 struct TodayMailSection: View {
     @EnvironmentObject private var navigation: AppNavigation
@@ -128,7 +132,13 @@ struct TodayMailSection: View {
             }
         }
         let count = observation.value.count
+        let noun = count == 1 ? "flagged or unread message" : "flagged or unread messages"
+        // Any issue other than the row cap means some of Mail went unread: the count is a floor, not the total.
+        let unread = observation.state.issues.filter { $0 != MailOpenLoopReader.cappedIssue }
+        if !unread.isEmpty {
+            return ("\(count)+", noun + " read. Some of Mail could not be read, so there may be more.")
+        }
         let capped = MailOpenLoopReader.isCapped(observation)
-        return ("\(count)\(capped ? "+" : "")", count == 1 ? "flagged or unread message" : "flagged or unread messages")
+        return ("\(count)\(capped ? "+" : "")", noun)
     }
 }

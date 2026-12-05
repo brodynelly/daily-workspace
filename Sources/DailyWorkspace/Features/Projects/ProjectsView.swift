@@ -253,20 +253,26 @@ struct LuunaProjectList: View {
     /// The projects as Playroom cards, each on its own wash (the same colour as on Today), the selected one lifted
     /// with the accent outline. Up and Down move the selection while the list has focus.
     private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.s2) {
-                ForEach(shown) { record in
-                    LuunaProjectCard(
-                        record: record,
-                        secondLine: Self.secondLine(record, hub: projects.hub(for: binding(record))?.title),
-                        selected: projects.selectedLuuna == binding(record)
-                    ) {
-                        projects.selectLuuna(binding(record))
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Space.s2) {
+                    ForEach(shown) { record in
+                        LuunaProjectCard(
+                            record: record,
+                            secondLine: Self.secondLine(record, hub: projects.hub(for: binding(record))?.title),
+                            selected: projects.selectedLuuna == binding(record)
+                        ) {
+                            projects.selectLuuna(binding(record))
+                        }
                     }
                 }
+                .padding(.horizontal, Space.s3)
+                .padding(.vertical, Space.s2)
             }
-            .padding(.horizontal, Space.s3)
-            .padding(.vertical, Space.s2)
+            // Keep the selected card on screen when Up or Down moves the selection past the visible cards.
+            .onChange(of: projects.selectedLuuna) { _, selected in
+                if let selected { proxy.scrollTo(selected.projectID) }
+            }
         }
         .focusable()
         .focusEffectDisabled()

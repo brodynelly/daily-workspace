@@ -9,7 +9,7 @@ import Foundation
 /// - `[[target|alias]]` becomes *alias*, `[[folder/Note#Heading]]` becomes *Note › Heading*.
 /// - A callout opener `> [!note] Title` becomes `> **Title**` (or the callout's kind when it has no title).
 /// - A block id (`^abc123`) at a line's end is dropped.
-/// - Text inside fenced code stays exactly as written.
+/// - Text inside fenced code and inline code spans stays exactly as written.
 enum MarkdownReading {
     static func readable(_ text: String) -> String {
         var inFence = false
@@ -38,12 +38,20 @@ enum MarkdownReading {
     }
 
     static func readableLine(_ line: String) -> String {
-        var line = replacing(line, pattern: #"%%.*?%%"#) { _ in "" }
-        line = callout(line)
-        line = replacing(line, pattern: #"!\[\[([^\]\n]+)\]\]"#) { "↳ " + display($0) }
-        line = replacing(line, pattern: #"\[\[([^\]\n]+)\]\]"#) { "*" + display($0) + "*" }
-        line = replacing(line, pattern: #"\s\^[A-Za-z0-9-]+$"#) { _ in "" }
-        return line
+        // Inline code spans (between backticks) stay exactly as written; only the prose around them is converted.
+        // An unmatched trailing backtick opens no span, so the text after it is prose.
+        let parts = callout(line).components(separatedBy: "`")
+        let closed = parts.count % 2 == 1
+        let converted = parts.enumerated().map { index, part in
+            index % 2 == 1 && (closed || index < parts.count - 1) ? part : prose(part)
+        }
+        return replacing(converted.joined(separator: "`"), pattern: #"\s\^[A-Za-z0-9-]+$"#) { _ in "" }
+    }
+
+    private static func prose(_ text: String) -> String {
+        var text = replacing(text, pattern: #"%%.*?%%"#) { _ in "" }
+        text = replacing(text, pattern: #"!\[\[([^\]\n]+)\]\]"#) { "↳ " + display($0) }
+        return replacing(text, pattern: #"\[\[([^\]\n]+)\]\]"#) { "*" + display($0) + "*" }
     }
 
     /// `folder/Note#Heading|Alias` → "Alias"; without an alias, "Note › Heading".
