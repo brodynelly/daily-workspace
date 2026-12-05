@@ -150,24 +150,23 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         let arguments = ["follow", runID, "--after", String(sequence), "--json"]
         let output = try await run(arguments, environment: validatedEnvironment(for: connection), onStdout: onChunk)
         try Task.checkCancellation()
-        guard output.exitStatus == 0 else {
-            if output.exitStatus == 1 && output.hasUnauthorizedHTTPStatusInStderr {
-                throw LuunaReadFailure.unauthorized
-            }
-            throw Self.classify(output.stdout, exitStatus: output.exitStatus, command: "follow")
+        try Self.check(output, command: "follow")
+    }
+
+    /// Throws the classified failure of a non-zero exit.
+    private static func check(_ output: QuickPanelCommandOutput, command: String) throws {
+        guard output.exitStatus != 0 else { return }
+        if output.exitStatus == 1 && output.hasUnauthorizedHTTPStatusInStderr {
+            throw LuunaReadFailure.unauthorized
         }
+        throw classify(output.stdout, exitStatus: output.exitStatus, command: command)
     }
 
     private func read<Value: Decodable>(_ arguments: [String], _ connection: LuunaConnection) async throws -> Value {
         let environment = try validatedEnvironment(for: connection)
         let output = try await run(arguments, environment: environment)
         try Task.checkCancellation()
-        guard output.exitStatus == 0 else {
-            if output.exitStatus == 1 && output.hasUnauthorizedHTTPStatusInStderr {
-                throw LuunaReadFailure.unauthorized
-            }
-            throw Self.classify(output.stdout, exitStatus: output.exitStatus, command: arguments[0])
-        }
+        try Self.check(output, command: arguments[0])
         do {
             return try JSONDecoder().decode(Value.self, from: output.stdout)
         } catch {
@@ -191,9 +190,30 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         return ["LUUNA_URL": origin, "LUUNA_API_TOKEN": connection.token, "LUUNA_NO_AUTO_START": "1"]
     }
 
+    /// Runs one `lu` command and logs it (`Log.luuna`): the command word only, never its project or record IDs,
+    /// the environment, the token or the response; then the exit status, the time it took and the classified failure.
     private func run(
         _ arguments: [String], environment: [String: String],
         onStdout: (@Sendable (Data) -> Void)? = nil
+    ) async throws -> QuickPanelCommandOutput {
+        let started = ContinuousClock.now
+        let command = arguments.first ?? ""
+        do {
+            let output = try await spawn(arguments, environment: environment, onStdout: onStdout)
+            var failure: LuunaReadFailure?
+            do { try Self.check(output, command: command) } catch let error as LuunaReadFailure { failure = error }
+            Self.logCall(
+                command, exitStatus: output.exitStatus, elapsed: ContinuousClock.now - started, failure: failure)
+            return output
+        } catch let failure as LuunaReadFailure {
+            Self.logCall(command, exitStatus: nil, elapsed: ContinuousClock.now - started, failure: failure)
+            throw failure
+        }
+    }
+
+    private func spawn(
+        _ arguments: [String], environment: [String: String],
+        onStdout: (@Sendable (Data) -> Void)?
     ) async throws -> QuickPanelCommandOutput {
         try Task.checkCancellation()
         do {

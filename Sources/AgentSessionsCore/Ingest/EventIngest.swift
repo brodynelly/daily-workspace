@@ -191,7 +191,7 @@ public enum EventIngest {
         return text
     }
 
-    static let locationPatterns: [String: (Character) -> Bool] = [
+    static let locationPatterns: [String: @Sendable (Character) -> Bool] = [
         "KITTY_WINDOW_ID": { $0.isASCIIDigit },
         "KITTY_PID": { $0.isASCIIDigit },
         "REX_BLOCK": { $0.isASCII && ($0.isLetter || $0.isNumber || ":_-.".contains($0)) },

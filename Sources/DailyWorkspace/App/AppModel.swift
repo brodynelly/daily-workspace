@@ -16,6 +16,8 @@ final class AppModel: ObservableObject {
     let calendar: CalendarService
     let reminders: RemindersService
     let luuna: LuunaStore
+    /// Help › Debug Log's live view of this app's own log.
+    let debugLog: DebugLogCenter
     let luunaWork: LuunaWorkStore
     let luunaKnowledge: LuunaKnowledgeStore  // Projects › Expertise, Prompts and Roots
     let openLoops: OpenLoopsStore
@@ -67,6 +69,8 @@ final class AppModel: ObservableObject {
     init(dependencies: Dependencies) {
         directory = dependencies.directory
         preferences = Preferences(store: dependencies.settings, legacyDefaults: dependencies.legacyDefaults)
+        debugLog = DebugLogCenter(file: DebugLogFile.standard(in: dependencies.directory))
+        if dependencies.observesSystem { debugLog.setWritesFile(preferences.debugLogToFile) }
         vaultSession = VaultSession(preferences: preferences)
         document = NoteDocument(recovery: dependencies.recovery, autosaveDelay: dependencies.autosaveDelay)
         tasks = TaskStore(makePersistence: dependencies.makeTaskPersistence)
@@ -373,28 +377,5 @@ extension AppModel {
             )
             return dailyNoteHeader
         }
-    }
-}
-
-extension View {
-    /// Inject the coordinator and every store a view may observe.
-    func workspaceEnvironment(_ model: AppModel) -> some View {
-        environmentObject(model)
-            .environmentObject(model.navigation)
-            .environmentObject(model.preferences)
-            .environmentObject(model.vaultSession)
-            .environmentObject(model.document)
-            .environmentObject(model.tasks)
-            .environmentObject(model.calendar)
-            .environmentObject(model.reminders)
-            .environmentObject(model.luuna)
-            .environmentObject(model.luunaWork)
-            .environmentObject(model.luunaKnowledge)
-            .environmentObject(model.openLoops)
-            .environmentObject(model.projects)
-            .environmentObject(model.assistant)
-            .environmentObject(model.assistantKey)
-            .environmentObject(model.restarts)
-            .environmentObject(model.feed)
     }
 }

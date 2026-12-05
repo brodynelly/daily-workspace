@@ -63,7 +63,7 @@ struct SearchResultsSection: View {
         query.isEmpty ? "\(total)" : "\(results.count) of \(total)"
     }
 
-    static func incompleteText(_ count: Int) -> String {
+    nonisolated static func incompleteText(_ count: Int) -> String {
         "\(things(count)) could not be read, so results may be missing notes."
     }
 
@@ -87,7 +87,7 @@ struct SearchResultsSection: View {
         }
     }
 
-    private static func things(_ count: Int) -> String {
+    nonisolated private static func things(_ count: Int) -> String {
         count == 1 ? "1 folder or note" : "\(count) folders or notes"
     }
 }

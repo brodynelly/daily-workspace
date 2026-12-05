@@ -27,6 +27,20 @@ final class LuunaTokenTests: XCTestCase {
 
     private func tokens(_ origin: LuunaOrigin) -> FakeKeyStore { keys.fake(LuunaSettings.account(for: origin)) }
 
+    func testSavingWithoutATokenLogsAMissingTokenNoticeWithNoSecret() throws {
+        let empty = try LuunaOrigin(validating: "http://127.0.0.1:4917")
+        let saved = try LuunaOrigin(validating: "http://127.0.0.1:4918")
+        let model = launch()
+
+        XCTAssertNil(model.connectLuuna(origin: empty.description, token: ""))
+        XCTAssertNil(model.connectLuuna(origin: saved.description, token: "secret-token-value"))
+
+        let lines = Log.buffer.entries.filter { $0.category == "luuna" }.map(\.message)
+        XCTAssertEqual(lines.filter { $0 == "Luuna: no token saved for http://127.0.0.1:4917" }.count, 1)
+        XCTAssertFalse(lines.contains { $0.contains("4918") }, "A saved token logs no notice")
+        XCTAssertFalse(lines.contains { $0.contains("secret-token-value") })
+    }
+
     func testARefusedSwitchKeepsTheOldOriginAndItsTokenAfterARelaunch() {
         let model = launch()
         XCTAssertNil(model.connectLuuna(origin: first.description, token: "first-token"))
