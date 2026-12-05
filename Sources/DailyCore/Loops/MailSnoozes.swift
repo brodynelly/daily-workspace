@@ -28,9 +28,9 @@ public struct MailSnoozes: Codable, Equatable, Sendable {
     /// 8 AM next Monday.
     public static func wakeTimes(now: Date, calendar: Calendar) -> [Date] {
         let laterToday = now.addingTimeInterval(3 * 60 * 60)
-        let morning = DateComponents(hour: 8, minute: 0)
+        // Set as a clock time on tomorrow's date, so a daylight-saving change still wakes at 8 AM.
         let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now))
-            .flatMap { calendar.date(byAdding: morning, to: $0) }
+            .flatMap { calendar.date(bySettingHour: 8, minute: 0, second: 0, of: $0) }
         let monday = calendar.nextDate(
             after: now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime)
         return [laterToday] + [tomorrow, monday].compactMap { $0 }

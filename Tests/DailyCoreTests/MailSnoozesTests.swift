@@ -24,6 +24,16 @@ final class MailSnoozesTests: XCTestCase {
         XCTAssertTrue(times.allSatisfy { $0 > now })
     }
 
+    func testTomorrowMorningIsEightAcrossADaylightSavingChange() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let before = try XCTUnwrap(calendar.date(from: DateComponents(year: 2027, month: 3, day: 13, hour: 20)))
+        let tomorrow = MailSnoozes.wakeTimes(now: before, calendar: calendar)[1]
+        XCTAssertEqual(
+            calendar.dateComponents([.day, .hour, .minute], from: tomorrow), DateComponents(day: 14, hour: 8, minute: 0)
+        )
+    }
+
     func testFileRoundTripsAndMovesAsideWhatItCannotRead() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }

@@ -82,7 +82,10 @@ struct CalendarView: View {
     /// their help come from the shortcut catalog, so a rebinding shows here.
     @ViewBuilder private var toolbarItems: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            if authorized, let meeting = NextMeeting.find(in: calendar.weekEvents, now: context.date) {
+            // Read from now, not the week on screen, so browsing another week keeps the next meeting's Join.
+            if let upcoming = calendar.upcomingEvents(days: 1, at: context.date),
+                let meeting = NextMeeting.find(in: upcoming, now: context.date)
+            {
                 NextMeetingButton(meeting: meeting, now: context.date)
             }
         }

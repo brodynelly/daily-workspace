@@ -11,6 +11,8 @@ final class MailSnoozeStore: ObservableObject {
     @Published private(set) var tick = Date()
 
     private let file: MailSnoozeFile?
+    /// False after a failed load: saving then would replace snoozes that could not be read.
+    private var loaded = true
     nonisolated(unsafe) private var timer: Timer?
 
     /// `directory` nil keeps snoozes in memory only (previews and tests).
@@ -19,7 +21,8 @@ final class MailSnoozeStore: ObservableObject {
         do {
             snoozes = try file?.load().pruned(now: Date()) ?? MailSnoozes()
         } catch {
-            problem = "Snoozes could not be read: \(error.localizedDescription)"
+            problem = "Snoozes could not be read, so new ones are not saved: \(error.localizedDescription)"
+            loaded = false
         }
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick = Date() }
@@ -35,6 +38,7 @@ final class MailSnoozeStore: ObservableObject {
     /// Snoozes `loop` until `date`, or wakes it when `date` is nil. Returns what happened, once it is on disk.
     @discardableResult
     func snooze(_ loop: OpenLoop, until date: Date?) -> String {
+        guard loaded else { return problem ?? "Snoozes could not be read." }
         var next = snoozes.pruned(now: Date())
         next.until[loop.id] = date
         do {
