@@ -70,7 +70,7 @@ struct OpenLoopsList: View {
         }
         .onDeleteCommand { askToDeleteSelection() }
         .onKeyPress(.space) { pressSpace() ? .handled : .ignored }
-        .onKeyPress(characters: CharacterSet(charactersIn: "erusU")) { press in
+        .onKeyPress(characters: CharacterSet(charactersIn: "erusUh")) { press in
             pressMailKey(press) ? .handled : .ignored
         }
         .frame(maxHeight: .infinity)
@@ -155,13 +155,18 @@ struct OpenLoopsList: View {
         ForEach(MailMessageAction.offered(for: loop), id: \.self) { action in
             Button("\(action.title)  \(action.key)") { actions.mail(action, loop) }
         }
+        if loop.authority.isMail { Button("Snooze…  h") { actions.snooze(loop) } }
     }
 
     /// Superhuman-style keys on a selected message: e archives, r replies in Mail, u marks read (⇧U unread), s
-    /// flags or unflags. Each runs once per press; nothing is sent.
+    /// flags or unflags, h snoozes here. Each runs once per press; nothing is sent.
     private func pressMailKey(_ press: KeyPress) -> Bool {
-        guard press.modifiers.subtracting(.shift).isEmpty, let loop = selection.flatMap(lookUp),
-            let action = MailMessageAction.forKey(press.characters, loop: loop)
+        guard press.modifiers.subtracting(.shift).isEmpty, let loop = selection.flatMap(lookUp) else { return false }
+        if press.characters == "h", loop.authority.isMail {
+            actions.snooze(loop)
+            return true
+        }
+        guard let action = MailMessageAction.forKey(press.characters, loop: loop)
         else { return false }
         actions.mail(action, loop)
         return true

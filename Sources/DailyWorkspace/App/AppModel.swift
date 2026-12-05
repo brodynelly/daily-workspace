@@ -23,6 +23,7 @@ final class AppModel: ObservableObject {
     let openLoops: OpenLoopsStore
     /// The connected Gmail account, a Mail source beside Apple Mail.
     let gmail: GmailAccount
+    let mailSnoozes: MailSnoozeStore
     let projects: ProjectsStore
     let assistant: AssistantSession
     /// Whether the selected provider's key is saved, for Settings and the Assistant screen.
@@ -90,6 +91,7 @@ final class AppModel: ObservableObject {
         luunaCredentialLoading = dependencies.observesSystem
         openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders, makeMail: dependencies.makeMail)
         gmail = GmailAccount()
+        mailSnoozes = MailSnoozeStore(directory: dependencies.directory)
         if dependencies.observesSystem {
             let account = gmail
             openLoops.gmailRead = { await account.readLoops() }

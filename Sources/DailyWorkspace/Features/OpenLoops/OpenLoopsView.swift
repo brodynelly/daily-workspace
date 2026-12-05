@@ -16,6 +16,7 @@ struct OpenLoopsView: View {
     @EnvironmentObject private var tasks: TaskStore
     @EnvironmentObject private var reminders: RemindersService
     @EnvironmentObject private var gmail: GmailAccount
+    @EnvironmentObject private var snoozes: MailSnoozeStore
     @State private var filter: OpenLoopsFilter
     @State private var composer: LoopComposer.Owner?
     @State private var selection: String?
@@ -27,6 +28,7 @@ struct OpenLoopsView: View {
     @State private var completing: OpenLoop?
     /// What the last Mail action did, once Mail answered.
     @State private var mailResult: (text: String, failed: Bool)?
+    @State private var snoozing: OpenLoop?
     /// The screen this list is: Open Loops, Mail or Reminders.
     let screen: AppSection
 
@@ -45,7 +47,13 @@ struct OpenLoopsView: View {
     private var authorities: [LoopAuthority] { screen.loopAuthorities ?? [.local] }
 
     /// The loops of this screen's sources, in the store's order.
-    private var shown: [OpenLoop] { loops.loops.filter { authorities.contains($0.authority) } }
+    private var shown: [OpenLoop] {
+        loops.loops.filter { loop in
+            // Mail hides snoozed messages, except in the Snoozed split, which shows only them.
+            authorities.contains(loop.authority)
+                && (screen != .mail || snoozes.hides(loop) == (filter.mailSplit == .snoozed))
+        }
+    }
 
     var body: some View {
         let sections = OpenLoopsSections(filter.apply(to: shown))
@@ -82,6 +90,7 @@ struct OpenLoopsView: View {
                 }
             }
         }
+        .mailSnoozeDialog($snoozing, store: snoozes) { mailResult = ($0, snoozes.problem != nil) }
         .screenTitle(screen.title, subtitle: subtitle)
         .screenToolbar { toolbarActions }
         .sheet(item: $editing) { TaskEditSheet(task: $0) }
@@ -259,7 +268,10 @@ extension OpenLoopsView {
     private var mailTriageBar: some View {
         var unsplit = filter
         unsplit.mailSplit = .all
-        return MailTriageBar(filter: $filter, counts: MailTriageBar.counts(of: unsplit.apply(to: shown)))
+        let mail = loops.loops.filter { authorities.contains($0.authority) }
+        var counts = MailTriageBar.counts(of: unsplit.apply(to: mail.filter { !snoozes.hides($0) }))
+        counts[.snoozed] = unsplit.apply(to: mail.filter(snoozes.hides)).count
+        return MailTriageBar(filter: $filter, counts: counts)
     }
 
     private func filterLine(_ summary: String) -> some View {
@@ -311,7 +323,7 @@ extension OpenLoopsView {
         OpenLoopRowActions(
             toggle: { toggle($0) }, confirmCompleteReminder: { completing = $0 },
             edit: { editing = loops.task(for: $0) }, delete: { deleting = loops.task(for: $0) },
-            openNote: { model.openNote($0) }, mail: { runMail($0, on: $1) })
+            openNote: { model.openNote($0) }, mail: { runMail($0, on: $1) }, snooze: { snoozing = $0 })
     }
 
     /// Runs one Mail action, says what Mail did, and reads Mail again after a change so the list shows Mail's state.

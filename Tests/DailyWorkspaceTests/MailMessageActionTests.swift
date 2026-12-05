@@ -63,7 +63,9 @@ final class MailMessageActionTests: XCTestCase {
         XCTAssertEqual(filter.apply(to: [unread, flagged]).map(\.id), [flagged.id])
         XCTAssertTrue(filter.isDefault, "The split and search show in their own bar, not the filter line")
         let counts = MailTriageBar.counts(of: [unread, flagged])
-        XCTAssertEqual(counts, [.all: 2, .unread: 1, .flagged: 1])
+        XCTAssertEqual(counts[.unread], 1)
+        XCTAssertEqual(counts[.flagged], 1)
+        XCTAssertEqual(counts[.all], 2)
 
         let both = OpenLoop(
             authority: .gmail, nativeID: "g2", title: "Both", kind: "message",

@@ -15,6 +15,8 @@ struct OpenLoopRowActions {
     var openNote: (String) -> Void
     /// Run a Mail action on a message (`MailMessageAction`), only from a key press or a menu choice.
     var mail: (MailMessageAction, OpenLoop) -> Void = { _, _ in }
+    /// Snooze a message here (`MailSnoozeStore`); Mail and Gmail are unchanged.
+    var snooze: (OpenLoop) -> Void = { _ in }
 }
 
 /// One open loop as a list row: a checkbox only when its owner accepts completion here (Mail rows show
