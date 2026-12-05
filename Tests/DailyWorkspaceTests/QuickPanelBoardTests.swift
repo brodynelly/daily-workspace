@@ -44,6 +44,30 @@ final class QuickPanelBoardTests: XCTestCase {
         XCTAssertEqual(model.luunaWork.board.value, before, "Keys never change the runtime's board")
     }
 
+    /// Holding j or l sends repeat events; they move the Board's cursor, never the list selection under it.
+    func testHeldBoardKeysRepeatOnTheBoard() async throws {
+        func held(_ character: String, keyCode: UInt16) throws -> NSEvent {
+            try XCTUnwrap(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                    characters: character, charactersIgnoringModifiers: character, isARepeat: true,
+                    keyCode: keyCode))
+        }
+        let (panel, model) = await makePanel()
+        press(panel, "b")
+        let board = try XCTUnwrap(model.luunaWork.board.value)
+        let selection = panel.selectedIndex
+        XCTAssertTrue(panel.handleKey(try held("j", keyCode: 38)))
+        XCTAssertEqual(panel.board.cursor.card, 1, "A held j moves to the next card")
+        XCTAssertEqual(panel.board.cursor.selectedCard(in: board)?.title, "Mail as its own screen")
+        XCTAssertTrue(panel.handleKey(try held("l", keyCode: 37)))
+        XCTAssertEqual(panel.board.cursor.lane, 1, "A held l moves to the next lane")
+        XCTAssertTrue(panel.handleKey(try held("k", keyCode: 40)))
+        XCTAssertEqual(panel.board.cursor.card, 0)
+        XCTAssertEqual(panel.selectedIndex, selection, "The list selection under the Board does not move")
+        XCTAssertEqual(panel.currentRoute, .board)
+    }
+
     func testReturnOpensTheTicketDetailAndClosesIt() async {
         let (panel, model) = await makePanel()
         press(panel, "b")

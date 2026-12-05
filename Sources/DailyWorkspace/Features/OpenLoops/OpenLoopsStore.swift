@@ -188,10 +188,14 @@ extension OpenLoopsStore {
     /// Today's stat tiles.
     var counts: OpenLoopCounts { counts(on: LocalDay(now(), calendar: calendar)) }
 
-    func counts(on day: LocalDay) -> OpenLoopCounts {
-        let open = loops.filter { !$0.isDoneInSource }
+    /// The counts for `day`, over `authorities` only when given (Today's tiles pass the Open Loops screen's own
+    /// sources, so a tile never counts what the screen it opens does not list).
+    func counts(on day: LocalDay, authorities: [LoopAuthority]? = nil) -> OpenLoopCounts {
+        let included: (OpenLoop) -> Bool = { loop in authorities.map { $0.contains(loop.authority) } ?? true }
+        let open = loops.filter { !$0.isDoneInSource && included($0) }
         return OpenLoopCounts(
-            open: open.count, dueToday: dueOn(day).count, overdue: overdue(before: day).count,
+            open: open.count, dueToday: dueOn(day).filter(included).count,
+            overdue: overdue(before: day).filter(included).count,
             bySource: Dictionary(grouping: open, by: \.authority).mapValues(\.count))
     }
 

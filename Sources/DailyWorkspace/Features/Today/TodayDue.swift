@@ -110,8 +110,9 @@ struct TodayStat: Identifiable, Equatable {
 
 extension TodayDue {
     /// The four tiles: today's event count (only while Calendar is readable; otherwise no number, so an unreadable
-    /// calendar never reads as an empty day), the due-today and overdue counts from `OpenLoopsStore.counts(on:)`,
-    /// then what needs you: the same number as the Open Loops sidebar badge (`OpenLoopsStore.needsYouCount`). When
+    /// calendar never reads as an empty day), the due-today and overdue counts from `OpenLoopsStore.counts(on:)`
+    /// over the Open Loops screen's own sources (`OpenLoopsStore.badgeAuthorities`, local tasks), because the tiles
+    /// open that screen and a reminder it does not list must not be counted there; then what needs you: the same number as the Open Loops sidebar badge (`OpenLoopsStore.needsYouCount`). When
     /// that count cannot be exact (a source unread, failed or capped) the tile shows "—" and says why
     /// (`OpenLoopsStore.needsYouGap`), never a bare lower bound.
     static func stats(counts: OpenLoopCounts, needsYou: Int?, needsYouGap: String?, events: Int?) -> [TodayStat] {
@@ -136,7 +137,8 @@ extension TodayDue {
     /// The tiles for `day` from the store; `events` is nil while Calendar cannot be read.
     static func stats(from store: OpenLoopsStore, on day: LocalDay, events: Int?) -> [TodayStat] {
         stats(
-            counts: store.counts(on: day), needsYou: store.needsYouCount, needsYouGap: store.needsYouGap,
+            counts: store.counts(on: day, authorities: OpenLoopsStore.badgeAuthorities), needsYou: store.needsYouCount,
+            needsYouGap: store.needsYouGap,
             events: events)
     }
 }

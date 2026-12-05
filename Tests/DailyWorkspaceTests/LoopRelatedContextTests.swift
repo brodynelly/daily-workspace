@@ -58,4 +58,25 @@ final class LoopRelatedContextTests: XCTestCase {
         XCTAssertEqual(
             context.tickets, .unavailable("Tickets could not be read: p (the runtime did not answer in time)."))
     }
+
+    /// Note paths are relative to the vault they were read from, so after another vault is chosen they are not
+    /// offered (or opened) until that vault is read.
+    func testNotesFromAPreviousVaultAreNotShownInANewOne() async throws {
+        let first = try makeTemporaryVault(self)
+        let second = try makeTemporaryVault(self)
+        try Data("Snapshot harness plan".utf8).write(to: first.appendingPathComponent("snapshot-harness.md"))
+        let context = LoopRelatedContext()
+        let work = LuunaWorkStore(reader: FakeLuunaWorkReader())
+        await context.load(
+            loop("Finish the snapshot harness"), vaultRoot: first, bindings: [], work: work, upcoming: [])
+        guard case .read(let notes, _) = context.notes(in: first) else { return XCTFail("\(context.notes)") }
+        XCTAssertEqual(notes.map(\.path), ["snapshot-harness.md"])
+
+        XCTAssertEqual(context.notes(in: second), .idle, "Read from another vault")
+        XCTAssertEqual(context.notes(in: nil), .idle)
+        await context.load(
+            loop("Finish the snapshot harness"), vaultRoot: second, bindings: [], work: work, upcoming: [])
+        XCTAssertEqual(context.notes(in: second), .read([], missing: nil))
+        XCTAssertEqual(context.notes(in: first), .idle)
+    }
 }

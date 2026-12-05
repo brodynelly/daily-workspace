@@ -43,6 +43,9 @@ final class LoopRelatedContext: ObservableObject {
     @Published private(set) var loopID: String?
     @Published private(set) var terms: [String] = []
     @Published private(set) var notes: Read<Note> = .idle
+    /// The vault `notes` were read from. Note paths are relative to it, so they are shown and opened only while
+    /// that is still the chosen vault (`notes(in:)`).
+    @Published private(set) var notesRoot: URL?
     @Published private(set) var tickets: Read<Ticket> = .idle
     @Published private(set) var events: Read<Event> = .idle
 
@@ -62,6 +65,7 @@ final class LoopRelatedContext: ObservableObject {
         loopID = nil
         terms = []
         notes = .idle
+        notesRoot = nil
         tickets = .idle
         events = .idle
     }
@@ -77,6 +81,7 @@ final class LoopRelatedContext: ObservableObject {
         terms = RelatedMatch.terms(loop.title)
         events = Self.events(upcoming, terms: terms)
         notes = .reading
+        notesRoot = vaultRoot?.standardizedFileURL
         tickets = .reading
         async let noteRead = readNotes(root: vaultRoot)
         async let ticketRead = readTickets(bindings: bindings, work: work)
@@ -84,6 +89,13 @@ final class LoopRelatedContext: ObservableObject {
         guard generation == self.generation else { return }
         notes = noteResult
         tickets = ticketResult
+    }
+
+    /// The notes read, only when they were read from `root` (the vault chosen now). Results from a previous vault
+    /// read as not read yet, so an old relative path never opens in the new vault.
+    func notes(in root: URL?) -> Read<Note> {
+        guard case .read = notes else { return notes }
+        return root?.standardizedFileURL == notesRoot ? notes : .idle
     }
 
     nonisolated static func events(_ upcoming: [AgendaEvent]?, terms: [String]) -> Read<Event> {

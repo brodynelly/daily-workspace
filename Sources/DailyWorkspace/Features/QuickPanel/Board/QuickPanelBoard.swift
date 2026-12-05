@@ -70,6 +70,15 @@ extension QuickPanelController {
         return true
     }
 
+    /// A held h, j, k or l keeps moving through lanes and cards on the Board, as a press does; without this the
+    /// repeat would reach the generic vim keys and move the list selection hidden under the Board. Other repeats
+    /// (Return, g, brackets) are not board moves and fall through.
+    func handleBoardRepeat(_ event: NSEvent) -> Bool? {
+        let characters = event.charactersIgnoringModifiers ?? ""
+        guard ["h", "j", "k", "l"].contains(characters), !board.showsDetail else { return nil }
+        return handleBoardKey(keyCode: event.keyCode, characters: characters, modifiers: event.modifierFlags)
+    }
+
     private static let boardKeys: [Character: @MainActor (QuickPanelController) -> Void] = [
         "h": { $0.moveBoard { $0.moveLane(by: -1, in: $1) } },
         "l": { $0.moveBoard { $0.moveLane(by: 1, in: $1) } },

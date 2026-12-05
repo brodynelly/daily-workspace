@@ -11,6 +11,7 @@ struct LoopRelatedInspector: View {
     @EnvironmentObject private var projects: ProjectsStore
     @EnvironmentObject private var luuna: LuunaStore
     @EnvironmentObject private var calendar: CalendarService
+    @EnvironmentObject private var vaultSession: VaultSession
     @StateObject private var context = LoopRelatedContext()
 
     private var loop: OpenLoop? {
@@ -46,8 +47,10 @@ struct LoopRelatedInspector: View {
                     .textRole(.caption, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                    section("Notes", context.notes) { note in
+                    section("Notes", context.notes(in: vaultRoot)) { note in
                         Button {
+                            // Paths are relative to the vault they were read from; never open one in another.
+                            guard context.notes(in: vaultRoot) != .idle else { return }
                             model.openNote(note.path)
                         } label: {
                             row(note.title, detail: note.path, shared: note.shared, symbol: "doc.text")
@@ -92,9 +95,18 @@ struct LoopRelatedInspector: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(Theme.surface)
-        // The title is part of the identity: renaming the task reads its related items again.
-        .task(id: loop.map { [$0.id, $0.title] }) { await load() }
+        // The title and the vault are part of the identity: renaming the task or choosing another vault reads its
+        // related items again.
+        .task(id: LoadKey(loopID: loop?.id, title: loop?.title, vaultRoot: vaultRoot)) { await load() }
     }
+
+    private struct LoadKey: Equatable {
+        let loopID: String?
+        let title: String?
+        let vaultRoot: URL?
+    }
+
+    private var vaultRoot: URL? { vaultSession.vault?.root.standardizedFileURL }
 
     private func load() async {
         guard let loop else {
@@ -105,7 +117,7 @@ struct LoopRelatedInspector: View {
             Set(projects.associations.compactMap(\.luuna).filter { $0.origin == luuna.origin })
         ).sorted { $0.projectID < $1.projectID }
         await context.load(
-            loop, vaultRoot: model.vaultSession.vault?.root, bindings: bindings, work: model.luunaWork,
+            loop, vaultRoot: vaultRoot, bindings: bindings, work: model.luunaWork,
             upcoming: calendar.upcomingEvents())
     }
 

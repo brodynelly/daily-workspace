@@ -66,7 +66,7 @@ final class TodayScreenTests: XCTestCase {
 
     func testStatTilesComeFromOpenLoopCountsAndTheBadgeCount() async throws {
         let store = try await makeStore()
-        let counts = store.counts(on: today)
+        let counts = store.counts(on: today, authorities: OpenLoopsStore.badgeAuthorities)
         let items = TodayDue.items(from: store, on: today)
 
         let stats = TodayDue.stats(from: store, on: today, events: 3)

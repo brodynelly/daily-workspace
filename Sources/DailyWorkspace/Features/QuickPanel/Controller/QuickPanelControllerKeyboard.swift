@@ -23,6 +23,7 @@ extension QuickPanelController {
         }
         if event.isARepeat {
             let modifiers = event.modifierFlags
+            if let handled = handleBoardRepeat(event) { return handled }
             if isRepeatableVimKey(event) {
                 return handleVimKey(characters: event.charactersIgnoringModifiers ?? "", modifiers: modifiers)
             }

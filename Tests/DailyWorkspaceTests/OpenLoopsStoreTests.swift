@@ -118,6 +118,23 @@ final class OpenLoopsStoreTests: XCTestCase {
         XCTAssertEqual(counts.open, 4)
     }
 
+    /// Today's Due today and Overdue tiles open Open Loops, which lists local tasks only, so a reminder due today
+    /// (it lives on the Reminders screen) is not counted there.
+    func testTodayTilesCountOnlyWhatOpenLoopsLists() async throws {
+        try LoopVaultFixture.populate(root)
+        let store = makeStore(root: root)
+        await store.refresh()
+        XCTAssertEqual(store.counts(on: today).dueToday, 2, "Pay rent and the Dentist reminder")
+
+        let tiles = TodayDue.stats(from: store, on: today, events: nil)
+        let due = try XCTUnwrap(tiles.first { $0.term == "Due today" })
+        XCTAssertEqual(due.value, "1", "Only Pay rent: the Dentist reminder is on Reminders")
+        XCTAssertEqual(due.destination, .openLoops)
+        XCTAssertEqual(store.counts(on: today, authorities: [.local]).count(.reminders), 0)
+        let tomorrow = LocalDay(year: 2026, month: 11, day: 13)
+        XCTAssertEqual(store.counts(on: tomorrow, authorities: OpenLoopsStore.badgeAuthorities).overdue, 1)
+    }
+
     func testLocalTasksAndRemindersReDeriveWhenTheirStoresPublish() async throws {
         let store = makeStore(root: nil)
         XCTAssertEqual(store.loops(authority: .local).map(\.title), ["Pay rent", "Someday"])
