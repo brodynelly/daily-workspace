@@ -3,7 +3,7 @@
 #   DW_NOTARY_PROFILE=<profile> scripts/notarize.sh [--dmg] [--dry-run]
 # Needs a release bundle signed with a Developer ID Application identity, the hardened runtime and a
 # secure timestamp (scripts/bundle.sh release), and a notarytool keychain profile saved with
-# `xcrun notarytool store-credentials` (docs/RELEASING.md). --dry-run checks the same preconditions
+# `xcrun notarytool store-credentials`. --dry-run checks the same preconditions
 # and prints every step without submitting, signing or writing anything; it exits 1 if a real run
 # would refuse. Outputs: build/DailyWorkspace-<version>-<build>.zip (and .dmg) of the stapled app.
 set -euo pipefail
@@ -53,7 +53,7 @@ else
         refuse "$APP fails codesign --verify --deep --strict: rebuild it with scripts/bundle.sh release"
     fi
     if [[ "$AUTHORITY" != "Developer ID Application:"* ]]; then
-        refuse "$APP is signed by '${AUTHORITY:-ad-hoc}', not a Developer ID Application identity; only Developer ID builds can be notarized (docs/RELEASING.md)"
+        refuse "$APP is signed by '${AUTHORITY:-ad-hoc}', not a Developer ID Application identity; only Developer ID builds can be notarized (set DW_SIGN_IDENTITY, see scripts/bundle.sh)"
     fi
     if ! grep -q '^CodeDirectory .*flags=0x[0-9a-f]*([^)]*runtime' <<<"$SIGNATURE"; then
         refuse "$APP does not have the hardened runtime: sign it with scripts/bundle.sh release"
@@ -66,7 +66,7 @@ else
     fi
 fi
 if [[ -z "${DW_NOTARY_PROFILE:-}" ]]; then
-    refuse "DW_NOTARY_PROFILE is unset: save credentials once with xcrun notarytool store-credentials <profile>, then set DW_NOTARY_PROFILE=<profile> (docs/RELEASING.md)"
+    refuse "DW_NOTARY_PROFILE is unset: save credentials once with xcrun notarytool store-credentials <profile>, then set DW_NOTARY_PROFILE=<profile>"
 fi
 for tool in notarytool stapler; do
     xcrun --find "$tool" >/dev/null 2>&1 || refuse "xcrun $tool is unavailable: install Xcode or its command line tools"

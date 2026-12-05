@@ -4,7 +4,7 @@ import Foundation
 ///
 /// A change is computed against the note as it was on disk (`before`); applying it later requires the note to
 /// still be exactly `before`, and undoing it requires the note to still be exactly `after`, so neither can
-/// overwrite an edit made in Obsidian meanwhile (CONTRIBUTING vault invariant 2).
+/// overwrite an edit made in Obsidian meanwhile (AGENTS.md vault invariant 2).
 public struct VaultChange: Codable, Equatable, Identifiable, Sendable {
     public enum Kind: String, Codable, Sendable {
         /// A new note. `before` is nil.
@@ -85,7 +85,7 @@ public struct VaultChange: Codable, Equatable, Identifiable, Sendable {
         return (diff.added, diff.removed)
     }
 
-    /// A new note cannot be undone by the app: vault files are never deleted (CONTRIBUTING invariant 3).
+    /// A new note cannot be undone by the app: vault files are never deleted (AGENTS.md vault invariant 3).
     public var canUndo: Bool { status == .applied && before != nil }
 }
 

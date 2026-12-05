@@ -6,7 +6,7 @@ One calm Mac window over Apple Calendar and Reminders, your Obsidian vault and d
 
 Native macOS · Swift · SwiftUI + AppKit · local-first · read-only views of external systems · optional AI Assistant · no telemetry.
 
-> **Status:** the native Luuna and Quick Access Pascal cutover still needs automated and hands-on verification. The panel bundles a VGA font but uses a monospaced system fallback when the font is unavailable at runtime. Permission-dependent integrations, panel focus/keyboard parity and performance need owner-run checks; see [docs/TESTING.md](docs/TESTING.md). External Org and Luuna writes are not available.
+> **Status:** the native Luuna and Quick Access Pascal cutover still needs automated and hands-on verification. The panel bundles a VGA font but uses a monospaced system fallback when the font is unavailable at runtime. Permission-dependent integrations, panel focus/keyboard parity and performance need owner-run checks. External Org and Luuna writes are not available.
 
 ## Build and run
 
@@ -22,7 +22,7 @@ To install or update the release app in `/Applications` (with Start at Login and
 
 `scripts/build_and_run.sh` also supports `--debug` (runs under lldb), `--logs` (all process output) and `--app-logs` (only the app's own log channels).
 
-Without a signing identity, builds are ad-hoc signed and macOS asks for Calendar access again after each install; to sign with a stable identity, notarize and stamp versions, see [docs/RELEASING.md](docs/RELEASING.md).
+Without a signing identity, builds are ad-hoc signed and macOS asks for Calendar access again after each install; to sign with a stable identity, notarize and stamp versions, see the notes at the top of [scripts/bundle.sh](scripts/bundle.sh) and [scripts/notarize.sh](scripts/notarize.sh).
 
 ### Optional `daily` control CLI for skhd
 
@@ -177,8 +177,8 @@ Daily Workspace has no sync engine of its own. To use the vault on more than one
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organized. Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+See [AGENTS.md](AGENTS.md) for the build, test and lint commands and the rules every change keeps, and [docs/](docs/) for the design system and the Assistant.
 
 ## Credits and licensing
 
-MIT licensed. The caret idea is inspired by [Neovide](https://github.com/neovide/neovide) (MIT) and [Monkeytype](https://github.com/monkeytypegame/monkeytype) (GPL-3.0). **No Monkeytype code is used or copied**; the presets are this project's own tuning. The particle presets are original lightweight effects inspired by Neovide, not a port of its renderer. See [docs/RESEARCH.md](docs/RESEARCH.md).
+MIT licensed. The caret idea is inspired by [Neovide](https://github.com/neovide/neovide) (MIT) and [Monkeytype](https://github.com/monkeytypegame/monkeytype) (GPL-3.0). **No Monkeytype code is used or copied**; the presets are this project's own tuning. The particle presets are original lightweight effects inspired by Neovide, not a port of its renderer.

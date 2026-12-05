@@ -76,7 +76,7 @@ if (( LAUNCH )); then
 fi
 SIGNATURE="$(codesign -dvv "$DEST" 2>&1 || true)"
 if grep -q '^Signature=adhoc' <<<"$SIGNATURE"; then
-  step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked (docs/RELEASING.md)."
+  step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked; scripts/bundle.sh explains signing."
 else
   step "Done. Signed by $(sed -n 's/^Authority=//p' <<<"$SIGNATURE" | head -n 1)."
 fi

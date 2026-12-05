@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds a double-clickable DailyWorkspace.app (macOS only). Usage: scripts/bundle.sh [debug|release]
 #
-# Signing (docs/RELEASING.md):
+# Signing:
 #   DW_SIGN_IDENTITY=<name or SHA-1>  sign with that code-signing identity (Developer ID Application,
 #                                     Apple Development or a self-signed certificate); "-" forces ad-hoc
 #   unset                             the first valid "Developer ID Application" identity, else ad-hoc
@@ -61,7 +61,7 @@ MARKETING_VERSION="$("$PLISTBUDDY" -c 'Print :CFBundleShortVersionString' Resour
 [[ "$MARKETING_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] ||
     die "CFBundleShortVersionString in Resources/Info.plist must look like 1.2.3 (found '$MARKETING_VERSION')"
 if "$PLISTBUDDY" -c 'Print :CFBundleVersion' Resources/Info.plist >/dev/null 2>&1; then
-    die "Resources/Info.plist must not hold CFBundleVersion: this script stamps the build number (docs/RELEASING.md)"
+    die "Resources/Info.plist must not hold CFBundleVersion: this script stamps the build number"
 fi
 build_number() {
     if [[ -n "${DW_BUILD_NUMBER:-}" ]]; then
@@ -136,7 +136,7 @@ elif [[ -n "$REQUESTED" ]]; then
         SIGN_ARG="$REQUESTED" SIGN_NAME="$REQUESTED"
     else
         die "DW_SIGN_IDENTITY '$REQUESTED' matches no code-signing identity in your keychains.
-List them with: security find-identity -p codesigning (see docs/RELEASING.md)"
+List them with: security find-identity -p codesigning (see Signing at the top of scripts/bundle.sh)"
     fi
 else
     MATCH="$(identities valid | awk -F'\t' 'index($2, "Developer ID Application:") == 1' | head -n 1)"
@@ -148,7 +148,7 @@ else
     fi
 fi
 if [[ -n "$SIGN_PROBLEM" ]]; then
-    warn "'$SIGN_NAME' is not a valid signing identity ($SIGN_PROBLEM); codesign may still use it, see docs/RELEASING.md"
+    warn "'$SIGN_NAME' is not a valid signing identity ($SIGN_PROBLEM); codesign may still use it, see Signing at the top of scripts/bundle.sh"
 fi
 
 if [[ "$SIGN_ARG" == "-" ]]; then
@@ -170,7 +170,7 @@ adhoc_warning() {
   An ad-hoc signature changes whenever the code changes, so macOS will reset Calendar permission
   (and Reminders, microphone and Automation) on each install, and the hardened runtime is off.
   To keep permissions, sign with a Developer ID or a self-signed code-signing certificate:
-  see docs/RELEASING.md."
+  see Signing at the top of scripts/bundle.sh."
 }
 
 if ((DRY_RUN)); then

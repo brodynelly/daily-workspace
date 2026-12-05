@@ -3,7 +3,7 @@ import XCTest
 
 @testable import DailyWorkspace
 
-/// Notes search and Backlinks read the vault under the exclusion policy (SYSTEM-INVENTORY §8.5): excluded paths are
+/// Notes search and Backlinks read the vault under the exclusion policy (`VaultScope`): excluded paths are
 /// never listed, matched or excerpted. The fixture vault holds a canary in every excluded class.
 @MainActor
 final class SearchScopeTests: XCTestCase {

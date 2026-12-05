@@ -13,7 +13,7 @@ public enum VaultExclusion: String, CaseIterable, Hashable, Sendable {
     case generatedBoard
 }
 
-/// The exclusion policy (SYSTEM-INVENTORY §8.5). It is decided from paths and directory listings alone,
+/// The exclusion policy (AGENTS.md, The vault). It is decided from paths and directory listings alone,
 /// so excluded content is never read.
 public struct VaultScope: Hashable, Sendable {
     /// Vault-relative folder prefixes, each with the class it reports as.
