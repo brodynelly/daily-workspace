@@ -114,14 +114,21 @@ final class QuickPanelSessionAttentionTests: XCTestCase {
 
     func testTwoArrivalsCloseTogetherBothNotify() async {
         let box = Box()
-        let (attention, notified) = watcher(box)
+        let (attention, _) = watcher(box)
+        let bothArrived = expectation(description: "Both pending sessions notify")
+        var reported: [String] = []
+        attention.onNewAttention = { sessions in
+            reported += sessions.map(\.sessionID)
+            if reported.count >= 2 { bothArrived.fulfill() }
+        }
+        defer { attention.stop() }
         await attention.check()
         box.sessions = [session("a")]
         await attention.check()
         box.sessions = [session("a"), session("b")]
         await attention.check()
-        await settle()
-        XCTAssertEqual(Set(notified()), ["a", "b"])
+        await fulfillment(of: [bothArrived], timeout: 5)
+        XCTAssertEqual(reported.sorted(), ["a", "b"])
     }
 
     func testInFrontRules() {
