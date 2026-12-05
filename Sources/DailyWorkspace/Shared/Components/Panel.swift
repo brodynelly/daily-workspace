@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A section heading row: the section title (`TextRole.sectionTitle`, the system font), then descriptor chips,
+/// A section heading row: the section title (`TextRole.sectionTitle`, the display face), then descriptor chips,
 /// badges or actions on the trailing side, with an optional one-line description under it.
 struct SectionHeading<Accessory: View>: View {
     let title: String
@@ -41,9 +41,9 @@ extension SectionHeading where Accessory == EmptyView {
     }
 }
 
-/// A titled section of a screen, drawn the way a macOS grouped form draws its sections.
-/// - `card`: the heading, then the content on a grouped ground (the quiet fill, a separator hairline, 8 pt
-///   radius, 12 pt inset). No shadow, no hover, no dimming.
+/// A titled section of a screen.
+/// - `card`: a Playground card (raised fill, 2 pt ink outline, hard offset shadow, 16 pt radius and inset) with
+///   the heading inside it, above the content. No hover, no dimming.
 /// - `subpanel`: ruled off with a top hairline (inside a card or a detail column), 12 pt gap.
 /// - `plain`: no chrome, 8 pt gap.
 struct Panel<Accessory: View, Content: View>: View {
@@ -69,12 +69,11 @@ struct Panel<Accessory: View, Content: View>: View {
     var body: some View {
         switch variant {
         case .card:
-            VStack(alignment: .leading, spacing: Space.s2) {
+            VStack(alignment: .leading, spacing: Space.s3) {
                 heading
-                VStack(alignment: .leading, spacing: Space.s3) { content }
-                    .groupedSurface()
+                content
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .groupedSurface()
             .accessibilityElement(children: .contain)
         case .subpanel:
             VStack(alignment: .leading, spacing: Space.s3) {
@@ -109,8 +108,7 @@ extension Panel where Accessory == EmptyView {
     }
 }
 
-/// A quiet group of related items (facts, a summary) on the grouped ground, like one section of a macOS grouped
-/// form.
+/// A group of related items (facts, a summary) on its own Playground card, with no heading.
 struct Tray<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -138,17 +136,17 @@ struct VerticalHairline: View {
 
 // MARK: Grounds
 
-/// What a component is drawn on: the page surface, or the grouped ground of a `.card` panel or a `Tray`. Quiet
-/// fills drawn on top (a hovered row, an id chip, a key cap) take one step up from their ground, so a fill
-/// never vanishes into the ground it sits on.
+/// What a component is drawn on: the lavender page surface, or the card of a `.card` panel or a `Tray`. Quiet
+/// fills drawn on top (a hovered row, an id chip, a key cap) use the strong lavender fill, which stands clear of
+/// both grounds in both appearances.
 enum ComponentGround: Sendable {
     case surface, grouped
 
     /// The quiet fill on this ground.
-    var quietFill: Color { self == .grouped ? Theme.fillStrong : Theme.fill }
+    var quietFill: Color { Theme.fillStrong }
 
     /// The hex behind `quietFill`, for contrast checks.
-    var quietFillToken: ColorToken { self == .grouped ? .fillStrong : .fill }
+    var quietFillToken: ColorToken { .fillStrong }
 
     /// The ground itself.
     var groundToken: ColorToken { self == .grouped ? GroupedSurface.fillToken : .surface }
@@ -177,13 +175,13 @@ extension EnvironmentValues {
     }
 }
 
-/// The grouped ground: a macOS grouped form section. The quiet fill role with a separator hairline, the md
-/// radius and a 12 pt inset. Never a shadow, in either appearance.
+/// The grouped ground: a Playground card. The raised fill inside a 2 pt ink outline on a hard 4 pt offset
+/// shadow of the same ink, the lg radius and a 16 pt inset, in both appearances.
 struct GroupedSurface: ViewModifier {
-    nonisolated static let fillToken = ColorToken.fill
-    static let inset = Space.s3
+    nonisolated static let fillToken = ColorToken.surfaceRaised
+    static let inset = Space.s4
     /// The gap a record row's highlight keeps from the section's edge.
-    static let rowHighlightMargin = Space.s1
+    static let rowHighlightMargin = Space.s1Half
 
     func body(content: Content) -> some View {
         content
@@ -191,14 +189,9 @@ struct GroupedSurface: ViewModifier {
             .environment(\.recordRowOutdent, Self.inset - Self.rowHighlightMargin)
             .padding(Self.inset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(Theme.fill)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth)
-                    }
-            }
+            .cardSurface()
+            .padding(.trailing, Metrics.shadowOffset)
+            .padding(.bottom, Metrics.shadowOffset)
     }
 }
 

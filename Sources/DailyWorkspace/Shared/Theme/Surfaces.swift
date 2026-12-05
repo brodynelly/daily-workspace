@@ -1,12 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// The one rounded surface every container draws: a fill, an optional 1 pt edge on top of the content, the
-/// continuous md radius. Cards, trays, callouts, fields and selected rows are all this primitive with a role.
+/// The one rounded surface every container draws: a fill, an optional edge on top of the content, the continuous
+/// md radius. Callouts, fields, chips and selected rows are all this primitive with a role.
 struct SurfaceModifier: ViewModifier {
     var fill: Color
     var edge: Color?
     var radius: CGFloat = Radius.md
+    var lineWidth: CGFloat = Metrics.borderWidth
 
     func body(content: Content) -> some View {
         content
@@ -14,14 +15,14 @@ struct SurfaceModifier: ViewModifier {
             .overlay {
                 if let edge {
                     RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(edge, lineWidth: Metrics.borderWidth)
+                        .strokeBorder(edge, lineWidth: lineWidth)
                 }
             }
     }
 }
 
-/// The field ground (Mantine TextInput): the field fill with a strong 3:1 edge that turns to the focus ring
-/// while focused. Disabled uses the disabled ground and a quiet edge, never opacity.
+/// The field ground: the field fill inside the Playground control outline, which turns to the focus ring while
+/// focused. Disabled uses the disabled ground and a quiet edge, never opacity.
 struct FieldSurfaceModifier: ViewModifier {
     var focused: Bool
     var enabled: Bool
@@ -29,28 +30,42 @@ struct FieldSurfaceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.surface(
             enabled ? Theme.field : Theme.surfaceDisabled,
-            edge: !enabled ? Theme.border : focused ? Theme.focusRing : Theme.borderStrong)
+            edge: !enabled ? Theme.border : focused ? Theme.focusRing : Theme.controlEdge,
+            lineWidth: enabled ? Metrics.edgeWidth : Metrics.borderWidth)
     }
 }
 
-/// A raised card (Mantine Card): surface-raised, a separator hairline, the md radius, and the xs shadow in
-/// light only (dark cards get depth from surface steps, never a shadow).
+/// The Playground card: a raised fill inside a 2 pt ink outline, sitting on a hard offset shadow of the same ink
+/// (no blur), in both appearances. Panels, trays, tiles and the sidebar's current screen all draw it.
 struct CardSurface: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
-    var radius: CGFloat = Radius.md
+    var radius: CGFloat = Radius.lg
     var fill: Color = Theme.surfaceRaised
+    var shadow: CGFloat = Metrics.shadowOffset
 
     func body(content: Content) -> some View {
         content.background {
-            RoundedRectangle(cornerRadius: radius, style: .continuous)
-                .fill(fill)
-                .overlay {
-                    RoundedRectangle(cornerRadius: radius, style: .continuous)
-                        .strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth)
-                }
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.05), radius: 1.5, y: 1)
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.1), radius: 1, y: 1)
+            PlaygroundCardShape(radius: radius, fill: fill, shadow: shadow)
         }
+    }
+}
+
+/// The card's drawing on its own: the hard shadow, the fill, then the outline.
+struct PlaygroundCardShape: View {
+    var radius: CGFloat = Radius.lg
+    var fill: Color = Theme.surfaceRaised
+    var edge: Color = Theme.edge
+    var shadow: CGFloat = Metrics.shadowOffset
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        ZStack {
+            if shadow > 0 {
+                shape.fill(Theme.edge).offset(x: shadow, y: shadow)
+            }
+            shape.fill(fill)
+            shape.strokeBorder(edge, lineWidth: Metrics.edgeWidth)
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -80,9 +95,11 @@ struct ViewEntrance: ViewModifier {
 }
 
 extension View {
-    /// A rounded surface in a colour role, with an optional 1 pt edge.
-    func surface(_ fill: Color, edge: Color? = nil, radius: CGFloat = Radius.md) -> some View {
-        modifier(SurfaceModifier(fill: fill, edge: edge, radius: radius))
+    /// A rounded surface in a colour role, with an optional edge (1 pt unless given).
+    func surface(
+        _ fill: Color, edge: Color? = nil, radius: CGFloat = Radius.md, lineWidth: CGFloat = Metrics.borderWidth
+    ) -> some View {
+        modifier(SurfaceModifier(fill: fill, edge: edge, radius: radius, lineWidth: lineWidth))
     }
 
     /// The muted inset ground for previews, quotes and transcripts (no edge).
@@ -93,14 +110,26 @@ extension View {
         modifier(FieldSurfaceModifier(focused: focused, enabled: enabled))
     }
 
-    func cardSurface(radius: CGFloat = Radius.md, fill: Color = Theme.surfaceRaised) -> some View {
-        modifier(CardSurface(radius: radius, fill: fill))
+    /// The Playground card: raised fill, ink outline, hard offset shadow.
+    func cardSurface(
+        radius: CGFloat = Radius.lg, fill: Color = Theme.surfaceRaised, shadow: CGFloat = Metrics.shadowOffset
+    ) -> some View {
+        modifier(CardSurface(radius: radius, fill: fill, shadow: shadow))
+    }
+
+    /// A Playground card around content that brings its own insets (a list, a grid, an editor): `inset` of padding
+    /// inside the card, and room after it for the card's shadow, so a neighbour never sits on the shadow.
+    func cardContainer(inset: CGFloat = Space.s2, radius: CGFloat = Radius.lg) -> some View {
+        padding(inset)
+            .cardSurface(radius: radius)
+            .padding(.trailing, Metrics.shadowOffset)
+            .padding(.bottom, Metrics.shadowOffset)
     }
 
     func viewEntrance() -> some View { modifier(ViewEntrance()) }
 }
 
-/// The window's ground: the surface role, edge to edge.
+/// The window's ground: the lavender page, edge to edge.
 struct WorkspaceCanvas: View {
     var body: some View { Theme.surface.ignoresSafeArea() }
 }

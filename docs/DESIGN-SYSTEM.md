@@ -2,10 +2,12 @@
 
 Daily Workspace has two visual systems, each in one place:
 
-- **The main window** follows Luuna's desktop design system (`docs/DESIGN-SYSTEM.md` in the Luuna repository):
-  Mantine's default-theme colours in light and dark, the system font for text and Outfit for headings, six tones
-  that pair a colour with a shape, hover by background only. Its tokens live in `Shared/Theme`, its components in
-  `Shared/Components` and `Shared/Shell`.
+- **The main window** uses Playground: a lavender page with white cards, 2 pt ink outlines and hard offset shadows
+  (no blur), one blue accent for selection and focus, one yellow highlight for the view's primary button, and a
+  colour per screen on the sidebar rail's tiles. Type is Bricolage Grotesque for titles and counts, DM Sans for
+  text and DM Mono for identities, all bundled under `Resources/Fonts` (SIL OFL 1.1). The six tones still pair a
+  colour with a shape. Its tokens live in `Shared/Theme`, its components in `Shared/Components` and
+  `Shared/Shell`.
 - **The Quick Panel** uses the macOS Frosted Panel design system (`frosted_panel.lua`): translucent graphite HUD
   glass (`20 pt` continuous corner radius), SF Pro system typography with SF Mono badges/commands, pill search and
   floating mode dock, status dots with attention glow, and smooth `0.14 s` ease-out transitions. Its tokens and
@@ -20,33 +22,36 @@ A view never draws with literals. `DesignSystemTests.testMainWindowViewsUseToken
 | Token | What it holds |
 | --- | --- |
 | `ColorToken` / `Theme` | Every colour role with its light and dark hex. Read colours as `Theme.ink`, `Theme.surface`, `Theme.accent`. Read status colours through `Tone`, so each state keeps its shape mark. |
-| `TextRole` | Type roles: `pageTitle`, `sectionTitle`, `metric`, `wordmark`, `bodyStrong`, `body`, `bodySmall`, `label`, `caption`, `overline`, `mono`, `monoCaption`. Apply with `.textRole(_:)`, or `.font(TextRole.x.font)` where the line box would get in the way. |
+| `TextRole` | Type roles: `pageTitle` 26, `sectionTitle` 16, `metric` 28 and `wordmark` 15 in the display face; `bodyStrong`, `body`, `label` 13, `bodySmall` 12, `caption`, `overline` 11 in the text face; `mono` 12 and `monoCaption` 11 in DM Mono. Apply with `.textRole(_:)`, or `.font(TextRole.x.font)` where the line box would get in the way. A face that is not registered (`swift run`, most tests) falls back to the system font at the same size and weight. |
 | `IconRole` | SF Symbol sizes matched to adjacent text: `disclosure` 10, `caption` 11, `inline` 13, `control` 15, `leading` 16, `emptyState` 28 light. Apply with `.iconRole(_:)`. |
-| `Space`, `Radius`, `Metrics` | The 4 pt rhythm, Mantine radii, control heights (28/32/40), page padding, sheet widths (480/640/720). |
+| `Space`, `Radius`, `Metrics` | The 4 pt rhythm; Playground radii (`sm` 6 for chips, `md` 10 for rows, fields and buttons, `lg` 16 for cards); control heights (22/28/32); the 2 pt `edgeWidth`, the 4 pt card and 2 pt button `shadowOffset`s, the sidebar tile and row sizes; page padding; sheet widths (480/640/720). |
 | `Motion` | `stateChange` and `entrance`, both instant under Reduce Motion. |
-| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)`, `.cardSurface()`, `.viewEntrance()` and `WorkspaceCanvas`. |
+| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:, lineWidth:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)`, the Playground card (`.cardSurface()`, `PlaygroundCardShape`, and `.cardContainer(inset:)` for a list or grid that brings its own insets), `.viewEntrance()` and `WorkspaceCanvas`. |
 
-Colour rules worth repeating: the accent means Brody acts (primary action, the next step, focus, selection);
-runtime activity is `info`; green only for verified or authorised states, never for "done"; text in the accent on
-a selected ground uses `accentText`, which keeps 4.5:1 in dark mode where `accent` does not.
+Colour rules worth repeating: the accent means Brody acts (the next step, focus, selection); the yellow
+`highlight` is the one primary button of a view, always with `inkOnHighlight`; runtime activity is `info`; green
+only for verified or authorised states, never for "done"; text in the accent on a selected ground uses
+`accentText`, which keeps 4.5:1 in dark mode where `accent` does not. Cards outline in `edge` (ink, near-black in
+dark); controls outline in `controlEdge`, which is lavender in dark so it keeps 3:1 on the dark grounds. Each
+screen's tile colour (`tileToday` … `tileReminders`) belongs to that screen alone.
 
 ## Components
 
 | Need | Use | File |
 | --- | --- | --- |
 | A screen | `Page { PageHeader(…); … }` | `PageHeader.swift` |
-| A section | `Panel(title, description:, variant: .card / .subpanel / .plain)`, `SectionHeading`, `Tray` | `Panel.swift` |
+| A section | `Panel(title, description:, variant: .card / .subpanel / .plain)` (`.card` is a Playground card with the heading inside), `SectionHeading`, `Tray`, `.groupedSurface()` | `Panel.swift` |
 | A list of records | `RecordList(variant: .rows / .cards) { RecordRow(title:meta:action:leading:trailing:) }` | `Records.swift` |
 | Numbers and facts | `StatGrid`, `StatTile`, `Facts`, `FactRow` | `Stats.swift` |
 | Status | `StatusBadge(text, tone:)`, `ToneMark`, `Tag`, `Kbd`, `ShortId` | `StatusBadge.swift`, `Tone.swift`, `ShortId.swift` |
 | Feedback | `Callout(tone:)`, `ReasonNote(_, tone:, next:)`, `NextStepNote`, `EmptyState`, `StreamingDots` | `Feedback.swift` |
-| Buttons | `.buttonStyle(.primary / .secondary / .quiet / .danger / .text)`, `.workspace(_, size:)`; `RowIconButton` for icon-only; `SegmentedControl`; `.toggleStyle(.quiet)` | `Buttons.swift`, `IconButton.swift`, `Fields.swift` |
+| Buttons | `.buttonStyle(.primary / .secondary / .quiet / .danger / .text)`, `.workspace(_, size:)`; primary, secondary and danger are Playground push buttons (`PlaygroundPushButtonStyle`: outline, 2 pt hard shadow, pressed drops onto it); quiet and text stay native; `RowIconButton` for icon-only; `SegmentedControl`; `.toggleStyle(.quiet)` | `Buttons.swift`, `IconButton.swift`, `Fields.swift` |
 | Text input | `BoxedTextField`, `SearchField`, `TextArea`, `.fieldChrome(focused:)` for a custom `TextField`; wrap in `LabeledField(label, hint:)` | `BoxedTextField.swift`, `Fields.swift`, `TextArea.swift`, `FormFields.swift` |
 | Read-only text as stored | `CodePreview(text:)` | `TextArea.swift` |
 | A sheet | `FormSheet(title, description:, width: .form / .review / .comparison) { …; FormFooter { Cancel; Primary } }` | `FormSheet.swift` |
 | Wrapping chips | `ChipFlow` | `ChipFlow.swift` |
 | Permissions and the vault | `PermissionPrompt`, `PermissionEmptyState`, `VaultStatusView`, `SettingsRow` | |
-| Window chrome | `NavItem`, `TopBar`, `PaletteTrigger`, `StatusLine` | `Shell/ShellParts.swift` |
+| Window chrome | `WorkspaceSidebar` (the Playground rail: brand, nine screen rows with tiles, Settings, the vault capsule; Up and Down move between screens), `SidebarTile`, `StatusLine`; the toolbar's `GoToField` | `Shell/WorkspaceSidebar.swift`, `Shell/WorkspaceToolbar.swift` |
 
 When a view needs a piece that two features would share, add it here rather than in a feature folder.
 
@@ -60,6 +65,23 @@ When a view needs a piece that two features would share, add it here rather than
 | `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `12 pt` rounded frosted cards with `0.5 pt` hairline rules. |
 | `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `.pascalSelection` | Shared frosted status dots, monospaced capsule badges, section headers, circular hover icon buttons, chord-split key cap pills, and `8 pt` rounded selection highlights. |
 | `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and `6 pt` rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
+
+## Playground (2026-12-05)
+
+The main window moved from the Mantine/Luuna palette to Playground, chosen from five mockup directions. What
+changed, so a later pass knows what is deliberate:
+
+- Tokens: every colour role was re-valued (lavender page, white raised fill, ink lines), and `sidebar`,
+  `sidebarSelected`, `sidebarSelectedEdge`, `edge`, `controlEdge`, `highlight`, `inkOnHighlight` and the nine
+  screen tiles were added. `DesignSystemTests` and `PlaygroundThemeTests` check AA text, 3:1 control edges and
+  tile glyphs in both appearances.
+- The sidebar is no longer a native source list: it is a custom rail so the current screen can be a card with its
+  tile tipped. It keeps `AppSection` order (⌘1…⌘9 match), the selected trait for VoiceOver, a focus ring on the
+  current row and Up/Down while it has keyboard focus.
+- `.card` panels, `Tray`, Today's sections, the Open Loops/Mail/Reminders list, the Calendar week and the board's
+  tickets are Playground cards; the board's lanes sit on the lavender fill.
+- Kept native on purpose: the window toolbar (system glass), Settings' grouped `Form`, segmented controls,
+  pickers, menus, sheets' chrome, and the quiet and text buttons.
 
 ## Review notes (2026-11-26)
 

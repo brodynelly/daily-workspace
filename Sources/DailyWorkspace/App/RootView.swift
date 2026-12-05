@@ -2,11 +2,11 @@ import AppKit
 import DailyCore
 import SwiftUI
 
-/// The main window: a native split view. The sidebar lists the seven screens, then Settings and the vault line;
-/// the detail column shows the current screen (or Settings) on the content surface; the AI sidebar is the
-/// detail column's inspector. The window's unified toolbar carries the title, the Go to… field, the screen's
-/// own actions (`screenToolbar`), Ask AI and Capture, and gives way in a narrow window (`ToolbarFit`). Screens
-/// own their page column (`Page`), so scrolling stays at the window edge.
+/// The main window: a native split view. The sidebar is the Playground rail (the nine screens, then Settings and
+/// the vault capsule); the detail column shows the current screen (or Settings) on the lavender page; the AI
+/// sidebar is the detail column's inspector. The window's unified toolbar carries the title, the Go to… field,
+/// the screen's own actions (`screenToolbar`), Ask AI and Capture, and gives way in a narrow window (`ToolbarFit`).
+/// Screens own their page column (`Page`), so scrolling stays at the window edge.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: AppNavigation

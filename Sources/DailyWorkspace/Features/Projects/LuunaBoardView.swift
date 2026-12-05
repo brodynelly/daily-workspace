@@ -111,7 +111,7 @@ struct LuunaBoardLaneView: View {
         .padding(Space.s2)
         .frame(width: LuunaBoardView.laneWidth, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
-        .surface(Theme.surfaceMuted, radius: Radius.lg)
+        .surface(Theme.fill, radius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(lane.column.title), \(Self.count(lane.cards.count))"))
     }
@@ -191,10 +191,13 @@ struct LuunaBoardCardView: View {
             }
             .padding(Space.s3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .surface(
-                hovered || selected ? Theme.surfaceRaised : Theme.surface,
-                edge: selected ? Theme.accent : Theme.border, radius: Radius.md
-            )
+            .background {
+                PlaygroundCardShape(
+                    radius: Radius.md, fill: Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge,
+                    shadow: hovered || selected ? Metrics.sidebarRowShadow : Metrics.shadowOffsetSmall)
+            }
+            .padding(.trailing, Metrics.sidebarRowShadow)
+            .padding(.bottom, Metrics.sidebarRowShadow)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

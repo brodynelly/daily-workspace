@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The colour roles as SwiftUI colours: `Theme.ink`, `Theme.surface`, `Theme.accent`.
 /// Each follows the macOS appearance (light by default, dark when the window is dark).
-/// Values and rules: Luuna's `docs/DESIGN-SYSTEM.md` and `tokens.css`; hex lives in `ColorToken`.
+/// Values and rules: the Playground design system (`docs/DESIGN-SYSTEM.md`); hex lives in `ColorToken`.
 enum Theme {
     // Surfaces.
     static let surface = ColorToken.surface.color
@@ -17,11 +17,18 @@ enum Theme {
     static let scrim = ColorToken.scrim.color
     static let banner = ColorToken.banner.color
     static let surfaceDisabled = ColorToken.surfaceDisabled.color
+    static let sidebar = ColorToken.sidebar.color
+    static let sidebarSelected = ColorToken.sidebarSelected.color
+    static let sidebarSelectedEdge = ColorToken.sidebarSelectedEdge.color
 
     // Lines: separator for hairlines, border for decorative edges, borderStrong for 3:1 control edges.
     static let separator = ColorToken.separator.color
     static let border = ColorToken.border.color
     static let borderStrong = ColorToken.borderStrong.color
+    /// The ink outline of cards, buttons and tiles, and the colour of their hard offset shadow.
+    static let edge = ColorToken.edge.color
+    /// The outline of a control: ink in light, a 3:1 lavender in dark.
+    static let controlEdge = ColorToken.controlEdge.color
 
     // Text.
     static let ink = ColorToken.ink.color
@@ -40,6 +47,9 @@ enum Theme {
     static let focusRing = ColorToken.focusRing.color
     /// `accentText` for AppKit drawing (links and the editor caret): readable on the surface in both schemes.
     static let accentTextNSColor = ColorToken.accentText.nsColor
+    /// The yellow of the one primary button, with ink on it.
+    static let highlight = ColorToken.highlight.color
+    static let inkOnHighlight = ColorToken.inkOnHighlight.color
 
     // Toast, charts and AI output.
     static let toast = ColorToken.toast.color
@@ -66,11 +76,12 @@ enum Theme {
     static let infoSoft = ColorToken.infoSoft.color
 }
 
-/// Mantine radii (tokens-depth.css). Components use `sm` and `md`; `md` is the default.
+/// Playground radii: chunky and friendly. Chips and key caps use `sm`, rows, fields and buttons `md`, cards and
+/// tiles `lg`.
 enum Radius {
-    static let xs: CGFloat = 2
-    static let sm: CGFloat = 4
-    static let md: CGFloat = 8
+    static let xs: CGFloat = 3
+    static let sm: CGFloat = 6
+    static let md: CGFloat = 10
     static let lg: CGFloat = 16
     static let xl: CGFloat = 32
     static let full: CGFloat = 9999
@@ -106,10 +117,10 @@ enum Metrics {
     static let controlMd: CGFloat = 28
     static let controlLg: CGFloat = 32
 
-    /// The native sidebar column: its minimum, ideal and maximum widths.
-    static let sidebarMinWidth: CGFloat = 180
-    static let sidebarIdealWidth: CGFloat = 210
-    static let sidebarMaxWidth: CGFloat = 280
+    /// The sidebar column: its minimum, ideal and maximum widths.
+    static let sidebarMinWidth: CGFloat = 196
+    static let sidebarIdealWidth: CGFloat = 232
+    static let sidebarMaxWidth: CGFloat = 300
     /// The detail column never gets narrower than this, so a page keeps one usable column.
     static let detailMinWidth: CGFloat = 360
     /// Below this window width the sidebar makes room for the AI inspector (it hides while the inspector is open).
@@ -143,6 +154,17 @@ enum Metrics {
     static let toolbarCompactRoom: CGFloat = 560
 
     static let borderWidth: CGFloat = 1
+    /// The Playground outline: cards, buttons, tiles and fields.
+    static let edgeWidth: CGFloat = 2
+    /// The hard offset shadow under a card (and a tile), and the smaller one under a button or a chip.
+    static let shadowOffset: CGFloat = 4
+    static let shadowOffsetSmall: CGFloat = 2
+    /// A sidebar screen tile (its coloured square) and its glyph.
+    static let tileSize: CGFloat = 26
+    static let tileGlyph: CGFloat = 14
+    /// A sidebar row, and the hard shadow under the current one.
+    static let sidebarRowHeight: CGFloat = 40
+    static let sidebarRowShadow: CGFloat = 3
     static let ruleWidth: CGFloat = 3
     static let markSize: CGFloat = 8
     static let markStroke: CGFloat = 2
