@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// The app's push buttons, drawn by AppKit so they match every other Mac app (size, focus ring, glass,
-/// Increase Contrast, the disabled look):
-/// - `secondary` (the default): a bordered push button.
-/// - `primary`: the bordered prominent button in the accent. At most one per view: the accent means you act.
-/// - `quiet`: borderless until hovered (inline and inspector actions).
-/// - `danger`: a prominent button in the danger role, for destructive confirmations.
-/// - `text`: a borderless button in the accent text colour (inline links such as "Open note").
-/// The size comes from the environment like any native control: write `.controlSize(.small)` on the button or
-/// on a whole row, form or panel. `.workspace(_, size:)` fixes one button's size instead (`small`, `medium` =
-/// regular, `large`), overriding the environment.
+/// The app's push buttons:
+/// - `secondary` (the default): a Playground push button, the raised fill inside a 2 pt control outline on a
+///   2 pt hard shadow.
+/// - `primary`: the same button in the yellow highlight with ink on it. At most one per view: yellow means you act.
+/// - `danger`: the same button in the danger role, for destructive confirmations.
+/// - `quiet`: borderless until hovered (inline and inspector actions), drawn by AppKit.
+/// - `text`: a borderless button in the accent text colour (inline links such as "Open note"), drawn by AppKit.
+/// Pressed, a push button drops onto its shadow; disabled, it loses the shadow and takes the disabled ground and
+/// ink, never opacity. The size comes from the environment like any native control: write `.controlSize(.small)`
+/// on the button or on a whole row, form or panel. `.workspace(_, size:)` fixes one button's size instead
+/// (`small`, `medium` = regular, `large`), overriding the environment.
 /// Toolbar items take no style at all: the window toolbar draws them.
 struct WorkspaceButtonStyle: PrimitiveButtonStyle {
     enum Variant: Sendable { case secondary, primary, quiet, danger, text }
@@ -29,10 +30,8 @@ struct WorkspaceButtonStyle: PrimitiveButtonStyle {
 
     @ViewBuilder private func styled(_ button: Button<Configuration.Label>) -> some View {
         switch variant {
-        case .secondary: button.buttonStyle(.bordered)
-        case .primary: button.buttonStyle(.borderedProminent).tint(Theme.accent)
+        case .secondary, .primary, .danger: button.buttonStyle(PlaygroundPushButtonStyle(variant: variant))
         case .quiet: button.buttonStyle(.borderless)
-        case .danger: button.buttonStyle(.borderedProminent).tint(Theme.danger)
         case .text: button.buttonStyle(.borderless).foregroundStyle(Theme.accentText)
         }
     }
@@ -47,10 +46,95 @@ struct WorkspaceButtonStyle: PrimitiveButtonStyle {
     }
 }
 
+/// The Playground push button behind `secondary`, `primary` and `danger`.
+struct PlaygroundPushButtonStyle: ButtonStyle {
+    let variant: WorkspaceButtonStyle.Variant
+
+    func makeBody(configuration: Configuration) -> some View {
+        PlaygroundPushButton(configuration: configuration, variant: variant)
+    }
+
+    /// The button's height for a control size: 22, 28 or 32 pt.
+    static func height(_ controlSize: ControlSize) -> CGFloat {
+        switch controlSize {
+        case .mini, .small: return Metrics.controlSm
+        case .large, .extraLarge: return Metrics.controlLg
+        default: return Metrics.controlMd
+        }
+    }
+
+    /// The label's inset from the button's sides for a control size.
+    static func horizontalPadding(_ controlSize: ControlSize) -> CGFloat {
+        switch controlSize {
+        case .mini, .small: return Space.s2
+        case .large, .extraLarge: return Space.s4
+        default: return Space.s3
+        }
+    }
+
+    /// The fill and the ink on it, as tokens (for contrast checks).
+    static func tokens(_ variant: WorkspaceButtonStyle.Variant) -> (fill: ColorToken, ink: ColorToken) {
+        switch variant {
+        case .primary: return (.highlight, .inkOnHighlight)
+        case .danger: return (.danger, .inkOnDanger)
+        default: return (.surfaceRaised, .ink)
+        }
+    }
+}
+
+private struct PlaygroundPushButton: View {
+    let configuration: ButtonStyleConfiguration
+    let variant: WorkspaceButtonStyle.Variant
+
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let pressed = configuration.isPressed && isEnabled
+        let drop = pressed ? Metrics.shadowOffsetSmall : 0
+        let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+        configuration.label
+            .textRole(.label, lineBox: false)
+            .lineLimit(1)
+            .foregroundStyle(isEnabled ? ink : Theme.inkDisabled)
+            .padding(.horizontal, PlaygroundPushButtonStyle.horizontalPadding(controlSize))
+            .frame(minHeight: PlaygroundPushButtonStyle.height(controlSize))
+            .background {
+                ZStack {
+                    if isEnabled && !pressed {
+                        shape.fill(Theme.edge).offset(x: Metrics.shadowOffsetSmall, y: Metrics.shadowOffsetSmall)
+                    }
+                    shape.fill(isEnabled ? fill : Theme.surfaceDisabled)
+                    shape.strokeBorder(isEnabled ? Theme.controlEdge : Theme.border, lineWidth: Metrics.edgeWidth)
+                }
+            }
+            .contentShape(shape)
+            .offset(x: drop, y: drop)
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: pressed)
+    }
+
+    private var fill: Color {
+        switch variant {
+        case .primary: return Theme.highlight
+        case .danger: return Theme.danger
+        default: return Theme.surfaceRaised
+        }
+    }
+
+    private var ink: Color {
+        switch variant {
+        case .primary: return Theme.inkOnHighlight
+        case .danger: return Theme.inkOnDanger
+        default: return Theme.ink
+        }
+    }
+}
+
 extension PrimitiveButtonStyle where Self == WorkspaceButtonStyle {
-    /// The default button: a native bordered push button.
+    /// The default button: a Playground push button.
     static var secondary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .secondary) }
-    /// The one primary action of a view: the accent, prominent.
+    /// The one primary action of a view: the yellow highlight.
     static var primary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .primary) }
     /// Borderless.
     static var quiet: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .quiet) }

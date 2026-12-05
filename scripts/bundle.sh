@@ -190,7 +190,8 @@ else
     cp "$BIN_DIR/DailyWorkspace" "$APP/Contents/MacOS/DailyWorkspace"
     cp "$BIN_DIR/daily" "$APP/Contents/MacOS/daily"
     cp Resources/Info.plist "$APP/Contents/Info.plist"
-    # Outfit (SIL OFL 1.1) for headings; Info.plist ATSApplicationFontsPath points here.
+    # Playground faces (Bricolage Grotesque, DM Sans, DM Mono) and Outfit, all SIL OFL 1.1;
+    # Info.plist ATSApplicationFontsPath points here.
     cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
     # Keep the source font as portable text; decode and verify its original TrueType bytes
     # in the generated bundle. Attribution and the CC BY-SA 4.0 license ship in Fonts/.

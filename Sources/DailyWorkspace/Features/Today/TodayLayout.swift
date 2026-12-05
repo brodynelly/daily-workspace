@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A titled block of Today: the heading with optional trailing controls on one line, a hairline, then the content.
-/// No card: blocks are set apart by space and hairlines, as in a native macOS window.
+/// A titled block of Today: a Playground card with the heading (and optional trailing controls) on one line, then
+/// the content. Side by side, both cards of a row take the taller one's height (`TodayColumns`).
 struct TodaySection<Accessory: View, Content: View>: View {
     let title: String
     @ViewBuilder var accessory: Accessory
@@ -24,10 +24,10 @@ struct TodaySection<Accessory: View, Content: View>: View {
                 accessory
             }
             .frame(minHeight: Metrics.controlMd)
-            Divider()
             content
         }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .groupedSurface()
         .accessibilityElement(children: .contain)
     }
 }
@@ -88,8 +88,8 @@ struct TodayLink: View {
     }
 }
 
-/// Two columns side by side (equal halves) when there is room, stacked otherwise. Exactly two subviews; each
-/// keeps its identity across the switch, so a capture draft survives a window resize.
+/// Two columns side by side (equal halves, as tall as the taller one) when there is room, stacked otherwise.
+/// Exactly two subviews; each keeps its identity across the switch, so a capture draft survives a window resize.
 struct TodayColumns: Layout {
     static let gap = Space.s6
     /// Room for an agenda row (time, title, calendar) and a due row (title, status, action) in each half.
@@ -115,11 +115,14 @@ struct TodayColumns: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         if let (left, right) = Self.widths(bounds.width) {
+            let height = zip(subviews, [left, right]).map {
+                $0.sizeThatFits(ProposedViewSize(width: $1, height: nil)).height
+            }.max()
             var x = bounds.minX
             for (subview, width) in zip(subviews, [left, right]) {
                 subview.place(
                     at: CGPoint(x: x, y: bounds.minY), anchor: .topLeading,
-                    proposal: ProposedViewSize(width: width, height: nil))
+                    proposal: ProposedViewSize(width: width, height: height))
                 x += width + Self.gap
             }
             return

@@ -162,11 +162,11 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertEqual(WorkspaceButtonStyle.workspace(.quiet, size: .small).size, .small)
     }
 
-    func testTheSidebarFooterHasRoomForTwoRowsAtEveryIconSize() {
-        // macOS 26 row heights measured in the snapshot harness: small about 25, medium 32, large 40.
-        XCTAssertGreaterThanOrEqual(WorkspaceSidebar.footerHeight(.small), 2 * 25)
-        XCTAssertGreaterThanOrEqual(WorkspaceSidebar.footerHeight(.medium), 2 * 32)
-        XCTAssertGreaterThanOrEqual(WorkspaceSidebar.footerHeight(.large), 2 * 40)
+    /// The rail lists the screens in `AppSection` order (so ⌘1…⌘9 match what you see), then Settings; Up and Down
+    /// walk this order.
+    func testTheSidebarListsTheScreensInShortcutOrderThenSettings() {
+        XCTAssertEqual(WorkspaceSidebar.items.dropLast(), AppSection.allCases.map { SidebarItem.section($0) }[...])
+        XCTAssertEqual(WorkspaceSidebar.items.last, .settings)
     }
 
     func testTheSidebarToggleIsAMenuShortcutAndRebindable() {
@@ -176,9 +176,15 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertNotNil(binding?.menuShortcut, "View › Hide Sidebar carries it, so it works in text views too")
     }
 
-    func testTypeRolesUseTheSystemFontOnly() {
-        for role in TextRole.allCases where role != .mono && role != .monoCaption {
-            XCTAssertEqual(role.family, .text, "\(role)")
+    /// Where the Playground faces are not registered (`swift run`, most tests), every role still resolves to a
+    /// font at its own size, so layout never depends on the bundle.
+    func testTypeRolesResolveWithOrWithoutTheBundledFaces() {
+        for role in TextRole.allCases {
+            if let face = PlaygroundFonts.font(role.family, size: role.size, weight: .regular) {
+                XCTAssertEqual(face.pointSize, role.size, accuracy: 0.01, "\(role)")
+                XCTAssertEqual(face.familyName, PlaygroundFonts.familyName(role.family), "\(role)")
+            }
+            XCTAssertGreaterThanOrEqual(role.leading, 0, "\(role)")
         }
     }
 }

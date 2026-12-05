@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the sidebar can select: one of the seven screens, or Settings (which stays inside the main window).
+/// What the sidebar can select: one of the nine screens, or Settings (which stays inside the main window).
 enum SidebarItem: Hashable {
     case section(AppSection)
     case settings
@@ -20,73 +20,134 @@ extension AppNavigation {
     }
 }
 
-/// The main window's sidebar: the seven screens in a native source list (system material, selection, keyboard
-/// navigation, the system toggle), then Settings pinned at the bottom with the vault status line under it.
-/// A badge appears only where its count is meaningful and exact.
+extension SidebarItem {
+    var title: String {
+        switch self {
+        case .section(let section): return section.title
+        case .settings: return "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .section(let section): return section.symbol
+        case .settings: return AppCommand.settings.symbol
+        }
+    }
+
+    /// The row's tile and the glyph on it: the screen's colour, or a plain card for Settings.
+    var tile: Color {
+        switch self {
+        case .section(let section): return section.tileToken.color
+        case .settings: return Theme.surfaceRaised
+        }
+    }
+
+    var glyph: Color {
+        switch self {
+        case .section(let section): return section.tileGlyphToken.color
+        case .settings: return Theme.ink
+        }
+    }
+
+    /// The command whose shortcut the row's tooltip shows.
+    var command: AppCommand {
+        switch self {
+        case .section(let section): return .go(section)
+        case .settings: return .settings
+        }
+    }
+}
+
+extension AppSection {
+    /// The screen's colour: its sidebar tile.
+    var tileToken: ColorToken {
+        switch self {
+        case .today: return .tileToday
+        case .projects: return .tileProjects
+        case .openLoops: return .tileOpenLoops
+        case .notes: return .tileNotes
+        case .calendar: return .tileCalendar
+        case .assistant: return .tileAssistant
+        case .feed: return .tileFeed
+        case .mail: return .tileMail
+        case .reminders: return .tileReminders
+        }
+    }
+
+    /// The glyph on the tile: ink, or white on the Projects blue.
+    var tileGlyphToken: ColorToken { self == .projects ? .inkOnAccent : .inkOnHighlight }
+}
+
+/// The main window's sidebar, the Playground rail: the app's mark, the nine screens in `AppSection` order (so
+/// ⌘1…⌘9 match what you see), each led by its coloured tile, then Settings and the vault capsule pinned at the
+/// bottom. The current screen is a card on the rail (outline, hard shadow, its tile tipped). Up and Down move
+/// between screens while the rail has keyboard focus, like a source list. A badge appears only where its count
+/// is meaningful and exact.
 struct WorkspaceSidebar: View {
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var openLoops: OpenLoopsStore
-    /// The person's sidebar icon size (System Settings › Appearance), which sets the rows' height.
-    @Environment(\.sidebarRowSize) private var rowSize
+    @FocusState private var focused: Bool
+
+    /// Every row, top to bottom: the screens, then Settings.
+    static let items: [SidebarItem] = AppSection.allCases.map { .section($0) } + [.settings]
 
     var body: some View {
-        List(selection: selection) {
-            ForEach(AppSection.allCases) { section in
-                Label(section.title, systemImage: section.symbol)
-                    .badge(badge(for: section))
-                    .tag(SidebarItem.section(section))
-                    .help(help(section.title, command: .go(section)))
-                    .accessibilityHint(section.description)
+        VStack(alignment: .leading, spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Space.s4) {
+                    SidebarBrand()
+                    VStack(alignment: .leading, spacing: Space.s1) {
+                        ForEach(AppSection.allCases) { section in
+                            row(.section(section), count: badge(for: section))
+                                .accessibilityHint(section.description)
+                        }
+                    }
+                }
+                .padding(.horizontal, Space.s3)
+                .padding(.top, Space.s2)
+                .padding(.bottom, Space.s4)
             }
+            .scrollIndicators(.automatic)
+            footer
         }
-        .listStyle(.sidebar)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Theme.sidebar.ignoresSafeArea())
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onMoveCommand(perform: move)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Screens")
-        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
     }
 
-    /// Settings and the vault line, pinned under the screens. They are their own source list so Settings keeps
-    /// the native row and selection (both lists share the selection), and the vault line is a row too, so its mark
-    /// and words line up with the icons and titles above. The list is as tall as its two rows at the person's
-    /// sidebar icon size. (Settings is also ⌘, from anywhere; Tab moves between the two lists.)
+    /// Settings and the vault capsule, pinned under the screens. (Settings is also ⌘, from anywhere.)
     private var footer: some View {
-        List(selection: selection) {
-            Label("Settings", systemImage: AppCommand.settings.symbol)
-                .tag(SidebarItem.settings)
-                .help(help("Settings", command: .settings))
+        VStack(alignment: .leading, spacing: Space.s2Half) {
+            row(.settings)
             StatusLine(
                 tone: vaultSession.state.statusTone, label: vaultSession.state.statusLabel,
-                detail: vaultSession.state.statusDetail
-            )
-            .selectionDisabled()
+                detail: vaultSession.state.statusDetail)
         }
-        .listStyle(.sidebar)
-        .scrollDisabled(true)
-        .scrollContentBackground(.hidden)
-        .frame(height: Self.footerHeight(rowSize))
-        .accessibilityLabel("Settings and vault")
+        .padding(.horizontal, Space.s3)
+        .padding(.bottom, Space.s3)
     }
 
-    /// The footer list's height: two sidebar rows at the person's icon size, then a little room under the vault
-    /// line. The rows are macOS 26's heights (measured: small about 25, medium 32, large 40), the tallest so far,
-    /// so they never clip on earlier versions.
-    static func footerHeight(_ size: SidebarRowSize) -> CGFloat {
-        let row: CGFloat
-        switch size {
-        case .small: row = 26
-        case .large: row = 40
-        default: row = 32
+    private func row(_ item: SidebarItem, count: Int = 0) -> some View {
+        SidebarRow(item: item, count: count, selected: navigation.sidebarSelection == item, focused: focused) {
+            navigation.sidebarSelection = item
         }
-        return 2 * row + Space.s2
+        .help(help(item.title, command: item.command))
     }
 
-    private var selection: Binding<SidebarItem?> {
-        Binding {
-            navigation.sidebarSelection
-        } set: { item in
-            // A click on empty space deselects; the window always shows a screen, so that is ignored.
-            if let item { navigation.sidebarSelection = item }
+    private func move(_ direction: MoveCommandDirection) {
+        guard let index = Self.items.firstIndex(of: navigation.sidebarSelection) else { return }
+        switch direction {
+        case .up where index > 0: navigation.sidebarSelection = Self.items[index - 1]
+        case .down where index < Self.items.count - 1: navigation.sidebarSelection = Self.items[index + 1]
+        default: break
         }
     }
 
@@ -101,19 +162,132 @@ struct WorkspaceSidebar: View {
     }
 }
 
-/// One live state in words, led by its tone's mark in the icon column (the sidebar footer's vault line, a row of
-/// the footer list so it lines up with the rows above). Nothing pulses.
+/// The app's mark and name at the head of the rail. Decorative: the window title names the screen.
+private struct SidebarBrand: View {
+    var body: some View {
+        HStack(spacing: Space.s2Half) {
+            SidebarTile(symbol: "sparkles", fill: Theme.highlight, glyph: Theme.inkOnHighlight, tilted: true)
+            Text("Daily Workspace")
+                .textRole(.wordmark, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, Space.s1Half)
+        .accessibilityHidden(true)
+    }
+}
+
+/// One rail row: the tile, the title and an optional count. The current row is a card with a 3 pt hard shadow,
+/// lifted a point; a hovered row takes the page ground inside an outline.
+private struct SidebarRow: View {
+    let item: SidebarItem
+    let count: Int
+    let selected: Bool
+    let focused: Bool
+    let action: () -> Void
+
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.s2Half) {
+                SidebarTile(symbol: item.symbol, fill: item.tile, glyph: item.glyph, tilted: selected)
+                Text(item.title)
+                    .textRole(.label, lineBox: false)
+                    .foregroundStyle(selected ? Theme.ink : Theme.inkBody)
+                    .lineLimit(1)
+                Spacer(minLength: Space.s1)
+                if count >= 1 {
+                    Text(verbatim: "\(count)")
+                        .textRole(.overline, lineBox: false)
+                        .monospacedDigit()
+                        .foregroundStyle(Theme.surface)
+                        .padding(.horizontal, Space.s1Half)
+                        .frame(minWidth: Metrics.badgeHeight, minHeight: StatusBadge.height)
+                        .background(Capsule().fill(Theme.ink))
+                        .accessibilityLabel("\(count) need you")
+                }
+            }
+            .padding(.leading, Space.s1Half)
+            .padding(.trailing, Space.s2)
+            .frame(maxWidth: .infinity, minHeight: Metrics.sidebarRowHeight, alignment: .leading)
+            .background { background }
+            .overlay {
+                if selected && focused {
+                    RoundedRectangle(cornerRadius: Radius.md + Space.s1Half / 2, style: .continuous)
+                        .strokeBorder(Theme.focusRing, lineWidth: Metrics.edgeWidth)
+                        .padding(-Space.s1)
+                }
+            }
+            .offset(x: selected ? -1 : 0, y: selected ? -1 : 0)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: selected)
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .accessibilityLabel(item.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var background: some View {
+        if selected {
+            PlaygroundCardShape(
+                radius: Radius.md, fill: Theme.sidebarSelected, edge: Theme.sidebarSelectedEdge,
+                shadow: Metrics.sidebarRowShadow)
+        } else if hovered {
+            RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                .fill(Theme.surface)
+                .overlay {
+                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                        .strokeBorder(Theme.controlEdge, lineWidth: Metrics.edgeWidth)
+                }
+        }
+    }
+}
+
+/// A screen's tile: its colour in a small rounded square with an ink outline and the screen's glyph. The current
+/// screen's tile tips a few degrees.
+struct SidebarTile: View {
+    let symbol: String
+    let fill: Color
+    let glyph: Color
+    var tilted = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+        Image(systemName: symbol)
+            .symbolVariant(.fill)
+            .font(.system(size: Metrics.tileGlyph, weight: .semibold))
+            .foregroundStyle(glyph)
+            .frame(width: Metrics.tileSize, height: Metrics.tileSize)
+            .background(shape.fill(fill))
+            .overlay(shape.strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth))
+            .rotationEffect(.degrees(tilted ? -6 : 0))
+            .accessibilityHidden(true)
+    }
+}
+
+/// The vault's live state in words, led by its tone's mark, in a Playground capsule at the foot of the rail.
+/// Nothing pulses.
 struct StatusLine: View {
     let tone: Tone
     let label: String
     var detail: String?
 
     var body: some View {
-        Label {
-            Text(label).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted).lineLimit(1)
-        } icon: {
+        HStack(spacing: Space.s2) {
             ToneMark(tone: tone)
+            Text(label)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+            Spacer(minLength: 0)
         }
+        .padding(.horizontal, Space.s3)
+        .frame(minHeight: Metrics.controlMd)
+        .surface(Theme.surfaceRaised, edge: Theme.controlEdge, lineWidth: Metrics.edgeWidth)
         .help(detail ?? label)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

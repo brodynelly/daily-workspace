@@ -37,10 +37,10 @@ struct RGBA: Hashable, Sendable {
     }
 }
 
-/// One colour role from Luuna's `tokens.css` (the Mantine default theme): its exact light and dark values.
-/// Light is the default; dark applies when the effective appearance is dark. A few roles (hairlines and quiet ink)
-/// also name stronger values for Increase Contrast (System Settings › Accessibility › Display), taken from other
-/// Luuna roles, so lines and muted text stay legible there; every other role keeps its values.
+/// One colour role of the Playground design system: its exact light and dark values. Light is the default; dark
+/// applies when the effective appearance is dark. A few roles (hairlines and quiet ink) also name stronger values
+/// for Increase Contrast (System Settings › Accessibility › Display), taken from other roles, so lines and muted
+/// text stay legible there; every other role keeps its values.
 struct ColorToken: Hashable, Sendable {
     /// The light and dark values used while Increase Contrast is on.
     struct Contrast: Hashable, Sendable {
@@ -77,7 +77,7 @@ struct ColorToken: Hashable, Sendable {
         let dark = dark.nsColor
         let contrastLight = increasedContrast?.light.nsColor ?? light
         let contrastDark = increasedContrast?.dark.nsColor ?? dark
-        return NSColor(name: NSColor.Name("luuna." + name)) { appearance in
+        return NSColor(name: NSColor.Name("playground." + name)) { appearance in
             switch (ColorToken.isDark(appearance), ColorToken.isIncreasedContrast(appearance)) {
             case (false, false): return light
             case (true, false): return dark
@@ -105,81 +105,111 @@ struct ColorToken: Hashable, Sendable {
     }
 }
 
-/// The colour roles, values copied verbatim from `packages/ui/src/styles/tokens.css`.
+/// The colour roles of the Playground design system (owner's choice, 2026-12-05): a lavender page, white cards with
+/// ink outlines and hard offset shadows, a blue accent for selection and focus, a yellow highlight for the one
+/// primary action, and one colour per screen. Every text and mark pair keeps WCAG AA (`DesignSystemTests`).
 extension ColorToken {
-    // Surfaces.
-    static let surface = ColorToken("surface", light: "#ffffff", dark: "#242424")
-    static let surfaceRaised = ColorToken("surface-raised", light: "#ffffff", dark: "#242424")
-    static let surfaceMuted = ColorToken("surface-muted", light: "#f8f9fa", dark: "#1f1f1f")
-    static let fill = ColorToken("fill", light: "#f1f3f5", dark: "#2e2e2e")
-    static let fillStrong = ColorToken("fill-strong", light: "#e9ecef", dark: "#3b3b3b")
-    static let controlSelected = ColorToken("control-selected", light: "#ffffff", dark: "#424242")
-    static let surfaceOverlay = ColorToken("surface-overlay", light: "#ffffff", dark: "#2e2e2e")
-    static let field = ColorToken("field", light: "#ffffff", dark: "#2e2e2e")
-    static let scrim = ColorToken("scrim", light: "#000000", dark: "#000000", lightAlpha: 0.4, darkAlpha: 0.6)
-    static let banner = ColorToken("banner", light: "#212529", dark: "#2e2e2e")
-    /// Mantine's disabled ground (controls.css): fill-strong in light, fill in dark.
-    static let surfaceDisabled = ColorToken("surface-disabled", light: "#e9ecef", dark: "#2e2e2e")
+    // Surfaces: the lavender page, white raised cards, and the quiet fills between them.
+    static let surface = ColorToken("surface", light: "#f1eeff", dark: "#14112a")
+    static let surfaceRaised = ColorToken("surface-raised", light: "#ffffff", dark: "#221e42")
+    static let surfaceMuted = ColorToken("surface-muted", light: "#f7f5ff", dark: "#1a1634")
+    static let fill = ColorToken("fill", light: "#e9e4ff", dark: "#2a2550")
+    static let fillStrong = ColorToken("fill-strong", light: "#ddd6fa", dark: "#342e63")
+    static let controlSelected = ColorToken("control-selected", light: "#ffffff", dark: "#342e63")
+    static let surfaceOverlay = ColorToken("surface-overlay", light: "#ffffff", dark: "#221e42")
+    static let field = ColorToken("field", light: "#ffffff", dark: "#1a1634")
+    static let scrim = ColorToken("scrim", light: "#17142b", dark: "#000000", lightAlpha: 0.35, darkAlpha: 0.55)
+    static let banner = ColorToken("banner", light: "#17142b", dark: "#2a2550")
+    /// The disabled ground: the quiet fill, never opacity.
+    static let surfaceDisabled = ColorToken("surface-disabled", light: "#e9e4ff", dark: "#2a2550")
+    /// The sidebar rail: white in light, a step above the page in dark.
+    static let sidebar = ColorToken("sidebar", light: "#ffffff", dark: "#1c1838")
+    /// The sidebar's current screen: a card on the rail, outlined in ink (light) or the accent (dark), where the
+    /// ink edge would vanish.
+    static let sidebarSelected = ColorToken("sidebar-selected", light: "#ffffff", dark: "#2a2550")
+    static let sidebarSelectedEdge = ColorToken("sidebar-selected-edge", light: "#17142b", dark: "#4263ff")
 
-    // Lines. Under Increase Contrast, hairlines and decorative edges reach 3:1 on the surfaces and the grouped fill:
-    // ink-muted's light value (border-strong's is 2.99:1 on fill) and border-strong's dark one.
+    // Lines. Under Increase Contrast, hairlines and decorative edges reach 3:1 on the surfaces and the fills:
+    // ink-muted's light value and border-strong's dark one.
     static let separator = ColorToken(
-        "separator", light: "#dee2e6", dark: "#3b3b3b", increasedContrast: (light: "#495057", dark: "#828282"))
+        "separator", light: "#d9d2f3", dark: "#322c5c", increasedContrast: (light: "#4a4566", dark: "#8a83b5"))
     static let border = ColorToken(
-        "border", light: "#ced4da", dark: "#424242", increasedContrast: (light: "#495057", dark: "#828282"))
-    static let borderStrong = ColorToken("border-strong", light: "#868e96", dark: "#828282")
+        "border", light: "#b9b0de", dark: "#3f3870", increasedContrast: (light: "#4a4566", dark: "#8a83b5"))
+    static let borderStrong = ColorToken("border-strong", light: "#6e6896", dark: "#8a83b5")
+    /// The ink outline every card, button and tile draws, and the colour of their hard offset shadow.
+    static let edge = ColorToken("edge", light: "#17142b", dark: "#050410")
+    /// The outline of a control (field, button, key cap): the ink edge in light, a 3:1 lavender in dark, where the
+    /// card edge would vanish into the page.
+    static let controlEdge = ColorToken("control-edge", light: "#17142b", dark: "#8a83b5")
 
     // Text. Under Increase Contrast, muted ink takes ink-body's values, and disabled ink the lines' values.
-    static let ink = ColorToken("ink", light: "#000000", dark: "#ffffff")
-    static let inkBody = ColorToken("ink-body", light: "#000000", dark: "#c9c9c9")
+    static let ink = ColorToken("ink", light: "#17142b", dark: "#f5f3ff")
+    static let inkBody = ColorToken("ink-body", light: "#221e3d", dark: "#e4e0fa")
     static let inkMuted = ColorToken(
-        "ink-muted", light: "#495057", dark: "#b8b8b8", increasedContrast: (light: "#000000", dark: "#c9c9c9"))
+        "ink-muted", light: "#4a4566", dark: "#c2bce8", increasedContrast: (light: "#221e3d", dark: "#e4e0fa"))
     static let inkSubdued = ColorToken(
-        "ink-subdued", light: "#495057", dark: "#b8b8b8", increasedContrast: (light: "#000000", dark: "#c9c9c9"))
+        "ink-subdued", light: "#4a4566", dark: "#c2bce8", increasedContrast: (light: "#221e3d", dark: "#e4e0fa"))
     static let inkDisabled = ColorToken(
-        "ink-disabled", light: "#adb5bd", dark: "#696969", increasedContrast: (light: "#495057", dark: "#828282"))
-    static let inkOnBanner = ColorToken("ink-on-banner", light: "#ffffff", dark: "#c9c9c9")
+        "ink-disabled", light: "#8f89ad", dark: "#6e6896", increasedContrast: (light: "#4a4566", dark: "#8a83b5"))
+    static let inkOnBanner = ColorToken("ink-on-banner", light: "#ffffff", dark: "#f5f3ff")
 
-    // Accent: the developer acts (primary actions, the next step, focus, selection).
-    static let accent = ColorToken("accent", light: "#1971c2", dark: "#1971c2")
-    static let accentHover = ColorToken("accent-hover", light: "#1864ab", dark: "#1864ab")
+    // Accent: Brody acts (selection, focus, links, the next step).
+    static let accent = ColorToken("accent", light: "#2b59ff", dark: "#4263ff")
+    static let accentHover = ColorToken("accent-hover", light: "#1f47e0", dark: "#5a78ff")
     static let inkOnAccent = ColorToken("ink-on-accent", light: "#ffffff", dark: "#ffffff")
-    static let accentText = ColorToken("accent-text", light: "#1971c2", dark: "#4dabf7")
-    static let accentSoft = ColorToken("accent-soft", light: "#e7f5ff", dark: "#22303c")
-    static let focusRing = ColorToken("focus-ring", light: "#228be6", dark: "#1c7ed6")
+    static let accentText = ColorToken("accent-text", light: "#2448e0", dark: "#a3b4ff")
+    static let accentSoft = ColorToken("accent-soft", light: "#e2e8ff", dark: "#2a2e66")
+    static let focusRing = ColorToken("focus-ring", light: "#2b59ff", dark: "#6f8cff")
+    /// The yellow of the one primary button and Today, always with ink on it.
+    static let highlight = ColorToken("highlight", light: "#ffd23f", dark: "#ffd23f")
+    static let inkOnHighlight = ColorToken("ink-on-highlight", light: "#17142b", dark: "#17142b")
 
     // Toast and charts.
-    static let toast = ColorToken("toast", light: "#212529", dark: "#3b3b3b")
+    static let toast = ColorToken("toast", light: "#17142b", dark: "#2a2550")
     static let inkOnToast = ColorToken("ink-on-toast", light: "#ffffff", dark: "#ffffff")
-    static let toastAction = ColorToken("toast-action", light: "#a5d8ff", dark: "#74c0fc")
-    static let chart1 = ColorToken("chart-1", light: "#228be6", dark: "#339af0")
-    static let chart2 = ColorToken("chart-2", light: "#7950f2", dark: "#845ef7")
-    static let chart3 = ColorToken("chart-3", light: "#12b886", dark: "#20c997")
-    static let chart4 = ColorToken("chart-4", light: "#fd7e14", dark: "#ff922b")
-    static let chart5 = ColorToken("chart-5", light: "#e64980", dark: "#f06595")
+    static let toastAction = ColorToken("toast-action", light: "#ffd23f", dark: "#ffd23f")
+    static let chart1 = ColorToken("chart-1", light: "#2b59ff", dark: "#6f8cff")
+    static let chart2 = ColorToken("chart-2", light: "#8b5cf6", dark: "#a78bfa")
+    static let chart3 = ColorToken("chart-3", light: "#00a98f", dark: "#2ee6c4")
+    static let chart4 = ColorToken("chart-4", light: "#ff8a3d", dark: "#ffa05c")
+    static let chart5 = ColorToken("chart-5", light: "#f0458b", dark: "#ff7eb0")
     /// Reserved for AI output.
-    static let ai = ColorToken("ai", light: "#7048e8", dark: "#9775fa")
-    static let chartMuted = ColorToken("chart-muted", light: "#ced4da", dark: "#424242")
-    static let chartGrid = ColorToken("chart-grid", light: "#e9ecef", dark: "#3b3b3b")
+    static let ai = ColorToken("ai", light: "#7c3aed", dark: "#a78bfa")
+    static let chartMuted = ColorToken("chart-muted", light: "#cfc8ee", dark: "#3f3870")
+    static let chartGrid = ColorToken("chart-grid", light: "#e9e4ff", dark: "#2a2550")
 
     // Status: each with a soft ground.
-    static let success = ColorToken("success", light: "#087f5b", dark: "#12b886")
-    static let successSoft = ColorToken("success-soft", light: "#e6fcf5", dark: "#20352e")
-    static let danger = ColorToken("danger", light: "#c92a2a", dark: "#ff6b6b")
-    static let inkOnDanger = ColorToken("ink-on-danger", light: "#ffffff", dark: "#000000")
-    static let dangerSoft = ColorToken("danger-soft", light: "#fff5f5", dark: "#402626")
-    static let warning = ColorToken("warning", light: "#c8420e", dark: "#fd7e14")
-    static let warningSoft = ColorToken("warning-soft", light: "#fff4e6", dark: "#412c20")
-    static let info = ColorToken("info", light: "#1971c2", dark: "#4dabf7")
-    static let infoSoft = ColorToken("info-soft", light: "#e7f5ff", dark: "#22303c")
+    static let success = ColorToken("success", light: "#00785a", dark: "#2ee6a8")
+    static let successSoft = ColorToken("success-soft", light: "#dbf7ec", dark: "#133a30")
+    static let danger = ColorToken("danger", light: "#c81e3a", dark: "#ff7a8c")
+    static let inkOnDanger = ColorToken("ink-on-danger", light: "#ffffff", dark: "#17142b")
+    static let dangerSoft = ColorToken("danger-soft", light: "#ffe4ea", dark: "#3d1a2a")
+    static let warning = ColorToken("warning", light: "#9c4a00", dark: "#ffb25c")
+    static let warningSoft = ColorToken("warning-soft", light: "#fff0dc", dark: "#3d2a14")
+    static let info = ColorToken("info", light: "#2448e0", dark: "#a3b4ff")
+    static let infoSoft = ColorToken("info-soft", light: "#e2e8ff", dark: "#2a2e66")
+
+    // One colour per screen: the sidebar tile and the screen's own accents. Glyphs on a tile are ink, except on
+    // the Projects blue, which takes white (`inkOnAccent`).
+    static let tileToday = ColorToken("tile-today", light: "#ffd23f", dark: "#ffd23f")
+    static let tileProjects = ColorToken("tile-projects", light: "#2b59ff", dark: "#4f74ff")
+    static let tileOpenLoops = ColorToken("tile-open-loops", light: "#ff7eb0", dark: "#ff7eb0")
+    static let tileNotes = ColorToken("tile-notes", light: "#00c2a8", dark: "#00c2a8")
+    static let tileCalendar = ColorToken("tile-calendar", light: "#ff9a52", dark: "#ff9a52")
+    static let tileAssistant = ColorToken("tile-assistant", light: "#a78bfa", dark: "#a78bfa")
+    static let tileFeed = ColorToken("tile-feed", light: "#3ec4ff", dark: "#3ec4ff")
+    static let tileMail = ColorToken("tile-mail", light: "#ff6b4a", dark: "#ff6b4a")
+    static let tileReminders = ColorToken("tile-reminders", light: "#8ee04b", dark: "#8ee04b")
 
     /// Every role, so tests can check both schemes and every contrast pair.
     static let all: [ColorToken] = [
         .surface, .surfaceRaised, .surfaceMuted, .fill, .fillStrong, .controlSelected, .surfaceOverlay, .field,
-        .scrim, .banner, .surfaceDisabled, .separator, .border, .borderStrong, .ink, .inkBody, .inkMuted,
-        .inkSubdued, .inkDisabled, .inkOnBanner, .accent, .accentHover, .inkOnAccent, .accentText, .accentSoft,
-        .focusRing, .toast, .inkOnToast, .toastAction, .chart1, .chart2, .chart3, .chart4, .chart5, .ai,
-        .chartMuted, .chartGrid, .success, .successSoft, .danger, .inkOnDanger, .dangerSoft, .warning,
-        .warningSoft, .info, .infoSoft,
+        .scrim, .banner, .surfaceDisabled, .sidebar, .sidebarSelected, .sidebarSelectedEdge, .separator, .border,
+        .borderStrong, .edge, .controlEdge, .ink, .inkBody, .inkMuted, .inkSubdued, .inkDisabled, .inkOnBanner,
+        .accent, .accentHover, .inkOnAccent, .accentText, .accentSoft, .focusRing, .highlight, .inkOnHighlight,
+        .toast, .inkOnToast, .toastAction, .chart1, .chart2, .chart3, .chart4, .chart5, .ai, .chartMuted,
+        .chartGrid, .success, .successSoft, .danger, .inkOnDanger, .dangerSoft, .warning, .warningSoft, .info,
+        .infoSoft, .tileToday, .tileProjects, .tileOpenLoops, .tileNotes, .tileCalendar, .tileAssistant,
+        .tileFeed, .tileMail, .tileReminders,
     ]
 }
