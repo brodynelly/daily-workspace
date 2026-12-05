@@ -15,6 +15,7 @@ struct OpenLoopsView: View {
     @EnvironmentObject private var loops: OpenLoopsStore
     @EnvironmentObject private var tasks: TaskStore
     @EnvironmentObject private var reminders: RemindersService
+    @EnvironmentObject private var gmail: GmailAccount
     @State private var filter: OpenLoopsFilter
     @State private var composer: LoopComposer.Owner?
     @State private var selection: String?
@@ -290,9 +291,13 @@ struct OpenLoopsView: View {
 
     /// Runs one Mail action, says what Mail did, and reads Mail again after a change so the list shows Mail's state.
     private func runMail(_ action: MailMessageAction, on loop: OpenLoop) {
-        guard loops.mailEnabled, let id = MailMessageAction.messageID(of: loop) else { return }
+        guard let id = MailMessageAction.messageID(of: loop) else { return }
+        guard loop.authority == .gmail || loops.mailEnabled else { return }
         Task {
-            let failure = await MailMessageRunner.perform(action, messageID: id)
+            let failure =
+                loop.authority == .gmail
+                ? await gmail.perform(action, messageID: id)
+                : await MailMessageRunner.perform(action, messageID: id)
             mailResult = (failure ?? action.doneWords, failure != nil)
             if failure == nil, action != .open, action != .reply { await loops.refresh() }
         }

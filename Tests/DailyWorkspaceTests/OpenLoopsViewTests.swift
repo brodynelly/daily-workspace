@@ -81,7 +81,7 @@ final class OpenLoopsFilterTests: XCTestCase {
 
     func testProjectsAreOnlySlugsStatedByOwners() {
         XCTAssertEqual(OpenLoopsFilter.projects(in: loops), ["alpha", "beta"])
-        XCTAssertEqual(LoopSourceFilter.allCases.map(\.title), ["All", "Local", "Reminders", "Luuna", "Mail"])
+        XCTAssertEqual(LoopSourceFilter.allCases.map(\.title), ["All", "Local", "Reminders", "Luuna", "Mail", "Gmail"])
     }
 
     func testExternalRowsHaveNoActions() {

@@ -41,7 +41,7 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .feed:
             return "AI news, lessons and catch-up items ranked for your projects and interests."
         case .mail:
-            return "Flagged and unread messages from Apple Mail, read only when you opt in."
+            return "Flagged and unread messages from Apple Mail and Gmail, read only when you opt in or connect."
         case .reminders:
             return "Your Apple Reminders, completed only in Reminders and only when you confirm."
         }
@@ -66,7 +66,7 @@ enum AppSection: String, CaseIterable, Identifiable {
     var loopAuthorities: [LoopAuthority]? {
         switch self {
         case .openLoops: return [.local]
-        case .mail: return [.mail]
+        case .mail: return [.mail, .gmail]
         case .reminders: return [.reminders]
         default: return nil
         }

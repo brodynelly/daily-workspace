@@ -3,7 +3,7 @@ import Foundation
 
 /// Which owner the Open Loops list shows.
 enum LoopSourceFilter: String, CaseIterable, Hashable, Sendable {
-    case all, local, reminders, luuna, mail
+    case all, local, reminders, luuna, mail, gmail
 
     /// The owner this filter keeps, or nil for every owner.
     var authority: LoopAuthority? {
@@ -13,6 +13,7 @@ enum LoopSourceFilter: String, CaseIterable, Hashable, Sendable {
         case .reminders: return .reminders
         case .luuna: return .luuna
         case .mail: return .mail
+        case .gmail: return .gmail
         }
     }
 
@@ -79,14 +80,14 @@ extension OpenLoop {
             return [isDoneInSource ? .reopen : .complete, .edit, .delete]
         case .reminders:
             return isDoneInSource ? [] : [.completeReminder]
-        case .luuna, .mail:
+        case .luuna, .mail, .gmail:
             return []
         }
     }
 
     /// The owner's dates as the source wrote them ("Due 2026-11-24 10:00"): the tooltip of the date line.
     var dateLines: [String] {
-        guard authority != .mail else { return [] }
+        guard !authority.isMail else { return [] }
         return [
             scheduled.map { "Scheduled \($0.raw)" },
             deadline.map { "Due \($0.raw)" },
@@ -97,7 +98,7 @@ extension OpenLoop {
     /// The owner's dates in the one format every row uses (`DueDateText`): "Due Nov 24", "Due Nov 26, 10:00 AM",
     /// "Scheduled Dec 2, 2027". Read from the owner's own date fields, never inferred.
     func dateWords(today: LocalDay, calendar: Calendar = .current) -> [String] {
-        guard authority != .mail else { return [] }
+        guard !authority.isMail else { return [] }
         let now = today.date(in: calendar) ?? Date()
         return [
             scheduled.map { Self.words("Scheduled", $0, today: now, calendar: calendar) },
@@ -134,6 +135,7 @@ extension LoopAuthority {
         case .reminders: return "Reminders"
         case .luuna: return "Luuna"
         case .mail: return "Mail"
+        case .gmail: return "Gmail"
         }
     }
 }

@@ -86,6 +86,13 @@ struct LoopSourceSummary: Equatable, Identifiable {
                 return
             }
         }
+        if authority == .gmail, observation?.state == .unauthorized {
+            self.init(
+                authority, tone: .neutral, state: "Not connected",
+                detail: "No Gmail account is connected. Connect one in Settings → Permissions → Gmail.",
+                fix: .openMailSettings)
+            return
+        }
         guard let observation else {
             self.init(
                 authority, tone: .neutral, state: isRefreshing ? "Reading…" : "Not read yet",
@@ -151,10 +158,10 @@ struct LoopSourceSummary: Equatable, Identifiable {
                 authority, tone: .attention, state: "\(MailOpenLoopReader.maximumRows)+ messages, capped",
                 detail: [MailOpenLoopReader.cappedIssue.description, readAt].compactMap { $0 }.joined(separator: " "))
         }
-        let held = authority == .mail ? mailWords(open) : (open.isEmpty ? "Nothing open" : "\(open.count) open")
+        let held = authority.isMail ? mailWords(open) : (open.isEmpty ? "Nothing open" : "\(open.count) open")
         if case .partial(let issues) = observation.state {
             let shown =
-                authority == .mail
+                authority.isMail
                 ? (open.count == 1 ? "1 message" : "\(open.count) messages") : "\(open.count) open"
             return LoopSourceSummary(
                 authority, tone: .attention, state: "\(shown), some unreadable",

@@ -108,7 +108,7 @@ struct OpenLoopsList: View {
 
     /// A count, with "+" when Mail stopped at its cap and Mail items (or flagged mail beyond the cap) belong here.
     private func count(_ items: [OpenLoop], flaggedMailListed: Bool) -> String {
-        let capped = mailCapped && (flaggedMailListed || items.contains { $0.authority == .mail })
+        let capped = mailCapped && (flaggedMailListed || items.contains { $0.authority.isMail })
         return "\(items.count)" + (capped ? "+" : "")
     }
 
@@ -171,7 +171,7 @@ struct OpenLoopsList: View {
     private func primaryAction(_ id: String) {
         if let loop = lookUp(id) {
             if loop.ownerActions.contains(.edit) { actions.edit(loop) }
-            if loop.authority == .mail { actions.mail(.open, loop) }
+            if loop.authority.isMail { actions.mail(.open, loop) }
         } else if MailSubjectGroup.isGroupID(id) {
             toggleGroup(id)
         }

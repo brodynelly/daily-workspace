@@ -58,6 +58,7 @@ struct PermissionsSettingsView: View {
                         + "If access was denied, change it in System Settings → Privacy & Security → Automation."
                 )
             }
+            GmailSettingsSection()
             Section {
                 Toggle(isOn: $preferences.quickPanelClipboardEnabled) {
                     Text("Clipboard change count")

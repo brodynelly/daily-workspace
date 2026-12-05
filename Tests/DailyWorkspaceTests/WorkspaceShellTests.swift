@@ -218,9 +218,9 @@ extension OpenLoopsStoreTests {
     func testBadgeCountsOnlyTheSourcesOpenLoopsLists() {
         // The store still reads all three; the badge counts what the Open Loops screen lists. If Open Loops lists
         // more sources, add them to `AppSection.loopAuthorities` and update this list.
-        XCTAssertEqual(OpenLoopsStore.authorities, [.local, .reminders, .mail])
+        XCTAssertEqual(OpenLoopsStore.authorities, [.local, .reminders, .mail, .gmail])
         XCTAssertEqual(OpenLoopsStore.badgeAuthorities, [.local])
-        XCTAssertEqual(AppSection.mail.loopAuthorities, [.mail])
+        XCTAssertEqual(AppSection.mail.loopAuthorities, [.mail, .gmail])
         XCTAssertEqual(AppSection.reminders.loopAuthorities, [.reminders])
     }
 }

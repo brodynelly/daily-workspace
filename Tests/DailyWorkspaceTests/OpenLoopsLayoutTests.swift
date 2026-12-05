@@ -246,7 +246,7 @@ final class OpenLoopsLayoutTests: XCTestCase {
     // MARK: Filter
 
     func testTheFilterOffersOnlyTheSourcesThisScreenListsAndSaysWhatItHides() {
-        XCTAssertEqual(LoopSourceFilter.offered, [.all, .local, .reminders, .mail])
+        XCTAssertEqual(LoopSourceFilter.offered, [.all, .local, .reminders, .mail, .gmail])
         XCTAssertTrue(OpenLoopsFilter().isDefault)
         XCTAssertNil(OpenLoopsFilter().summary)
         XCTAssertEqual(OpenLoopsFilter(source: .mail).summary, "Mail")

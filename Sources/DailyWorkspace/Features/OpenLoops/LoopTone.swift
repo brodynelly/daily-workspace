@@ -11,7 +11,7 @@ import DailyCore
 enum LoopTone {
     static func tone(authority: LoopAuthority, nativeStatus: String) -> Tone {
         switch authority {
-        case .local, .reminders, .luuna, .mail: return .neutral
+        case .local, .reminders, .luuna, .mail, .gmail: return .neutral
         }
     }
 

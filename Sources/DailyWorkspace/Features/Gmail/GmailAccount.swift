@@ -1,0 +1,212 @@
+import AppKit
+import Combine
+import DailyCore
+import Foundation
+
+/// One connected Gmail account: the person's own Google OAuth client (from Settings), the sign-in, and the reads
+/// and label changes the Mail screen makes. The client id, client secret and refresh token live only in the
+/// Keychain; access tokens only in memory. Nothing here sends mail: Open and Reply open Gmail on the web.
+@MainActor
+final class GmailAccount: ObservableObject {
+    enum State: Equatable {
+        /// No OAuth client is saved yet.
+        case needsClient
+        /// A client is saved; no account is signed in.
+        case signedOut
+        /// Waiting for the browser.
+        case signingIn
+        case connected
+        case failed(String)
+    }
+
+    static let keyService = "daily-workspace.gmail"
+
+    @Published private(set) var state: State = .needsClient
+    /// Called after sign-in or sign-out so the Mail list reads Gmail again.
+    var onChange: (@MainActor () -> Void)?
+
+    private let store: AccountKeyStore
+    private let makeSession: @Sendable () -> URLSession
+    private var tokens: GmailOAuth.Tokens?
+    private var loopback: GmailLoopback?
+
+    init(
+        store: AccountKeyStore = KeychainAPIKeyStore(service: keyService),
+        makeSession: @escaping @Sendable () -> URLSession = {
+            MessagesAPIClient.ephemeralSession(idleTimeout: 30, totalTimeout: 60)
+        }
+    ) {
+        self.store = store
+        self.makeSession = makeSession
+    }
+
+    // MARK: Client and sign-in
+
+    /// Reads what the Keychain holds, to show the right state in Settings.
+    func reload() {
+        guard state != .signingIn else { return }
+        if (try? clientID())?.isEmpty ?? true {
+            state = .needsClient
+        } else {
+            state = ((try? refreshToken())?.isEmpty ?? true) ? .signedOut : .connected
+        }
+    }
+
+    /// Saves the person's OAuth client (a Google Cloud "Desktop app" client). An empty id removes it.
+    func saveClient(id: String, secret: String) {
+        do {
+            try store.account("client-id").save(id.trimmingCharacters(in: .whitespacesAndNewlines))
+            try store.account("client-secret").save(secret.trimmingCharacters(in: .whitespacesAndNewlines))
+            reload()
+        } catch {
+            state = .failed("The Keychain did not save the client: \(error.localizedDescription)")
+        }
+    }
+
+    var savedClientID: String { (try? clientID()) ?? "" }
+
+    /// Opens Google's sign-in in the browser and waits for its answer on a loopback port.
+    func connect() async {
+        guard let id = try? clientID(), !id.isEmpty, let secret = try? store.account("client-secret").read() else {
+            state = .needsClient
+            return
+        }
+        state = .signingIn
+        do {
+            let loopback = try GmailLoopback()
+            self.loopback = loopback
+            defer {
+                loopback.stop()
+                self.loopback = nil
+            }
+            let redirect = try await loopback.start()
+            let verifier = GmailOAuth.makeVerifier()
+            let expected = GmailOAuth.makeVerifier()
+            guard
+                let url = GmailOAuth.authorizationURL(
+                    clientID: id, redirect: redirect, challenge: GmailOAuth.challenge(for: verifier), state: expected)
+            else { throw GmailOAuth.Failure.noCode }
+            NSWorkspace.shared.open(url)
+            let code = try GmailOAuth.code(fromRequest: try await loopback.request(), state: expected).get()
+            let session = makeSession()
+            defer { session.invalidateAndCancel() }
+            let tokens = try await GmailOAuth.exchange(
+                code: code, verifier: verifier, redirect: redirect, client: .init(id: id, secret: secret),
+                session: session)
+            guard let refresh = tokens.refresh else { throw GmailOAuth.Failure.token("no refresh token") }
+            try store.account("refresh-token").save(refresh)
+            self.tokens = tokens
+            state = .connected
+            NSApp.activate()
+            onChange?()
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+    }
+
+    func cancelSignIn() {
+        loopback?.stop()
+        loopback = nil
+        reload()
+    }
+
+    /// Forgets the account here (the Keychain token) and asks Google to revoke it.
+    func disconnect() {
+        let refresh = try? refreshToken()
+        try? store.account("refresh-token").save("")
+        tokens = nil
+        reload()
+        onChange?()
+        guard let refresh, !refresh.isEmpty, let revoke = URL(string: "https://oauth2.googleapis.com/revoke") else {
+            return
+        }
+        let session = makeSession()
+        Task.detached {
+            var request = URLRequest(url: revoke)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.httpBody = GmailOAuth.formBody([("token", refresh)])
+            _ = try? await session.data(for: request)
+            session.invalidateAndCancel()
+        }
+    }
+
+    // MARK: Reading
+
+    /// The listed messages as open loops. Not connected reads as unauthorized, never as an empty inbox.
+    func readLoops() async -> SourceObservation<[OpenLoop]> {
+        let now = Date()
+        guard let refresh = try? refreshToken(), !refresh.isEmpty else {
+            return SourceObservation(state: .unauthorized, value: [], observedAt: now)
+        }
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        do {
+            let client = GmailClient(token: try await accessToken(refresh: refresh, session: session), session: session)
+            let listed = try await client.listIDs()
+            var loops: [OpenLoop] = []
+            var failed = 0
+            for id in listed.ids {
+                guard let message = try? await client.message(id) else {
+                    failed += 1
+                    continue
+                }
+                if let loop = GmailOpenLoopReader.loop(message, observedAt: now) { loops.append(loop) }
+            }
+            var issues: [SourceIssue] = []
+            if listed.more { issues.append(Self.cappedIssue) }
+            if failed > 0 { issues.append(SourceIssue(message: "\(failed) Gmail messages could not be read.")) }
+            return SourceObservation(
+                state: .readable(count: loops.count, issues: issues), value: loops, observedAt: now,
+                lastSuccessAt: now)
+        } catch GmailClient.Failure.unauthorized {
+            tokens = nil
+            return SourceObservation(
+                state: .unavailable(reason: "Google refused the saved sign-in. Connect Gmail again in Settings."),
+                value: [], observedAt: now)
+        } catch {
+            return SourceObservation(
+                state: .unavailable(reason: "Gmail could not be read."), value: [], observedAt: now)
+        }
+    }
+
+    static let cappedIssue = SourceIssue(
+        message: "Gmail listed the newest \(GmailClient.maximumMessages) messages, so more may be waiting.")
+
+    // MARK: Actions
+
+    /// Runs one action on a Gmail message. Nil once Gmail confirmed it, or the reason it did not happen.
+    func perform(_ action: MailMessageAction, messageID: String) async -> String? {
+        guard let change = GmailOpenLoopReader.labelChange(action) else {
+            guard let url = GmailOpenLoopReader.webURL(messageID: messageID), NSWorkspace.shared.open(url) else {
+                return "Gmail could not be opened."
+            }
+            return nil
+        }
+        guard let refresh = try? refreshToken(), !refresh.isEmpty else { return "Gmail is not connected." }
+        let session = makeSession()
+        defer { session.invalidateAndCancel() }
+        do {
+            let client = GmailClient(token: try await accessToken(refresh: refresh, session: session), session: session)
+            try await client.modify(messageID, add: change.add, remove: change.remove)
+            return nil
+        } catch {
+            return "Gmail did not make the change."
+        }
+    }
+
+    // MARK: Tokens
+
+    private func accessToken(refresh: String, session: URLSession) async throws -> String {
+        if let tokens, tokens.expires > Date() { return tokens.access }
+        guard let id = try clientID(), let secret = try store.account("client-secret").read() else {
+            throw GmailClient.Failure.unauthorized
+        }
+        let fresh = try await GmailOAuth.refresh(token: refresh, clientID: id, secret: secret, session: session)
+        tokens = fresh
+        return fresh.access
+    }
+
+    private func clientID() throws -> String? { try store.account("client-id").read() }
+    private func refreshToken() throws -> String? { try store.account("refresh-token").read() }
+}

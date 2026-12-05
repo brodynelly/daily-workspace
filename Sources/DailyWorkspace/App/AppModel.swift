@@ -21,6 +21,8 @@ final class AppModel: ObservableObject {
     let luunaWork: LuunaWorkStore
     let luunaKnowledge: LuunaKnowledgeStore  // Projects › Expertise, Prompts and Roots
     let openLoops: OpenLoopsStore
+    /// The connected Gmail account, a Mail source beside Apple Mail.
+    let gmail: GmailAccount
     let projects: ProjectsStore
     let assistant: AssistantSession
     /// Whether the selected provider's key is saved, for Settings and the Assistant screen.
@@ -87,6 +89,13 @@ final class AppModel: ObservableObject {
         luunaSettingsNotice = saved.notice
         luunaCredentialLoading = dependencies.observesSystem
         openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders, makeMail: dependencies.makeMail)
+        gmail = GmailAccount()
+        if dependencies.observesSystem {
+            let account = gmail
+            openLoops.gmailRead = { await account.readLoops() }
+            let loops = openLoops
+            gmail.onChange = { Task { await loops.refreshGmail() } }
+        }
         projects = ProjectsStore(registry: AssociationRegistry(directory: dependencies.directory), luuna: luuna)
         let session = vaultSession
         let vaultRoot = { session.vault?.root }

@@ -47,9 +47,9 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
     /// The actions a listed message offers, from Mail's own status for it: an unread message can be marked read, a
     /// flagged one unflagged. The read state of a flagged message is not listed, so it offers both read and unread.
     static func offered(for loop: OpenLoop) -> [MailMessageAction] {
-        guard loop.authority == .mail else { return [] }
+        guard loop.authority.isMail else { return [] }
         let unread = loop.nativeStatus == MailOpenLoopReader.unreadStatus
-        let flagged = loop.nativeStatus == MailOpenLoopReader.flaggedStatus
+        let flagged = isFlagged(loop)
         var actions: [MailMessageAction] = [.open, .reply, .archive]
         actions += unread ? [.markRead] : [.markRead, .markUnread]
         actions.append(flagged ? .unflag : .flag)
@@ -59,8 +59,8 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
     /// The action a key runs on `loop`, or nil when the key means nothing for it. `u` and `s` toggle from Mail's
     /// status: `u` marks an unread message read (and a flagged one, whose read state is not listed, read too).
     static func forKey(_ key: String, loop: OpenLoop) -> MailMessageAction? {
-        guard loop.authority == .mail else { return nil }
-        let flagged = loop.nativeStatus == MailOpenLoopReader.flaggedStatus
+        guard loop.authority.isMail else { return nil }
+        let flagged = isFlagged(loop)
         switch key {
         case "e": return .archive
         case "r": return .reply
@@ -71,10 +71,15 @@ enum MailMessageAction: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The message's Mail id, from the loop's qualified id.
+    /// Flagged in Mail, or starred in Gmail.
+    static func isFlagged(_ loop: OpenLoop) -> Bool {
+        loop.nativeStatus == MailOpenLoopReader.flaggedStatus || loop.nativeStatus == GmailOpenLoopReader.starredStatus
+    }
+
+    /// The message's id in its owner (Mail's message id or Gmail's), from the loop's qualified id.
     static func messageID(of loop: OpenLoop) -> String? {
-        let prefix = LoopAuthority.mail.rawValue + ":"
-        guard loop.authority == .mail, loop.id.hasPrefix(prefix) else { return nil }
+        let prefix = loop.authority.rawValue + ":"
+        guard loop.authority.isMail, loop.id.hasPrefix(prefix) else { return nil }
         let id = String(loop.id.dropFirst(prefix.count))
         return id.isEmpty ? nil : id
     }

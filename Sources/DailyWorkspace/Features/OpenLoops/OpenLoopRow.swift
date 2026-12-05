@@ -81,7 +81,7 @@ struct OpenLoopRow: View {
             .buttonStyle(.plain)
             .help(label)
             .accessibilityLabel(label)
-        } else if loop.authority == .mail {
+        } else if loop.authority.isMail {
             Image(systemName: "envelope")
                 .font(.system(size: TextRole.bodySmall.size))
                 .foregroundStyle(Theme.inkMuted)
