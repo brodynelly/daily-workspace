@@ -166,25 +166,26 @@ final class LuunaAgentEngineTests: XCTestCase {
     }
 
     func testEachWayTheHostIsOutOfReachIsItsOwnErrorNeverAnEmptyAnswer() async throws {
+        let peerRefused: () -> Void = { self.host.respond = { _ in [HostLine.unsolicited("unauthorized")] } }
+        let modelMissing: () -> Void = {
+            self.host.respond = { [HostLine.helloOK($0.id, models: #"["claude-haiku-5-5"]"#)] }
+        }
+        let busy: () -> Void = {
+            self.host.respond = { message in
+                switch message.type {
+                case "hello": return [HostLine.helloOK(message.id)]
+                case "open": return [HostLine.opened(message.id, "c1")]
+                default: return [HostLine.error(message.id, "busy")]
+                }
+            }
+        }
         let cases: [(String, () -> Void)] = [
             ("isn't running", { self.host.connectFailure = LuunaAgentLinkError.notListening }),
             ("rejected the agent token", { self.host.respond = { [HostLine.error($0.id, "unauthorized")] } }),
-            ("accepts only apps running as the user", {
-                self.host.respond = { _ in [HostLine.unsolicited("unauthorized")] }
-            }),
-            ("doesn't offer the model claude-opus-5-5", {
-                self.host.respond = { [HostLine.helloOK($0.id, models: #"["claude-haiku-5-5"]"#)] }
-            }),
+            ("accepts only apps running as the user", peerRefused),
+            ("doesn't offer the model claude-opus-5-5", modelMissing),
             ("Paste the Luuna agent token", { self.luunaKeys.fake(LuunaAgentCredentials.tokenAccount).key = nil }),
-            ("still answering", {
-                self.host.respond = { message in
-                    switch message.type {
-                    case "hello": return [HostLine.helloOK(message.id)]
-                    case "open": return [HostLine.opened(message.id, "c1")]
-                    default: return [HostLine.error(message.id, "busy")]
-                    }
-                }
-            }),
+            ("still answering", busy),
             ("Connect Luuna in Settings", { self.engine.runtimeConnection = { nil } }),
         ]
         for (expected, setUpFailure) in cases {

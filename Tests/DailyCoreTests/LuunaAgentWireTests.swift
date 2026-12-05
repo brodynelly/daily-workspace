@@ -56,7 +56,8 @@ final class LuunaAgentWireTests: XCTestCase {
         XCTAssertEqual(members["a"], bytes(#"{"x": "}\"]", "y":[1, 2]}"#))
         XCTAssertEqual(members["c"], bytes("-1e3"))
         let elements = try XCTUnwrap(RawJSON.elements(of: try XCTUnwrap(members["b"])))
-        XCTAssertEqual(elements, [bytes(#"{"k":"v"}"#), bytes(#""s\\n""#), bytes("3.50"), bytes("true"), bytes("null")])
+        XCTAssertEqual(
+            elements, [bytes(#"{"k":"v"}"#), bytes(#""s\\n""#), bytes("3.50"), bytes("true"), bytes("null")])
         XCTAssertEqual(RawJSON.elements(of: bytes("[]")), [])
         XCTAssertNil(RawJSON.members(of: bytes("[1]")))
         XCTAssertNil(RawJSON.members(of: bytes(#"{"a":1"#)))
