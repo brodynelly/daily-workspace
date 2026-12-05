@@ -9,6 +9,11 @@ extension AppModel {
     /// Follow the enable switch, provider, model ID and vault.
     func observeAssistant() {
         connectDailyNotes()
+        // The Luuna engine finds its socket with the saved runtime connection, read fresh on every run.
+        assistant.luunaEngine?.runtimeConnection = { [weak self] in
+            guard let self, let token = self.luunaWorkToken, !token.isEmpty else { return nil }
+            return LuunaConnection(origin: self.luuna.origin, token: token)
+        }
         assistant.setEnabled(preferences.assistantEnabled)
         assistant.setProvider(preferences.assistantProvider, model: preferences.selectedAssistantModel)
         assistantKey.setProvider(preferences.assistantProvider)

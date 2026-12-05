@@ -102,7 +102,10 @@ final class AppModel: ObservableObject {
             transport: dependencies.agentTransport, keyStore: dependencies.assistantKeyStore,
             context: assistantContext, isEnabled: preferences.assistantEnabled,
             openRouterTransport: dependencies.openRouterTransport,
-            openRouterKeyStore: dependencies.openRouterKeyStore)
+            openRouterKeyStore: dependencies.openRouterKeyStore,
+            luunaEngine: LuunaAgentEngine(
+                credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore),
+                locator: dependencies.luunaAgentLocator, connector: dependencies.luunaAgentConnector))
         restarts = RestartRecords(ledger: ledger, vaultRoot: vaultRoot)
         let prefs = preferences
         let memory = AgentMemory(root: dependencies.directory.agentMemoryFolder)

@@ -62,6 +62,8 @@ final class AssistantSession: ObservableObject {
     private var runObservers: [@MainActor (AgentRunEvent) -> Void] = []
     let keyStore: APIKeyStore
     let openRouterKeyStore: APIKeyStore
+    /// The opt-in Luuna engine, used when `configuration.engine` is `luuna`; nil where it isn't wired (tests).
+    let luunaEngine: LuunaAgentEngine?
     private var requestTask: Task<Void, Never>?
     private var draftTask: Task<RestartDraft, Error>?
     /// Bumped by `clear()` so a superseded request cannot touch state.
@@ -76,12 +78,14 @@ final class AssistantSession: ObservableObject {
         transport: AgentTransport, keyStore: APIKeyStore, context: AssistantContext, vaultAgents: String? = nil,
         configuration: Configuration = Configuration(), isEnabled: Bool = true,
         openRouterTransport: AgentTransport = OpenRouterClient(),
-        openRouterKeyStore: APIKeyStore = KeychainAPIKeyStore(service: openRouterKeyService)
+        openRouterKeyStore: APIKeyStore = KeychainAPIKeyStore(service: openRouterKeyService),
+        luunaEngine: LuunaAgentEngine? = nil
     ) {
         self.transport = transport
         self.openRouterTransport = openRouterTransport
         self.keyStore = keyStore
         self.openRouterKeyStore = openRouterKeyStore
+        self.luunaEngine = luunaEngine
         self.context = context
         self.configuration = configuration
         self.isEnabled = isEnabled
@@ -128,7 +132,10 @@ final class AssistantSession: ObservableObject {
             limits.capabilities = .readOnly
         }
         let capabilitiesChanged = limits.capabilities != configuration.capabilities
-        let toolsChanged = limits.enabledTools != configuration.enabledTools || capabilitiesChanged
+        // Another engine holds the conversation elsewhere, so switching starts a new one too.
+        let toolsChanged =
+            limits.enabledTools != configuration.enabledTools || capabilitiesChanged
+            || limits.engine != configuration.engine
         configuration.apply(limits)
         guard toolsChanged else { return }
         if capabilitiesChanged {
@@ -158,7 +165,8 @@ final class AssistantSession: ObservableObject {
             return
         }
         error = nil
-        guard let key = readKey() else { return }
+        // The Luuna engine asks with Luuna's own provider key; the app's key is never sent there.
+        guard let key = configuration.engine == .luuna ? "" : readKey() else { return }
         begin(question: question)
         if reopenedInOtherContext != nil {
             reopenedInOtherContext = nil
@@ -235,7 +243,7 @@ final class AssistantSession: ObservableObject {
         turns = conversation.turns
         let sameContext =
             conversation.provider == configuration.provider && conversation.model == configuration.model
-            && conversation.contextFingerprint == contextFingerprint
+            && conversation.contextFingerprint == contextFingerprint && canResume(conversation.id)
         transcript = sameContext ? conversation.transcript : []
         reopenedInOtherContext = sameContext ? nil : conversation
         return sameContext
