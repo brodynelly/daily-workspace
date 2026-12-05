@@ -15,7 +15,8 @@ final class LuunaAgentClient {
     }
 
     /// Send `message` and wait for its reply. An `error` reply is returned, not thrown, so the caller can tell
-    /// codes apart. Throws `LuunaAgentLinkError` when the stream ends or breaks.
+    /// codes apart. Throws `LuunaAgentLinkError` when the stream ends or breaks, or on an `error` that answers no
+    /// request.
     func request(_ message: LuunaAgentOutbound) async throws -> LuunaAgentReply {
         let id = try await send(message)
         while true {
@@ -23,7 +24,7 @@ final class LuunaAgentClient {
             case .reply(let to, let reply) where to == id: return reply
             case .reply, .unknown: continue  // a late reply to an abandoned request, or a type from a newer host
             case .event(let event): events.append(event)
-            case .unsolicitedError(let code): return .error(code: code)
+            case .unsolicitedError(let code): throw Self.unsolicited(code)
             }
         }
     }
@@ -43,7 +44,7 @@ final class LuunaAgentClient {
         while true {
             switch try await nextLine() {
             case .event(let event): return event
-            case .unsolicitedError: throw LuunaAgentLinkError.malformed
+            case .unsolicitedError(let code): throw Self.unsolicited(code)
             case .reply, .unknown: continue
             }
         }
@@ -56,6 +57,12 @@ final class LuunaAgentClient {
 
     func close() {
         connection.close()
+    }
+
+    /// An `error` that answers no request. `unauthorized` is the host's peer check refusing this process before
+    /// `hello` (the socket belongs to another user); anything else means the host could not read a line we sent.
+    private static func unsolicited(_ code: String) -> LuunaAgentLinkError {
+        code == "unauthorized" ? .refused : .malformed
     }
 
     private func nextLine() async throws -> LuunaAgentInbound {

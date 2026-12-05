@@ -4,13 +4,17 @@ import Foundation
 @testable import DailyWorkspace
 
 /// An in-memory Luuna agent host. Every client message is recorded and answered with the lines `respond` returns
-/// for it; a connection whose queue runs dry reads as closed, like a dropped socket.
+/// for it; a connection whose queue runs dry reads as closed, like a dropped socket, and so does the line
+/// `HostLine.drop`. Like the real host, a script re-offers a parked call only in `opened`, and sends
+/// `assistant_message`, then `text_delta`, then the round's `tool_call`s.
 final class FakeLuunaAgentHost: LuunaAgentConnecting, @unchecked Sendable {
     struct Message {
         let type: String
         let id: String
         let object: [String: Any]
         let raw: Data
+        /// Which connection carried it, from 1.
+        let connection: Int
     }
 
     private let lock = NSLock()
@@ -27,14 +31,18 @@ final class FakeLuunaAgentHost: LuunaAgentConnecting, @unchecked Sendable {
 
     func connect(to socketPath: String) async throws -> any LuunaAgentConnection {
         if let connectFailure { throw connectFailure }
-        lock.withLock { opened += 1 }
-        return FakeLuunaAgentConnection(host: self)
+        let number = lock.withLock {
+            opened += 1
+            return opened
+        }
+        return FakeLuunaAgentConnection(host: self, number: number)
     }
 
-    fileprivate func receive(_ data: Data) -> [Data] {
+    fileprivate func receive(_ data: Data, on connection: Int) -> [Data] {
         let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         let message = Message(
-            type: object["type"] as? String ?? "", id: object["id"] as? String ?? "", object: object, raw: data)
+            type: object["type"] as? String ?? "", id: object["id"] as? String ?? "", object: object, raw: data,
+            connection: connection)
         lock.withLock { recorded.append(message) }
         return respond(message).map { Data($0.utf8) }
     }
@@ -42,23 +50,35 @@ final class FakeLuunaAgentHost: LuunaAgentConnecting, @unchecked Sendable {
 
 final class FakeLuunaAgentConnection: LuunaAgentConnection, @unchecked Sendable {
     private let host: FakeLuunaAgentHost
+    private let number: Int
     private let lock = NSLock()
     private var lines: [Data] = []
+    private var dropped = false
     private(set) var isClosed = false
 
-    init(host: FakeLuunaAgentHost) {
+    init(host: FakeLuunaAgentHost, number: Int) {
         self.host = host
+        self.number = number
     }
 
     func send(_ message: Data) async throws {
-        _ = try JSONLFramer.frame(message)
-        let replies = host.receive(message)
+        _ = try UnixSocketAgentConnection.frame(message)
+        guard !lock.withLock({ dropped }) else { throw LuunaAgentLinkError.dropped }
+        let replies = host.receive(message, on: number)
         lock.withLock { lines += replies }
     }
 
     func receive() async throws -> Data? {
         try Task.checkCancellation()
-        return lock.withLock { lines.isEmpty ? nil : lines.removeFirst() }
+        return lock.withLock {
+            guard !dropped, !lines.isEmpty else { return nil }
+            let line = lines.removeFirst()
+            if line == Data(HostLine.drop.utf8) {
+                dropped = true
+                return nil
+            }
+            return line
+        }
     }
 
     func close() {
@@ -75,11 +95,36 @@ struct FakeAgentSocketLocator: LuunaAgentSocketLocating {
     }
 }
 
+/// A workspace whose every write runs `onPropose` first (to press Stop while a write is landing).
+final class HookedAgentWorkspace: AgentWorkspace, @unchecked Sendable {
+    let base = FakeAgentWorkspace()
+    var onPropose: (@MainActor @Sendable () -> Void)?
+
+    func propose(_ request: VaultChangeRequest, summary: String, run: AgentRunContext) async throws
+        -> VaultChangeOutcome
+    {
+        if let onPropose { await MainActor.run { onPropose() } }
+        return try await base.propose(request, summary: summary, run: run)
+    }
+
+    func memory(_ command: AgentMemoryCommand) async throws -> String {
+        try await base.memory(command)
+    }
+}
+
 /// Server lines of protocol v1, as the host would send them.
 enum HostLine {
-    static func helloOK(_ id: String) -> String {
+    /// Not a protocol line: the fake connection drops when it reaches it.
+    static let drop = "<drop>"
+
+    static func helloOK(_ id: String, models: String = #"["claude-opus-5-5"]"#) -> String {
         #"{"type":"hello_ok","reply_to":"\#(id)","profile":"daily-workspace","protocol":1,"#
-            + #""models":["claude-opus-5-5"]}"#
+            + #""models":\#(models)}"#
+    }
+
+    /// An `error` that answers no request, as the host's peer check sends before `hello`.
+    static func unsolicited(_ code: String) -> String {
+        #"{"type":"error","code":"\#(code)","message":"this process may not use the agent socket"}"#
     }
 
     static func opened(_ id: String, _ conversation: String, state: String = "idle", pending: String = "") -> String {
@@ -103,13 +148,45 @@ enum HostLine {
         #"{"type":"turn_started","conversation_id":"\#(conversation)","turn_id":"\#(turn)","round":1}"#
     }
 
-    /// `blocks` are content block JSON texts, spliced as written.
-    static func assistant(_ conversation: String, _ turn: String, _ blocks: [String], stop: String) -> String {
-        let message =
-            #"{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":["#
+    /// A provider message object; `blocks` are content block JSON texts, spliced as written.
+    static func message(_ blocks: [String], stop: String) -> String {
+        #"{"id":"msg_1","type":"message","role":"assistant","model":"claude-opus-5-5","content":["#
             + blocks.joined(separator: ",") + #"],"stop_reason":"\#(stop)"}"#
-        return #"{"type":"assistant_message","conversation_id":"\#(conversation)","turn_id":"\#(turn)","round":1,"#
-            + #""message":\#(message),"usage":{"input_tokens":10,"output_tokens":5},"stop_reason":"\#(stop)"}"#
+    }
+
+    static func assistant(_ conversation: String, _ turn: String, _ blocks: [String], stop: String) -> String {
+        #"{"type":"assistant_message","conversation_id":"\#(conversation)","turn_id":"\#(turn)","round":1,"#
+            + #""message":\#(message(blocks, stop: stop)),"usage":{"input_tokens":10,"output_tokens":5},"#
+            + #""stop_reason":"\#(stop)"}"#
+    }
+
+    /// The `text_delta` the host sends after an assistant message with text.
+    static func textDelta(_ conversation: String, _ turn: String, _ text: String) -> String {
+        #"{"type":"text_delta","conversation_id":"\#(conversation)","turn_id":"\#(turn)","text":"\#(text)"}"#
+    }
+
+    static func turnFailed(_ conversation: String, _ turn: String, _ code: String) -> String {
+        #"{"type":"turn_failed","conversation_id":"\#(conversation)","turn_id":"\#(turn)","code":"\#(code)","#
+            + #""message":"failed"}"#
+    }
+
+    /// `history` with one turn; `messages` are provider message objects.
+    static func history(_ id: String, turn: String, state: String = "done", _ messages: [String]) -> String {
+        #"{"type":"history","reply_to":"\#(id)","turns":[{"turn_id":"\#(turn)","request_id":"req-1","#
+            + #""state":"\#(state)","assistant":[\#(messages.joined(separator: ","))]}]}"#
+    }
+
+    static func cancelled(_ id: String) -> String {
+        #"{"type":"cancelled","reply_to":"\#(id)","state":"idle"}"#
+    }
+
+    static func deleted(_ id: String) -> String {
+        #"{"type":"deleted","reply_to":"\#(id)"}"#
+    }
+
+    /// A pending call as `opened.pending_tool_calls` lists it.
+    static func pending(_ call: String, _ name: String, input: String, park: String) -> String {
+        #"{"turn_id":"t1","call_id":"\#(call)","name":"\#(name)","input":\#(input),"park_token":"\#(park)"}"#
     }
 
     static func toolCall(

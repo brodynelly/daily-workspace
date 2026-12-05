@@ -26,9 +26,19 @@ extension LuunaAgentEngine {
         return LuunaAgentLinkError.malformed
     }
 
-    /// One of the protocol's error codes (an `error` reply or `turn_failed`).
-    static func codeFailure(_ code: String) -> AgentError {
+    /// One of the protocol's error codes (an `error` reply or `turn_failed`). `maxToolRounds` words `tool_limit` as
+    /// the local loop does.
+    static func codeFailure(_ code: String, maxToolRounds: Int? = nil) -> AgentError {
         switch code {
+        case "tool_limit":
+            let rounds = maxToolRounds.map { "more than \($0)" } ?? "too many"
+            return AgentError(
+                .toolLimit,
+                "The Assistant needed \(rounds) rounds of lookups and stopped. Try a narrower question.")
+        case "stopped":
+            // Normally the assistant message's own stop reason has already ended the run with a precise reason.
+            return AgentError(
+                .incomplete, "The answer stopped before it finished, so it was discarded. Try a narrower question.")
         case "unauthorized":
             return AgentError(
                 .unauthorized,
@@ -73,13 +83,25 @@ extension LuunaAgentEngine {
         case let link as LuunaAgentLinkError: return linkFailure(link)
         case let setup as LuunaAgentSetupError: return setupFailure(setup)
         case let read as LuunaReadFailure: return socketLookupFailure(read)
+        case let refusal as LuunaAgentModelError:
+            return AgentError(
+                .engineRefused,
+                "Luuna's daily-workspace profile doesn't offer the model \(refusal.model). Choose one of its models in "
+                    + "Settings → AI, or add it to the profile.")
         case let credential as LuunaAgentCredentials.Failure:
             Log.assistant.error("Luuna agent credential unusable: \(String(describing: credential), privacy: .public)")
             return AgentError(
                 .keychain, "The Luuna engine's seal key in the Keychain can't be used. It was left unchanged.")
         default:
+            if (error as NSError).domain == NSOSStatusErrorDomain {
+                // `KeychainAPIKeyStore` reports a failed read or save of the token or seal key this way.
+                Log.assistant.error("Luuna agent Keychain access failed: \(Log.code(error), privacy: .public)")
+                return AgentError(.keychain, "The Keychain could not be read: \(error.localizedDescription)")
+            }
             Log.assistant.error("Luuna engine failed: \(Log.code(error), privacy: .public)")
-            return AgentError(.keychain, "The Keychain could not be read: \(error.localizedDescription)")
+            return AgentError(
+                .engineRefused,
+                "The Luuna engine failed unexpectedly. Try again, or choose This Mac in Settings → AI → Runtime.")
         }
     }
 
@@ -90,10 +112,17 @@ extension LuunaAgentEngine {
                 .engineUnavailable,
                 "Luuna's agent host isn't running (nothing at its agent socket). Start Luuna, then ask again.")
         case .refused:
-            return AgentError(.engineUnavailable, "Luuna's agent socket refused this app. It must belong to your user.")
+            return AgentError(
+                .engineUnavailable,
+                "Luuna's agent socket refused this app: it accepts only apps running as the user that runs Luuna.")
         case .timedOut: return AgentError(.engineUnavailable, "Luuna's agent host didn't answer in time. Try again.")
         case .dropped: return AgentError(.network, "The connection to Luuna's agent host dropped. Try again.")
         case .malformed: return AgentError(.engineRefused, "Luuna's agent host sent a reply this app couldn't read.")
+        case .messageTooLarge:
+            return AgentError(
+                .tooLarge,
+                "This question or a tool result is larger than Luuna's 4 MiB message limit, so it wasn't sent. "
+                    + "Ask a narrower question.")
         }
     }
 

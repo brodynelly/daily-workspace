@@ -9,8 +9,11 @@ enum LuunaAgentOutbound {
     case open(LuunaAgentOpen)
     case submit(conversationID: String, requestID: String, content: [Data])
     case toolResult(conversationID: String, callID: String, parkToken: String, content: String, isError: Bool)
-    case cancel(conversationID: String)
+    /// `keepPartial` (amendment A4) keeps the turn's completed tool rounds in Luuna's replay; without it the whole
+    /// turn is dropped from replay, as the app drops it from the transcript.
+    case cancel(conversationID: String, keepPartial: Bool = false)
     case history(conversationID: String)
+    case delete(conversationID: String)
 
     static let protocolVersion = 1
     static let clientName = "daily-workspace"
@@ -23,6 +26,7 @@ enum LuunaAgentOutbound {
         case .toolResult: return "tool_result"
         case .cancel: return "cancel"
         case .history: return "history"
+        case .delete: return "delete"
         }
     }
 
@@ -52,7 +56,11 @@ enum LuunaAgentOutbound {
                 ("conversation_id", .string(conversationID)), ("call_id", .string(callID)),
                 ("park_token", .string(parkToken)), ("content", .string(content)), ("is_error", .bool(isError)),
             ]
-        case .cancel(let conversationID), .history(let conversationID):
+        case .cancel(let conversationID, let keepPartial):
+            var members: [(String, OrderedJSON)] = [("conversation_id", .string(conversationID))]
+            if keepPartial { members.append(("keep_partial", .bool(true))) }
+            return members
+        case .history(let conversationID), .delete(let conversationID):
             return [("conversation_id", .string(conversationID))]
         }
     }
@@ -67,6 +75,9 @@ struct LuunaAgentOpen {
     var model: String
     var maxOutputTokens: Int
     var effort: AgentEffort
+    /// Settings' tool round limit (amendment A1); Luuna clamps it to its profile's limit. Not part of Luuna's context
+    /// fingerprint, so changing it never forks a conversation.
+    var maxToolRounds: Int?
 
     fileprivate var fields: [(String, OrderedJSON)] {
         var members: [(String, OrderedJSON)] = []
@@ -76,6 +87,7 @@ struct LuunaAgentOpen {
             ("max_output_tokens", .int(maxOutputTokens)), ("effort", .string(effort.rawValue)),
             ("thinking", .object([("type", .string("adaptive"))])),
         ]
+        if let maxToolRounds { members.append(("max_tool_rounds", .int(maxToolRounds))) }
         return members
     }
 

@@ -30,6 +30,18 @@ final class LuunaAgentWireTests: XCTestCase {
         XCTAssertEqual(JSONLFramer.maxLineBytes, 4 * 1024 * 1024)
     }
 
+    func testTheClientReadsHostLinesUpToSixtyFourMiBInManyChunks() throws {
+        XCTAssertEqual(JSONLFramer.maxInboundLineBytes, 64 * 1024 * 1024)
+        var framer = JSONLFramer(maxLineBytes: JSONLFramer.maxInboundLineBytes)
+        let chunk = Data(repeating: UInt8(ascii: "a"), count: 64 * 1024)
+        for _ in 0..<80 { XCTAssertEqual(try framer.push(chunk), []) }  // 5 MiB: past the outbound cap
+        let lines = try framer.push(bytes("b\n{}"))
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertEqual(lines.first?.count, 80 * 64 * 1024 + 1)
+        XCTAssertEqual(lines.first?.last, UInt8(ascii: "b"))
+        XCTAssertEqual(framer.pendingBytes, 2)
+    }
+
     func testFramingAddsOneNewlineAndRefusesOversizeOrSplitMessages() throws {
         XCTAssertEqual(try JSONLFramer.frame(bytes(#"{"type":"cancel"}"#)), bytes("{\"type\":\"cancel\"}\n"))
         XCTAssertThrowsError(try JSONLFramer.frame(bytes("{\n}")))

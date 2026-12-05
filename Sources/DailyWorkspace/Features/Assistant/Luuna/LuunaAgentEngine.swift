@@ -18,6 +18,12 @@ enum LuunaAgentSetupError: Error, Equatable {
     case unusableSocket
 }
 
+/// `hello_ok` listed the models the profile offers, and the chosen one isn't among them. The model id is a setting,
+/// never content.
+struct LuunaAgentModelError: Error, Equatable {
+    let model: String
+}
+
 /// The opt-in `luuna` engine: Luuna's shared agent host runs the loop (model calls, round limits, a crash-safe
 /// journal sealed with a key only this app holds), and parks at every tool call for the app to run it through
 /// `AssistantToolRunner`, so deadlines, result budgets and the `VaultChanges` approval policy apply exactly as in the
@@ -43,6 +49,10 @@ final class LuunaAgentEngine: AssistantRunEngine {
     private var conversations: [UUID: String] = [:]
     /// Tool results already sent, per Luuna conversation, by `call_id`.
     private var answered: [String: [String: ToolRunResult]] = [:]
+    /// The cancel a failed or stopped run sends on its way out (tests await it).
+    private(set) var abandoning: Task<Void, Never>?
+    /// The latest best-effort `delete` of discarded conversations (tests await it).
+    private(set) var deletion: Task<Void, Never>?
 
     init(
         credentials: LuunaAgentCredentials, locator: any LuunaAgentSocketLocating = LuunaCLIReader(),
@@ -60,7 +70,7 @@ final class LuunaAgentEngine: AssistantRunEngine {
             turn.close()
             return outcome
         } catch {
-            turn.abandon()
+            abandoning = turn.abandon()
             throw Self.agentError(error)
         }
     }
@@ -76,6 +86,55 @@ final class LuunaAgentEngine: AssistantRunEngine {
 
     func forget(_ conversation: UUID) {
         conversations[conversation] = nil
+    }
+
+    /// The app no longer needs `conversation` (a cleared chat, a deleted saved chat): forget it and ask Luuna to
+    /// delete its copy. Best effort and never awaited by the UI; a failure is logged by code only.
+    func discard(_ conversation: UUID) {
+        guard let luuna = conversations.removeValue(forKey: conversation) else { return }
+        answered[luuna] = nil
+        deleteOnHost([luuna])
+    }
+
+    /// Every saved chat was deleted: discard every conversation this app session knows, except `kept`.
+    func discardAll(except kept: UUID?) {
+        let gone = conversations.filter { $0.key != kept }
+        for (conversation, luuna) in gone {
+            conversations[conversation] = nil
+            answered[luuna] = nil
+        }
+        deleteOnHost(gone.values.sorted())
+    }
+
+    private func deleteOnHost(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        let previous = deletion
+        deletion = Task { @MainActor in
+            await previous?.value
+            do {
+                try await self.delete(ids)
+            } catch {
+                Log.assistant.error("Luuna conversation delete failed: \(Log.code(error), privacy: .public)")
+            }
+        }
+    }
+
+    /// One connection: `hello`, then a `delete` per conversation. `not_found` counts as deleted.
+    private func delete(_ ids: [String]) async throws {
+        guard let token = try credentials.token() else { return }
+        let sealKey = try credentials.sealKey()
+        let connection = try await connector.connect(to: try await socket())
+        let client = LuunaAgentClient(connection: connection)
+        defer { client.close() }
+        let hello = try await client.request(
+            .hello(token: token, sealKey: sealKey, clientVersion: clientVersion))
+        guard case .helloOK = hello else { throw Self.failure(hello) }
+        for id in ids {
+            let reply = try await client.request(.delete(conversationID: id))
+            if case .error(let code) = reply, code != "not_found" {
+                Log.assistant.error("Luuna refused a conversation delete: \(code, privacy: .public)")
+            }
+        }
     }
 
     func answer(for callID: String, in luuna: String) -> ToolRunResult? { answered[luuna]?[callID] }

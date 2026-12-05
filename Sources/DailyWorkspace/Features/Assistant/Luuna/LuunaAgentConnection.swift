@@ -21,16 +21,20 @@ protocol LuunaAgentConnecting: Sendable {
 enum LuunaAgentLinkError: Error, Equatable {
     /// No socket file at the path, or nothing listening on it: Luuna's agent host isn't running.
     case notListening
-    /// The socket exists but refused this process (another user's socket, permissions).
+    /// The socket refused this process: another user's socket, permissions, or the host's peer check (an
+    /// `unauthorized` error before `hello_ok`).
     case refused
     case timedOut
     /// The host closed the stream or the connection failed mid-conversation.
     case dropped
-    /// A line passed the 4 MiB cap or was not valid protocol JSON.
+    /// A host line passed the 64 MiB inbound cap or was not valid protocol JSON.
     case malformed
+    /// An outgoing message passed the host's 4 MiB line cap; nothing was sent.
+    case messageTooLarge
 }
 
-/// `NWConnection` to `NWEndpoint.unix(path:)`. Received bytes go through `JSONLFramer` (4 MiB per line).
+/// `NWConnection` to `NWEndpoint.unix(path:)`. Received bytes go through `JSONLFramer` (64 MiB per line read, 4 MiB
+/// per line sent).
 struct UnixSocketAgentConnector: LuunaAgentConnecting {
     var timeout: TimeInterval = 5
 
@@ -43,7 +47,7 @@ final class UnixSocketAgentConnection: LuunaAgentConnection, @unchecked Sendable
     private let connection: NWConnection
     private let queue = DispatchQueue(label: "app.dailyworkspace.luuna-agent")
     private let lock = NSLock()
-    private var framer = JSONLFramer()
+    private var framer = JSONLFramer(maxLineBytes: JSONLFramer.maxInboundLineBytes)
     private var lines: [Data] = []
     private var waiter: CheckedContinuation<Data?, Error>?
     private var failure: LuunaAgentLinkError?
@@ -101,13 +105,19 @@ final class UnixSocketAgentConnection: LuunaAgentConnection, @unchecked Sendable
         }
     }
 
-    func send(_ message: Data) async throws {
-        let framed: Data
+    /// One outgoing line, or the link error for a message that can't be one.
+    static func frame(_ message: Data) throws -> Data {
         do {
-            framed = try JSONLFramer.frame(message)
+            return try JSONLFramer.frame(message)
+        } catch JSONLFramer.Failure.lineTooLong {
+            throw LuunaAgentLinkError.messageTooLarge
         } catch {
             throw LuunaAgentLinkError.malformed
         }
+    }
+
+    func send(_ message: Data) async throws {
+        let framed = try Self.frame(message)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.send(
                 content: framed,

@@ -218,8 +218,15 @@ final class AssistantSession: ObservableObject {
         draftTask?.cancel()
     }
 
-    /// Start over with an empty conversation.
+    /// Start over with an empty conversation. Luuna's copy of the one being left is deleted (best effort): it is never
+    /// resumed once this session forgets it.
     func clear() {
+        luunaEngine?.discard(conversationID)
+        reset()
+    }
+
+    /// Empty the conversation without discarding Luuna's copy of it, so a reopened chat can switch back to it.
+    private func reset() {
         stop()
         attachment = nil
         generation += 1
@@ -238,7 +245,7 @@ final class AssistantSession: ObservableObject {
     /// Returns whether the model context was restored.
     @discardableResult
     func restore(_ conversation: AssistantConversation) -> Bool {
-        clear()
+        reset()
         conversationID = conversation.id
         turns = conversation.turns
         let sameContext =

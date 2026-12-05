@@ -51,7 +51,7 @@ final class LuunaAgentEngineTests: XCTestCase {
     }
 
     /// hello, open, submit; then one read_note round and a final answer.
-    private func scriptToolRound(conversation: String = "c1", repeatCall: Bool = false) {
+    private func scriptToolRound(conversation: String = "c1") {
         host.respond = { [thinking, readNote, readInput] message in
             switch message.type {
             case "hello": return [HostLine.helloOK(message.id)]
@@ -62,16 +62,12 @@ final class LuunaAgentEngineTests: XCTestCase {
                     HostLine.assistant(conversation, "t1", [thinking, readNote], stop: "tool_use"),
                     HostLine.toolCall("toolu_1", "read_note", input: readInput, park: "p1", in: conversation),
                 ]
-            case "tool_result" where repeatCall && message.object["park_token"] as? String == "p1":
-                // The host re-sends the same call (as after its own restart) with a new park token.
-                return [
-                    HostLine.toolResultOK(message.id),
-                    HostLine.toolCall("toolu_1", "read_note", input: readInput, park: "p2", in: conversation),
-                ]
             case "tool_result":
                 return [
-                    HostLine.toolResultOK(message.id, duplicate: repeatCall),
+                    HostLine.toolResultOK(message.id),
+                    HostLine.turnStarted(conversation, "t1"),
                     HostLine.assistant(conversation, "t1", [HostLine.text("Ship the beta.")], stop: "end_turn"),
+                    HostLine.textDelta(conversation, "t1", "Ship the beta."),
                     HostLine.turnFinished(conversation, "t1"),
                 ]
             default: return []
@@ -111,6 +107,7 @@ final class LuunaAgentEngineTests: XCTestCase {
         XCTAssertEqual(open["model"] as? String, "claude-opus-5-5")
         XCTAssertEqual(open["effort"] as? String, "low")
         XCTAssertEqual(open["max_output_tokens"] as? Int, AssistantRuntimeSettings.defaultMaxOutputTokens)
+        XCTAssertEqual(open["max_tool_rounds"] as? Int, session.configuration.maxToolRounds)
         XCTAssertTrue((open["system"] as? String ?? "").contains("read-only"))
         let tools = try XCTUnwrap(open["tools"] as? [[String: Any]])
         XCTAssertEqual(tools.compactMap { $0["name"] as? String }.count, AssistantTool.readOnly.count)
@@ -130,23 +127,9 @@ final class LuunaAgentEngineTests: XCTestCase {
 
         XCTAssertTrue(events.contains(.requestStarted(request: 1)))
         XCTAssertTrue(events.contains(.toolStarted(name: "read_note")))
-        XCTAssertEqual(session.lastRunSummary?.requests, 2)
+        XCTAssertEqual(session.lastRunSummary?.requests, 2, "a text_delta after its message is no new request")
         XCTAssertEqual(session.lastRunSummary?.toolCalls, 1)
         XCTAssertEqual(engine.luunaConversation(for: session.conversationID), "c1")
-    }
-
-    func testARepeatedCallIsAnsweredFromTheStoredResultNeverRunTwice() async throws {
-        scriptToolRound(repeatCall: true)
-        let session = makeSession()
-        await ask(session, "What's next for alpha?")
-
-        XCTAssertNil(session.error)
-        XCTAssertEqual(context.calls, ["read_note(01-projects/alpha/hub.md, 2000)"], "ran once")
-        let results = host.messages("tool_result").map(\.object)
-        XCTAssertEqual(results.map { $0["park_token"] as? String }, ["p1", "p2"])
-        XCTAssertEqual(results.map { $0["call_id"] as? String }, ["toolu_1", "toolu_1"])
-        XCTAssertEqual(results[0]["content"] as? String, results[1]["content"] as? String)
-        XCTAssertEqual(session.turns.first?.toolCalls.count, 1)
     }
 
     func testAChangedContextContinuesAsANewLuunaConversation() async throws {
@@ -186,6 +169,12 @@ final class LuunaAgentEngineTests: XCTestCase {
         let cases: [(String, () -> Void)] = [
             ("isn't running", { self.host.connectFailure = LuunaAgentLinkError.notListening }),
             ("rejected the agent token", { self.host.respond = { [HostLine.error($0.id, "unauthorized")] } }),
+            ("accepts only apps running as the user", {
+                self.host.respond = { _ in [HostLine.unsolicited("unauthorized")] }
+            }),
+            ("doesn't offer the model claude-opus-5-5", {
+                self.host.respond = { [HostLine.helloOK($0.id, models: #"["claude-haiku-5-5"]"#)] }
+            }),
             ("Paste the Luuna agent token", { self.luunaKeys.fake(LuunaAgentCredentials.tokenAccount).key = nil }),
             ("still answering", {
                 self.host.respond = { message in

@@ -16,6 +16,13 @@ extension AssistantSession {
         var contextTokens = 0
 
         var text: String { texts.filter { !$0.isEmpty }.joined(separator: "\n\n") }
+
+        /// True when a completed tool call may have changed the vault or memory.
+        var changedSomething: Bool {
+            toolCalls.contains { call in
+                !call.isError && AssistantTool(rawValue: call.name).map { !$0.isReadOnly } == true
+            }
+        }
     }
 
     /// How one run of the loop asks and reports.
@@ -44,11 +51,7 @@ extension AssistantSession {
         var outcome: LoopOutcome?
 
         /// True when a completed tool call may have changed the vault or memory.
-        var changedSomething: Bool {
-            outcome?.toolCalls.contains { call in
-                !call.isError && AssistantTool(rawValue: call.name).map { !$0.isReadOnly } == true
-            } ?? false
-        }
+        var changedSomething: Bool { outcome?.changedSomething ?? false }
     }
 
     /// Appended after the results of the last allowed tool round.

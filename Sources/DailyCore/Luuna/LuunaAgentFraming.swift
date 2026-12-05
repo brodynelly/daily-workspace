@@ -1,10 +1,14 @@
 import Foundation
 
 /// Newline-delimited JSON framing for Luuna's agent socket (protocol v1): one UTF-8 JSON object per `\n`-terminated
-/// line, at most `maxLineBytes` per line. Bytes arrive in arbitrary chunks; `push` returns every line they complete.
+/// line. Bytes arrive in arbitrary chunks; `push` returns every line they complete. The caps differ by direction
+/// (amendment A10): the host accepts client lines up to 4 MiB, and the client reads host lines up to 64 MiB, since a
+/// `history` reply can be large.
 public struct JSONLFramer: Sendable {
-    /// The protocol's line cap, 4 MiB, without the newline.
+    /// The cap on a line the client sends, 4 MiB, without the newline.
     public static let maxLineBytes = 4 * 1024 * 1024
+    /// The cap on a line the client reads, 64 MiB, without the newline.
+    public static let maxInboundLineBytes = 64 * 1024 * 1024
 
     public enum Failure: Error, Equatable, Sendable {
         /// A line (complete or still arriving) passed the cap. The stream cannot be resynchronized.
@@ -14,6 +18,8 @@ public struct JSONLFramer: Sendable {
     }
 
     public let maxLineBytes: Int
+    /// Bytes of the line that has not ended yet. Only new bytes are searched for a newline, so a long line arriving in
+    /// many chunks costs linear time.
     private var buffer = Data()
 
     public init(maxLineBytes: Int = JSONLFramer.maxLineBytes) {
@@ -26,15 +32,18 @@ public struct JSONLFramer: Sendable {
     /// Append `bytes` and return the lines they complete, without their newlines. Blank lines are skipped and a
     /// trailing `\r` is dropped. Throws once a line passes the cap, even before it ends.
     public mutating func push(_ bytes: Data) throws -> [Data] {
-        buffer.append(bytes)
         var lines: [Data] = []
-        while let newline = buffer.firstIndex(of: 0x0A) {
-            var line = Data(buffer[buffer.startIndex..<newline])
-            buffer = Data(buffer[buffer.index(after: newline)...])
+        var rest = bytes[...]
+        while let newline = rest.firstIndex(of: 0x0A) {
+            buffer.append(contentsOf: rest[rest.startIndex..<newline])
+            rest = rest[rest.index(after: newline)...]
+            var line = buffer
+            buffer = Data()
             if line.last == 0x0D { line.removeLast() }
             guard line.count <= maxLineBytes else { throw Failure.lineTooLong }
             if !line.isEmpty { lines.append(line) }
         }
+        buffer.append(contentsOf: rest)
         guard buffer.count <= maxLineBytes else { throw Failure.lineTooLong }
         return lines
     }
