@@ -26,15 +26,35 @@ enum MarkdownReading {
                 lines.append(line)
                 continue
             }
-            // A comment block on its own lines: `%%` opens it and the next `%%` closes it.
-            if trimmed == "%%" {
-                inComment.toggle()
-                continue
-            }
-            if inComment { continue }
-            lines.append(readableLine(line))
+            // Comments may span lines and open or close beside text: drop what lies between `%%` pairs, and drop
+            // a line that held nothing else.
+            guard let visible = withoutComments(line, inComment: &inComment) else { continue }
+            lines.append(readableLine(visible))
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// The line without the parts inside `%%` comments, carrying whether a comment is still open into the next
+    /// line. Backtick code spans are left alone. Nil when the line was only comment.
+    static func withoutComments(_ line: String, inComment: inout Bool) -> String? {
+        var kept = ""
+        var inCode = false
+        var touched = inComment
+        var index = line.startIndex
+        while index < line.endIndex {
+            let next = line.index(after: index)
+            if !inComment, line[index] == "`" { inCode.toggle() }
+            if !inCode, line[index] == "%", next < line.endIndex, line[next] == "%" {
+                inComment.toggle()
+                touched = true
+                index = line.index(after: next)
+                continue
+            }
+            if !inComment { kept.append(line[index]) }
+            index = next
+        }
+        if touched, kept.trimmingCharacters(in: .whitespaces).isEmpty { return nil }
+        return kept
     }
 
     static func readableLine(_ line: String) -> String {

@@ -25,6 +25,12 @@ final class MarkdownReadingTests: XCTestCase {
         XCTAssertEqual(MarkdownReading.readable(text), "Keep this\n```\n[[raw]] %%kept%%\n```")
     }
 
+    func testCommentsThatOpenOrCloseBesideText() {
+        let text = "Before %% hidden\nstill hidden\n%%\nImportant visible text"
+        XCTAssertEqual(MarkdownReading.readable(text), "Before \nImportant visible text")
+        XCTAssertEqual(MarkdownReading.readable("%%\nblock\n%% after"), " after")
+    }
+
     func testInlineCodeSpansStayAsWritten() {
         XCTAssertEqual(
             MarkdownReading.readableLine("Examples: `[[Note]]` and `%%comment%%`, see [[Plan]]."),
