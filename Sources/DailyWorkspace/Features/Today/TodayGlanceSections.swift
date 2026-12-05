@@ -16,8 +16,8 @@ struct TodayProjectsSection: View {
         } content: {
             if let records = luuna.projects.value, !records.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(Self.sorted(records).prefix(Self.shownLimit).enumerated()), id: \.element.id) {
-                        index, record in
+                    let shown = Array(Self.sorted(records).prefix(Self.shownLimit).enumerated())
+                    ForEach(shown, id: \.element.id) { index, record in
                         if index > 0 { Divider() }
                         row(record)
                     }
