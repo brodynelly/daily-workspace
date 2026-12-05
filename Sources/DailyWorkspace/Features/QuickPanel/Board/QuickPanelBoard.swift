@@ -1,0 +1,112 @@
+import AppKit
+import DailyCore
+import Foundation
+
+/// The Quick Panel Board screen's own state: the keyboard cursor and whether the ticket detail is open. The board,
+/// projects and ticket come from the same stores as Projects › Board (`LuunaWorkStore`, `LuunaStore`,
+/// `ProjectsStore`); nothing here is written to Luuna.
+@MainActor
+final class QuickPanelBoard: ObservableObject {
+    @Published var cursor = LuunaBoardCursor()
+    @Published var showsDetail = false
+
+    func reset() {
+        cursor = LuunaBoardCursor()
+        showsDetail = false
+    }
+}
+
+/// Keys for the Board screen: h/l lanes, j/k cards, gg/G first/last card, Return opens the ticket detail (Return,
+/// h or Esc closes it), [ and ] switch project. Every other key falls through to the panel.
+extension QuickPanelController {
+    var boardActive: Bool {
+        currentRoute == .board && workspacePath == nil && sessionPage == nil && !aiPopup.isVisible
+            && !palette.isVisible
+    }
+
+    var currentBoard: LuunaBoard? { model?.luunaWork.board.value }
+
+    func loadBoard() {
+        board.showsDetail = false
+        guard let model else { return }
+        Task {
+            await model.luunaWork.refresh()
+            if let value = model.luunaWork.board.value { board.cursor.clamp(to: value) }
+        }
+    }
+
+    func handleBoardKey(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Bool? {
+        guard boardActive, focusedPane != "command", modifiers.isDisjoint(with: [.command, .option, .control])
+        else { return nil }
+        let key = characters.count == 1 ? characters.first : nil
+        let isReturn = keyCode == 36 || keyCode == 76
+        if board.showsDetail {
+            guard isReturn || keyCode == 53 || key == "h" else { return nil }
+            board.showsDetail = false
+            return true
+        }
+        if isReturn {
+            openSelectedBoardCard()
+            return true
+        }
+        guard let key else { return nil }
+        if pendingVimPrefix == "g" {
+            pendingVimPrefix = nil
+            if key == "g" {
+                moveBoard { $0.moveCard(to: 0, in: $1) }
+                return true
+            }
+        }
+        guard let action = Self.boardKeys[key] else { return nil }
+        action(self)
+        return true
+    }
+
+    private static let boardKeys: [Character: @MainActor (QuickPanelController) -> Void] = [
+        "h": { $0.moveBoard { $0.moveLane(by: -1, in: $1) } },
+        "l": { $0.moveBoard { $0.moveLane(by: 1, in: $1) } },
+        "j": { $0.moveBoard { $0.moveCard(by: 1, in: $1) } },
+        "k": { $0.moveBoard { $0.moveCard(by: -1, in: $1) } },
+        "G": { $0.moveBoard { $0.moveCard(to: .max, in: $1) } },
+        "g": { $0.pendingVimPrefix = "g" },
+        "[": { $0.cycleBoardProject(reverse: true) },
+        "]": { $0.cycleBoardProject(reverse: false) },
+    ]
+
+    private func moveBoard(_ move: (inout LuunaBoardCursor, LuunaBoard) -> Void) {
+        guard let value = currentBoard else { return }
+        move(&board.cursor, value)
+    }
+
+    /// Return: the selected ticket's detail, read with `lu show-ticket` through the shared work store.
+    func openSelectedBoardCard() {
+        guard let model, let value = currentBoard, let card = board.cursor.selectedCard(in: value),
+            let ticketID = card.ticketID
+        else { return }
+        model.luunaWork.selectTicket(ticketID)
+        board.showsDetail = true
+        Task { await model.luunaWork.refreshSelectedTicket() }
+    }
+
+    /// [ / ]: the previous or next runtime project, in `lu projects` order. Selecting it is the same selection as
+    /// the Projects screen, so the main window follows.
+    func cycleBoardProject(reverse: Bool) {
+        guard let model else { return }
+        let ids = model.luuna.projects.value?.map(\.id) ?? []
+        guard
+            let next = LuunaBoardCursor.adjacent(
+                ids, to: model.projects.selectedLuuna?.projectID, reverse: reverse)
+        else { return }
+        board.reset()
+        model.projects.selectLuuna(LuunaProjectBinding(origin: model.luuna.origin, projectID: next))
+    }
+
+    var boardHints: [(String, String)]? {
+        guard boardActive, focusedPane != "command" else { return nil }
+        if board.showsDetail { return [("↵/h/esc", "Close detail"), ("q", "Hide")] }
+        return [
+            ("h/l", "Lanes"), ("j/k", "Cards"), ("↵", "Ticket"), ("[ ]", "Project"), ("r", "Refresh"),
+            ("1-0", "Panels"), ("q", "Hide"),
+        ]
+    }
+}

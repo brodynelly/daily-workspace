@@ -70,7 +70,7 @@ struct QuickPanelDataSnapshot: Sendable {
         case .workspaces: workspaces
         case .shortcuts: shortcutTool.map { shortcutEntries[$0] ?? [] } ?? shortcutTools
         // Those routes have their own source owners.
-        case .attention, .system, .music, .calendar, .monitor, .daily, .usage: []
+        case .attention, .system, .music, .calendar, .monitor, .daily, .usage, .board: []
         }
     }
 

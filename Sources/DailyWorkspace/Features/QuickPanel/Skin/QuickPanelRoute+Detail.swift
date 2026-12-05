@@ -17,6 +17,19 @@ extension QuickPanelRoute {
         case .calendar: "Today's agenda and next event from Apple Calendar."
         case .daily: "Today's note, the past week, Quick Notes and the inbox; add to them after a preview."
         case .usage: "Tokens and cost by agent and model, from each agent's own logs via agentctl."
+        case .board: "The selected Luuna project's board, read-only, in the runtime's own lanes."
+        }
+    }
+
+    var workspaceSection: AppSection? {
+        switch self {
+        case .home, .system, .shortcuts: .today
+        case .agents, .sessions, .tmux, .ssh: .assistant
+        case .files, .daily: .notes
+        case .projects, .workspaces, .board: .projects
+        case .attention: .openLoops
+        case .calendar: .calendar
+        case .music, .monitor, .usage: nil
         }
     }
 }

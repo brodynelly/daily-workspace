@@ -314,6 +314,7 @@ extension QuickPanelController {
         if route == .music && isVisible { reloadMusic() }
         if route == .calendar { loadCalendar() }
         if route == .daily { loadDaily() }
+        if route == .board { loadBoard() }
         if route == .usage {
             Task {
                 await agentSessions.refreshUsage()
@@ -340,10 +341,19 @@ extension QuickPanelController {
             guard generation == self.refreshGeneration else { return }
             self.updateRows()
         }
-        if currentRoute == .attention { Task { await attention.refresh() } }
-        if currentRoute == .agents { Task { await model?.luunaWork.refresh() } }
-        if currentRoute == .calendar { loadCalendar() }
-        if currentRoute == .daily { loadDaily() }
-        if currentRoute == .music { reloadMusic() }
+        reloadRouteSource()
+    }
+
+    /// The current route's own source, re-read on `r`.
+    private func reloadRouteSource() {
+        switch currentRoute {
+        case .attention: Task { await attention.refresh() }
+        case .agents: Task { await model?.luunaWork.refresh() }
+        case .calendar: loadCalendar()
+        case .daily: loadDaily()
+        case .board: loadBoard()
+        case .music: reloadMusic()
+        default: break
+        }
     }
 }
