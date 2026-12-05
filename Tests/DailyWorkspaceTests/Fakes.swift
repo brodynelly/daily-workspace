@@ -11,12 +11,14 @@ struct TestFailure: LocalizedError {
 
 final class InMemoryTaskPersistence: TaskPersisting {
     var stored = TaskList()
+    var loadError: Error?
     var failSaves = false
     var failLoads = false
     private(set) var saveCount = 0
 
     func load() throws -> TaskList {
         if failLoads { throw TestFailure("EIO") }
+        if let loadError { throw loadError }
         return stored
     }
 
@@ -46,11 +48,13 @@ final class InMemorySettings: SettingsPersisting {
 final class FakeRecovery: RecoveryStoring {
     var folder: URL?
     var fails = false
+    var afterStash: (() throws -> Void)?
     private(set) var stashed: [(label: String, text: String)] = []
 
     func stash(_ text: String, label: String) throws {
         if fails { throw TestFailure("recovery folder not writable") }
         stashed.append((label, text))
+        try afterStash?()
     }
 }
 

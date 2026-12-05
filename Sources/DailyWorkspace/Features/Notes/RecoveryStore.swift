@@ -16,7 +16,7 @@ struct RecoveryStore: RecoveryStoring {
     func stash(_ text: String, label: String) throws {
         guard let folder else { throw CocoaError(.fileNoSuchFile) }
         let stamp = Date().ISO8601Format().replacingOccurrences(of: ":", with: "-")
-        let file = folder.appendingPathComponent("\(stamp)-\(label)-\(UUID().uuidString.prefix(8)).md")
+        let file = folder.appendingPathComponent("\(stamp)-\(label)-\(UUID().uuidString).md")
         guard !FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileWriteFileExists) }
         try PrivateFile.write(Data(text.utf8), to: file)
         Log.notes.info("Stashed \(label, privacy: .public) in recovery folder")

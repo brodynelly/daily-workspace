@@ -301,6 +301,60 @@ final class AgentDurableSessionTests: XCTestCase {
 }
 
 extension AgentDurableSessionTests {
+    func testRoutineDispatchWaitsForADurableTimestampAndRetriesAfterRepair() throws {
+        let folder = try makeTemporaryVault(self)
+        let store = RoutineStore(url: folder.appendingPathComponent("routines.json"))
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        var clock = start
+        let scheduler = RoutineScheduler(store: store, isEnabled: { true }, now: { clock })
+        let routine = try XCTUnwrap(
+            scheduler.add(name: "Brief", prompt: "Hello", schedule: RoutineSchedule(kind: .interval, intervalHours: 1)))
+        let backup = folder.appendingPathComponent("original.json")
+        try FileManager.default.moveItem(at: store.url, to: backup)
+        try FileManager.default.createDirectory(at: store.url, withIntermediateDirectories: false)
+        let blocker = store.url.appendingPathComponent("fixture")
+        try Data([1]).write(to: blocker)
+        var attempts = 0
+        scheduler.makeSession = { _ in
+            attempts += 1
+            return nil
+        }
+        clock = start.addingTimeInterval(3_601)
+        scheduler.tick()
+        scheduler.run(routine.id)
+        XCTAssertEqual(attempts, 0)
+        XCTAssertNil(scheduler.routines.first?.lastRunAt)
+        XCTAssertNotNil(scheduler.storageError)
+        XCTAssertNil(scheduler.add(name: "Unsaved", prompt: "Test", schedule: RoutineSchedule()))
+        XCTAssertEqual(scheduler.routines, [routine])
+
+        try FileManager.default.moveItem(at: store.url, to: folder.appendingPathComponent("obstruction"))
+        try FileManager.default.moveItem(at: backup, to: store.url)
+        scheduler.tick()
+        XCTAssertEqual(attempts, 1)
+        let reopened = RoutineScheduler(store: store, isEnabled: { true }, now: { clock })
+        reopened.makeSession = scheduler.makeSession
+        reopened.tick()
+        XCTAssertEqual(attempts, 1)
+        XCTAssertEqual(reopened.routines.first?.lastRunAt, clock)
+    }
+
+    func testUnreadableRoutinesAreMovedAsideBeforeANewRoutineIsSaved() throws {
+        let folder = try makeTemporaryVault(self)
+        let store = RoutineStore(url: folder.appendingPathComponent("routines.json"))
+        let damaged = Data("unreadable routines".utf8)
+        try damaged.write(to: store.url)
+        let scheduler = RoutineScheduler(store: store, isEnabled: { true })
+        XCTAssertNotNil(scheduler.storageError)
+
+        XCTAssertNotNil(scheduler.add(name: "New", prompt: "Test", schedule: RoutineSchedule()))
+        XCTAssertEqual(try store.load().map(\.name), ["New"])
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("routines.corrupt-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(aside.first))), damaged)
+    }
+
     func testARestartDraftNeverRunsAWriteTool() async throws {
         let draftJSON = #"{"decision":"d","next_action":"n","notes":"","sources_read":[]}"#
         let transport = FakeAgentTransport([

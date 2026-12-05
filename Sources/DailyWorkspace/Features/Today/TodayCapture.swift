@@ -36,7 +36,9 @@ struct TodayCaptureState: Equatable {
     }
 }
 
-/// Capture without leaving Today: a text field, an explicit destination and one primary action.
+/// Capture without leaving Today: a native text field, an explicit destination and the view's one primary action.
+/// Quick Notes and Inbox open the exact-path review sheet first. A task goes to tasks.json, and Today's note is
+/// appended directly, as before.
 struct TodayCaptureSection: View {
     @EnvironmentObject private var model: AppModel
     @State private var state = TodayCaptureState()
@@ -47,22 +49,19 @@ struct TodayCaptureSection: View {
     var onCaptured: () -> Void = {}
 
     var body: some View {
-        Panel("Capture") {
-            field
-            HStack(alignment: .center, spacing: Space.s3) {
-                Picker("Save to", selection: $state.destination) {
-                    ForEach(AppModel.CaptureDestination.allCases) { destination in
-                        Text(destination.title).tag(destination)
-                    }
+        TodaySection("Capture") {
+            VStack(alignment: .leading, spacing: Space.s3) {
+                field
+                HStack(alignment: .center, spacing: Space.s3) {
+                    CaptureDestinationPicker(destination: $state.destination)
+                    Spacer(minLength: 0)
+                    Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
+                        .buttonStyle(.primary)
+                        .disabled(!state.canCapture)
                 }
-                .pickerStyle(.menu)
-                .fixedSize()
-                Spacer(minLength: 0)
-                Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
-                    .buttonStyle(.primary)
-                    .disabled(!state.canCapture)
+                statusLine
             }
-            statusLine
+            .padding(.top, Space.s1)
         }
         .onChange(of: state.draft) { state.edited() }
         .sheet(isPresented: $showVaultReview) {
@@ -79,18 +78,13 @@ struct TodayCaptureSection: View {
 
     private var field: some View {
         TextField(
-            "Capture a thought…", text: $state.draft,
-            prompt: Text("Capture a thought…").foregroundStyle(Theme.inkMuted)
+            state.destination.fieldLabel, text: $state.draft, prompt: Text(state.destination.fieldPrompt)
         )
-        .textFieldStyle(.plain)
-        .font(TextRole.body.font)
-        .foregroundStyle(Theme.ink)
+        .textFieldStyle(.roundedBorder)
+        .controlSize(.large)
         .focused($focused)
         .onSubmit(commit)
-        .padding(.horizontal, Space.s3)
-        .frame(height: Metrics.controlMd)
-        .fieldSurface(focused: focused)
-        .accessibilityLabel("Capture text")
+        .accessibilityLabel(state.destination.fieldLabel)
     }
 
     @ViewBuilder private var statusLine: some View {

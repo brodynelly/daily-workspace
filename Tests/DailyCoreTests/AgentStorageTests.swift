@@ -207,6 +207,21 @@ final class AgentStorageTests: XCTestCase {
         XCTAssertFalse(routine.isDue(at: later.addingTimeInterval(7_200), calendar: calendar))
     }
 
+    func testStoredSchedulesUseTheSameBoundsAsNewSchedules() throws {
+        let store = RoutineStore(url: folder.appendingPathComponent("routines.json"))
+        var routine = AgentRoutine(name: "Test", prompt: "Test", createdAt: Date(timeIntervalSince1970: 0))
+        routine.schedule = RoutineSchedule(kind: .weekly)
+        routine.schedule.weekday = Int.min
+        routine.schedule.hour = 25
+        routine.schedule.minute = -1
+        routine.schedule.intervalHours = 0
+        try store.save([routine])
+
+        let restored = try XCTUnwrap(try store.load().first?.schedule)
+        XCTAssertEqual(restored, RoutineSchedule(kind: .weekly, hour: 23, minute: 0, weekday: 1, intervalHours: 1))
+        XCTAssertFalse(restored.summary.isEmpty)
+    }
+
     func testRoutineStoreRoundTrips() throws {
         let store = RoutineStore(url: folder.appendingPathComponent("routines.json"))
         XCTAssertEqual(try store.load(), [])

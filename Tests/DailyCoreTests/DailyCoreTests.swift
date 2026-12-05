@@ -312,6 +312,12 @@ final class TaskTests: XCTestCase {
         XCTAssertTrue(try store.load().items.isEmpty)
         let aside = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.contains("corrupt") }
         XCTAssertEqual(aside.count, 1, "corrupt data must be preserved, not deleted")
+        try Data("second version".utf8).write(to: store.url)
+        XCTAssertTrue(try store.load().items.isEmpty)
+        let backups = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        let backupData = try backups.map { try Data(contentsOf: $0) }
+        XCTAssertEqual(Set(backupData), [Data("{not json".utf8), Data("second version".utf8)])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: store.url.path))
     }
 
     func testLocalDayOrderingAndFormat() {

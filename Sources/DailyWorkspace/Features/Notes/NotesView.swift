@@ -1,163 +1,153 @@
 import SwiftUI
 
-/// Notes: the editor for the open note, and vault search as a mode of the same screen (also ⇧⌘F and ⌘K).
-/// Backlinks open in the inspector.
+/// Notes: the note browser (Today, Recent, Projects, or search results) beside the editor for the open note. The
+/// open note's name is the window title. Search is a mode of the browser (typing in its field, ⇧⌘F or ⌘K).
+/// Backlinks open in the window inspector (`ScreenInspector.backlinks`).
 struct NotesView: View {
-    @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var document: NoteDocument
-    @State private var showBacklinks = false
 
     var body: some View {
-        NotesPage(showBacklinks: $showBacklinks)
-            .navigationTitle(document.url?.deletingPathExtension().lastPathComponent ?? AppSection.notes.title)
-            .inspector(isPresented: $showBacklinks) {
-                BacklinksView().inspectorColumnWidth(min: 220, ideal: 260, max: 360)
-            }
-            // Opening a note (from search, the sidebar or a command) shows it.
-            .onChange(of: document.url) { _, _ in navigation.notesMode = .editor }
+        NotesPage()
+            .screenTitle(document.url?.deletingPathExtension().lastPathComponent ?? AppSection.notes.title)
     }
 }
 
-/// The Notes page column: the header with its mode, recent-note and view toggles, then the editor or search.
+/// The Notes page: the browser column (hidden by default in a narrow window, and by the Note list toggle), a
+/// hairline, then the editor filling the rest of the width and height. Without a usable vault, the vault's state.
 struct NotesPage: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var document: NoteDocument
-    @Binding var showBacklinks: Bool
     @State private var showNoteReview = false
+    /// The person's choice from the Note list toggle; nil follows the page width.
+    @State private var browserChoice: Bool?
+    @State private var pageWidth: CGFloat = 0
+
+    private var vaultAvailable: Bool {
+        if case .available = vaultSession.state { return true }
+        return false
+    }
+
+    private var showsBrowser: Bool {
+        NotesLayout.showsBrowser(
+            pageWidth: pageWidth, choice: browserChoice, searching: navigation.notesMode == .search,
+            previewShown: preferences.showNotePreview && document.url != nil)
+    }
 
     var body: some View {
-        Page(scrolls: false) {
-            PageHeader(title: AppSection.notes.title, description: AppSection.notes.description) {
-                headerActions
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background {
+                GeometryReader { Color.clear.preference(key: NotesPageWidthKey.self, value: $0.size.width) }
             }
-            Group {
-                if navigation.notesMode == .search {
-                    SearchView()
-                } else {
-                    editorArea
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        }
-        .sheet(isPresented: $showNoteReview) {
-            if let pending = navigation.reviewedAssistantNote {
-                VaultNoteReviewSheet(
-                    source: .assistant(paths: pending.paths), draft: pending.text,
-                    onDraftChange: { updated in
-                        navigation.reviewedAssistantNote = AssistantNoteDraft(text: updated, paths: pending.paths)
+            .onPreferenceChange(NotesPageWidthKey.self) { pageWidth = $0 }
+            .screenToolbar { toolbarActions }
+            .sheet(isPresented: $showNoteReview) {
+                if let pending = navigation.reviewedAssistantNote {
+                    VaultNoteReviewSheet(
+                        source: .assistant(paths: pending.paths), draft: pending.text,
+                        onDraftChange: { updated in
+                            navigation.reviewedAssistantNote = AssistantNoteDraft(text: updated, paths: pending.paths)
+                        }
+                    ) {
+                        navigation.reviewedAssistantNote = nil
                     }
-                ) {
-                    navigation.reviewedAssistantNote = nil
                 }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        if vaultAvailable {
+            HStack(spacing: 0) {
+                if showsBrowser {
+                    NotesBrowser()
+                        .frame(width: NotesLayout.browserWidth)
+                        .frame(maxHeight: .infinity)
+                    Divider()
+                }
+                editorArea
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+            }
+        } else {
+            Page(width: .fill, scrolls: false) {
+                VaultStatusView(state: vaultSession.state)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
     }
 
-    @ViewBuilder private var headerActions: some View {
-        SegmentedControl(
-            "Notes mode", selection: $navigation.notesMode, options: NotesMode.allCases.map { ($0, $0.title) })
+    @ViewBuilder private var toolbarActions: some View {
+        if vaultAvailable {
+            Toggle(isOn: browserShown) { Label("Note list", systemImage: "list.bullet") }
+                .help("Show or hide the note list")
+        }
         if navigation.reviewedAssistantNote != nil {
-            Button("Review Assistant draft") { showNoteReview = true }
-                .buttonStyle(.workspace(.secondary, size: .small))
-            Button("Discard draft") { navigation.reviewedAssistantNote = nil }
-                .buttonStyle(.quiet)
+            Button("Review Assistant draft", systemImage: "doc.badge.ellipsis") { showNoteReview = true }
+                .help("Review the Assistant's cited draft before saving it")
+            Button("Discard draft", systemImage: "xmark.bin") { navigation.reviewedAssistantNote = nil }
+                .help("Discard the Assistant's draft without saving")
         }
-        Menu {
-            Button(AppCommand.openTodayNote.title) { model.openToday() }
-            if !preferences.recentNotes.isEmpty {
-                Divider()
-                ForEach(preferences.recentNotes, id: \.self) { path in
-                    Button(NotePath.menuTitle(path)) { model.openNote(path) }
-                }
-            }
-        } label: {
-            Label("Recent", systemImage: "clock.arrow.circlepath")
-        }
-        .menuStyle(.button)
-        .buttonStyle(.quiet)
-        .fixedSize()
-        .help("Open today's note or a recent note")
-        .disabled(vaultSession.state == .notConfigured)
-        if navigation.notesMode == .editor {
+        // Preview and Backlinks apply to an open note; hidden, not disabled, without one. Backlinks stays while its
+        // inspector is open, so it can always be closed the way it was opened.
+        if vaultAvailable, noteOpen {
             Toggle(isOn: $preferences.showNotePreview) { Label("Preview", systemImage: "eye") }
-                .toggleStyle(.quiet)
-                .help("Show a live Markdown preview")
-            Toggle(isOn: $showBacklinks) { Label("Backlinks", systemImage: "link") }
-                .toggleStyle(.quiet)
-                .help("Show notes that link to this one")
+                .help("Show or hide a live Markdown preview beside the note")
+        }
+        if vaultAvailable, noteOpen || navigation.screenInspector == .backlinks {
+            Toggle(isOn: navigation.inspectorToggle(.backlinks)) { Label("Backlinks", systemImage: "link") }
+                .help("Show or hide the notes that link to this one")
+        }
+    }
+
+    private var noteOpen: Bool { document.url != nil }
+
+    private var openTodayHelp: String {
+        let title = "Open today's note, creating it if it doesn't exist yet"
+        let keys = AppCommand.openTodayNote.configuredLabel(using: preferences)
+        return keys.isEmpty ? title : "\(title) (\(keys))"
+    }
+
+    /// Hiding the list while searching ends the search: its results live in the list.
+    private var browserShown: Binding<Bool> {
+        Binding {
+            showsBrowser
+        } set: { shown in
+            browserChoice = shown
+            if !shown, navigation.notesMode == .search { navigation.notesMode = .editor }
         }
     }
 
     @ViewBuilder private var editorArea: some View {
-        if case .available = vaultSession.state {
-            if document.url == nil {
-                noNoteOpen
-            } else {
-                NoteEditorPane()
-            }
+        if document.url == nil {
+            noNoteOpen
         } else {
-            VaultStatusView(state: vaultSession.state)
+            NoteEditorPane()
         }
     }
 
-    /// No note is open: say so, offer today's note, and list the recent notes as rows.
+    /// No note is open: the reason a note did not open, if any, then the way to today's note.
     private var noNoteOpen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.s6) {
-                EmptyState(
-                    "No note open", description: "Open today's note, or pick a recent one.",
-                    systemImage: "doc.text", boxed: true
-                ) {
-                    Button(AppCommand.openTodayNote.title) { model.openToday() }
-                        .buttonStyle(.primary)
-                }
-                if let message = document.message { Callout(message) }
-                if !preferences.recentNotes.isEmpty {
-                    VStack(alignment: .leading, spacing: Space.s3) {
-                        SectionHeading("Recent notes")
-                        RecordList(variant: .rows) {
-                            ForEach(preferences.recentNotes, id: \.self) { path in
-                                NoteRecordRow(path: path) { model.openNote(path) }
-                            }
-                        }
-                    }
-                }
+        VStack(alignment: .leading, spacing: Space.s4) {
+            if let message = document.message { ReasonNote(message, tone: .neutral) }
+            EmptyState(
+                "No note open", description: "Open today's note, or choose a note from the list.",
+                systemImage: "doc.text"
+            ) {
+                // An explicit, labelled control: it creates today's note when it is missing.
+                Button("Open today's note") { model.openToday() }
+                    .buttonStyle(.primary)
+                    .help(openTodayHelp)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)
+        .padding(Metrics.pagePadding)
     }
 }
 
-/// A note as a record row: its title, then its folder muted and whole on its own line (wrapped, never cut),
-/// and an optional excerpt. The whole row opens the note.
-struct NoteRecordRow: View {
-    let path: String
-    var excerpt: String?
-    let action: () -> Void
-
-    var body: some View {
-        RecordRow(action: action) {
-            Text(NotePath.title(path))
-                .textRole(.body, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(NotePath.folder(path) ?? "Vault root")
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-            if let excerpt, !excerpt.isEmpty {
-                // Prose may clamp to two lines; the path above never does.
-                Text(excerpt)
-                    .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .lineLimit(2)
-            }
-        }
-        .help(path)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint("Opens the note")
-    }
+/// The Notes page's width, for showing the browser only where the editor keeps its room.
+private struct NotesPageWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }

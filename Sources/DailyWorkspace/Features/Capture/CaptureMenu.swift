@@ -95,8 +95,9 @@ final class CaptureMenu: NSObject {
         } catch {
             panel.reportError(error.localizedDescription)
             let alert = NSAlert()
-            alert.messageText = "Could not change Start at login"
-            alert.informativeText = error.localizedDescription
+            alert.messageText = "Start at login could not be changed"
+            alert.informativeText =
+                "\(error.localizedDescription) Try again, or change it in System Settings → General → Login Items."
             alert.runModal()
         }
     }
@@ -109,5 +110,8 @@ final class CaptureMenu: NSObject {
         let error = serviceError ?? panel.error ?? shortcutError
         statusItem.button?.title = error == nil ? "▣" : "▣ !"
         statusItem.button?.toolTip = error.map { "Daily Workspace: \($0)" } ?? "Daily Workspace quick panel"
+        // The glyph means nothing read aloud: VoiceOver hears the app's name, and the problem when there is one.
+        statusItem.button?.setAccessibilityLabel(error.map { "Daily Workspace, problem: \($0)" } ?? "Daily Workspace")
+        statusItem.button?.setAccessibilityHelp("Click to show the quick panel; Option-click for the menu")
     }
 }

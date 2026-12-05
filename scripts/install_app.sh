@@ -3,7 +3,8 @@
 #   scripts/install_app.sh [--skip-checks] [--no-launch]
 # Runs the baseline recipes, quits the running app gracefully, backs up any
 # installed copy to ~/.config/daily-workspace/backups/, installs, verifies the
-# signature, links ~/.local/bin/daily, launches, and enables Start at Login.
+# signature, links ~/.local/bin/daily, installs ~/.local/bin/agentctl, launches, and enables Start
+# at Login.
 # Never touches the vault, dotfiles, skhd, Luuna or tasks.json.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -62,6 +63,9 @@ else
   echo "already linked"
 fi
 
+step "Install agentctl (standalone, versioned; hooks never call into the app bundle)"
+scripts/install_agentctl.sh --no-scan
+
 if (( LAUNCH )); then
   step "Launch and verify"
   /usr/bin/open "$DEST"
@@ -70,4 +74,9 @@ if (( LAUNCH )); then
   "$CLI" login enable
   "$CLI" login status
 fi
-step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked."
+SIGNATURE="$(codesign -dvv "$DEST" 2>&1 || true)"
+if grep -q '^Signature=adhoc' <<<"$SIGNATURE"; then
+  step "Done. Note: ad-hoc re-signing may reset Calendar permission; re-grant in the app if asked (docs/RELEASING.md)."
+else
+  step "Done. Signed by $(sed -n 's/^Authority=//p' <<<"$SIGNATURE" | head -n 1)."
+fi

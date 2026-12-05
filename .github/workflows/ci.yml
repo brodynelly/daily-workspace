@@ -14,6 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Swift version
         run: swift --version
+      - name: Shell script syntax
+        run: for script in scripts/*.sh; do bash -n "$script"; done
       - name: swift-format
         run: swift format lint --strict --recursive Sources Tests Package.swift
       - name: SwiftLint (pinned)
@@ -31,6 +33,9 @@ jobs:
     needs: lint
     steps:
       - uses: actions/checkout@v4
+        with:
+          # bundle.sh stamps CFBundleVersion from `git rev-list --count HEAD`, which needs full history.
+          fetch-depth: 0
       - name: Build
         run: swift build
       - name: Test
@@ -42,3 +47,38 @@ jobs:
           for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescription NSMicrophoneUsageDescription NSSpeechRecognitionUsageDescription; do
             plutil -extract "$key" raw build/DailyWorkspace.app/Contents/Info.plist
           done
+      - name: Check bundled version matches Resources/Info.plist
+        run: |
+          plist=/usr/libexec/PlistBuddy
+          source_version="$($plist -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
+          bundled_version="$($plist -c 'Print :CFBundleShortVersionString' build/DailyWorkspace.app/Contents/Info.plist)"
+          bundled_build="$($plist -c 'Print :CFBundleVersion' build/DailyWorkspace.app/Contents/Info.plist)"
+          expected_build="$(git rev-list --count HEAD)"
+          echo "source $source_version; bundled $bundled_version (build $bundled_build); expected build $expected_build"
+          test "$bundled_version" = "$source_version"
+          test "$bundled_build" = "$expected_build"
+          # Package.swift embeds the same Info.plist in the executable (swift run, daily status).
+          launchctl plist __TEXT,__info_plist build/DailyWorkspace.app/Contents/MacOS/DailyWorkspace |
+            grep -F "\"CFBundleShortVersionString\" = \"$source_version\";"
+          if $plist -c 'Print :CFBundleVersion' Resources/Info.plist >/dev/null 2>&1; then
+            echo "Resources/Info.plist must not hold CFBundleVersion; bundle.sh stamps it" >&2
+            exit 1
+          fi
+      - name: Check signing and notarization scripts
+        run: |
+          plutil -lint Resources/DailyWorkspace.entitlements
+          codesign --verify --deep --strict build/DailyWorkspace.app
+          # The Developer ID path, without a certificate: print the commands only.
+          DW_SIGN_IDENTITY='Developer ID Application: Example (TEAMID)' DW_SIGN_DRY_RUN=1 \
+            scripts/bundle.sh release | tee signing-dry-run.txt
+          grep -q -- '--identifier app.dailyworkspace.mac.daily --options runtime --timestamp build/DailyWorkspace.app/Contents/MacOS/daily$' signing-dry-run.txt
+          grep -q -- '--options runtime --timestamp --entitlements Resources/DailyWorkspace.entitlements build/DailyWorkspace.app$' signing-dry-run.txt
+          # A Developer ID debug build asks for no secure timestamp (it builds offline and is never notarized).
+          DW_SIGN_IDENTITY='Developer ID Application: Example (TEAMID)' DW_SIGN_DRY_RUN=1 \
+            scripts/bundle.sh debug | tee signing-dry-run-debug.txt
+          grep -q -- '--options runtime --timestamp=none --entitlements build/DailyWorkspace-debug.entitlements build/DailyWorkspace.app$' signing-dry-run-debug.txt
+          # notarize.sh must refuse a bundle that is not Developer ID signed.
+          if DW_NOTARY_PROFILE=ci scripts/notarize.sh --dry-run; then
+            echo "notarize.sh accepted a bundle that is not Developer ID signed" >&2
+            exit 1
+          fi

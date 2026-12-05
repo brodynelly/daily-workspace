@@ -89,7 +89,7 @@ struct AgentChangesView: View {
                 actions(change)
             }
         } else {
-            EmptyState("Choose a change", description: "Pick a change to see exactly what it does.", boxed: true)
+            EmptyState("Choose a change", description: "Pick a change to see exactly what it does.")
         }
     }
 

@@ -9,13 +9,7 @@ struct AIRuntimeSettingsSection: View {
     private var runtime: AssistantRuntimeSettings { preferences.assistantRuntime }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeading(
-                "Runtime",
-                description: "How hard the Assistant works on each question. Changes apply to the next question."
-            )
-            .padding(.top, Space.s6)
-            .padding(.bottom, Space.s1)
+        Section {
             SettingsRow(
                 "Lookup rounds per question",
                 description: "After the last round the Assistant answers from what it has and says what it missed."
@@ -69,6 +63,10 @@ struct AIRuntimeSettingsSection: View {
                         .disabled(runtime == AssistantRuntimeSettings())
                 }
             }
+        } header: {
+            Text("Runtime")
+        } footer: {
+            SectionFooter("How hard the Assistant works on each question. Changes apply to the next question.")
         }
     }
 

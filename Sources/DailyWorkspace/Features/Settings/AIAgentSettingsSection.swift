@@ -11,14 +11,7 @@ struct AIAgentSettingsSection: View {
     @State private var confirmingDelete = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionHeading(
-                "Agent",
-                description: "What the Assistant remembers, runs on its own and may change in the vault. Changing "
-                    + "what it may change starts a new conversation."
-            )
-            .padding(.top, Space.s6)
-            .padding(.bottom, Space.s1)
+        Section {
             vaultRows
             historyRows
             SettingsRow(
@@ -33,6 +26,12 @@ struct AIAgentSettingsSection: View {
                 }
             }
             AgentRoutinesSettings(scheduler: model.routines)
+        } header: {
+            Text("Agent")
+        } footer: {
+            SectionFooter(
+                "What the Assistant remembers, runs on its own and may change in the vault. Changing what it may "
+                    + "change starts a new conversation.")
         }
         .onAppear { folders = preferences.agent.autoApplyFolders.joined(separator: ", ") }
     }
@@ -128,7 +127,7 @@ struct AgentRoutinesSettings: View {
                 ForEach(scheduler.routines) { routine in row(routine) }
                 editor
             }
-            .frame(width: 560, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -180,7 +179,7 @@ struct AgentRoutinesSettings: View {
                 }
                 Spacer()
                 Button("Add routine") {
-                    scheduler.add(name: name, prompt: prompt, schedule: schedule)
+                    guard scheduler.add(name: name, prompt: prompt, schedule: schedule) != nil else { return }
                     name = ""
                     prompt = ""
                 }

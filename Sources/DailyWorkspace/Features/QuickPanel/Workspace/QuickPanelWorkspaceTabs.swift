@@ -84,14 +84,20 @@ extension QuickPanelController {
 
     /// Attaches the selected harness file to the next AI question and opens the AI page.
     func askAboutHarnessFile() {
-        guard let model, let attachment = harness.attachment() else { return }
+        guard let attachment = harness.attachment() else { return }
+        attachToNextQuestion(
+            attachment, name: harness.selectedFile?.name ?? "file", detail: " (secrets redacted)")
+    }
+
+    /// Opens the AI page with `focus` attached to the next question only; closing the page drops it unsent.
+    func attachToNextQuestion(_ focus: AssistantPageFocus, name: String, detail: String = "") {
+        guard let model else { return }
         // Open first: the AI page starts a fresh chat, which would drop an attachment set before it.
         if !aiPopup.isVisible { toggleAIPopup() }
-        model.assistant.attachment = attachment
-        let name = harness.selectedFile?.name ?? "file"
+        model.assistant.attachment = focus
         aiPopup.notice =
             model.preferences.assistantEnabled
-            ? "Attached \(name) to your next question (secrets redacted)"
+            ? "Attached \(name) to your next question\(detail)"
             : "Attached \(name). Turn on the Assistant in Settings → AI to ask."
         harness.attachmentWatch = aiPopup.$isVisible.dropFirst().first { !$0 }.sink { [weak model] _ in
             MainActor.assumeIsolated { model?.assistant.attachment = nil }

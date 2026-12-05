@@ -1,42 +1,32 @@
 import SwiftUI
 
-/// A live Markdown preview beside the editor, on the muted surface in body ink. Blocks are parsed once per
-/// change of `text` (debounced while typing, immediate on first show) rather than on every render, and only the
-/// visible ones are laid out.
+/// A live Markdown preview beside the editor, at the editor's text size and in a readable column, on the muted
+/// surface so it reads as the rendered copy, not a second editor. It only draws the note's text (the shared
+/// `MarkdownBlocksView`, with the editor's heading sizes and the note's front matter); it never edits it.
+/// While typing, the preview follows the text after a short pause instead of re-rendering on every keystroke.
 struct NotePreviewView: View {
     let text: String
-    @State private var blocks: [AttributedString] = []
+    @State private var shown: String?
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: Space.s3) {
-                ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                    Text(block)
-                        .textRole(.body, lineBox: false)
-                        .foregroundStyle(Theme.inkBody)
-                        .tint(Theme.accentText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                }
-            }
-            .padding(Space.s6)
+            MarkdownBlocksView(
+                shown ?? text, baseSize: MarkdownStyler.baseSize, headings: .document, frontMatter: true,
+                lineSpacing: 3
+            )
+            .frame(maxWidth: ReadableColumn.lineWidth, alignment: .leading)
+            .padding(.horizontal, ReadableColumn.minimumInset)
+            .padding(.vertical, ReadableColumn.verticalInset)
+            .frame(maxWidth: .infinity)
         }
         .background(Theme.surfaceMuted)
         .accessibilityLabel("Markdown preview")
         .task(id: text) {
-            if !blocks.isEmpty {
+            if shown != nil {
                 try? await Task.sleep(for: .milliseconds(150))
                 guard !Task.isCancelled else { return }
             }
-            blocks = Self.parse(text)
-        }
-    }
-
-    /// Paragraph blocks as full Markdown; a block that does not parse is shown as plain text.
-    static func parse(_ text: String) -> [AttributedString] {
-        text.components(separatedBy: "\n\n").map { block in
-            (try? AttributedString(markdown: block, options: .init(interpretedSyntax: .full)))
-                ?? AttributedString(block)
+            shown = text
         }
     }
 }

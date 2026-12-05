@@ -1,78 +1,78 @@
 import AppKit
 import SwiftUI
 
-/// Luuna's type roles (tokens-scale.css): size, line height and weight. Titles, headings and metrics use
-/// Outfit at 600 (`BundledFonts`, falling back to the system font); body and UI text use the system font
-/// (Mantine's `-apple-system` stack); identities use the system monospaced font. Tracking is 0 throughout.
+/// The main window's type roles on the macOS scale: size, line height and weight, all in the system font
+/// (SF Pro), with identities in the system monospaced font. The case names are the old Luuna roles so call
+/// sites keep compiling; their sizes follow the macOS text styles (body 13, callout 12, caption 11, title 22).
+/// Tracking is the system default. Outfit is no longer used by the main window (the Quick Panel keeps its own
+/// fonts).
 enum TextRole: CaseIterable {
-    /// Mantine h2: 26 / 1.35 / 600, Outfit. A screen's title.
+    /// 22 / 26 semibold. An in-content title, only where it adds information the window title lacks
+    /// (Today's date, a selected record's name). The screen's name belongs in the window title.
     case pageTitle
-    /// Mantine h4: 18 / 1.45 / 600, Outfit. A section or panel heading.
+    /// 15 / 20 semibold. A section or panel heading.
     case sectionTitle
-    /// 20 / 1.4 / 600, Outfit. A stat tile's value.
+    /// 22 / 26 semibold. A count's value.
     case metric
-    /// 16 / 1 / 600, Outfit. The sidebar wordmark.
+    /// 13 / 16 semibold. Kept for old call sites; the shell no longer draws a wordmark.
     case wordmark
-    /// 16 / 1.55 / 600.
+    /// 13 / 16 semibold. Emphasised body text, a record's title.
     case bodyStrong
-    /// 16 / 1.55 / 400. The default text.
+    /// 13 / 16 regular. The default text (macOS body).
     case body
-    /// 14 / 1.45 / 400: descriptions, meta lines, records and callouts.
+    /// 12 / 15 regular: meta lines, records and callouts (macOS callout).
     case bodySmall
-    /// 14 / 1.45 / 600: labels, buttons and navigation.
+    /// 13 / 16 medium: labels and controls.
     case label
-    /// 12 / 1.4 / 400.
+    /// 11 / 14 regular: secondary detail (macOS caption).
     case caption
-    /// 12 / 1.4 / 600: sidebar section labels.
+    /// 11 / 14 semibold: small group labels.
     case overline
-    /// 14 / 1.55 / 400, monospaced: paths, ids and hashes.
+    /// 12 / 16 regular, monospaced: paths, ids and hashes.
     case mono
-    /// 12 / 1.4 / 400, monospaced: short ids, tool arguments, diffs and file previews.
+    /// 11 / 14 regular, monospaced: short ids, tool arguments, diffs and file previews.
     case monoCaption
 
-    enum Family { case display, text, mono }
+    enum Family { case text, mono }
 
     var size: CGFloat {
         switch self {
-        case .pageTitle: return 26
-        case .metric: return 20
-        case .sectionTitle: return 18
-        case .wordmark, .bodyStrong, .body: return 16
-        case .bodySmall, .label, .mono: return 14
-        case .caption, .overline, .monoCaption: return 12
+        case .pageTitle, .metric: return 22
+        case .sectionTitle: return 15
+        case .wordmark, .bodyStrong, .body, .label: return 13
+        case .bodySmall, .mono: return 12
+        case .caption, .overline, .monoCaption: return 11
         }
     }
 
-    /// CSS line height as a multiple of the size.
-    var lineHeight: CGFloat {
+    /// The line box in points, from the macOS text styles.
+    var lineHeightPoints: CGFloat {
         switch self {
-        case .pageTitle: return 1.35
-        case .sectionTitle, .bodySmall, .label: return 1.45
-        case .metric, .caption, .overline, .monoCaption: return 1.4
-        case .wordmark: return 1
-        case .bodyStrong, .body, .mono: return 1.55
+        case .pageTitle, .metric: return 26
+        case .sectionTitle: return 20
+        case .wordmark, .bodyStrong, .body, .label, .mono: return 16
+        case .bodySmall: return 15
+        case .caption, .overline, .monoCaption: return 14
         }
     }
+
+    /// The line box as a multiple of the size.
+    var lineHeight: CGFloat { lineHeightPoints / size }
 
     var weight: Font.Weight {
         switch self {
-        case .pageTitle, .sectionTitle, .metric, .wordmark, .bodyStrong, .label, .overline: return .semibold
+        case .pageTitle, .sectionTitle, .metric, .wordmark, .bodyStrong, .overline: return .semibold
+        case .label: return .medium
         case .body, .bodySmall, .caption, .mono, .monoCaption: return .regular
         }
     }
 
-    var family: Family {
-        switch self {
-        case .pageTitle, .sectionTitle, .metric, .wordmark: return .display
-        case .mono, .monoCaption: return .mono
-        default: return .text
-        }
-    }
+    var family: Family { self == .mono || self == .monoCaption ? .mono : .text }
 
     /// The SwiftUI font for this role.
     var font: Font { Self.resolved[self]?.font ?? .system(size: size, weight: weight) }
 
-    /// Extra space between lines so a line box is `size × lineHeight`, as in CSS.
+    /// Extra space between lines so a line box is `lineHeightPoints`, never less than the font's own.
     var leading: CGFloat { Self.resolved[self]?.leading ?? 0 }
 
     private struct Resolved {
@@ -80,28 +80,29 @@ enum TextRole: CaseIterable {
         let leading: CGFloat
     }
 
-    /// Built once, after launch has registered the bundled fonts.
     private static let resolved: [TextRole: Resolved] = Dictionary(
         uniqueKeysWithValues: allCases.map { role in
             let nsFont = role.makeNSFont()
             let natural = nsFont.ascender - nsFont.descender + nsFont.leading
-            return (
-                role, Resolved(font: Font(nsFont as CTFont), leading: max(0, role.size * role.lineHeight - natural))
-            )
+            return (role, Resolved(font: Font(nsFont as CTFont), leading: max(0, role.lineHeightPoints - natural)))
         })
 
     private func makeNSFont() -> NSFont {
-        let nsWeight: NSFont.Weight = weight == .semibold ? .semibold : .regular
+        let nsWeight: NSFont.Weight
+        switch weight {
+        case .semibold: nsWeight = .semibold
+        case .medium: nsWeight = .medium
+        default: nsWeight = .regular
+        }
         switch family {
-        case .display: return BundledFonts.displayFont(size: size) ?? .systemFont(ofSize: size, weight: nsWeight)
         case .text: return .systemFont(ofSize: size, weight: nsWeight)
         case .mono: return .monospacedSystemFont(ofSize: size, weight: nsWeight)
         }
     }
 }
 
-/// Applies a type role: font, CSS-like line height (half the extra leading above and below the box) and,
-/// for display roles, nothing else: colour stays with the caller.
+/// Applies a type role: font and line height (half the extra leading above and below the box). Colour stays
+/// with the caller.
 struct TextRoleModifier: ViewModifier {
     let role: TextRole
     var lineBox: Bool
@@ -115,7 +116,7 @@ struct TextRoleModifier: ViewModifier {
 }
 
 extension View {
-    /// Sets a Luuna type role. `lineBox: false` drops the half-leading padding for tight rows (badges, buttons).
+    /// Sets a type role. `lineBox: false` drops the half-leading padding for tight rows (badges, buttons).
     func textRole(_ role: TextRole, lineBox: Bool = true) -> some View {
         modifier(TextRoleModifier(role: role, lineBox: lineBox))
     }

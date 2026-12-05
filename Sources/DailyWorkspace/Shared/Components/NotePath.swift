@@ -1,7 +1,7 @@
 import Foundation
 
-/// How a vault-relative note path is shown: title first, folder dimmed, so `a/index.md` and
-/// `b/index.md` stay distinguishable everywhere.
+/// The parts of a vault-relative note path a list shows: its title, then its folder, so `a/index.md` and
+/// `b/index.md` stay distinguishable. The whole path stays in the row's tooltip and accessibility value.
 enum NotePath {
     static func title(_ path: String) -> String {
         URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The one rounded surface every container draws: a fill, an optional 1 pt edge on top of the content, the
@@ -51,6 +52,15 @@ struct CardSurface: ViewModifier {
                 .shadow(color: .black.opacity(colorScheme == .dark ? 0 : 0.1), radius: 1, y: 1)
         }
     }
+}
+
+/// AppKit colours the Notes editor draws with directly. New code uses `Theme`, `Radius`, `Space`, `Metrics` and
+/// `TextRole`.
+enum WorkspaceTheme {
+    /// `--accent-text` for AppKit drawing (the caret and its particles): readable on the surface in both schemes.
+    static var nativeAccent: NSColor { accentTextNSColor }
+
+    private static let accentTextNSColor = ColorToken.accentText.nsColor
 }
 
 /// A view entering: an opacity fade at the standard duration, from transparent. Nothing else moves, and

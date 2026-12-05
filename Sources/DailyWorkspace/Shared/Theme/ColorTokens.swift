@@ -38,36 +38,70 @@ struct RGBA: Hashable, Sendable {
 }
 
 /// One colour role from Luuna's `tokens.css` (the Mantine default theme): its exact light and dark values.
-/// Light is the default; dark applies when the effective appearance is dark.
+/// Light is the default; dark applies when the effective appearance is dark. A few roles (hairlines and quiet ink)
+/// also name stronger values for Increase Contrast (System Settings › Accessibility › Display), taken from other
+/// Luuna roles, so lines and muted text stay legible there; every other role keeps its values.
 struct ColorToken: Hashable, Sendable {
+    /// The light and dark values used while Increase Contrast is on.
+    struct Contrast: Hashable, Sendable {
+        let light: RGBA
+        let dark: RGBA
+    }
+
     let name: String
     let light: RGBA
     let dark: RGBA
+    /// Stronger values for Increase Contrast, or nil to keep `light` and `dark` there too.
+    let increasedContrast: Contrast?
 
-    init(_ name: String, light: String, dark: String, lightAlpha: Double = 1, darkAlpha: Double = 1) {
+    init(
+        _ name: String, light: String, dark: String, lightAlpha: Double = 1, darkAlpha: Double = 1,
+        increasedContrast: (light: String, dark: String)? = nil
+    ) {
         self.name = name
         self.light = RGBA(hex: light, alpha: lightAlpha)
         self.dark = RGBA(hex: dark, alpha: darkAlpha)
+        self.increasedContrast = increasedContrast.map {
+            Contrast(light: RGBA(hex: $0.light), dark: RGBA(hex: $0.dark))
+        }
     }
 
-    func value(dark isDark: Bool) -> RGBA { isDark ? dark : light }
+    func value(dark isDark: Bool, increasedContrast increased: Bool = false) -> RGBA {
+        if increased, let contrast = increasedContrast { return isDark ? contrast.dark : contrast.light }
+        return isDark ? dark : light
+    }
 
-    /// A dynamic colour that follows the drawing appearance (and so the macOS scheme).
+    /// A dynamic colour that follows the drawing appearance: the macOS scheme, and Increase Contrast.
     var nsColor: NSColor {
         let light = light.nsColor
         let dark = dark.nsColor
+        let contrastLight = increasedContrast?.light.nsColor ?? light
+        let contrastDark = increasedContrast?.dark.nsColor ?? dark
         return NSColor(name: NSColor.Name("luuna." + name)) { appearance in
-            ColorToken.isDark(appearance) ? dark : light
+            switch (ColorToken.isDark(appearance), ColorToken.isIncreasedContrast(appearance)) {
+            case (false, false): return light
+            case (true, false): return dark
+            case (false, true): return contrastLight
+            case (true, true): return contrastDark
+            }
         }
     }
 
     var color: Color { Color(nsColor: nsColor) }
 
+    private static let appearances: [NSAppearance.Name] = [
+        .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+    ]
+
     static func isDark(_ appearance: NSAppearance) -> Bool {
-        let match = appearance.bestMatch(from: [
-            .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
-        ])
+        let match = appearance.bestMatch(from: appearances)
         return match == .darkAqua || match == .accessibilityHighContrastDarkAqua
+    }
+
+    /// Whether Increase Contrast is on for this appearance (its high-contrast variant matches best).
+    static func isIncreasedContrast(_ appearance: NSAppearance) -> Bool {
+        let match = appearance.bestMatch(from: appearances)
+        return match == .accessibilityHighContrastAqua || match == .accessibilityHighContrastDarkAqua
     }
 }
 
@@ -87,17 +121,23 @@ extension ColorToken {
     /// Mantine's disabled ground (controls.css): fill-strong in light, fill in dark.
     static let surfaceDisabled = ColorToken("surface-disabled", light: "#e9ecef", dark: "#2e2e2e")
 
-    // Lines.
-    static let separator = ColorToken("separator", light: "#dee2e6", dark: "#3b3b3b")
-    static let border = ColorToken("border", light: "#ced4da", dark: "#424242")
+    // Lines. Under Increase Contrast, hairlines and decorative edges reach 3:1 on the surfaces and the grouped fill:
+    // ink-muted's light value (border-strong's is 2.99:1 on fill) and border-strong's dark one.
+    static let separator = ColorToken(
+        "separator", light: "#dee2e6", dark: "#3b3b3b", increasedContrast: (light: "#495057", dark: "#828282"))
+    static let border = ColorToken(
+        "border", light: "#ced4da", dark: "#424242", increasedContrast: (light: "#495057", dark: "#828282"))
     static let borderStrong = ColorToken("border-strong", light: "#868e96", dark: "#828282")
 
-    // Text.
+    // Text. Under Increase Contrast, muted ink takes ink-body's values, and disabled ink the lines' values.
     static let ink = ColorToken("ink", light: "#000000", dark: "#ffffff")
     static let inkBody = ColorToken("ink-body", light: "#000000", dark: "#c9c9c9")
-    static let inkMuted = ColorToken("ink-muted", light: "#495057", dark: "#b8b8b8")
-    static let inkSubdued = ColorToken("ink-subdued", light: "#495057", dark: "#b8b8b8")
-    static let inkDisabled = ColorToken("ink-disabled", light: "#adb5bd", dark: "#696969")
+    static let inkMuted = ColorToken(
+        "ink-muted", light: "#495057", dark: "#b8b8b8", increasedContrast: (light: "#000000", dark: "#c9c9c9"))
+    static let inkSubdued = ColorToken(
+        "ink-subdued", light: "#495057", dark: "#b8b8b8", increasedContrast: (light: "#000000", dark: "#c9c9c9"))
+    static let inkDisabled = ColorToken(
+        "ink-disabled", light: "#adb5bd", dark: "#696969", increasedContrast: (light: "#495057", dark: "#828282"))
     static let inkOnBanner = ColorToken("ink-on-banner", light: "#ffffff", dark: "#c9c9c9")
 
     // Accent: the developer acts (primary actions, the next step, focus, selection).

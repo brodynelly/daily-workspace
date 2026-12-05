@@ -21,6 +21,8 @@ Formatting is owned by swift-format (`.swift-format`: 4-space indentation, 120 c
 
 `.codex/environments/environment.toml` runs `scripts/build_and_run.sh` for Codex's Run action.
 
+Signing, notarization and versioning, including why `scripts/bundle.sh` warns about ad-hoc signing and Calendar permission, are in [docs/RELEASING.md](docs/RELEASING.md).
+
 ## Where code goes
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first. In short:
@@ -84,6 +86,7 @@ rules below are the ones review keeps coming back to.
 - Every change to core logic or a store comes with a test that would catch a regression users could notice.
 - Store tests use the fakes and `AppModel.Dependencies.test(_:)`. File-safety tests use real temporary directories.
 - EventKit, the Keychain, the global hotkey, IME and caret rendering are checked by hand. Follow [docs/TESTING.md](docs/TESTING.md) and say in the PR which checks you ran.
+- After a main-window UI change, render the snapshots of the screens you touched and look at them in light and dark: `DW_SNAPSHOT_DIR=<absolute dir> swift test --filter ScreenSnapshotTests` (add `DW_SNAPSHOT_FILTER=<screen>`). It is opt-in; plain `swift test` writes nothing. See [docs/TESTING.md](docs/TESTING.md#screen-snapshots).
 
 ## Vault safety invariants
 
@@ -101,4 +104,4 @@ Any change that touches notes must keep all of these true:
 - Keep commits small and focused. Write the subject in the imperative ("Fix …", "Add …").
 - Update `CHANGELOG.md` under **Unreleased** for any change a user could notice.
 - Update `README.md` and `docs/ARCHITECTURE.md` when behaviour or structure changes.
-- CI must pass: lint (swift-format, SwiftLint) → build → test → bundle → `Info.plist` usage-string check.
+- CI must pass: lint (swift-format, SwiftLint, shell syntax) → build → test → bundle → `Info.plist` usage-string, version and signing-script checks.

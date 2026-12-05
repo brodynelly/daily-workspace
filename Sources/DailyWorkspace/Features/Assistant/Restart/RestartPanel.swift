@@ -1,10 +1,10 @@
 import DailyCore
 import SwiftUI
 
-/// A project's latest accepted restart record: the decision, the next exact action, when it was accepted, and
-/// its sources, each flagged when the file changed since it was read (hashes computed off the main actor).
-/// "Draft a new one" asks the Assistant and opens the review. Self-contained: it needs only the environment's
-/// `AppModel`.
+/// Where you left off on a project: its latest accepted restart record (the decision, the next exact action,
+/// when it was accepted, and its sources, each flagged when the file changed since it was read; hashes computed
+/// off the main actor). "Draft a new one" asks the Assistant and opens the review. Self-contained: it needs only
+/// the environment's `AppModel`. The ledger and the code keep the name "restart record".
 struct RestartPanel: View {
     let slug: String
     /// Inside another card (Projects detail), the panel is ruled off as a subpanel instead of a nested card.
@@ -48,17 +48,17 @@ struct RestartPanelContent: View {
     }
 
     var body: some View {
-        Panel("Restart record", description: description, variant: embedded ? .subpanel : .card) {
+        Panel(Self.title, variant: embedded ? .subpanel : .card) {
             Button("Draft a new one") { flow.start(project: slug, assistant: assistant) }
                 .buttonStyle(.workspace(.secondary, size: .small))
                 .disabled(draftBlocker != nil || assistant.isStreaming || flow.isDrafting)
-                .help(draftBlocker ?? "Draft a restart record for \(slug) and review it before anything is saved")
+                .help(draftBlocker ?? "Draft where you left off on \(slug), and review it before anything is saved")
         } content: {
             content
             if flow.isDrafting {
                 HStack(spacing: Space.s2) {
                     StreamingDots()
-                    Text("Drafting a restart record…").textRole(.bodySmall, lineBox: false)
+                    Text("Drafting where you left off…").textRole(.bodySmall, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                 }
             }
@@ -74,21 +74,22 @@ struct RestartPanelContent: View {
         .restartReview(flow, restarts: restarts)
     }
 
-    private var description: String {
-        "The decision and next exact action from the last accepted session, with the files it was based on."
-    }
+    /// The section's user-facing name. The ledger and the code keep "restart record".
+    static let title = "Where you left off"
 
     /// Why a new draft can't be asked for, or nil.
     private var draftBlocker: String? {
         if !preferences.assistantEnabled { return "Turn on the Assistant in Settings → AI to draft one." }
-        if !key.isSaved { return "Save an Anthropic API key in Settings → AI to draft one." }
+        if !key.isSaved {
+            return "Save an \(preferences.assistantProvider.title) API key in Settings → AI to draft one."
+        }
         return nil
     }
 
     @ViewBuilder private var content: some View {
         switch load {
         case .loading:
-            Text("Reading the restart ledger…").textRole(.bodySmall, lineBox: false).foregroundStyle(Theme.inkMuted)
+            Text("Reading the last record…").textRole(.bodySmall, lineBox: false).foregroundStyle(Theme.inkMuted)
         case .failed(let reason):
             ReasonNote(reason, tone: .danger, next: "Check that restart-ledger.jsonl in the app folder is readable.")
         case .loaded(let latest):
@@ -96,8 +97,10 @@ struct RestartPanelContent: View {
                 RestartRecordView(record: record, checks: latest.checks)
             } else {
                 EmptyState(
-                    "No restart record yet",
-                    description: "Accept a drafted record to keep the decision and the next exact action here.")
+                    "Nothing recorded yet",
+                    description:
+                        "Draft one from a conversation, then accept it to keep the decision and the next exact action "
+                        + "here.")
             }
             if !latest.skippedLines.isEmpty { SkippedLinesNote(lines: latest.skippedLines) }
         }
@@ -125,7 +128,7 @@ struct RestartRecordView: View {
                 FactRow("Accepted") {
                     Text(record.acceptedAt.formatted(date: .abbreviated, time: .shortened))
                 }
-                FactRow("Record") { ShortId(record.id.uuidString, kind: "restart record ID") }
+                FactRow("Record") { ShortId(record.id.uuidString, kind: "record ID") }
             }
             VStack(alignment: .leading, spacing: Space.s2) {
                 Text("Sources").textRole(.label, lineBox: false).foregroundStyle(Theme.ink)

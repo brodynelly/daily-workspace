@@ -259,6 +259,27 @@ final class AgentVaultChangesTests: XCTestCase {
     }
 }
 
+extension AgentVaultChangesTests {
+    func testUnreadableQueueIsMovedAsideAndNeverOverwritten() throws {
+        settings.writeApproval = .review
+        let original = makeChanges()
+        _ = try original.propose(.create(path: "00-inbox/first.md", text: "first"), summary: "", run: chat)
+        let damaged = Data("unreadable queue".utf8)
+        try damaged.write(to: store.url)
+        let reopened = makeChanges()
+        XCTAssertNotNil(reopened.storageError, "an unreadable queue is reported, never shown as empty history")
+
+        _ = try reopened.propose(.create(path: "00-inbox/new.md", text: "new"), summary: "", run: chat)
+        XCTAssertEqual(reopened.pending.map(\.path), ["00-inbox/new.md"])
+        let folder = store.url.deletingLastPathComponent()
+        let aside = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+            .filter { $0.hasPrefix("changes.corrupt-") }
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try Data(contentsOf: folder.appendingPathComponent(try XCTUnwrap(aside.first))), damaged)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("00-inbox/new.md").path))
+    }
+}
+
 @MainActor
 private final class FakeOpenNote: OpenNoteEditing {
     var relativePath: String?

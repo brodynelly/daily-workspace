@@ -8,7 +8,7 @@ import SwiftUI
 /// Routes shared by the reusable Pascal panel and its workspace actions.
 enum QuickPanelRoute: String, CaseIterable, Identifiable {
     case home, agents, sessions, files, projects, workspaces, ssh, tmux, shortcuts, attention, system, monitor, music
-    case calendar
+    case calendar, daily, usage
 
     var id: Self { self }
 
@@ -28,6 +28,8 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "Monitor"
         case .music: "Turbo Music"
         case .calendar: "Calendar"
+        case .daily: "Daily note"
+        case .usage: "Usage"
         }
     }
 
@@ -47,6 +49,8 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         case .monitor: "gauge.with.dots.needle.67percent"
         case .music: "music.note"
         case .calendar: "calendar"
+        case .daily: "note.text"
+        case .usage: "chart.bar"
         }
     }
 
@@ -54,11 +58,11 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
         switch self {
         case .home, .system, .shortcuts: .today
         case .agents, .sessions, .tmux, .ssh: .assistant
-        case .files: .notes
+        case .files, .daily: .notes
         case .projects, .workspaces: .projects
         case .attention: .openLoops
         case .calendar: .calendar
-        case .music, .monitor: nil
+        case .music, .monitor, .usage: nil
         }
     }
 }
@@ -72,6 +76,8 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     @Published var query = "" { didSet { updateRows() } }
     @Published var shortcutTool: String?
     @Published var workspacePath: String? { didSet { if workspacePath != oldValue { workspacePathChanged() } } }
+    /// The agent session whose board is open (`MergedSession.id`).
+    @Published var sessionPage: String?
     /// The workspace page's tab: Overview (dashboard and actions), Git, or Harness.
     @Published var workspaceTab: QuickPanelWorkspaceTab = .overview
     @Published var attentionPreview: String?
@@ -103,6 +109,8 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     let palette = QuickPanelCommandPalette()
     let insights = QuickPanelWorkspaceInsights(), monitor = QuickPanelMonitor()
     let aiPopup = QuickPanelAIPopup(), gitHub = QuickPanelGitHub(), harness = QuickPanelHarness()
+    let daily = QuickPanelDaily(), agentSessions = QuickPanelAgentSessions()
+    let sessionAttention = QuickPanelSessionAttention()
 
     var isVisible: Bool { panel.isVisible }
     /// The search pane stays hidden until `?`, Find or typing asks for it; a live query keeps it on screen.
@@ -200,13 +208,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
             }
         }
         if !isVisible {
-            dataProvider.startWatching { [weak self] change in
-                guard let self else { return }
-                switch change {
-                case .shortcuts: self.updateRows()
-                case .palette: self.installBackground()
-                }
-            }
+            startWatchingSources()
             music.setVisible(route == .music)
             refresh()
         } else {
@@ -229,8 +231,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     func hide(restoreFocus: Bool) {
         guard isVisible else { return }
         palette.close()
-        dataProvider.stopWatching()
-        dataProvider.cancelRefresh()
+        stopWatchingSources()
         refreshGeneration += 1
         music.setVisible(false)
         panel.orderOut(nil)
@@ -311,10 +312,13 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
             DispatchQueue.main.async { [weak self] in self?.updateRows() }
         }.store(in: &subscriptions)
         Task { await attention.start() }
+        configureSessionAttention()
         installBackground()
         if isVisible { refresh() }
     }
+}
 
+extension QuickPanelController {
     func loadCalendar() {
         calendarSnapshot = model?.calendar.todayAgenda()
         updateRows()
@@ -332,7 +336,6 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
             } catch { self.reportError(error.localizedDescription) }
         }
     }
-
 }
 
 extension QuickPanelController {
@@ -388,4 +391,9 @@ extension QuickPanelController {
             panel.contentView = background
         }
     }
+}
+
+extension QuickPanelController {
+    /// The configured dotfiles checkout, for helpers that run its Kitty scripts.
+    var dotfilesDirectory: URL { URL(fileURLWithPath: configuration.dotfiles, isDirectory: true) }
 }

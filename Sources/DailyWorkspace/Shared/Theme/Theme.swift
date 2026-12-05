@@ -98,36 +98,60 @@ enum Space {
     static let xl: CGFloat = 32
 }
 
-/// Control, layout and component sizes (tokens-scale.css, tokens-motion.css, tokens-depth.css).
+/// Control, layout and component sizes, on the macOS scale.
 enum Metrics {
-    /// Control heights: compact (text buttons), default, large (page-header actions).
-    static let controlSm: CGFloat = 28
-    static let controlMd: CGFloat = 32
-    static let controlLg: CGFloat = 40
-    static let controlPadX: CGFloat = 18
-    static let controlPadXLg: CGFloat = 22
+    /// Heights of the app's own controls (fields, toggles, rows of key caps): small, regular, large. Push
+    /// buttons are native (`WorkspaceButtonStyle`) and take their height from the control size.
+    static let controlSm: CGFloat = 22
+    static let controlMd: CGFloat = 28
+    static let controlLg: CGFloat = 32
 
+    /// The native sidebar column: its minimum, ideal and maximum widths.
+    static let sidebarMinWidth: CGFloat = 180
+    static let sidebarIdealWidth: CGFloat = 210
+    static let sidebarMaxWidth: CGFloat = 280
+    /// The detail column never gets narrower than this, so a page keeps one usable column.
+    static let detailMinWidth: CGFloat = 360
+    /// Below this window width the sidebar makes room for the AI inspector (it hides while the inspector is open).
+    static let threeColumnWidth: CGFloat = 1100
+    /// The AI inspector column: its minimum, ideal and maximum widths.
+    static let inspectorMinWidth: CGFloat = 280
+    static let inspectorIdealWidth: CGFloat = 340
+    static let inspectorMaxWidth: CGFloat = 460
+    /// A rail or list column inside a screen (the Calendar month rail and its popover, the Projects list). Not the
+    /// window's sidebar (`sidebarMinWidth`…`sidebarMaxWidth`).
     static let sidebarWidth: CGFloat = 240
-    static let assistantInspectorWidth: CGFloat = 380
-    static let assistantSplitWidth: CGFloat = 1180
-    static let topBarHeight: CGFloat = 56
-    static let contentMaxWidth: CGFloat = 1200
-    /// The page's padding inside the content column: 20 on top, 32 at the sides and bottom.
-    static let pagePadding = EdgeInsets(top: Space.s5, leading: Space.s8, bottom: Space.s8, trailing: Space.s8)
-    /// Readable width for a description sentence (about 72 characters at 16 pt).
-    static let measure: CGFloat = 640
-    static let paletteTriggerMaxWidth: CGFloat = 440
+    /// The centred page column (`Page(width: .regular)`).
+    static let contentMaxWidth: CGFloat = 1080
+    /// Reading content (`Page(width: .reading)`): an Assistant transcript, a note's text.
+    static let readingWidth: CGFloat = 720
+    /// The page's padding inside the detail column.
+    static let pagePadding = EdgeInsets(top: Space.s5, leading: Space.s6, bottom: Space.s6, trailing: Space.s6)
+    /// Readable width for a sentence of secondary text.
+    static let measure: CGFloat = 560
+    /// The toolbar's "Go to…" field: its width, and its shorter width (`ToolbarFit.wide`, `.regular`).
+    static let goToFieldWidth: CGFloat = 240
+    static let goToFieldCompactWidth: CGFloat = 170
+    /// The traffic lights and the sidebar toggle, which take the toolbar's leading edge while the sidebar is
+    /// hidden.
+    static let toolbarLeadingChrome: CGFloat = 150
+    /// The toolbar's room (right of the sidebar) at which `ToolbarFit` gives way: below `toolbarWideRoom` the Go
+    /// to… field shortens, below `toolbarRegularRoom` it becomes an icon, below `toolbarCompactRoom` the screen's
+    /// actions fold into a More menu. Ask AI and Capture always stay.
+    static let toolbarWideRoom: CGFloat = 900
+    static let toolbarRegularRoom: CGFloat = 760
+    static let toolbarCompactRoom: CGFloat = 560
 
     static let borderWidth: CGFloat = 1
     static let ruleWidth: CGFloat = 3
     static let markSize: CGFloat = 8
     static let markStroke: CGFloat = 2
     static let iconSize: CGFloat = 16
-    static let rowHeight: CGFloat = 40
+    static let rowHeight: CGFloat = 32
     static let badgeHeight: CGFloat = 20
-    static let kbdSize: CGFloat = 20
-    static let factsTerm: CGFloat = 150
-    static let emptyDescriptionMax: CGFloat = 360
+    static let kbdSize: CGFloat = 18
+    static let factsTerm: CGFloat = 140
+    static let emptyDescriptionMax: CGFloat = 480
     /// Sheet widths (`FormSheet.Width`): a short form, a review with editable fields, a side-by-side comparison.
     static let sheetFormWidth: CGFloat = 480
     static let sheetReviewWidth: CGFloat = 640
