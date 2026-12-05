@@ -283,6 +283,13 @@ extension OpenLoopsView {
                     Button(fix.title) { perform(fix) }.buttonStyle(.secondary)
                 }
             }
+        } else if screen == .mail, unreadSources.isEmpty, filter.isDefault, filter.query.isEmpty,
+            filter.mailSplit == .all
+        {
+            // Inbox zero only when every Mail source was read: an unread source is unknown, never empty.
+            EmptyState(
+                "Inbox zero", description: "Every unread and flagged message is handled.", systemImage: "sun.max",
+                tone: .success)
         } else {
             EmptyState(
                 (filter.showDone ? "No items" : "Nothing open") + (filter.project.map { " for project:\($0)" } ?? ""),
