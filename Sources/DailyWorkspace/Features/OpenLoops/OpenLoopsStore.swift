@@ -2,18 +2,14 @@ import Combine
 import DailyCore
 import Foundation
 
-/// Mail is separate from the vault reader: it can only be constructed with the current opt-in.
-typealias MailOpenLoopFactory = @Sendable (Bool) -> MailOpenLoopReader
-
-/// Open loops from local tasks, reminders and opted-in Mail, in one read-only list.
+/// Open loops from local tasks and reminders, in one read-only list.
 ///
-/// Mail is read only after explicit opt-in and never retains subjects when disabled or inaccessible.
 /// Local tasks and reminders are reflected from their own stores independently of vault selection.
 /// A missing observation means the source has not been read yet.
 @MainActor
 final class OpenLoopsStore: ObservableObject {
     /// The sources this store reflects, in the order the UI lists them.
-    static let authorities: [LoopAuthority] = [.local, .reminders, .mail, .gmail]
+    static let authorities: [LoopAuthority] = [.local, .reminders]
 
     /// The latest observation of each source, with its real state.
     @Published private(set) var observations: [LoopAuthority: SourceObservation<[OpenLoop]>] = [:]
@@ -24,45 +20,24 @@ final class OpenLoopsStore: ObservableObject {
     /// The vault the file sources are read from.
     @Published private(set) var vaultRoot: URL?
 
-    /// Bumped by every refresh and every vault change. A file read started under an older value is discarded.
+    /// Bumped by every refresh and every vault change. A read started under an older value is discarded.
     private(set) var generation = 0
-    /// Counts Gmail reads, so only the newest one publishes.
-    private var gmailGeneration = 0
-    /// Also invalidated by consent changes, without discarding unrelated file and Reminders reads.
-    private var mailGeneration = 0
-    /// Synchronously revoked on opt-out, even if the detached read has not started yet.
-    private var mailAuthorization: MailReadAuthorization?
-    private(set) var mailEnabled: Bool
-    /// Reads the connected Gmail account (`GmailAccount.readLoops`); nil, or no account, leaves Gmail not connected.
-    var gmailRead: (@MainActor () async -> SourceObservation<[OpenLoop]>)?
 
     private let tasks: TaskStore
     private let reminders: RemindersService
-    private let makeMail: MailOpenLoopFactory
-    private let beforeMailRead: (@Sendable () -> Void)?
     private let now: () -> Date
     private let calendar: Calendar
     private var subscriptions: Set<AnyCancellable> = []
 
     init(
         tasks: TaskStore, reminders: RemindersService, vaultRoot: URL? = nil,
-        mailEnabled: Bool = false,
-        makeMail: @escaping MailOpenLoopFactory = { MailOpenLoopReader(enabled: $0) },
-        beforeMailRead: (@Sendable () -> Void)? = nil,
         calendar: Calendar = .current, now: @escaping () -> Date = Date.init
     ) {
         self.tasks = tasks
         self.reminders = reminders
         self.vaultRoot = vaultRoot
-        self.mailEnabled = mailEnabled
-        self.makeMail = makeMail
-        self.beforeMailRead = beforeMailRead
         self.calendar = calendar
         self.now = now
-        if !mailEnabled {
-            observations[.mail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
-        }
-        observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
         // `@Published` emits before the property changes, so each sink uses the emitted values.
         tasks.$tasks.combineLatest(tasks.$loadError)
             .sink { [weak self] list, loadError in self?.reflectTasks(list, loadError: loadError) }
@@ -76,81 +51,20 @@ final class OpenLoopsStore: ObservableObject {
 
     // MARK: Vault and refresh
 
-    /// Remove private metadata immediately on opt-out. Any in-flight Mail read is discarded even if it finishes
-    /// after consent changes again; an opt-in starts a fresh read on the next refresh.
-    func setMailEnabled(_ enabled: Bool) {
-        guard enabled != mailEnabled else { return }
-        mailAuthorization?.revoke()
-        mailAuthorization = nil
-        mailEnabled = enabled
-        mailGeneration += 1
-        observations[.mail] =
-            enabled
-            ? nil : SourceObservation(state: .unauthorized, value: [], observedAt: now())
-        rebuild()
-    }
-
-    /// Mail is independent of the vault and other sources; a consent change can refresh only this observation.
-    /// Discard previous subjects before the asynchronous permission/read boundary, even while rechecking.
-    func refreshMail(expectedVaultGeneration: Int? = nil) async {
-        guard expectedVaultGeneration.map({ $0 == self.generation }) ?? true else { return }
-        mailAuthorization?.revoke()
-        mailAuthorization = nil
-        mailGeneration += 1
-        let generation = mailGeneration
-        clearMailForRecheck()
-        guard mailEnabled else { return }
-        let authorization = MailReadAuthorization()
-        mailAuthorization = authorization
-        let reader = makeMail(true)
-        let beforeMailRead = beforeMailRead
-        let observation = await Task.detached(priority: .userInitiated) {
-            beforeMailRead?()
-            return reader.readLoops(now: Date(), authorization: authorization)
-        }.value
-        guard generation == mailGeneration,
-            expectedVaultGeneration.map({ $0 == self.generation }) ?? true
-        else { return }
-        mailAuthorization = nil
-        // Never use following(previous): denied or failed reads must discard subjects and success time.
-        observations[.mail] = observation
-        rebuild()
-    }
-
-    private func clearMailForRecheck() {
-        guard mailEnabled, observations[.mail] != nil else { return }
-        observations[.mail] = nil
-        rebuild()
-    }
-
     /// Update the selected vault without changing local tasks or Reminders observations.
     func setVaultRoot(_ root: URL?) {
         guard root?.standardizedFileURL != vaultRoot?.standardizedFileURL else { return }
         vaultRoot = root
         generation += 1
-        mailAuthorization?.revoke()
-        mailAuthorization = nil
-        mailGeneration += 1
         isRefreshing = false
-        observations[.mail] =
-            mailEnabled
-            ? nil : SourceObservation(state: .unauthorized, value: [], observedAt: now())
         rebuild()
     }
 
-    /// Refresh Reminders without requesting access; read Mail only when opted in.
-    /// A newer refresh or vault change supersedes any earlier result.
+    /// Refresh Reminders without requesting access. A newer refresh or vault change supersedes any earlier result.
     func refresh() async {
         guard !Task.isCancelled else { return }
         generation += 1
         let generation = generation
-        mailAuthorization?.revoke()
-        mailAuthorization = nil
-        mailGeneration += 1
-        // The task may not start until later: hide old Mail subjects synchronously with the recheck.
-        clearMailForRecheck()
-        let mailRead = Task { await refreshMail(expectedVaultGeneration: generation) }
-        async let gmailRead: Void = refreshGmail()
         isRefreshing = true
         reminders.updateStatus()
         if reminders.status == .authorized { await reminders.refresh() }
@@ -158,27 +72,6 @@ final class OpenLoopsStore: ObservableObject {
             rebuild()
             isRefreshing = false
         }
-        // A slow Mail response does not delay publishing unrelated owners.
-        await mailRead.value
-        await gmailRead
-    }
-
-    /// Reads Gmail when an account is connected. Without one, Gmail is "not connected" (unauthorized), never empty.
-    func refreshGmail() async {
-        guard !Task.isCancelled else { return }
-        guard let gmailRead else {
-            gmailGeneration += 1
-            observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
-            rebuild()
-            return
-        }
-        // An overtaken read could restore old subjects, and cancellation can return partial metadata.
-        gmailGeneration += 1
-        let expected = gmailGeneration
-        let observation = await gmailRead()
-        guard expected == gmailGeneration, !Task.isCancelled else { return }
-        observations[.gmail] = observation
-        rebuild()
     }
 }
 

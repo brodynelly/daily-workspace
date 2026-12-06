@@ -90,7 +90,7 @@ final class SettingsPersistenceTests: XCTestCase {
         let settings = WorkspaceSettings(
             vaultBookmark: Data([1, 2, 3]), vaultPath: "/Users/me/vault", dailyFolder: "250-daily",
             dailyFilename: "YYYY-MM-DD", caretPreset: .comet, showNotePreview: true,
-            recentNotes: ["a.md", "b.md"], mailEnabled: true, quickPanelClipboardEnabled: true,
+            recentNotes: ["a.md", "b.md"], quickPanelClipboardEnabled: true,
             quickPanelTerminalBorderEnabled: true)
 
         try persistence.save(settings)
@@ -100,9 +100,9 @@ final class SettingsPersistenceTests: XCTestCase {
 
     func testHandEditedFileKeepsDefaultsForMissingKeysAndIgnoresUnknownOnes() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let retiredKey = "legacyChatModel"
+        let retiredKey = "mailEnabled"
         let json = """
-            {"dailyFolder": "250-daily", "caretPreset": "warp", "\(retiredKey)": "old/model", "fromTheFuture": 1}
+            {"dailyFolder": "250-daily", "caretPreset": "warp", "\(retiredKey)": true, "fromTheFuture": 1}
             """
         try Data(json.utf8).write(to: persistence.url)
 
@@ -115,7 +115,6 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.assistantModel, WorkspaceSettings.defaultAssistantModel)
         XCTAssertEqual(loaded.assistantProvider, .openRouter)
         XCTAssertEqual(loaded.openRouterModel, WorkspaceSettings.defaultOpenRouterModel)
-        XCTAssertFalse(loaded.mailEnabled)
         XCTAssertFalse(loaded.quickPanelClipboardEnabled)
         XCTAssertFalse(loaded.quickPanelTerminalBorderEnabled)
         try persistence.save(loaded)
@@ -126,14 +125,13 @@ final class SettingsPersistenceTests: XCTestCase {
     func testMalformedConsentValuesStayDisabledWithoutDiscardingOtherSettings() throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let json = """
-            {"dailyFolder": "250-daily", "mailEnabled": "true",
+            {"dailyFolder": "250-daily",
              "quickPanelClipboardEnabled": 1, "quickPanelTerminalBorderEnabled": {"enabled": true}}
             """
         try Data(json.utf8).write(to: persistence.url)
 
         let loaded = try XCTUnwrap(try persistence.load())
         XCTAssertEqual(loaded.dailyFolder, "250-daily")
-        XCTAssertFalse(loaded.mailEnabled)
         XCTAssertFalse(loaded.quickPanelClipboardEnabled)
         XCTAssertFalse(loaded.quickPanelTerminalBorderEnabled)
         try persistence.save(loaded)

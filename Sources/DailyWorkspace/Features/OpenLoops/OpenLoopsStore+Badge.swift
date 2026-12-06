@@ -2,8 +2,8 @@ import DailyCore
 import Foundation
 
 extension OpenLoopsStore {
-    /// The sources the Open Loops screen lists, and so the only ones its badge counts: local tasks. Mail and
-    /// Reminders have their own screens (`AppSection.loopAuthorities`). `WorkspaceShellTests` pins the list.
+    /// The sources the Open Loops screen lists, and so the only ones its badge counts: local tasks. Reminders
+    /// has its own screen (`AppSection.loopAuthorities`). `WorkspaceShellTests` pins the list.
     static var badgeAuthorities: [LoopAuthority] { AppSection.openLoops.loopAuthorities ?? [] }
 
     /// The Open Loops sidebar badge: open items that need you from the sources Open Loops lists
@@ -28,8 +28,7 @@ extension OpenLoopsStore {
         return total
     }
 
-    /// Why `needsYouCount` cannot be exact, in a few words for Today's count ("Mail read capped at 100",
-    /// "Reminders not read yet"): the first source, in list order, that hides the badge. Nil while the count is
+    /// Why `needsYouCount` cannot be exact, in a few words for Today's count ("Reminders not read yet"): the first source, in list order, that hides the badge. Nil while the count is
     /// exact.
     var needsYouGap: String? {
         for authority in Self.badgeAuthorities {
@@ -39,8 +38,7 @@ extension OpenLoopsStore {
             case .empty, .populated, .unauthorized, .unsupported:
                 continue
             case .partial:
-                return authority == .mail && MailOpenLoopReader.isCapped(observation)
-                    ? "Mail read capped at \(MailOpenLoopReader.maximumRows)" : "\(name) read in part"
+                return "\(name) read in part"
             case .unavailable, .uninitialized, .refused:
                 return "\(name) not read"
             }
@@ -52,10 +50,6 @@ extension OpenLoopsStore {
     /// status (a flagged message, not an unread one).
     nonisolated static func needsYou(_ loop: OpenLoop) -> Bool {
         guard !loop.isDoneInSource else { return false }
-        switch loop.authority {
-        case .local, .reminders, .luuna: return true
-        case .mail: return loop.nativeStatus == MailOpenLoopReader.flaggedStatus
-        case .gmail: return MailMessageAction.isFlagged(loop)
-        }
+        return true
     }
 }

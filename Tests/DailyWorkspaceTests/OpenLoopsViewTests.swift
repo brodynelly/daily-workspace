@@ -12,8 +12,6 @@ final class LoopToneTests: XCTestCase {
     func testNativeOwnerStatusesNeverTurnARunIntoATicket() {
         XCTAssertEqual(tone(.local, "open"), .neutral, "An ordinary open task does not shout")
         XCTAssertEqual(tone(.reminders, "incomplete"), .neutral, "An ordinary reminder does not shout")
-        XCTAssertEqual(tone(.mail, "unread"), .neutral, "Mail does not infer task status")
-        XCTAssertEqual(tone(.mail, MailOpenLoopReader.flaggedStatus), .neutral)
         XCTAssertEqual(tone(.local, "completed"), .neutral)
         XCTAssertEqual(tone(.reminders, "completed"), .neutral)
         XCTAssertEqual(tone(.luuna, "completed"), .neutral, "A completed run is not a closed ticket")
@@ -56,14 +54,13 @@ final class OpenLoopsFilterTests: XCTestCase {
             loop(.local, "local-1", project: "beta"),
             loop(.local, "local-2", project: "beta", status: "completed", done: true),
             loop(.reminders, "r1", status: "incomplete"),
-            loop(.mail, "m1", status: "unread"),
             loop(.luuna, "run-1", project: "alpha", status: "completed", done: true),
         ]
     }
 
     func testTheDefaultFilterHidesDoneItemsAndKeepsOrder() {
         let shown = OpenLoopsFilter().apply(to: loops)
-        XCTAssertEqual(shown.map(\.title), ["local-1", "r1", "m1"])
+        XCTAssertEqual(shown.map(\.title), ["local-1", "r1"])
         XCTAssertFalse(shown.contains { $0.isDoneInSource })
     }
 
@@ -76,16 +73,15 @@ final class OpenLoopsFilterTests: XCTestCase {
         XCTAssertEqual(filter.apply(to: loops).map(\.title), ["local-1", "local-2"])
         filter = OpenLoopsFilter(source: .all, project: "alpha", showDone: true)
         XCTAssertEqual(filter.apply(to: loops).map(\.title), ["run-1"])
-        XCTAssertEqual(OpenLoopsFilter(source: .mail).apply(to: loops).map(\.title), ["m1"])
+        XCTAssertEqual(OpenLoopsFilter(source: .reminders).apply(to: loops).map(\.title), ["r1"])
     }
 
     func testProjectsAreOnlySlugsStatedByOwners() {
         XCTAssertEqual(OpenLoopsFilter.projects(in: loops), ["alpha", "beta"])
-        XCTAssertEqual(LoopSourceFilter.allCases.map(\.title), ["All", "Local", "Reminders", "Luuna", "Mail", "Gmail"])
+        XCTAssertEqual(LoopSourceFilter.allCases.map(\.title), ["All", "Local", "Reminders", "Luuna"])
     }
 
     func testExternalRowsHaveNoActions() {
-        XCTAssertEqual(loop(.mail, "m1").ownerActions, [])
         XCTAssertEqual(loop(.luuna, "run-1").ownerActions, [])
     }
 
@@ -150,12 +146,6 @@ final class OpenLoopsFilterTests: XCTestCase {
         XCTAssertEqual(
             allDay.dateWords(today: today, calendar: calendar), ["Due Jan 3, 2027"],
             "A reminder due at midnight has no time, as its source text says")
-
-        let mail = OpenLoop(
-            authority: .mail, nativeID: "m1", title: "Invoice", kind: "message", nativeStatus: "Flagged",
-            isDoneInSource: false, deadline: LoopDate(year: 2026, month: 11, day: 24, raw: "2026-11-24"),
-            observedAt: now)
-        XCTAssertEqual(mail.dateWords(today: today, calendar: calendar), [], "Mail has no owner dates here")
     }
 
     @MainActor func testTheMetaLineSaysTheDateThenItsTimingThenOtherFacts() {
@@ -176,20 +166,18 @@ final class OpenLoopsKeyboardTests: XCTestCase {
             isDoneInSource: done, observedAt: now)
     }
 
-    @MainActor func testSpaceTogglesLocalTasksAndMailGroupsButOnlyAsksAboutAReminder() {
+    @MainActor func testSpaceTogglesLocalTasksButOnlyAsksAboutAReminder() {
         let task = loop(.local, status: "open")
-        XCTAssertEqual(OpenLoopsList.spaceAction(for: task, id: task.id), .toggleTask)
+        XCTAssertEqual(OpenLoopsList.spaceAction(for: task), .toggleTask)
         let done = loop(.local, status: "completed", done: true)
-        XCTAssertEqual(OpenLoopsList.spaceAction(for: done, id: done.id), .toggleTask, "Reopen toggles back")
+        XCTAssertEqual(OpenLoopsList.spaceAction(for: done), .toggleTask, "Reopen toggles back")
         let reminder = loop(.reminders, status: "incomplete")
         XCTAssertEqual(reminder.ownerActions, [.completeReminder], "The checkbox and menu still complete it")
         XCTAssertEqual(
-            OpenLoopsList.spaceAction(for: reminder, id: reminder.id), .confirmReminder,
+            OpenLoopsList.spaceAction(for: reminder), .confirmReminder,
             "Completing a reminder writes to Apple Reminders and cannot be undone here, so Space asks first")
-        let mail = loop(.mail, status: MailOpenLoopReader.flaggedStatus)
-        XCTAssertNil(OpenLoopsList.spaceAction(for: mail, id: mail.id))
-        XCTAssertEqual(OpenLoopsList.spaceAction(for: nil, id: "subject:[dw] issue …"), .toggleGroup)
-        XCTAssertNil(OpenLoopsList.spaceAction(for: nil, id: "mail:unknown"))
+        XCTAssertNil(OpenLoopsList.spaceAction(for: loop(.luuna, status: "ready")))
+        XCTAssertNil(OpenLoopsList.spaceAction(for: nil))
     }
 }
 

@@ -123,7 +123,7 @@ final class AssistantWiringTests: XCTestCase {
 
     // MARK: list_open_loops
 
-    func testOpenLoopsKeepLocalNativeStatusAndExcludeMailFromAssistant() async throws {
+    func testOpenLoopsKeepLocalNativeStatus() async throws {
         let model = makeModel()
         model.tasks.add(title: "Draft the proposal", due: nil)
         model.tasks.add(title: "Request review", due: nil)
@@ -132,10 +132,8 @@ final class AssistantWiringTests: XCTestCase {
         XCTAssertEqual(model.openLoops.vaultRoot?.standardizedFileURL, root.standardizedFileURL)
         await model.openLoops.refresh()
         XCTAssertEqual(model.openLoops.observations[.local]?.state, .populated)
-        XCTAssertEqual(model.openLoops.observations[.mail]?.state, .unauthorized)
         let unavailable = await context.unreadableLoopSources()
         XCTAssertNil(unavailable["local"])
-        XCTAssertNil(unavailable["mail"])
 
         let local = try await context.openLoops(source: "local", project: nil, status: nil)
         XCTAssertEqual(local.map(\.status), ["open", "open"])
@@ -143,7 +141,7 @@ final class AssistantWiringTests: XCTestCase {
         let open = try await context.openLoops(source: nil, project: nil, status: "open")
         XCTAssertEqual(Set(open.map(\.title)), ["Draft the proposal", "Request review"])
         let mail = await refusal { _ = try await context.openLoops(source: "mail", project: nil, status: nil) }
-        XCTAssertTrue(mail?.contains("not available to the Assistant") == true)
+        XCTAssertEqual(mail, "There is no source mail.")
     }
 
     func testUnreadableSourcesAreUnknownButRetiredSourcesAreNotOffered() async throws {

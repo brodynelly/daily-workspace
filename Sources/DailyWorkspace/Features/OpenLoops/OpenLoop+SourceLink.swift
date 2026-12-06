@@ -19,7 +19,7 @@ extension OpenLoop {
             }
         case .reminders:
             return .reminder(String(id.dropFirst(LoopAuthority.reminders.rawValue.count + 1)))
-        case .luuna, .mail, .gmail:
+        case .luuna:
             return nil
         }
     }

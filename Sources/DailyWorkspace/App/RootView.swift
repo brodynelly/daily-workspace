@@ -120,7 +120,6 @@ struct RootView: View {
         case .calendar: CalendarView()
         case .assistant: AssistantView()
         case .feed: FeedView()
-        case .mail: OpenLoopsView(screen: .mail)
         case .reminders: OpenLoopsView(screen: .reminders)
         }
     }

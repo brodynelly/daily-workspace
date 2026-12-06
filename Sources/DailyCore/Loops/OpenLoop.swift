@@ -5,11 +5,6 @@ public enum LoopAuthority: String, Codable, CaseIterable, Hashable, Sendable {
     case local
     case reminders
     case luuna
-    case mail
-    case gmail
-
-    /// Apple Mail or Gmail: message metadata, never sent to the Assistant.
-    public var isMail: Bool { self == .mail || self == .gmail }
 }
 
 /// A date as the owning source wrote it; exact instants, when available, are also kept in `instant`.

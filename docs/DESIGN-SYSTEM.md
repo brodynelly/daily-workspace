@@ -157,9 +157,9 @@ changed, so a later pass knows what is deliberate:
   screen tiles were added. `DesignSystemTests` and `PlaygroundThemeTests` check AA text, 3:1 control edges and
   tile glyphs in both appearances.
 - The sidebar is no longer a native source list: it is a custom rail so the current screen can be a card with its
-  tile tipped. It keeps `AppSection` order (⌘1…⌘9 match), the selected trait for VoiceOver, a focus ring on the
+  tile tipped. It keeps `AppSection` order (⌘1…⌘8 match), the selected trait for VoiceOver, a focus ring on the
   current row and Up/Down while it has keyboard focus.
-- `.card` panels, `Tray`, Today's sections, the Open Loops/Mail/Reminders list, the Calendar week and the board's
+- `.card` panels, `Tray`, Today's sections, the Open Loops/Reminders list, the Calendar week and the board's
   tickets are Playground cards; the board's lanes sit on the lavender fill.
 - Batch 1 of the full migration (2026-12-05): Playroom washes on Today, the Projects list, board lanes and the
   Expertise, Prompts and Roots cards; Settings as a floating dialog; the toolbar on the page lavender.

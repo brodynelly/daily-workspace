@@ -4,7 +4,7 @@ import Foundation
 
 // The Sentinel's snapshot builder (docs/SENTINEL.md): the app's adapters mapped to plain values for the detectors.
 // Read-only. Every area gets an explicit source state, and an area that could not be read is `.unavailable`, never
-// empty. Mail, Gmail and Org are never read here. Vault content is read only under `VaultScope.standard`, off the main
+// empty. Org is never read here. Vault content is read only under `VaultScope.standard`, off the main
 // actor, and stays on this Mac.
 extension AppModel {
     /// Days of daily notes read for `commitments.loose-end`, besides today's.
@@ -17,7 +17,7 @@ extension AppModel {
         await addSentinelVault(to: &snapshot)
         addSentinelCalendar(to: &snapshot)
         await addSentinelLuuna(to: &snapshot)
-        // Reminders only refresh on activation otherwise; this never asks for access and never touches Mail or Gmail.
+        // Reminders only refresh on activation otherwise; this never asks for access.
         await reminders.refresh()
         addSentinelLoops(to: &snapshot)
         await addSentinelSessions(to: &snapshot)
@@ -243,8 +243,8 @@ extension AppModel {
             inProgressCount: own.filter { $0.status == "in_progress" }.count)
     }
 
-    /// Local tasks and Reminders only; Mail and Gmail loops never reach the Sentinel. Done items are left out, and
-    /// each source is its own area, available only when its latest read succeeded.
+    /// Local tasks and Reminders only. Done items are left out, and each source is its own area, available only when
+    /// its latest read succeeded.
     private func addSentinelLoops(to snapshot: inout SentinelSnapshot) {
         let feeds = [
             SentinelLoopFeed(authority: .local, source: .task, area: .tasks, problem: "Tasks could not be read."),

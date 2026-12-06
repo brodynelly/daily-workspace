@@ -9,14 +9,14 @@ import XCTest
 final class DesignSystemTests: XCTestCase {
     // MARK: Screens
 
-    func testSectionsAreTheNineScreensInOrder() {
+    func testSectionsAreTheEightScreensInOrder() {
         XCTAssertEqual(
             AppSection.allCases.map(\.title),
-            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed", "Mail", "Reminders"])
+            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed", "Reminders"])
     }
 
     @MainActor
-    func testDefaultSectionShortcutsAreCommandOneToNine() throws {
+    func testDefaultSectionShortcutsAreCommandOneToEight() throws {
         let preferences = Preferences(store: InMemorySettings())
         for (index, section) in AppSection.allCases.enumerated() {
             let command = AppCommand.go(section)

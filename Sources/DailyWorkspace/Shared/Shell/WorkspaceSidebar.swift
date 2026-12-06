@@ -75,7 +75,6 @@ extension AppSection {
         case .calendar: return .tileCalendar
         case .assistant: return .tileAssistant
         case .feed: return .tileFeed
-        case .mail: return .tileMail
         case .reminders: return .tileReminders
         }
     }
@@ -84,7 +83,7 @@ extension AppSection {
     var tileGlyphToken: ColorToken { .ink }
 }
 
-/// The main window's sidebar rail: the app's wordmark, the nine screens in `AppSection` order (so ⌘1…⌘9 match
+/// The main window's sidebar rail: the app's wordmark, the eight screens in `AppSection` order (so ⌘1…⌘8 match
 /// what you see), each led by a monochrome outlined symbol, then Settings and the vault capsule pinned at the
 /// bottom. Up and Down move between screens while the rail has keyboard focus, like a source list. A badge
 /// appears only where its count is meaningful and exact.

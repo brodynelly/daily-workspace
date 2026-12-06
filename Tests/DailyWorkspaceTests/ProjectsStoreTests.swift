@@ -290,6 +290,8 @@ final class AppModelLuunaTests: XCTestCase {
         XCTAssertEqual(model.openLoops.vaultRoot, model.projects.vaultRoot)
         await model.openLoops.refresh()
         await model.projects.refresh()
+        // The vault change starts its own refresh, which can supersede the one awaited here.
+        try await waitUntil { !model.projects.isRefreshing }
         XCTAssertEqual(model.openLoops.observations[.local]?.state, .empty)
         XCTAssertEqual(model.projects.hubs?.value.count, 2)
     }

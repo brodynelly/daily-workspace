@@ -35,20 +35,17 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertTrue(items.allSatisfy { $0.loop.authority == .local })
     }
 
-    func testDueTodayDropsUndatedAndLuunaAndMailEvenWhenHandedThem() {
+    func testDueTodayDropsUndatedAndLuunaEvenWhenHandedThem() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let date = LoopDate(year: 2026, month: 11, day: 12, raw: "2026-11-12")
         let run = OpenLoop(
             authority: .luuna, nativeID: "run-1", title: "Completed run", kind: "run",
             nativeStatus: "completed", isDoneInSource: true, scheduled: date, observedAt: now)
-        let mail = OpenLoop(
-            authority: .mail, nativeID: "message-1", title: "Unread message", kind: "message",
-            nativeStatus: "unread", isDoneInSource: false, deadline: date, observedAt: now)
         let undated = OpenLoop(
             authority: .local, nativeID: "x", title: "Undated", kind: "task", nativeStatus: "open",
             isDoneInSource: false, observedAt: now)
 
-        XCTAssertTrue(TodayDue.items(dueToday: [run, mail, undated], overdue: [run, mail], on: today).isEmpty)
+        XCTAssertTrue(TodayDue.items(dueToday: [run, undated], overdue: [run], on: today).isEmpty)
     }
 
     func testOpenAndDoneStatusesAreQuietAndTimingCarriesOverdueNeverSuccess() async throws {
@@ -87,8 +84,7 @@ final class TodayScreenTests: XCTestCase {
     func testNeedsYouMatchesTheSidebarBadgeInTheSnapshotFixtures() throws {
         let fixtures: [(String, SnapshotOptions)] = [
             ("populated", SnapshotOptions()),
-            ("mailHeavy", SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true)),
-            ("mailCouple", SnapshotOptions(mailRows: SnapshotMail.couple)),
+            ("remindersAllowed", SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)),
         ]
         for (name, options) in fixtures {
             let workspace = try SnapshotWorkspace(options: options, testCase: self)
@@ -99,10 +95,6 @@ final class TodayScreenTests: XCTestCase {
             XCTAssertEqual(tile.value, store.needsYouCount.map { $0.formatted() } ?? "—", name)
             XCTAssertEqual(tile.comparison, store.needsYouGap, name)
         }
-        let heavy = try SnapshotWorkspace(
-            options: SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true), testCase: self)
-        XCTAssertNotNil(heavy.model.openLoops.needsYouCount, "Capped Mail no longer hides the local-task count")
-        XCTAssertNil(heavy.model.openLoops.needsYouGap)
     }
 
     func testTodayNoteLocationRefusesWithoutAFolderAndReportsExistence() throws {

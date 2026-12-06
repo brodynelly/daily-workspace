@@ -23,51 +23,6 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsForm<EmptyView>.sideMargin(for: 550), 0)
     }
 
-    func testMailPermissionWordsForEveryState() {
-        let permission = { (enabled: Bool, state: SourceState?) in
-            PermissionsSettingsView.mailPermission(enabled: enabled, state: state)
-        }
-        XCTAssertEqual(permission(false, .populated).label, "Not checked")
-        XCTAssertEqual(permission(true, nil).label, "Not checked")
-        for state: SourceState in [.empty, .populated, .partial(issues: [])] {
-            XCTAssertEqual(permission(true, state).label, "Allowed")
-            XCTAssertEqual(permission(true, state).tone, .success, "Green only once macOS allowed the read")
-        }
-        XCTAssertEqual(permission(true, .unauthorized).label, "Not allowed")
-        XCTAssertEqual(permission(true, .unauthorized).tone, .attention)
-        for state: SourceState in [.unsupported, .unavailable(reason: "x"), .uninitialized, .refused(reason: "x")] {
-            XCTAssertEqual(permission(true, state).label, "Unknown")
-            XCTAssertEqual(permission(true, state).tone, .neutral)
-        }
-    }
-
-    func testMailSourceKeepsBlockedDistinctFromEmpty() {
-        let source = { (state: SourceState?) in
-            PermissionsSettingsView.mailSource(enabled: true, state: state, count: 3)
-        }
-        XCTAssertEqual(PermissionsSettingsView.mailSource(enabled: false, state: .populated, count: 3).label, "Off")
-        XCTAssertEqual(source(nil).label, "Not read")
-        XCTAssertEqual(source(.empty).label, "No matching messages")
-        XCTAssertEqual(source(.populated).label, "3 messages")
-        XCTAssertEqual(source(.partial(issues: [])).label, "Partial read")
-        XCTAssertEqual(source(.unauthorized).label, "Access not allowed")
-        XCTAssertEqual(source(.unauthorized).tone, .attention)
-        XCTAssertEqual(source(.unavailable(reason: "x")).label, "Unavailable")
-        XCTAssertEqual(source(.uninitialized).label, "Not set up")
-        XCTAssertEqual(source(.unsupported).label, "Unsupported")
-        XCTAssertEqual(source(.refused(reason: "x")).label, "Not read")
-        XCTAssertNotEqual(source(.empty).label, source(.unauthorized).label)
-    }
-
-    func testMailPermissionExplainsWhyItIsUnchecked() {
-        XCTAssertEqual(
-            PermissionsSettingsView.mailPermissionDescription(enabled: false, state: nil),
-            "Mail is off; no Automation permission is requested.")
-        XCTAssertEqual(
-            PermissionsSettingsView.mailPermissionDescription(enabled: true, state: nil),
-            "No Mail read has been requested yet; Automation access has not been checked.")
-    }
-
     func testAssistantSettingsNameWhereQuestionsAndKeysGo() {
         XCTAssertTrue(AISettingsView.enableDescription(for: .anthropic).hasSuffix("sent to Anthropic."))
         XCTAssertTrue(

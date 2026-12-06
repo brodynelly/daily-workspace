@@ -19,7 +19,7 @@
     <key>NSRemindersFullAccessUsageDescription</key>
     <string>Daily Workspace shows your reminders and lets you add and complete them when you choose.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Read flagged Mail metadata when you enable it, control Music, or request a restart only when you choose those actions.</string>
+    <string>Control Music, or request a restart, only when you choose those actions.</string>
     <key>NSBluetoothAlwaysUsageDescription</key>
     <string>Restart Bluetooth only when you choose BT Restart in the quick panel.</string>
     <key>NSMicrophoneUsageDescription</key>
