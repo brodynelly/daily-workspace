@@ -21,12 +21,19 @@ struct TodaySentinelSection: View {
             }
             .buttonStyle(.quiet)
             .controlSize(.small)
-            .disabled(!preferences.sentinel.enabled || !preferences.assistantEnabled)
-            .help("Check now")
+            .disabled(Self.checkNowBlocker(preferences) != nil)
+            .help(Self.checkNowBlocker(preferences) ?? "Check now")
             .accessibilityLabel("Check for holes now")
         } content: {
             findingContent(findings)
         }
+    }
+
+    /// Why Check now can't run, or nil when it can. A disabled button always says what would enable it.
+    static func checkNowBlocker(_ preferences: Preferences) -> String? {
+        if !preferences.assistantEnabled { return "Turn on the Assistant in Settings → AI to check now" }
+        if !preferences.sentinel.enabled { return "Turn on the Sentinel in Settings → AI to check now" }
+        return nil
     }
 
     private func findingContent(_ findings: [SentinelFinding]) -> some View {

@@ -135,14 +135,19 @@ struct AssistantConnect: View {
     }
 
     private var disclosure: String {
-        if key.engine == .luuna {
-            return "Questions and the notes, tasks and events the Assistant reads are sent to Luuna's agent host, "
-                + "which asks Anthropic with its own key. Nothing is sent until you turn it on and save the Luuna "
-                + "agent token."
+        Self.disclosure(engine: key.engine, provider: preferences.assistantProvider)
+    }
+
+    /// What is sent, to whom, and what must happen first. With the Luuna engine the questions go through Luuna's
+    /// agent host to the selected provider, on Luuna's own key for it (for OpenRouter, the one Settings → AI can
+    /// hand to Luuna).
+    static func disclosure(engine: AssistantEngine, provider: AssistantProvider) -> String {
+        let route = provider == .openRouter ? "OpenRouter and its selected model provider" : "Anthropic"
+        if engine == .luuna {
+            return "Questions and the notes, tasks and events the Assistant reads are sent to Luuna's agent host on "
+                + "this Mac, which sends them to \(route) with Luuna's own key. Nothing is sent until you turn it "
+                + "on and save the Luuna agent token."
         }
-        let route =
-            preferences.assistantProvider == .openRouter
-            ? "OpenRouter and its selected model provider" : "Anthropic"
         return "Questions and the notes, tasks and events the Assistant reads are sent to \(route). "
             + "Nothing is sent until you turn it on and save the selected provider's API key."
     }

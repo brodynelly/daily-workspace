@@ -13,10 +13,16 @@ struct AISentinelSettingsSection: View {
             SettingsRow(
                 "Sentinel",
                 description: "While the app is open, check your notes, calendar, tasks and Luuna projects for holes, "
-                    + "and have the model review what it finds. It reads only; it never changes anything."
+                    + "and have the model review what it finds. It reads only; it never changes anything. "
+                    + "Needs the Assistant on."
             ) {
                 Toggle("Sentinel", isOn: $preferences.sentinel.enabled).labelsHidden()
             }
+            if preferences.sentinel.enabled, !preferences.assistantEnabled {
+                SettingsNote(
+                    "The Sentinel waits until the Assistant is on (Assistant, above).", systemImage: "info.circle")
+            }
+            Group {
             SettingsRow("Check every", description: "Minutes between checks. Changes also start one.") {
                 Stepper(value: $preferences.sentinel.sweepMinutes, in: SentinelSettings.sweepRange, step: 10) {
                     Text("\(preferences.sentinel.sweepMinutes) min").font(TextRole.mono.font)
@@ -40,6 +46,8 @@ struct AISentinelSettingsSection: View {
                     Text(capText).font(TextRole.mono.font)
                 }
             }
+            }
+            .disabled(!preferences.sentinel.enabled)
             LuunaAgentTokenRow(sentinel: true)
         } header: {
             Text("Sentinel")

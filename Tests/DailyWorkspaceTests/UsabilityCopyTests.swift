@@ -1,0 +1,58 @@
+import DailyCore
+import XCTest
+
+@testable import DailyWorkspace
+
+/// Words a newcomer relies on: where questions go with each engine, what a missing `lu` means, why a disabled
+/// control is disabled, and the routine time picker's round trip. Presentation only.
+@MainActor
+final class UsabilityCopyTests: XCTestCase {
+    func testTheLuunaEngineDisclosureNamesLuunaAndTheSelectedProvider() {
+        let openRouter = AssistantConnect.disclosure(engine: .luuna, provider: .openRouter)
+        XCTAssertTrue(openRouter.contains("Luuna's agent host"))
+        XCTAssertTrue(openRouter.contains("OpenRouter"))
+        XCTAssertFalse(openRouter.contains("Anthropic"))
+        XCTAssertTrue(AssistantConnect.disclosure(engine: .luuna, provider: .anthropic).contains("Anthropic"))
+        XCTAssertFalse(AssistantConnect.disclosure(engine: .local, provider: .openRouter).contains("Luuna"))
+    }
+
+    func testTheComposerSaysQuestionsGoThroughLuunaOnlyWithTheLuunaEngine() {
+        XCTAssertEqual(
+            AssistantComposer.disclosure(for: .openRouter, engine: .luuna),
+            "Questions and the sources read to answer them are sent to Luuna's agent host, then to OpenRouter and "
+                + "its selected model provider.")
+        XCTAssertEqual(AssistantComposer.shortDisclosure(for: .anthropic, engine: .luuna), "Sent to Anthropic through Luuna")
+        XCTAssertEqual(AssistantComposer.shortDisclosure(for: .anthropic), "Sent to Anthropic")
+    }
+
+    func testAMissingLuCommandSaysWhatToInstall() {
+        let luuna = LuunaStore(reader: FakeLuunaReader(), token: "tok")
+        let missing = LuunaStatusWords.connection(luuna, cliInstalled: false)
+        XCTAssertEqual(missing.tone, .attention)
+        XCTAssertTrue(missing.text.contains("~/.local/bin/lu"))
+        XCTAssertFalse(LuunaStatusWords.connection(luuna, cliInstalled: true).text.contains("~/.local/bin/lu"))
+    }
+
+    func testCheckNowSaysWhatWouldEnableIt() {
+        let preferences = Preferences(store: InMemorySettings())
+        preferences.assistantEnabled = false
+        XCTAssertEqual(
+            TodaySentinelSection.checkNowBlocker(preferences), "Turn on the Assistant in Settings → AI to check now")
+        preferences.assistantEnabled = true
+        preferences.sentinel.enabled = false
+        XCTAssertEqual(
+            TodaySentinelSection.checkNowBlocker(preferences), "Turn on the Sentinel in Settings → AI to check now")
+        preferences.sentinel.enabled = true
+        XCTAssertNil(TodaySentinelSection.checkNowBlocker(preferences))
+    }
+
+    func testTheRoutineTimePickerKeepsTheHourAndMinute() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        let date = AgentRoutinesSettings.date(hour: 7, minute: 45, calendar: calendar, on: day)
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        XCTAssertEqual(parts.hour, 7)
+        XCTAssertEqual(parts.minute, 45)
+    }
+}
