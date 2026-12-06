@@ -3,7 +3,22 @@ import Foundation
 /// The detector catalog, in the order findings are listed. Each detector lives in its own file under
 /// `Sentinel/Detectors/` with its tests in `DailyCoreTests/Sentinel/`.
 public enum SentinelDetectors {
-    public static let all: [any SentinelDetector] = []
+    public static let all: [any SentinelDetector] = [
+        DailyMissingDetector(),
+        DailyEmptyDetector(),
+        InboxStaleDetector(),
+        CalendarOverlapDetector(),
+        CalendarUnpreparedDetector(),
+        CalendarNoFreeHourDetector(),
+        LuunaStalledDetector(),
+        LuunaNothingReadyDetector(),
+        LuunaUnhealthyDetector(),
+        ProjectsHubStaleDetector(),
+        CommitmentsLooseEndDetector(),
+        TasksOverdueDetector(),
+        SessionsWaitingDetector(),
+        ReviewWaitingDetector(),
+    ]
 
     /// Every detector's candidates for one snapshot, skipping areas whose source was not read and anything uncited.
     public static func candidates(
