@@ -32,7 +32,7 @@ struct TodaySentinelSection: View {
     /// Why Check now can't run, or nil when it can. A disabled button always says what would enable it.
     static func checkNowBlocker(_ preferences: Preferences) -> String? {
         if !preferences.assistantEnabled { return "Turn on the Assistant in Settings → AI to check now" }
-        if !preferences.sentinel.enabled { return "Turn on the Sentinel in Settings → AI to check now" }
+        if !preferences.sentinel.enabled { return "Turn on the Sentinel in Settings → AI → Sentinel to check now" }
         return nil
     }
 
@@ -41,7 +41,7 @@ struct TodaySentinelSection: View {
             if let error = sentinel.storageError {
                 quiet(error)
             } else if sentinel.activity == .off {
-                quiet("The Sentinel is off. Turn on the Assistant and the Sentinel in Settings → AI.")
+                quiet("The Sentinel is off. Turn on the Assistant in Settings → AI, and the Sentinel in Settings → AI → Sentinel.")
             } else if sentinel.ledger.lastSweepAt == nil {
                 quiet("The Sentinel has not checked yet.")
             } else if findings.isEmpty {

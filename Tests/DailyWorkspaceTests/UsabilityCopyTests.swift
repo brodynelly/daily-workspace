@@ -41,7 +41,7 @@ final class UsabilityCopyTests: XCTestCase {
         preferences.assistantEnabled = true
         preferences.sentinel.enabled = false
         XCTAssertEqual(
-            TodaySentinelSection.checkNowBlocker(preferences), "Turn on the Sentinel in Settings → AI to check now")
+            TodaySentinelSection.checkNowBlocker(preferences), "Turn on the Sentinel in Settings → AI → Sentinel to check now")
         preferences.sentinel.enabled = true
         XCTAssertNil(TodaySentinelSection.checkNowBlocker(preferences))
     }
@@ -54,5 +54,40 @@ final class UsabilityCopyTests: XCTestCase {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         XCTAssertEqual(parts.hour, 7)
         XCTAssertEqual(parts.minute, 45)
+    }
+}
+
+/// Settings → AI split into pages, plain names for lookups and efforts, editable Sentinel times and the token
+/// commands the app shows but never runs.
+@MainActor
+final class AISettingsPagesTests: XCTestCase {
+    func testAIPagesAreAssistantAgentSentinelAdvancedEachWithHelp() {
+        XCTAssertEqual(AISettingsPage.allCases.map(\.title), ["Assistant", "Agent", "Sentinel", "Advanced"])
+        XCTAssertTrue(AISettingsPage.allCases.allSatisfy { !$0.help.isEmpty })
+    }
+
+    func testLookupsAndEffortsHavePlainNames() {
+        XCTAssertEqual(AIRuntimeSettingsSection.toolTitle(.getAgenda), "Get agenda")
+        XCTAssertEqual(AIRuntimeSettingsSection.toolTitle(.listOpenLoops), "List open loops")
+        XCTAssertEqual(AIRuntimeSettingsSection.effortTitle("xhigh"), "Extra high")
+        XCTAssertEqual(AIRuntimeSettingsSection.effortTitle("medium"), "Medium")
+    }
+
+    func testSentinelTimesRoundTripThroughThePicker() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Chicago")!
+        let day = Date(timeIntervalSince1970: 1_800_000_000)
+        for minutes in [0, 8 * 60, 16 * 60 + 30, 23 * 60 + 59] {
+            let date = AISentinelSettingsSection.date(minutes: minutes, calendar: calendar, on: day)
+            XCTAssertEqual(AISentinelSettingsSection.minutes(of: date, calendar: calendar), minutes)
+        }
+    }
+
+    func testTokenRowsShowTheCommandThatMintsEachToken() {
+        XCTAssertEqual(
+            LuunaAgentTokenRow.mintCommand(sentinel: false), "~/.local/bin/lu agent token daily-workspace --json")
+        XCTAssertEqual(
+            LuunaAgentTokenRow.mintCommand(sentinel: true),
+            "~/.local/bin/lu agent token daily-workspace-sentinel --json")
     }
 }

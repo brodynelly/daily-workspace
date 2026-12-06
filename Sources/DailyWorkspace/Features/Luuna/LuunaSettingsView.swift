@@ -28,7 +28,8 @@ struct LuunaSettingsView: View {
                     Text("Token")
                     Text(
                         luuna.hasToken
-                            ? "A token is saved for this runtime. Leave empty to keep it." : "No token is saved."
+                            ? "A token is saved for this runtime. Leave empty to keep it."
+                            : "The runtime's private LUUNA_API_TOKEN, which Luuna mints and saves on first launch."
                     )
                     .settingsSubtitle()
                 }

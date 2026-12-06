@@ -67,9 +67,10 @@ struct AIRuntimeSettingsSection: View {
                 VStack(alignment: .leading, spacing: Space.s2) {
                     ForEach(AssistantTool.readOnly, id: \.self) { tool in
                         Toggle(isOn: isOffered(tool)) {
-                            Text(tool.rawValue).font(TextRole.mono.font)
+                            Text(Self.toolTitle(tool))
                         }
                         .toggleStyle(.checkbox)
+                        .help(tool.rawValue)
                     }
                     Button("Restore defaults") { preferences.assistantRuntime = AssistantRuntimeSettings() }
                         .buttonStyle(.secondary)
@@ -83,6 +84,20 @@ struct AIRuntimeSettingsSection: View {
         }
     }
 
+    /// A lookup's plain name: "get_agenda" reads "Get agenda". The tool's own name stays on hover.
+    static func toolTitle(_ tool: AssistantTool) -> String {
+        let words = tool.rawValue.replacingOccurrences(of: "_", with: " ")
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// An effort level's plain name.
+    static func effortTitle(_ effort: String) -> String {
+        switch effort {
+        case "xhigh": return "Extra high"
+        default: return effort.prefix(1).uppercased() + effort.dropFirst()
+        }
+    }
+
     private func value(_ text: String) -> some View {
         Text(text).font(TextRole.mono.font).foregroundStyle(Theme.ink)
     }
@@ -90,7 +105,7 @@ struct AIRuntimeSettingsSection: View {
     private func effortPicker(_ title: String, selection: Binding<String>) -> some View {
         Picker(title, selection: selection) {
             ForEach(AssistantRuntimeSettings.efforts, id: \.self) { effort in
-                Text(effort).tag(effort)
+                Text(Self.effortTitle(effort)).tag(effort)
             }
         }
         .labelsHidden()

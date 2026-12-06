@@ -1,3 +1,4 @@
+import AppKit
 import DailyCore
 import SwiftUI
 
@@ -12,6 +13,14 @@ struct LuunaAgentTokenRow: View {
     @State private var isSaved = false
     @State private var message: String?
     @State private var failed = false
+    @State private var copied = false
+
+    /// The command that mints this token; the app never runs it.
+    var command: String { Self.mintCommand(sentinel: sentinel) }
+
+    static func mintCommand(sentinel: Bool) -> String {
+        "~/.local/bin/lu agent token " + (sentinel ? "daily-workspace-sentinel" : "daily-workspace") + " --json"
+    }
 
     private var credentials: LuunaAgentCredentials? {
         sentinel ? model.sentinelEngine.credentials : model.assistant.luunaEngine?.credentials
@@ -21,11 +30,20 @@ struct LuunaAgentTokenRow: View {
         SettingsRow(
             sentinel ? "Sentinel token" : "Luuna agent token",
             description: sentinel
-                ? "Optional. Mint it with lu agent token daily-workspace-sentinel --json to run the Sentinel on "
+                ? "Optional. Run the command below in Terminal and paste the token here to run the Sentinel on "
                     + "Luuna's read-only profile; without it the Sentinel runs on this Mac. Kept only in the Keychain."
-                : "Mint it with lu agent token daily-workspace --json. Kept only in the Keychain.",
+                : "Run the command below in Terminal and paste the token it prints. Kept only in the Keychain.",
             stacked: true
         ) {
+            HStack(spacing: Space.s2) {
+                Text(verbatim: command)
+                    .font(TextRole.mono.font)
+                    .foregroundStyle(Theme.inkMuted)
+                    .textSelection(.enabled)
+                Button(copied ? "Copied" : "Copy command", action: copyCommand)
+                    .buttonStyle(.text)
+                    .help("Copy the command that mints this token")
+            }
             SecureField("Token", text: $newToken, prompt: Text(isSaved ? "Replace the saved token" : "Agent token"))
                 .font(TextRole.mono.font)
                 .onSubmit(save)
@@ -49,6 +67,12 @@ struct LuunaAgentTokenRow: View {
             }
         }
         .onAppear(perform: refresh)
+    }
+
+    private func copyCommand() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+        copied = true
     }
 
     private func refresh() {

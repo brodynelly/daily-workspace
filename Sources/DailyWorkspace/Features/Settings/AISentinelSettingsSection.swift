@@ -29,12 +29,17 @@ struct AISentinelSettingsSection: View {
                 }
             }
             SettingsRow("Digest at", description: "When findings are sent as one notification.") {
-                Text(preferences.sentinel.digestTimes.map(Self.clock).joined(separator: ", "))
-                    .font(TextRole.mono.font)
+                ForEach(preferences.sentinel.digestTimes.indices, id: \.self) { index in
+                    timePicker("Digest \(index + 1)", minutes: digestBinding(index))
+                }
             }
-            SettingsRow("Quiet hours", description: "Nothing is sent in this window.") {
-                Text("\(Self.clock(preferences.sentinel.quietStart)) to \(Self.clock(preferences.sentinel.quietEnd))")
-                    .font(TextRole.mono.font)
+            SettingsRow("Quiet hours", description: "Nothing is sent from the first time to the second.") {
+                timePicker("Quiet hours start", minutes: $preferences.sentinel.quietStart)
+                Text("to").foregroundStyle(Theme.inkMuted)
+                timePicker("Quiet hours end", minutes: $preferences.sentinel.quietEnd)
+            }
+            SettingsRow("Daily hunt at", description: "A deeper check, once a day.") {
+                timePicker("Daily hunt", minutes: $preferences.sentinel.huntTime)
             }
             SettingsRow(
                 "Daily token cap",
@@ -52,9 +57,7 @@ struct AISentinelSettingsSection: View {
         } header: {
             Text("Sentinel")
         } footer: {
-            SectionFooter(
-                "Digest times, quiet hours and the daily hunt time are in settings.json under sentinel. "
-                    + "Findings are kept in agent/sentinel.json.")
+            SectionFooter("Only you change these; the Sentinel can read them but never edit them.")
         }
     }
 
@@ -62,8 +65,42 @@ struct AISentinelSettingsSection: View {
         "\(preferences.sentinel.dailyTokenCap.formatted()) (\(sentinel.tokensUsedToday.formatted()) used)"
     }
 
-    /// "08:00" for 480.
-    static func clock(_ minutes: Int) -> String {
-        String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    /// A time-of-day picker for a value kept as minutes after midnight.
+    private func timePicker(_ label: String, minutes: Binding<Int>) -> some View {
+        DatePicker(
+            label,
+            selection: Binding(
+                get: { Self.date(minutes: minutes.wrappedValue) },
+                set: { minutes.wrappedValue = Self.minutes(of: $0) }),
+            displayedComponents: .hourAndMinute
+        )
+        .labelsHidden()
+        .accessibilityLabel(label)
+    }
+
+    private func digestBinding(_ index: Int) -> Binding<Int> {
+        Binding(
+            get: {
+                let times = preferences.sentinel.digestTimes
+                return times.indices.contains(index) ? times[index] : 0
+            },
+            set: { value in
+                // Two equal times would merge into one (`SentinelSettings.validated`), losing a digest.
+                guard preferences.sentinel.digestTimes.indices.contains(index),
+                    !preferences.sentinel.digestTimes.contains(value)
+                else { return }
+                preferences.sentinel.digestTimes[index] = value
+            })
+    }
+
+    /// Today at `minutes` after midnight.
+    static func date(minutes: Int, calendar: Calendar = .current, on day: Date = Date()) -> Date {
+        calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day) ?? day
+    }
+
+    /// Minutes after midnight of `date`'s time of day.
+    static func minutes(of date: Date, calendar: Calendar = .current) -> Int {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
     }
 }
