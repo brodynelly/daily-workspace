@@ -13,6 +13,7 @@ final class ChildProcessTests: XCTestCase {
         let command = ["/bin/sh", "-c", "printf hello; exit 4"]
         let output = try XCTUnwrap(ChildProcess.run(command, timeout: 2, maxBytes: 100))
         XCTAssertEqual(output.status, 4)
+        // swiftlint:disable:next optional_data_string_conversion
         XCTAssertEqual(String(decoding: output.data, as: UTF8.self), "hello")
     }
 }

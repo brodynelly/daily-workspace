@@ -165,6 +165,7 @@ final class HookLatencyTests: XCTestCase {
         XCTAssertTrue(Spool.write(outcome, to: paths.spool))
 
         let result = try run(["scan", "--agent", "claude", "--json"], stdin: Data())
+        // swiftlint:disable:next optional_data_string_conversion
         XCTAssertEqual(result.status, 0, String(decoding: result.stderr, as: UTF8.self))
         XCTAssertEqual(Spool.count(paths.spool), 0)
         let reader = try AgentStoreReader(paths: paths)

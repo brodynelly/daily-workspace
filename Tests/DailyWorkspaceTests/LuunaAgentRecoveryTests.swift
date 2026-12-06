@@ -246,7 +246,9 @@ final class LuunaAgentRecoveryTests: XCTestCase {
         XCTAssertEqual(tail.first?.object["park_token"] as? String, "w1")
         XCTAssertEqual(tail.last?.object["keep_partial"] as? Bool, true)
     }
+}
 
+extension LuunaAgentRecoveryTests {
     private nonisolated static func cancelledTurn(_ id: String, turn: String, state: String) -> String {
         #"{"type":"cancelled","reply_to":"\#(id)","state":"idle","turn_id":"\#(turn)","turn_state":"\#(state)"}"#
     }

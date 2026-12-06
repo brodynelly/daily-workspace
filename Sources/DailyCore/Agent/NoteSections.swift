@@ -87,6 +87,8 @@ public enum NoteSections {
             }
         }
         bytes.insert(contentsOf: insertion, at: offset)
+        // Both parts are valid UTF-8, so decoding is lossless; unlike String(bytes:encoding:) it keeps a leading BOM.
+        // swiftlint:disable:next optional_data_string_conversion
         return String(decoding: bytes, as: UTF8.self)
     }
 

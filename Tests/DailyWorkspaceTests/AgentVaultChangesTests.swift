@@ -239,7 +239,9 @@ final class AgentVaultChangesTests: XCTestCase {
         XCTAssertTrue(changes.changes.isEmpty)
         XCTAssertNotNil(changes.storageError)
     }
+}
 
+extension AgentVaultChangesTests {
     func testEveryLinkAndEmbedFormWaitsForReview() throws {
         let links = [
             "![[01-projects/private]]", "see [[Plan]]", "[Open](obsidian://open?vault=x)", "[ref]: ./other.md",
@@ -286,9 +288,7 @@ final class AgentVaultChangesTests: XCTestCase {
         try changes.apply(try XCTUnwrap(changes.pending.first?.id))
         XCTAssertEqual(editor.applied, ["# Plan\n- one\n- two\n"], "the open editor applies the reviewed text")
     }
-}
 
-extension AgentVaultChangesTests {
     func testUnreadableQueueIsMovedAsideAndNeverOverwritten() throws {
         settings.writeApproval = .review
         let original = makeChanges()

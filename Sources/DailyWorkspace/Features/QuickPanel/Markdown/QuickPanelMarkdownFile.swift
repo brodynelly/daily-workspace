@@ -117,6 +117,20 @@ enum QuickPanelMarkdownFile {
         return buffer.withUnsafeBufferPointer { pointer in pointer.baseAddress.map { String(cString: $0) } }
     }
 
+    /// Why the open file is refused with a vault selected, or nil when it is allowed: its real path (`F_GETPATH`) must
+    /// still be inside the vault when containment is required, and allowed by the vault's policy.
+    private static func vaultCheck(_ descriptor: Int32, vaultRoot: URL, containment: Bool) -> State? {
+        guard let opened = openedPath(descriptor) else { return .unreadable("Its location could not be checked.") }
+        if containment {
+            guard let root = realPath(vaultRoot.path), opened.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+            else { return .excluded("outside the selected vault") }
+        }
+        if let reason = vaultRefusal(URL(fileURLWithPath: opened), vaultRoot: vaultRoot) {
+            return .excluded(reason)
+        }
+        return nil
+    }
+
     private static func isText(_ state: State) -> Bool {
         if case .text = state { return true }
         return false
@@ -133,15 +147,10 @@ enum QuickPanelMarkdownFile {
         guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
             return .unreadable("It is not a regular file.")
         }
-        if let vaultRoot {
-            guard let opened = openedPath(descriptor) else { return .unreadable("Its location could not be checked.") }
-            if requiresVaultContainment {
-                guard let root = realPath(vaultRoot.path), opened.hasPrefix(root.hasSuffix("/") ? root : root + "/")
-                else { return .excluded("outside the selected vault") }
-            }
-            if let reason = vaultRefusal(URL(fileURLWithPath: opened), vaultRoot: vaultRoot) {
-                return .excluded(reason)
-            }
+        if let vaultRoot,
+            let refusal = vaultCheck(descriptor, vaultRoot: vaultRoot, containment: requiresVaultContainment)
+        {
+            return refusal
         }
         guard status.st_size <= maxBytes else { return .tooLarge(bytes: Int(status.st_size)) }
         let data: Data

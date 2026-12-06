@@ -109,6 +109,7 @@ public struct FeedRanker: Sendable {
         var index = 0
         while index < bytes.count {
             if bytes[index] == UInt8(ascii: "%"), index + 2 < bytes.count,
+                // swiftlint:disable:next optional_data_string_conversion
                 let value = UInt8(String(decoding: bytes[(index + 1)...(index + 2)], as: UTF8.self), radix: 16)
             {
                 if unreserved.contains(value) {
@@ -122,6 +123,8 @@ public struct FeedRanker: Sendable {
                 index += 1
             }
         }
+        // `component`'s own bytes with escapes rewritten as ASCII, so this is valid UTF-8 and decodes losslessly.
+        // swiftlint:disable:next optional_data_string_conversion
         return String(decoding: normalized, as: UTF8.self)
     }
 

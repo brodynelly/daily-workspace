@@ -13,7 +13,7 @@ struct AgendaEvent: Identifiable, Equatable {
     let calendarTitle: String
     let color: Color
     let location: String?
-    var occurrenceDate: Date? = nil
+    var occurrenceDate: Date?
 
     var occurrence: CalendarOccurrence {
         CalendarOccurrence(identifier: identifier, calendarID: calendarID, start: start, occurrenceDate: occurrenceDate)
@@ -25,7 +25,7 @@ struct CalendarOccurrence: Equatable {
     let identifier: String
     let calendarID: String
     let start: Date
-    var occurrenceDate: Date? = nil
+    var occurrenceDate: Date?
 
     func matches(identifier: String, start: Date, occurrenceDate: Date?) -> Bool {
         self.identifier == identifier && self.start == start && self.occurrenceDate == occurrenceDate
