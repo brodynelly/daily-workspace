@@ -11,7 +11,13 @@ extension AppModel {
         applyAssistantRuntime()
         assistant.onSave = { [weak self] conversation, _ in self?.conversationArchive.save(conversation) }
         conversationArchive.onDeleteAll = { [weak self] in
-            guard let self, !self.assistant.isStreaming else { return }
+            guard let self else { return }
+            guard !self.assistant.isStreaming else {
+                // Luuna's copies go with the saved chats; the one still answering is discarded when it is cleared.
+                self.assistant.luunaEngine?.discardAll(except: self.assistant.conversationID)
+                return
+            }
+            self.assistant.luunaEngine?.discardAll(except: nil)
             self.assistant.clear()
         }
         if preferences.agent.saveConversations { loadSavedConversations() }
@@ -39,8 +45,9 @@ extension AppModel {
 
     /// Apply `assistantRuntime` and `agent` together, so neither drops the other's tools.
     func applyAssistantRuntime(runtime: AssistantRuntimeSettings? = nil, agent: AgentSettings? = nil) {
-        assistant.applyRuntime(
-            AgentRuntimeLimits(runtime ?? preferences.assistantRuntime, agent: agent ?? preferences.agent))
+        let runtime = runtime ?? preferences.assistantRuntime
+        assistant.applyRuntime(AgentRuntimeLimits(runtime, agent: agent ?? preferences.agent))
+        assistantKey.setEngine(runtime.engine)
     }
 
     /// A separate session for one routine run, sharing the provider, limits, workspace and saving, so a routine

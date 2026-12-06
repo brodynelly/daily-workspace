@@ -97,12 +97,14 @@ final class AppModel: ObservableObject {
         assistantKey = AssistantKey(
             store: dependencies.assistantKeyStore, backgroundReads: dependencies.observesSystem,
             deferInitialRead: dependencies.observesSystem,
-            openRouterStore: dependencies.openRouterKeyStore)
+            openRouterStore: dependencies.openRouterKeyStore,
+            agentTokenStore: dependencies.luunaKeyStore.account(LuunaAgentCredentials.tokenAccount))
         assistant = AssistantSession(
             transport: dependencies.agentTransport, keyStore: dependencies.assistantKeyStore,
             context: assistantContext, isEnabled: preferences.assistantEnabled,
             openRouterTransport: dependencies.openRouterTransport,
-            openRouterKeyStore: dependencies.openRouterKeyStore)
+            openRouterKeyStore: dependencies.openRouterKeyStore,
+            luunaEngine: Self.makeLuunaEngine(dependencies))
         restarts = RestartRecords(ledger: ledger, vaultRoot: vaultRoot)
         let prefs = preferences
         let memory = AgentMemory(root: dependencies.directory.agentMemoryFolder)
@@ -303,6 +305,13 @@ final class AppModel: ObservableObject {
 // MARK: Today and the daily note
 
 extension AppModel {
+    /// The Assistant's opt-in Luuna run engine (docs/AGENT-RUNTIME.md).
+    static func makeLuunaEngine(_ dependencies: Dependencies) -> LuunaAgentEngine {
+        LuunaAgentEngine(
+            credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore),
+            locator: dependencies.luunaAgentLocator, connector: dependencies.luunaAgentConnector)
+    }
+
     var today: LocalDay {
         _ = dayTick
         return LocalDay(Date())

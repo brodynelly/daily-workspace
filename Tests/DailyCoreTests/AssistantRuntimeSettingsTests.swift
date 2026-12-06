@@ -18,6 +18,20 @@ final class AssistantRuntimeSettingsTests: XCTestCase {
         XCTAssertEqual(settings.chatEffort, "low")
         XCTAssertEqual(settings.draftEffort, "medium")
         XCTAssertEqual(settings.disabledTools, [])
+        XCTAssertEqual(settings.engine, .local)
+    }
+
+    func testEngineDecodesLuunaAndFallsBackToTheBuiltInLoop() throws {
+        XCTAssertEqual(try decode(#"{"engine": "luuna"}"#).engine, .luuna)
+        XCTAssertEqual(try decode(#"{"engine": "local"}"#).engine, .local)
+        XCTAssertEqual(try decode(#"{"engine": "pi-durable"}"#).engine, .local)
+        XCTAssertEqual(try decode(#"{"engine": 1, "maxToolRounds": 3}"#).engine, .local)
+        XCTAssertEqual(try decode(#"{"engine": 1, "maxToolRounds": 3}"#).maxToolRounds, 3)
+
+        let data = try JSONEncoder().encode(AssistantRuntimeSettings(engine: .luuna))
+        let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        XCTAssertEqual(object?["engine"] as? String, "luuna")
+        XCTAssertEqual(try JSONDecoder().decode(AssistantRuntimeSettings.self, from: data).engine, .luuna)
     }
 
     func testOutOfRangeAndMistypedValuesAreClampedOrReset() throws {

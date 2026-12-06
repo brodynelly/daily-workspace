@@ -16,6 +16,13 @@ extension AssistantSession {
         var contextTokens = 0
 
         var text: String { texts.filter { !$0.isEmpty }.joined(separator: "\n\n") }
+
+        /// True when a completed tool call may have changed the vault or memory.
+        var changedSomething: Bool {
+            toolCalls.contains { call in
+                !call.isError && AssistantTool(rawValue: call.name).map { !$0.isReadOnly } == true
+            }
+        }
     }
 
     /// How one run of the loop asks and reports.
@@ -44,11 +51,7 @@ extension AssistantSession {
         var outcome: LoopOutcome?
 
         /// True when a completed tool call may have changed the vault or memory.
-        var changedSomething: Bool {
-            outcome?.toolCalls.contains { call in
-                !call.isError && AssistantTool(rawValue: call.name).map { !$0.isReadOnly } == true
-            } ?? false
-        }
+        var changedSomething: Bool { outcome?.changedSomething ?? false }
     }
 
     /// Appended after the results of the last allowed tool round.
@@ -56,9 +59,10 @@ extension AssistantSession {
         "That was the last tool round allowed for this question. Answer now from what you have, and say what you "
         + "couldn't check."
 
-    /// Send, and while the model asks for tools, run them all and send every result back in one user message.
-    /// `refusal` and `max_tokens` are checked before any tool runs. Nothing is written to `transcript` here.
-    func runLoop(
+    /// The `local` engine: send, and while the model asks for tools, run them all and send every result back in one
+    /// user message. `refusal` and `max_tokens` are checked before any tool runs. Nothing is written to `transcript`
+    /// here. `runLoop` (AssistantRunEngine.swift) picks this or the Luuna engine.
+    func runLocalLoop(
         base: [AgentMessage], opening: AgentMessage, apiKey: String, options: LoopOptions
     ) async throws -> LoopOutcome {
         // One snapshot per run: a Settings change mid-answer applies from the next question, never mid-run.
@@ -175,8 +179,9 @@ extension AssistantSession {
         }
     }
 
-    /// Run every tool call concurrently; results come back in the order the model asked for them.
-    private func runTools(
+    /// Run every tool call concurrently; results come back in the order the model asked for them. Shared by both
+    /// engines, so deadlines, result budgets, the approval policy and run events apply the same way.
+    func runTools(
         _ uses: [AgentToolUse], runner: AssistantToolRunner, earlier: [AssistantToolCall], generation: Int?,
         trace: AgentRunTrace?
     ) async -> [ToolRunResult] {

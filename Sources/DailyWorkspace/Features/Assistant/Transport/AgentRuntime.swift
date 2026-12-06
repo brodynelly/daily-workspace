@@ -92,6 +92,8 @@ struct AgentRuntimeLimits: Equatable, Sendable {
     var enabledTools: Set<AssistantTool> = Set(AssistantTool.readOnly)
     /// What the prompt says the Assistant may change.
     var capabilities = AgentCapabilities.readOnly
+    /// Which loop runs chat turns and routines.
+    var engine = AssistantEngine.local
 
     init() {}
 
@@ -106,6 +108,7 @@ struct AgentRuntimeLimits: Equatable, Sendable {
         maxToolResultBytes = settings.maxToolResultBytes
         let disabled = Set(settings.disabledTools)
         enabledTools = Set(AssistantTool.readOnly.filter { !disabled.contains($0.rawValue) })
+        engine = settings.engine
     }
 }
 

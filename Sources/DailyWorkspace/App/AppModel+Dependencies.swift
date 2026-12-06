@@ -36,6 +36,9 @@ extension AppModel {
         var observesSystem: Bool
         /// Public RSS/Atom reads for the Feed page; nothing about the person is sent.
         var feedFetcher: FeedFetching = URLSessionFeedFetcher()
+        /// The Assistant's opt-in Luuna engine: finds the agent socket (`lu agent socket --json`) and connects to it.
+        var luunaAgentLocator: any LuunaAgentSocketLocating = LuunaCLIReader()
+        var luunaAgentConnector: any LuunaAgentConnecting = UnixSocketAgentConnector()
         /// The Keychain entry holding the key that seals saved conversations.
         var agentHistoryKeyStore: APIKeyStore = KeychainAPIKeyStore(service: ConversationArchive.keyService)
 
