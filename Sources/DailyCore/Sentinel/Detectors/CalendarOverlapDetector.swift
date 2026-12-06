@@ -1,6 +1,7 @@
 import Foundation
 
-/// `calendar.overlap`: two timed events that start today or tomorrow overlap, and the overlap has not passed yet.
+/// `calendar.overlap`: two timed events during today or tomorrow overlap (an overnight event that started yesterday
+/// counts), and the overlap has not passed yet.
 /// There is no time threshold to tune; "Not a hole" on a pair hides that pair until either event moves.
 public struct CalendarOverlapDetector: SentinelDetector {
     public let id = "calendar.overlap"
@@ -12,7 +13,7 @@ public struct CalendarOverlapDetector: SentinelDetector {
         let from = snapshot.startOfToday
         let until = snapshot.startOfDay(offset: 2)
         let timed = snapshot.events.filter { event in
-            !event.isAllDay && event.end > event.start && event.start >= from && event.start < until
+            !event.isAllDay && event.end > event.start && event.end > from && event.start < until
         }
         let events = timed.sorted { ($0.start, $0.id) < ($1.start, $1.id) }
         var candidates: [SentinelCandidate] = []

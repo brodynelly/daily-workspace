@@ -56,6 +56,17 @@ final class SentinelDetectorsTests: XCTestCase {
         XCTAssertEqual(found.first?.title, "“Event later” and “Event overlapping” overlap on 2026-12-07 at 15:45")
     }
 
+    func testOverlapIncludesAnOvernightEventFromYesterday() {
+        let snapshot = Holes.snapshot([.calendar]) {
+            $0.events = [
+                Holes.timed("night-shift", Holes.december(6, 22), Holes.december(7, 15)),
+                Holes.timed("lunch", Holes.december(7, 14, 30), Holes.december(7, 15, 30)),
+            ]
+        }
+        let found = CalendarOverlapDetector().detect(snapshot, tuning: SentinelTuning())
+        XCTAssertEqual(found.map { Set($0.evidence.map(\.id)) }, [["night-shift", "lunch"]])
+    }
+
     func testUnpreparedNeedsLongerEventsWhenTuned() {
         let snapshot = Holes.snapshot([.calendar]) {
             $0.events = [Holes.timed("budget", Holes.december(7, 16), Holes.december(7, 17), notePath: nil)]

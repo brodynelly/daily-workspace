@@ -17,6 +17,8 @@ extension AppModel {
         await addSentinelVault(to: &snapshot)
         addSentinelCalendar(to: &snapshot)
         await addSentinelLuuna(to: &snapshot)
+        // Reminders only refresh on activation otherwise; this never asks for access and never touches Mail or Gmail.
+        await reminders.refresh()
         addSentinelLoops(to: &snapshot)
         await addSentinelSessions(to: &snapshot)
         addSentinelReviewQueue(to: &snapshot)
@@ -54,7 +56,9 @@ extension AppModel {
                 read.dailyNote == nil ? .unavailable(read.dailyNoteProblem) : .available
             snapshot.sources[.dailyNote] = dailyState
             snapshot.recentDailyNotes = read.dailyTexts
-            snapshot.sources[.commitments] = .available
+            let commitmentsState: SentinelSnapshot.SourceState =
+                read.lookbackProblem.map { SentinelSnapshot.SourceState.unavailable($0) } ?? .available
+            snapshot.sources[.commitments] = commitmentsState
         }
         snapshot.inboxNotes = read.inboxNotes
         if let problem = read.inboxProblem {
@@ -84,6 +88,8 @@ extension AppModel {
                 }
             case .refused(let problem):
                 if isToday { read.dailyNoteProblem = problem }
+                // A promise followed up in a note that could not be read would look like a loose end.
+                read.lookbackProblem = read.lookbackProblem ?? problem
             }
         }
         let inbox = QuickPanelDaily.inboxFolder
@@ -226,16 +232,18 @@ extension AppModel {
     /// Local tasks and Reminders only; Mail and Gmail loops never reach the Sentinel. Done items are left out, and
     /// each source is its own area, available only when its latest read succeeded.
     private func addSentinelLoops(to snapshot: inout SentinelSnapshot) {
-        let sources: [(LoopAuthority, SentinelLoopSource, SentinelArea, String)] = [
-            (.local, .task, .tasks, "Tasks could not be read."),
-            (.reminders, .reminder, .reminders, "Reminders could not be read."),
+        let feeds = [
+            SentinelLoopFeed(authority: .local, source: .task, area: .tasks, problem: "Tasks could not be read."),
+            SentinelLoopFeed(
+                authority: .reminders, source: .reminder, area: .reminders, problem: "Reminders could not be read."),
         ]
-        for (authority, source, area, problem) in sources {
-            guard let observation = openLoops.observations[authority], observation.state.isReadable else {
-                snapshot.sources[area] = .unavailable(problem)
+        for feed in feeds {
+            guard let observation = openLoops.observations[feed.authority], observation.state.isReadable else {
+                snapshot.sources[feed.area] = .unavailable(feed.problem)
                 continue
             }
-            snapshot.sources[area] = .available
+            snapshot.sources[feed.area] = .available
+            let source = feed.source
             let calendar = snapshot.calendar
             snapshot.loops += observation.value.filter { !$0.isDoneInSource }.map { loop in
                 let due = loop.deadline.flatMap { $0.instant ?? $0.localDay.date(in: calendar) }
@@ -292,6 +300,15 @@ private struct SentinelVaultRead: Sendable {
     var dailyTexts: [SentinelSnapshot.DailyText] = []
     var inboxNotes: [SentinelSnapshot.Note] = []
     var inboxProblem: String?
+    /// Why a daily note in the lookback could not be read, which leaves commitments unavailable.
+    var lookbackProblem: String?
+}
+
+private struct SentinelLoopFeed {
+    var authority: LoopAuthority
+    var source: SentinelLoopSource
+    var area: SentinelArea
+    var problem: String
 }
 
 private enum SentinelNoteRead {
