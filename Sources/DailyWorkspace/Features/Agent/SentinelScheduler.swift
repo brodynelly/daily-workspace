@@ -21,11 +21,17 @@ final class SentinelScheduler: ObservableObject {
     @Published private(set) var ledger = SentinelLedger()
     @Published private(set) var activity = Activity.off
     @Published private(set) var storageError: String?
+    /// Areas the last sweep could not read, with the adapter's reason, so an unreadable source is never shown as
+    /// "nothing needs you" (AGENTS.md).
+    @Published private(set) var unreadAreas: [SentinelArea: String] = [:]
 
     /// Debounce for triggers: at most one sweep this often.
     static let minimumGap: TimeInterval = 120
     /// Most candidates judged in one model request.
     static let triageBatch = 20
+    /// Tokens one model round may use. A step starts only with at least this much of the daily cap left, and its
+    /// rounds are sized to what is left.
+    static let roundReserve = 12_000
 
     private let store: SentinelLedgerStore
     private let isEnabled: () -> Bool
@@ -34,8 +40,9 @@ final class SentinelScheduler: ObservableObject {
     private let calendar: Calendar
     /// Builds what detectors look at; set by `AppModel`.
     var makeSnapshot: (() async -> SentinelSnapshot)?
-    /// A read-only Assistant session for one model step, or nil when the Assistant cannot run; set by `AppModel`.
-    var makeSession: (() -> AssistantSession?)?
+    /// A read-only Assistant session for one model step that fits in the given tokens, or nil when the Assistant
+    /// cannot run; set by `AppModel`.
+    var makeSession: ((Int) -> AssistantSession?)?
     /// Hands a digest to the person (a notification); set by `AppModel`.
     var deliver: (([SentinelFinding]) -> Void)?
     /// Detectors to run; tests replace them.
@@ -46,6 +53,8 @@ final class SentinelScheduler: ObservableObject {
     private var pendingReason: SentinelSweepReason?
     private var lastSweepStart: Date?
     private var session: AssistantSession?
+    /// Bumped by `cancelRunning`, so an answer from a cancelled step (a vault switch) is never applied.
+    private var generation = 0
 
     init(
         store: SentinelLedgerStore, isEnabled: @escaping () -> Bool, settings: @escaping () -> SentinelSettings,
@@ -82,6 +91,7 @@ final class SentinelScheduler: ObservableObject {
 
     /// Stop a model step at once (the Assistant or the Sentinel was turned off).
     func cancelRunning() {
+        generation += 1
         session?.setEnabled(false)
         if !isEnabled() { activity = .off }
     }
@@ -127,6 +137,7 @@ final class SentinelScheduler: ObservableObject {
             return
         }
         let checked = Set(SentinelArea.allCases.filter { snapshot.isAvailable($0) })
+        unreadAreas = Self.unread(snapshot)
         let candidates = SentinelDetectors.candidates(in: snapshot, tuning: ledger.tuning, detectors: detectors)
         var updated = ledger
         let fresh = updated.merge(candidates, checkedAreas: checked, now: now())
@@ -197,24 +208,33 @@ final class SentinelScheduler: ObservableObject {
 
     /// Run one read-only model turn within the daily token cap. Nil when it could not run; `activity` says why.
     private func ask(_ question: String, as step: Activity) async -> Answer? {
-        let cap = settings().dailyTokenCap
-        guard ledger.tokensUsed(on: now(), calendar: calendar) < cap else {
+        let remaining = settings().dailyTokenCap - ledger.tokensUsed(on: now(), calendar: calendar)
+        guard remaining >= Self.roundReserve else {
             activity = .limited("Daily token cap reached. Findings are shown without review until tomorrow.")
             return nil
         }
-        guard let session = makeSession?() else {
+        guard let session = makeSession?(remaining) else {
             activity = .limited("The Assistant is off or has no key. Findings are shown without review.")
             return nil
         }
         activity = step
         self.session = session
-        defer { self.session = nil }
+        let started = generation
+        defer {
+            self.session = nil
+            // Each step is its own conversation: drop Luuna's copy and its tool results once the answer is read.
+            session.luunaEngine?.discard(session.conversationID)
+        }
         session.send(question)
         await session.waitForCompletion()
         var updated = ledger
         let usage = session.conversationUsage
         updated.addTokens(usage.totalInputTokens + usage.outputTokens, at: now(), calendar: calendar)
         persist(updated)
+        guard started == generation else {
+            activity = isEnabled() ? .idle : .off
+            return nil
+        }
         guard let turn = session.turns.last, session.error == nil else {
             activity = .limited("The last review failed. Findings are shown without review.")
             return nil
@@ -234,6 +254,18 @@ final class SentinelScheduler: ObservableObject {
         updated.markDelivered(items.map(\.id), digestAt: moment)
         guard persist(updated) else { return }
         if !items.isEmpty { deliver?(items) }
+    }
+
+    private static func unread(_ snapshot: SentinelSnapshot) -> [SentinelArea: String] {
+        var unread: [SentinelArea: String] = [:]
+        for area in SentinelArea.allCases where !snapshot.isAvailable(area) {
+            if case .unavailable(let reason) = snapshot.sources[area] {
+                unread[area] = reason
+            } else {
+                unread[area] = "not read"
+            }
+        }
+        return unread
     }
 
     private func timeText() -> String {

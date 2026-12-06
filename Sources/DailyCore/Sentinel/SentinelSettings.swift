@@ -81,8 +81,7 @@ public struct SentinelSettings: Codable, Equatable, Sendable {
     /// nil when none is due. Missed moments collapse into one.
     public func dueDigest(lastDigest: Date?, now date: Date, calendar: Calendar) -> Date? {
         guard !isQuiet(at: date, calendar: calendar) else { return nil }
-        let startOfDay = calendar.startOfDay(for: date)
-        let moments = digestTimes.compactMap { calendar.date(byAdding: .minute, value: $0, to: startOfDay) }
+        let moments = digestTimes.compactMap { Self.moment($0, on: date, calendar: calendar) }
             .filter { $0 <= date && !isQuiet(at: $0, calendar: calendar) }
         guard let latest = moments.max() else { return nil }
         if let lastDigest, lastDigest >= latest { return nil }
@@ -92,7 +91,7 @@ public struct SentinelSettings: Codable, Equatable, Sendable {
     /// Today's hunt moment if it has passed and no hunt ran since it.
     public func dueHunt(lastHunt: Date?, now date: Date, calendar: Calendar) -> Date? {
         guard
-            let moment = calendar.date(byAdding: .minute, value: huntTime, to: calendar.startOfDay(for: date)),
+            let moment = Self.moment(huntTime, on: date, calendar: calendar),
             moment <= date
         else { return nil }
         if let lastHunt, lastHunt >= moment { return nil }
@@ -102,6 +101,14 @@ public struct SentinelSettings: Codable, Equatable, Sendable {
     public static func minuteOfDay(_ date: Date, calendar: Calendar) -> Int {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         return (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+    }
+
+    /// The wall-clock time `minute` (minutes after midnight) on `date`'s day, so a daylight-saving change does not move
+    /// it. A time the clocks skip resolves to the next valid time.
+    static func moment(_ minute: Int, on date: Date, calendar: Calendar) -> Date? {
+        calendar.date(
+            bySettingHour: minute / 60, minute: minute % 60, second: 0, of: date,
+            matchingPolicy: .nextTime, repeatedTimePolicy: .first, direction: .forward)
     }
 
     private static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int {

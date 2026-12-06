@@ -33,13 +33,17 @@ struct TodaySentinelSection: View {
                 } else if sentinel.ledger.lastSweepAt == nil {
                     quiet("The Sentinel has not checked yet.")
                 } else if findings.isEmpty {
-                    quiet("Nothing needs you from the sources it could read.")
+                    quiet(
+                        sentinel.unreadAreas.isEmpty
+                            ? "Nothing needs you."
+                            : "Nothing found in the sources it could read.")
                 } else {
                     ForEach(Array(findings.prefix(8).enumerated()), id: \.element.id) { index, finding in
                         if index > 0 { Divider() }
                         SentinelFindingRow(finding: finding)
                     }
                 }
+                if sentinel.activity != .off, !sentinel.unreadAreas.isEmpty { quiet(unreadText) }
                 if case .limited(let reason) = sentinel.activity { quiet(reason) }
             }
         }
@@ -54,6 +58,28 @@ struct TodaySentinelSection: View {
         case .sweeping: "Checking…"
         case .judging: "Reviewing…"
         case .hunting: "Hunting…"
+        }
+    }
+
+    /// Which sources the last check could not read, and why, so they are never taken for "nothing to do".
+    private var unreadText: String {
+        let parts = sentinel.unreadAreas
+            .sorted { $0.key.rawValue < $1.key.rawValue }
+            .map { "\(Self.name($0.key)) (\($0.value))" }
+        return "Not checked: " + parts.joined(separator: ", ") + "."
+    }
+
+    private static func name(_ area: SentinelArea) -> String {
+        switch area {
+        case .dailyNote: "daily note"
+        case .inbox: "inbox"
+        case .calendar: "calendar"
+        case .luuna: "Luuna"
+        case .projects: "projects"
+        case .commitments: "commitments"
+        case .tasks: "tasks"
+        case .agentSessions: "agent sessions"
+        case .reviewQueue: "review queue"
         }
     }
 

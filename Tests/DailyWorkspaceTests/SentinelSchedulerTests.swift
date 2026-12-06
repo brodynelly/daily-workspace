@@ -49,7 +49,7 @@ final class SentinelSchedulerTests: XCTestCase {
         scheduler.makeSnapshot = { [unowned self] in
             SentinelSnapshot(now: date, calendar: calendar, sources: [.inbox: .available])
         }
-        scheduler.makeSession = { nil }
+        scheduler.makeSession = { _ in nil }
         scheduler.deliver = { [unowned self] findings in delivered.append(findings) }
         return scheduler
     }

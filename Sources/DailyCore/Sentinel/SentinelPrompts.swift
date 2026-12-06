@@ -45,7 +45,7 @@ public enum SentinelPrompts {
         for item in items {
             guard
                 let id = item["id"] as? String, id.hasPrefix("c"), let number = Int(id.dropFirst()),
-                candidates.indices.contains(number - 1), let keep = item["keep"] as? Bool
+                number >= 1, number <= candidates.count, let keep = item["keep"] as? Bool
             else { continue }
             let candidate = candidates[number - 1]
             let severity = (item["severity"] as? String).flatMap(SentinelSeverity.init(rawValue:)) ?? candidate.severity

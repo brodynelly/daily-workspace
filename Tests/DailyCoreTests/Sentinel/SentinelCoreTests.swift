@@ -52,6 +52,22 @@ final class SentinelCoreTests: XCTestCase {
         XCTAssertNil(settings.dueHunt(lastHunt: at(7, 31), now: at(12), calendar: calendar))
     }
 
+    func testDigestAndHuntKeepTheirWallClockTimeAcrossDaylightSaving() {
+        let settings = SentinelSettings()
+        func local(_ month: Int, _ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            calendar.date(from: DateComponents(year: 2027, month: month, day: day, hour: hour, minute: minute))!
+        }
+        // America/Chicago springs forward on 2027-03-14 and falls back on 2027-11-07.
+        for (month, day) in [(3, 14), (11, 7)] {
+            XCTAssertEqual(
+                settings.dueDigest(lastDigest: nil, now: local(month, day, 9), calendar: calendar),
+                local(month, day, 8))
+            XCTAssertEqual(
+                settings.dueHunt(lastHunt: nil, now: local(month, day, 9), calendar: calendar),
+                local(month, day, 7, 30))
+        }
+    }
+
     // MARK: Ledger
 
     func testMergeDedupesResolvesAndReopensOnlyWhenStateChanges() {
@@ -123,6 +139,9 @@ final class SentinelCoreTests: XCTestCase {
         XCTAssertEqual(visible[0].effectiveSeverity, .high)
         XCTAssertEqual(visible[0].triage?.nextStep, "Reply to Sam.")
         XCTAssertTrue(SentinelPrompts.parseTriage("no json", candidates: [keep], model: "m").isEmpty)
+        let hostile = #"[{"id":"c-9223372036854775808","keep":true},{"id":"c0","keep":true}]"#
+        XCTAssertTrue(SentinelPrompts.parseTriage(hostile, candidates: [keep], model: "m").isEmpty)
+        XCTAssertTrue(SentinelPrompts.parseTriage(#"[{"id":"c1","keep":true}]"#, candidates: [], model: "m").isEmpty)
     }
 
     func testDigestDeliversEachFindingOnceAndSnoozeBringsItBack() {
@@ -154,6 +173,12 @@ final class SentinelCoreTests: XCTestCase {
         XCTAssertEqual(result8, 0, "the same hole is not added twice")
         ledger.merge([], checkedAreas: Set(SentinelArea.allCases), now: at(9))
         XCTAssertEqual(ledger.visible(at: at(9)).count, 1, "only the person closes a hunt finding")
+        let moved = #"[{"title":"Dentist moved but the reminder did not","#
+            + #""evidence":[{"kind":"notePath","id":"daily/2026-12-03.md"}]}]"#
+        let other = SentinelPrompts.parseHunt(
+            moved,
+            citedIDs: ["daily/2026-12-03.md"], model: "m")
+        XCTAssertEqual(ledger.addHunt(other, now: at(10)), 1, "a different hole in the same note is its own finding")
     }
 
     func testTokenBudgetResetsEachDay() {

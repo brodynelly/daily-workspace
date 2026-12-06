@@ -70,9 +70,12 @@ public struct SentinelCandidate: Codable, Hashable, Sendable {
         self.stateKey = stateKey
     }
 
-    /// The same hole across sweeps: detector plus the records it cites.
+    /// The same hole across sweeps: detector plus the records it cites. A hunt finding also adds its title, because
+    /// the model can find two different holes in the same note.
     public var identity: String {
-        Self.hash([detector] + evidence.map { "\($0.kind.rawValue):\($0.id)" }.sorted())
+        let cited = evidence.map { "\($0.kind.rawValue):\($0.id)" }.sorted()
+        let problem = detector == SentinelPrompts.huntDetector ? [title.lowercased()] : []
+        return Self.hash([detector] + cited + problem)
     }
 
     /// The hole in its current state.
