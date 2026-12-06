@@ -42,9 +42,10 @@ final class VaultSearchModel: ObservableObject {
         let scanned = await Task.detached(priority: .userInitiated) { VaultIndex.scan(root: root, scope: scope) }
             .value
         guard generation == self.generation else { return }
+        isScanning = false
+        guard !Task.isCancelled else { return }
         index = scanned
         cached = nil
-        isScanning = false
     }
 
     /// The in-scope notes whose path or text holds every word of `query`, in path order; all of them for an
@@ -67,25 +68,41 @@ enum SearchExcerpt {
     static let leadingContext = 36
 
     static func make(text: String, query: String) -> String {
-        let lines = body(of: text).split(whereSeparator: \.isNewline)
-            .map { (heading: isHeading($0), text: clean($0)) }
-            .filter { !$0.text.isEmpty }
         let terms = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        for line in lines {
-            if let match = terms.lazy.compactMap({ line.text.range(of: $0, options: [.caseInsensitive]) }).first {
-                return window(line.text, around: match)
+        var firstHeading: String?
+        var firstProse: String?
+        for source in body(of: text).split(whereSeparator: \.isNewline) {
+            let line = clean(source)
+            guard !line.isEmpty else { continue }
+            if let match = terms.lazy.compactMap({ line.range(of: $0, options: [.caseInsensitive]) }).first {
+                return window(line, around: match)
+            }
+            if isHeading(source) {
+                if firstHeading == nil { firstHeading = line }
+            } else if firstProse == nil {
+                if terms.isEmpty { return shorten(line) }
+                firstProse = line
             }
         }
-        let prose = lines.first { !$0.heading } ?? lines.first
-        return shorten(prose?.text ?? "")
+        return shorten(firstProse ?? firstHeading ?? "")
     }
 
     /// The note without its front matter block.
     static func body(of text: String) -> Substring {
-        guard text.hasPrefix("---\n") || text.hasPrefix("---\r\n") else { return Substring(text) }
-        let afterOpening = text.index(text.startIndex, offsetBy: 4)
-        guard let closing = text.range(of: "\n---", range: afterOpening..<text.endIndex) else { return Substring(text) }
-        return text[closing.upperBound...]
+        let opening = text.firstIndex(where: \.isNewline)
+        guard let opening else { return Substring(text) }
+        let firstLine = text[..<opening]
+        guard firstLine == "---" || firstLine == "\u{FEFF}---" else { return Substring(text) }
+
+        var start = text.index(after: opening)
+        while start < text.endIndex {
+            let end = text[start...].firstIndex(where: \.isNewline) ?? text.endIndex
+            let line = text[start..<end]
+            let next = end == text.endIndex ? end : text.index(after: end)
+            if line == "---" || line == "..." { return text[next...] }
+            start = next
+        }
+        return Substring(text)
     }
 
     private static let marks = try? NSRegularExpression(

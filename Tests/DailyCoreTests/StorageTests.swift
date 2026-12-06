@@ -113,7 +113,7 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.dailyFilename, "YYYY-MM-DD")
         XCTAssertNil(loaded.vaultBookmark)
         XCTAssertEqual(loaded.assistantModel, WorkspaceSettings.defaultAssistantModel)
-        XCTAssertEqual(loaded.assistantProvider, .anthropic)
+        XCTAssertEqual(loaded.assistantProvider, .openRouter)
         XCTAssertEqual(loaded.openRouterModel, WorkspaceSettings.defaultOpenRouterModel)
         XCTAssertFalse(loaded.mailEnabled)
         XCTAssertFalse(loaded.quickPanelClipboardEnabled)

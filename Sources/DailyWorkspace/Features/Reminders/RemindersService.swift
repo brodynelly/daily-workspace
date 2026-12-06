@@ -10,6 +10,7 @@ final class RemindersService: ObservableObject {
     @Published private(set) var hasLoaded = false
 
     private let store: ReminderStore
+    private var refreshGeneration = 0
 
     init(store: ReminderStore) {
         self.store = store
@@ -17,7 +18,16 @@ final class RemindersService: ObservableObject {
     }
 
     func updateStatus() {
-        status = store.authorization
+        setStatus(store.authorization)
+    }
+
+    private func setStatus(_ next: PermissionStatus) {
+        if status != next { status = next }
+        guard next != .authorized else { return }
+        refreshGeneration += 1
+        if loading { loading = false }
+        if hasLoaded { hasLoaded = false }
+        if !items.isEmpty { items = [] }
     }
 
     /// Call only in response to the user's action.
@@ -28,7 +38,7 @@ final class RemindersService: ObservableObject {
             Log.reminders.error(
                 "Reminders access request failed: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
             )
-            status = .unavailable
+            setStatus(.unavailable)
             return
         }
         await refresh()
@@ -36,14 +46,17 @@ final class RemindersService: ObservableObject {
 
     func refresh() async {
         updateStatus()
-        guard status == .authorized else {
-            items = []
-            return
-        }
-        loading = true
-        defer { loading = false }
-        items = await store.incompleteReminders()
+        guard status == .authorized else { return }
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        if !loading { loading = true }
+        let refreshed = await store.incompleteReminders()
+        guard generation == refreshGeneration else { return }
+        updateStatus()
+        guard status == .authorized else { return }
+        items = refreshed
         hasLoaded = true
+        loading = false
     }
 
     /// Returns true when the reminder was saved.

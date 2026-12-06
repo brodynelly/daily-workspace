@@ -13,6 +13,7 @@ final class QuickPanelAIChatsTests: XCTestCase {
         let model = AppModel(
             dependencies: .test(directory: directory, agentTransport: transport, assistantKeys: keys) {
                 $0.assistantEnabled = true
+                $0.assistantProvider = .anthropic
             })
         let panel = QuickPanelController()
         panel.model = model
@@ -121,6 +122,29 @@ final class QuickPanelAIChatsTests: XCTestCase {
         let kept = try XCTUnwrap(model.conversationArchive.conversation(first.id))
         XCTAssertEqual(kept.transcript, first.transcript, "the first chat's saved transcript is intact")
         XCTAssertEqual(kept.turns.map(\.question), ["First question"])
+    }
+
+    func testImportingSavedChatsKeepsANewerInMemoryCopy() throws {
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 0, directory: directory)
+        let archive = model.conversationArchive
+        let id = UUID()
+        let start = Date()
+        var saved = AssistantConversation(
+            id: id, turns: [], transcript: [], provider: .anthropic, model: "model",
+            contextFingerprint: "context", startedAt: start, archivedAt: start)
+        saved.interruptedQuestion = "Older saved version"
+        archive.save(saved)
+        var filed = AssistantConversation(
+            id: id, turns: [], transcript: [], provider: .anthropic, model: "model",
+            contextFingerprint: "context", startedAt: start, archivedAt: start.addingTimeInterval(1))
+        filed.interruptedQuestion = "Newer in-memory version"
+        panel.aiPopup.file(filed)
+
+        panel.fileSavedChats(from: model)
+
+        XCTAssertEqual(archive.conversation(id)?.interruptedQuestion, "Older saved version")
+        XCTAssertEqual(panel.aiPopup.chats.map(\.interruptedQuestion), ["Newer in-memory version"])
     }
 
     func testReopeningAChatThatDeleteAllRemovedSaysWhy() async throws {

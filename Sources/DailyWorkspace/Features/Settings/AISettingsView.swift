@@ -9,6 +9,9 @@ struct AISettingsView: View {
     @State private var newKey = ""
     @State private var keyMessage: String?
     @State private var keyFailed = false
+    @State private var isSharing = false
+    @State private var shareMessage: String?
+    @State private var shareFailed = false
 
     var body: some View {
         SettingsForm {
@@ -30,6 +33,9 @@ struct AISettingsView: View {
                 .pickerStyle(.menu)
             }
             keySection
+            if preferences.assistantProvider == .openRouter {
+                luunaKeySection
+            }
             Section {
                 modelField
             } header: {
@@ -40,12 +46,15 @@ struct AISettingsView: View {
             }
             AIRuntimeSettingsSection()
             AIAgentSettingsSection()
+            AISentinelSettingsSection()
         }
         .onAppear { key.refresh() }
         .onChange(of: preferences.assistantProvider) { _, _ in
             newKey = ""
             keyMessage = nil
             keyFailed = false
+            shareMessage = nil
+            shareFailed = false
         }
     }
 
@@ -104,6 +113,54 @@ struct AISettingsView: View {
             Text("\(preferences.assistantProvider.title) API key")
         } footer: {
             SectionFooter(Self.keyFooter(for: preferences.assistantProvider))
+        }
+    }
+
+    /// Hands the saved OpenRouter key to Luuna (`LuunaCredentialSharer`), so the Luuna engine needs no second copy.
+    private var luunaKeySection: some View {
+        Section {
+            HStack(spacing: Space.s2) {
+                if let shareMessage {
+                    if shareFailed {
+                        ReasonNote(shareMessage, tone: .danger)
+                    } else {
+                        Text(shareMessage).foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                Spacer(minLength: Space.s4)
+                Button(isSharing ? "Saving in Luuna…" : "Use this key in Luuna", action: shareKeyWithLuuna)
+                    .disabled(!key.isSaved || isSharing)
+            }
+        } header: {
+            Text("Luuna")
+        } footer: {
+            SectionFooter(
+                "Saves the OpenRouter key above in Luuna's own Keychain entry (lu auth set OPENROUTER_API_KEY), so "
+                    + "the Luuna engine runs your OpenRouter model. Luuna uses it from its next restart.")
+        }
+    }
+
+    private func shareKeyWithLuuna() {
+        isSharing = true
+        shareMessage = nil
+        Task {
+            defer { isSharing = false }
+            do {
+                guard let saved = try await key.savedOpenRouterKey(), !saved.isEmpty else {
+                    throw LuunaCredentialShareFailure.invalidKey
+                }
+                try await LuunaCredentialSharer().shareOpenRouterKey(saved)
+                shareFailed = false
+                shareMessage = "Saved in Luuna. Restart Luuna to use it."
+            } catch let failure as LuunaCredentialShareFailure {
+                shareFailed = true
+                shareMessage = failure.message
+            } catch is CancellationError {
+                return
+            } catch {
+                shareFailed = true
+                shareMessage = "The key could not be read from the Keychain."
+            }
         }
     }
 

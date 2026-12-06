@@ -136,15 +136,26 @@ public final class AgentStore {
         try database.transaction { try insertUsageInTransaction(records, replace: replace, logFileID: logFileID) }
     }
 
+    private static let usageColumns = [
+        "session_id", "is_sidechain", "subagent_id", "provider", "model", "ts_ms", "input", "cache_read",
+        "cache_write_short", "cache_write_long", "output", "reasoning", "speed", "tier", "reported_cost_usd",
+        "log_file_id",
+    ]
+    private static let insertUsageSQL = """
+        INSERT INTO usage_event(agent, response_key, \(usageColumns.joined(separator: ", ")))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(agent, response_key)
+        """
+    // OpenCode rereads the last timestamp. An identical row needs no write or increment to the scan count.
+    private static let replaceUsageSQL: String = {
+        let update = usageColumns.map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
+        let changed = usageColumns.map { "usage_event.\($0) IS NOT excluded.\($0)" }.joined(separator: " OR ")
+        return insertUsageSQL + " DO UPDATE SET \(update) WHERE \(changed)"
+    }()
+
     func insertUsageInTransaction(_ records: [UsageRecord], replace: Bool, logFileID: Int64?) throws -> Int {
         guard !records.isEmpty else { return 0 }
-        let statement = try database.prepare(
-            """
-            INSERT OR \(replace ? "REPLACE" : "IGNORE") INTO usage_event(agent, response_key, session_id,
-                is_sidechain, subagent_id, provider, model, ts_ms, input, cache_read, cache_write_short,
-                cache_write_long, output, reasoning, speed, tier, reported_cost_usd, log_file_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """)
+        let statement = try database.prepare(replace ? Self.replaceUsageSQL : Self.insertUsageSQL + " DO NOTHING")
         var inserted = 0
         for record in records {
             let usage = record.usage
@@ -214,7 +225,7 @@ public final class AgentStore {
     }
 
     /// Moves each session's last activity up to its newest logged response.
-    private func touchSessions(for records: [UsageRecord]) throws {
+    func touchSessions(for records: [UsageRecord]) throws {
         var newest: [String: UsageRecord] = [:]
         for record in records {
             let key = "\(record.agent.rawValue):\(record.sessionID)"
@@ -253,7 +264,7 @@ public final class AgentStore {
         try database.transaction { try upsertRateLimitInTransaction(limit) }
     }
 
-    private func upsertRateLimitInTransaction(_ limit: RateLimitSnapshot) throws {
+    func upsertRateLimitInTransaction(_ limit: RateLimitSnapshot) throws {
         try database.prepare(
             """
             INSERT INTO rate_limit(agent, limit_id, window, observed_ms, used_fraction, window_minutes,
@@ -275,20 +286,6 @@ public final class AgentStore {
         let statement = try database.prepare("SELECT cursor FROM db_cursor WHERE source = ?")
         try statement.bind([.text(source)])
         return try statement.step() ? statement.text(0) : nil
-    }
-
-    /// Commits rows read from another app's database together with its new cursor; returns rows written.
-    @discardableResult
-    public func commit(_ chunk: LogChunk, cursorSource: String, cursor: String, nowMs: Int64) throws -> Int {
-        try database.transaction {
-            for patch in chunk.patches { try applyInTransaction(patch, nowMs: nowMs) }
-            let written = try insertUsageInTransaction(chunk.records, replace: chunk.replaceRecords, logFileID: nil)
-            for limit in chunk.rateLimits { try upsertRateLimitInTransaction(limit) }
-            try touchSessions(for: chunk.records)
-            try database.prepare("INSERT OR REPLACE INTO db_cursor(source, cursor) VALUES (?, ?)")
-                .run([.text(cursorSource), .text(cursor)])
-            return written
-        }
     }
 
     /// Records that an adapter or hook reported, so `doctor` can tell "reporting" from "silent".

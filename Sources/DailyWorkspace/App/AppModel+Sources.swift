@@ -5,6 +5,25 @@ import Foundation
 // The federated, read-only sources: Open Loops, Projects and Luuna. They refresh on app activation and on a vault
 // change (no polling), and every store discards results that arrive for an earlier vault, refresh or connection.
 extension AppModel {
+    /// Text for a new daily note: the configured Obsidian template rendered for `date` when it can be read,
+    /// otherwise the plain date header. The template file is only read, never written.
+    static func newDailyNoteText(for resolution: DailyNoteResolution, in vault: NoteVault, date: Date) -> String {
+        let dailyNoteHeader = "# \(LocalDay(date))\n\n"
+        guard let templatePath = resolution.templatePath else { return dailyNoteHeader }
+        do {
+            guard let body = try ObsidianDailyNotes.readTemplate(at: templatePath, in: vault) else {
+                Log.notes.notice("Daily-note template not found at \(templatePath, privacy: .private)")
+                return dailyNoteHeader
+            }
+            return ObsidianDailyNotes.render(template: body, title: resolution.title, date: date)
+        } catch {
+            Log.notes.error(
+                "Daily-note template could not be read: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
+            )
+            return dailyNoteHeader
+        }
+    }
+
     /// Re-read Reminders and opted-in Mail open loops, project hubs and Luuna.
     func refreshSources() {
         Task { await openLoops.refresh() }

@@ -8,18 +8,18 @@ import XCTest
 @MainActor
 final class QuickPanelBoardTicketTests: XCTestCase {
     /// The popup documents the Board opened; the popup itself is never shown in tests.
-    private final class Opened {
+    final class Opened {
         var documents: [QuickPanelNoteDocument] = []
     }
 
-    private struct Panel {
+    struct Panel {
         let panel: QuickPanelController
         let model: AppModel
         let writer: FakeLuunaTicketWriter
         let opened: Opened
     }
 
-    private func makePanel(work: FakeLuunaWorkReader = SnapshotLuuna.workReader(), writable: Bool = true) async
+    func makePanel(work: FakeLuunaWorkReader = SnapshotLuuna.workReader(), writable: Bool = true) async
         -> Panel
     {
         let keys = FakeKeyStore()
@@ -38,7 +38,7 @@ final class QuickPanelBoardTicketTests: XCTestCase {
         return Panel(panel: panel, model: model, writer: writer, opened: opened)
     }
 
-    private func press(_ panel: QuickPanelController, _ keys: String) {
+    func press(_ panel: QuickPanelController, _ keys: String) {
         for key in keys { XCTAssertTrue(panel.handleKey(keyCode: 0, characters: String(key)), "\(key)") }
     }
 
@@ -257,7 +257,7 @@ final class QuickPanelBoardTicketTests: XCTestCase {
         let writer = setup.writer
         press(panel, "bll")
         XCTAssertTrue(panel.handleKey(keyCode: 36))
-        await model.luunaWork.refreshSelectedTicket()
+        await model.luunaWork.waitForSelectedTicketDetail()
         XCTAssertEqual(
             hints(panel), ["n New ticket", "e Edit ticket", "o Reopen ticket", "↵/h/esc Close detail", "q Hide"])
         press(panel, "x")
@@ -341,40 +341,5 @@ extension QuickPanelBoardTicketTests {
         press(control.panel, "llx")
         await control.panel.board.work?.value
         XCTAssertEqual(control.panel.board.confirmation?.revision, 3, "Without a switch the read's revision is asked")
-    }
-}
-
-/// The new-ticket popup text, and what an edit sends from its text.
-extension QuickPanelBoardTicketTests {
-    func testNewTicketTextSplitsAtTheLastCriteriaHeadingAndKeepsItemsAsTyped() throws {
-        let text = QuickPanelTicketText.compose(intent: "Why\n\n- not a criterion", criteria: ["One", "Two"])
-        XCTAssertEqual(text, "Why\n\n- not a criterion\n\n## Acceptance criteria\n\n- One\n- Two\n")
-        XCTAssertEqual(
-            QuickPanelTicketText(parsing: text),
-            QuickPanelTicketText(intent: "Why\n\n- not a criterion", criteria: ["One", "Two"]))
-        XCTAssertEqual(
-            QuickPanelTicketText(
-                parsing: "Intent\r\n### Acceptance Criteria:\r\n1. First\r\n* Second\n- [ ] Third\n-\n"),
-            QuickPanelTicketText(intent: "Intent", criteria: ["First", "Second", "[ ] Third"]),
-            "A checkbox stays as typed")
-        XCTAssertNil(QuickPanelTicketText(parsing: "Only an intent").criteria)
-        XCTAssertEqual(QuickPanelTicketText.compose(intent: "Only", criteria: []), "Only")
-        for stray in ["- One\n\nplain after the list", "- One\n   wraps", "- One\n## Notes\n- Two"] {
-            let parsed = QuickPanelTicketText(parsing: "Why\n\n## Acceptance criteria\n\n" + stray)
-            XCTAssertTrue(parsed.hasStrayText, stray)
-            XCTAssertEqual(parsed.criteria?.first, "One", "Nothing joins the item above: \(stray)")
-        }
-        let fields = try QuickPanelTicketDocuments.newTicketFields(
-            "Why\n\n## Acceptance criteria\n\n- [x] Done\n", created: nil
-        ).get()
-        XCTAssertEqual(fields.intent, "Why")
-        XCTAssertEqual(fields.criteria, ["[x] Done"])
-
-        XCTAssertEqual(QuickPanelTicketDocuments.editIntent(" Why\n", loaded: "Old"), .success("Why"))
-        XCTAssertEqual(
-            QuickPanelTicketDocuments.editIntent("\n", loaded: "Old"),
-            .failure(.invalidInput("Luuna cannot empty a ticket's intent.")))
-        XCTAssertEqual(
-            QuickPanelTicketDocuments.editIntent("", loaded: ""), .success(nil), "A ticket without one keeps none")
     }
 }

@@ -82,7 +82,8 @@ extension LuunaWorkStore {
         let result: Result<LuunaTicketRecord, LuunaWriteFailure>
         do {
             let record = try await operation(writer, connection, projectID)
-            result = record.projectID == projectID ? .success(record) : .failure(.invalidResponse)
+            let matchesRequest = record.projectID == projectID && (ticketID == nil || record.id == ticketID)
+            result = matchesRequest ? .success(record) : .failure(.invalidResponse)
         } catch let failure as LuunaWriteFailure {
             result = .failure(failure)
         } catch is CancellationError {

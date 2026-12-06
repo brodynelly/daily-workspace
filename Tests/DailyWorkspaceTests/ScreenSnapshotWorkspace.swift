@@ -65,6 +65,7 @@ final class SnapshotWorkspace {
             // Registering ⌘⇧Space from the test process could take the owner's capture shortcut.
             $0.shortcutOverrides["globalCapture"] = ShortcutOverride(nil)
             $0.assistantEnabled = options.assistantConnected
+            if options.assistantConnected { $0.assistantProvider = .anthropic }
             $0.mailEnabled = options.mailRows != nil
             $0.onboardingCompleted = options.onboardingCompleted
         }

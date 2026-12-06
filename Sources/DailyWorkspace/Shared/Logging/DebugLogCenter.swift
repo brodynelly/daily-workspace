@@ -12,6 +12,7 @@ final class DebugLogCenter: ObservableObject {
 
     let buffer: DebugLogBuffer
     private let file: DebugLogFile?
+    private let fileWrites = DispatchQueue(label: "app.dailyworkspace.debug-log", qos: .utility)
     private var viewers = 0
     private var writesFile = false
     /// The newest entry already written to the file.
@@ -56,7 +57,7 @@ final class DebugLogCenter: ObservableObject {
         guard let last = new.last else { return }
         writtenID = last.id
         let lines = new.map(\.line)
-        Task.detached(priority: .utility) {
+        fileWrites.async {
             do {
                 try file.append(lines)
             } catch {

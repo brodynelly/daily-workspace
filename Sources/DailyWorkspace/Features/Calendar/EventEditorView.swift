@@ -117,7 +117,7 @@ struct EventEditorView: View {
         do {
             try service.save(
                 EventDraft(
-                    identifier: event?.identifier, title: title, start: start, end: end,
+                    occurrence: event?.occurrence, title: title, start: start, end: end,
                     isAllDay: allDay, calendarID: calendarID, location: location))
             dismiss()
         } catch { self.error = error.localizedDescription }
@@ -125,7 +125,7 @@ struct EventEditorView: View {
 
     private func delete() {
         do {
-            if let event { try service.deleteEvent(identifier: event.identifier) }
+            if let event { try service.deleteEvent(event.occurrence) }
             dismiss()
         } catch { self.error = error.localizedDescription }
     }

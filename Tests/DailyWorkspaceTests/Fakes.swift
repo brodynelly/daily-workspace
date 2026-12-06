@@ -304,6 +304,7 @@ final class FakeCalendarStore: CalendarStore {
     var failSaves = false
     private(set) var fetchedRanges: [(start: Date, end: Date)] = []
     private(set) var saved: [EventDraft] = []
+    private(set) var deleted: [CalendarOccurrence] = []
 
     func requestAccess() async throws { authorization = .authorized }
     func writableCalendars() -> [CalendarChoice] { calendars }
@@ -323,7 +324,7 @@ final class FakeCalendarStore: CalendarStore {
         saved.append(draft)
     }
 
-    func deleteEvent(identifier: String) throws {}
+    func deleteEvent(_ occurrence: CalendarOccurrence) throws { deleted.append(occurrence) }
 }
 
 @MainActor

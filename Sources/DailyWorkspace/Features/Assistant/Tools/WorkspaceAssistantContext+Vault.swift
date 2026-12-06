@@ -69,7 +69,7 @@ extension WorkspaceAssistantContext {
         let root = try requireVault()
         let allowed = try VaultReadPolicy.resolve(path, root: root, scope: scope)
         let index = await scopedIndex(root: root)
-        if index.notes.isEmpty, !index.isComplete {
+        if index.notes.isEmpty, index.skippedUnreadable > 0 {
             throw ToolFailure("The vault could not be read right now, so its backlinks are unknown, not empty.")
         }
         let notes = index.notes

@@ -21,17 +21,24 @@ final class QuickPanelDaily: ObservableObject {
     }
 
     nonisolated static let inboxFolder = "00-inbox"
-    nonisolated static let previewByteLimit = 256 * 1024
     /// The section of today's note where `a` puts the cursor.
     nonisolated static let defaultSection = "Daily Note"
 
     @Published private(set) var entries: [Entry] = []
     @Published private(set) var unavailable: String?
     @Published private(set) var previewPath: String?
-    @Published private(set) var preview: String?
+    @Published private(set) var preview: String? {
+        didSet {
+            previewLineCount = (preview ?? "").unicodeScalars.reduce(into: 1) { count, scalar in
+                if scalar == "\n" { count += 1 }
+            }
+        }
+    }
     @Published private(set) var previewNote: String?
     /// The preview's top source line (0-based).
     @Published var previewScroll = 0
+    private var previewLineCount = 1
+    private(set) var previewTask: Task<Void, Never>?
 
     /// Shows a note in the popup editor. Tests replace it so no window opens.
     var presentNote: @MainActor (QuickPanelNoteDocument) -> Void = { QuickPanelNotePopup.present($0) }
@@ -69,6 +76,7 @@ final class QuickPanelDaily: ObservableObject {
         }
         unavailable = nil
         var found: [Entry] = []
+        var listedPaths: Set<String> = []
         let calendar = Calendar.current
         for offset in 0..<7 {
             guard let date = calendar.date(byAdding: .day, value: -offset, to: now) else { continue }
@@ -77,52 +85,84 @@ final class QuickPanelDaily: ObservableObject {
                 let path = try model.resolveDailyNote(for: date).path
                 let exists = vault.exists(try vault.resolve(relativePath: path))
                 guard offset == 0 || exists else { continue }
+                guard listedPaths.insert(path).inserted else { continue }
                 found.append(
                     .init(id: path, title: title, detail: path, kind: .daily(isToday: offset == 0), exists: exists))
             } catch  where offset == 0 {
                 unavailable = "Today's note has no place: \(error.localizedDescription)"
             } catch { continue }
         }
-        found += Self.inboxEntries(root: vault.root, now: now)
+        found += Self.inboxEntries(root: vault.root, now: now).filter { listedPaths.insert($0.id).inserted }
         entries = found
     }
 
     /// Reads one listed note for the preview pane. The open editor's text wins over disk so unsaved edits show.
-    func loadPreview(_ entry: Entry?, model: AppModel) {
+    /// - Parameter reload: false when only the selection may have changed (the Daily view's selection task): a note
+    ///   already shown or being read is left alone, so that task never cancels and repeats the controller's read.
+    func loadPreview(_ entry: Entry?, model: AppModel, reload: Bool = true) {
+        if !reload, let entry, entry.exists, entry.id == previewPath,
+            preview != nil || previewTask.map({ !$0.isCancelled }) == true
+        {
+            return
+        }
+        cancelPreview()
         previewScroll = 0
         previewPath = entry?.id
+        preview = nil
         guard let entry else {
-            preview = nil
             previewNote = unavailable ?? "Nothing selected"
             return
         }
         guard entry.exists else {
-            preview = nil
             previewNote =
                 "Today's note doesn't exist yet. Press a to start it from your daily template; ⌘S in the editor saves it."
             return
         }
-        if model.document.relativePath == entry.id {
-            preview = model.document.text
-            previewNote = nil
+        if let openEditor = editorPreview(for: entry.id, model: model) { return showPreview(openEditor) }
+        guard let root = model.vaultSession.vault?.root else {
+            previewNote = model.vaultSession.state.statusDetail
             return
         }
-        do {
-            guard let vault = model.vaultSession.vault else { throw VaultError.missing }
-            let allowed = try VaultReadPolicy.resolve(entry.id, root: vault.root, scope: .standard)
-            let text = try vault.load(allowed.url).text
-            preview = text.utf8.count > Self.previewByteLimit ? String(text.prefix(Self.previewByteLimit)) : text
+        showPreview(.loading)
+        let path = entry.id
+        previewTask = Task { [weak self, weak model] in
+            guard !Task.isCancelled else { return }
+            let state = await Task.detached(priority: .userInitiated) {
+                QuickPanelMarkdownFile.readVaultNote(path: path, root: root)
+            }.value
+            guard !Task.isCancelled, let self, let model, model.vaultSession.vault?.root == root else { return }
+            showPreview(editorPreview(for: path, model: model) ?? state)
+        }
+    }
+
+    private func editorPreview(for path: String, model: AppModel) -> QuickPanelMarkdownFile.State? {
+        guard model.document.relativePath == path else { return nil }
+        let text = model.document.text
+        let size = text.utf8.count
+        return size > QuickPanelMarkdownFile.maxBytes ? .tooLarge(bytes: size) : .text(text)
+    }
+
+    func cancelPreview() {
+        previewTask?.cancel()
+        previewTask = nil
+    }
+
+    private func showPreview(_ state: QuickPanelMarkdownFile.State) {
+        switch state {
+        case .text(let text):
+            preview = text
             previewNote = nil
-        } catch {
-            preview = nil
-            previewNote = error.localizedDescription
+        case .empty:
+            preview = ""
+            previewNote = nil
+        default:
+            previewNote = state.message
         }
     }
 
     /// Moves the preview's top source line. Lines are counted as `QuickPanelMarkdownDocument.sourceLines` splits them
     /// (at every LF scalar, so CRLF counts too; `"\r\n"` is one `Character`).
     func scrollPreview(by lines: Int) {
-        let total = (preview ?? "").unicodeScalars.reduce(into: 1) { count, scalar in if scalar == "\n" { count += 1 } }
-        previewScroll = min(max(0, previewScroll + lines), max(0, total - 1))
+        previewScroll = min(max(0, previewScroll + lines), previewLineCount - 1)
     }
 }

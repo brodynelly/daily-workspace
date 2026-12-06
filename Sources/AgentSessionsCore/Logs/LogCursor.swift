@@ -63,37 +63,51 @@ public enum LogCursor {
         return hash
     }
 
-    /// Calls `body` with each complete line from `offset`, up to about `maxBytes`, and returns the offset
-    /// just past the last complete line handed over. `body` returns false to stop early (deadline).
+    /// Calls `body` with each complete line from `offset` and returns the offset just past the last
+    /// accepted line. Without a deadline, one buffer of read-ahead can complete the line crossing
+    /// `maxBytes`. An interactive scan with a deadline never reads beyond its byte budget.
     public static func readLines(
         path: String, from offset: Int64, maxBytes: Int64, chunkSize: Int = 1 << 20,
+        deadlineNanoseconds: UInt64? = nil,
         _ body: (Data) -> Bool
     ) throws -> Int64 {
         guard let handle = FileHandle(forReadingAtPath: path) else { throw CocoaError(.fileReadNoPermission) }
         defer { try? handle.close() }
         try handle.seek(toOffset: UInt64(offset))
         var position = offset
+        var readPosition = offset
         var pending = Data()
         let (sum, overflow) = offset.addingReportingOverflow(max(0, maxBytes))
         let limit = overflow ? Int64.max : sum
-        while position < limit {
-            guard let chunk = try handle.read(upToCount: chunkSize), !chunk.isEmpty else { break }
-            pending.append(chunk)
-            var lineStart = pending.startIndex
-            var stop = false
-            while let newline = pending[lineStart...].firstIndex(of: 0x0A) {
-                let line = pending[lineStart..<newline]
-                // A declined line is not consumed: the next scan starts with it.
-                if !line.isEmpty, !body(line) {
-                    stop = true
-                    break
+        let (ahead, aheadOverflow) = limit.addingReportingOverflow(Int64(chunkSize))
+        let readLimit = deadlineNanoseconds != nil ? limit : (aheadOverflow ? Int64.max : ahead)
+        func hasTime() -> Bool {
+            guard let deadlineNanoseconds else { return true }
+            return DispatchTime.now().uptimeNanoseconds < deadlineNanoseconds
+        }
+        while position < limit, readPosition < readLimit, hasTime() {
+            let length = min(chunkSize, Int(clamping: readLimit - readPosition))
+            guard let chunk = try handle.read(upToCount: length), !chunk.isEmpty else { break }
+            readPosition += Int64(chunk.count)
+            var lineStart = chunk.startIndex
+            while let newline = chunk[lineStart...].firstIndex(of: 0x0A) {
+                guard hasTime() else { return position }
+                let suffix = chunk[lineStart..<newline]
+                let line: Data
+                if pending.isEmpty {
+                    line = suffix
+                } else {
+                    pending.append(suffix)
+                    line = pending
+                    pending = Data()
                 }
-                lineStart = pending.index(after: newline)
+                // A declined line is not consumed: the next scan starts with it.
+                if !line.isEmpty, !body(line) { return position }
+                lineStart = chunk.index(after: newline)
                 position += Int64(line.count + 1)
-                if position >= limit { break }
+                if position >= limit { return position }
             }
-            pending = Data(pending[lineStart...])
-            if stop || position >= limit { break }
+            pending.append(chunk[lineStart...])
         }
         return position
     }

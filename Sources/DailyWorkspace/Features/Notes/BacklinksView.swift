@@ -38,7 +38,7 @@ struct BacklinksView: View {
         if document.relativePath == nil {
             BrowserStatusRow(tone: .neutral, text: "Open a note to see the notes that link to it.")
         } else if let result {
-            if result.links.isEmpty, result.skippedUnreadable == 0 {
+            if result.links.isEmpty, result.skippedCount == 0 {
                 BrowserStatusRow(tone: .neutral, text: "No note links to this one.")
             }
             ForEach(result.links) { note in
@@ -53,8 +53,7 @@ struct BacklinksView: View {
                 }
                 .buttonStyle(.plain)
             }
-            if result.skippedUnreadable > 0 {
-                // An incomplete read never reads as "no links": with nothing found, it says what could not be read.
+            if result.skippedCount > 0 {
                 BrowserStatusRow(tone: .attention, text: result.incompleteText)
             }
         } else {
@@ -89,13 +88,26 @@ struct BacklinksView: View {
 /// The notes that link to one note, found in the in-scope part of the vault, and how much of it could not be read.
 struct BacklinkResult: Equatable, Sendable {
     let links: [IndexedNote]
-    /// Folders and notes that could not be listed or read: non-zero means links may be missing.
     let skippedUnreadable: Int
+    let skippedOversized: Int
+
+    init(links: [IndexedNote], skippedUnreadable: Int, skippedOversized: Int = 0) {
+        self.links = links
+        self.skippedUnreadable = skippedUnreadable
+        self.skippedOversized = skippedOversized
+    }
+
+    var skippedCount: Int { skippedUnreadable + skippedOversized }
 
     /// What an incomplete read says: that links may be missing, or, when it found none, that the notes could not
     /// all be read (never "no links").
     var incompleteText: String {
-        guard links.isEmpty else { return SearchResultsSection.incompleteText(skippedUnreadable) }
+        guard links.isEmpty else { return SearchResultsSection.incompleteText(skippedCount) }
+        if skippedOversized > 0 {
+            let skipped = skippedCount
+            let things = skipped == 1 ? "1 folder or note was skipped" : "\(skipped) folders or notes were skipped"
+            return "No links found, but \(things), so a note that links here may be missing."
+        }
         let things = skippedUnreadable == 1 ? "1 folder or note" : "\(skippedUnreadable) folders or notes"
         return "No links found, but \(things) could not be read, so a note that links here may be missing."
     }
@@ -103,6 +115,7 @@ struct BacklinkResult: Equatable, Sendable {
     static func read(to path: String, root: URL, scope: VaultScope) -> BacklinkResult {
         let index = VaultIndex.scan(root: root, scope: scope)
         return BacklinkResult(
-            links: VaultIndex.backlinks(to: path, in: index.notes), skippedUnreadable: index.skippedUnreadable)
+            links: VaultIndex.backlinks(to: path, in: index.notes), skippedUnreadable: index.skippedUnreadable,
+            skippedOversized: index.oversizedNotes.count)
     }
 }

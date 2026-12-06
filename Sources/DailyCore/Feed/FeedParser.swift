@@ -28,7 +28,7 @@ public enum FeedParser {
         let ok = parser.parse()
         guard delegate.sawFeedRoot else { throw FeedParseError.notAFeed }
         // A truncated or broken document is a failed read, so the last complete read stays in use.
-        if !ok { throw FeedParseError.malformed(line: parser.lineNumber) }
+        guard ok, parser.parserError == nil else { throw FeedParseError.malformed(line: parser.lineNumber) }
 
         var entries: [FeedEntry] = []
         var seen = Set<String>()
@@ -50,9 +50,11 @@ public enum FeedParser {
         let link = webURL(item.link)
         let candidates = [item.guid, item.link, title].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
         let identity = candidates.first(where: { !$0.isEmpty }) ?? title
+        let summary = FeedText.plain(item.summary, limit: summaryLimit)
         return FeedEntry(
             id: "\(sourceID)|\(identity)", sourceID: sourceID, title: title, link: link,
-            summary: FeedText.plain(item.summary, limit: summaryLimit), published: FeedDate.parse(item.date))
+            summary: summary.isEmpty ? FeedText.plain(item.content, limit: summaryLimit) : summary,
+            published: FeedDate.parse(item.date))
     }
 
     static func webURL(_ text: String) -> URL? {
@@ -64,7 +66,7 @@ public enum FeedParser {
     }
 
     enum RawField: Sendable {
-        case title, link, guid, summary, date
+        case title, link, guid, summary, content, date
     }
 
     struct RawItem {
@@ -72,6 +74,7 @@ public enum FeedParser {
         var link = ""
         var guid = ""
         var summary = ""
+        var content = ""
         var date = ""
 
         subscript(field: RawField) -> String {
@@ -81,6 +84,7 @@ public enum FeedParser {
                 case .link: return link
                 case .guid: return guid
                 case .summary: return summary
+                case .content: return content
                 case .date: return date
                 }
             }
@@ -90,6 +94,7 @@ public enum FeedParser {
                 case .link: link = newValue
                 case .guid: guid = newValue
                 case .summary: summary = newValue
+                case .content: content = newValue
                 case .date: date = newValue
                 }
             }
@@ -209,8 +214,8 @@ public enum FeedParser {
         /// content, publication dates over update dates, and the first link wins.
         private static let targets: [String: (field: RawField, replaces: Bool)] = [
             "title": (.title, true), "link": (.link, false), "guid": (.guid, true), "id": (.guid, true),
-            "description": (.summary, false), "summary": (.summary, false), "content": (.summary, false),
-            "content:encoded": (.summary, false), "pubdate": (.date, true), "published": (.date, true),
+            "description": (.summary, false), "summary": (.summary, false), "content": (.content, false),
+            "content:encoded": (.content, false), "pubdate": (.date, true), "published": (.date, true),
             "dc:date": (.date, true), "updated": (.date, false),
         ]
 

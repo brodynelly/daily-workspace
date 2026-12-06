@@ -28,6 +28,10 @@ public struct OpenCodeDatabaseReader {
         }
 
         public var text: String { "\(time):\(id)" }
+
+        func isAfter(_ other: Cursor) -> Bool {
+            time > other.time || (time == other.time && other.id.utf8.lexicographicallyPrecedes(id.utf8))
+        }
     }
 
     /// Returns the rows changed at or after `cursor` (a `time_updated` value) and the newest time seen.

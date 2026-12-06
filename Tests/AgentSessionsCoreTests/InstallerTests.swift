@@ -57,6 +57,21 @@ final class InstallerTests: XCTestCase {
         XCTAssertFalse(text(hooks)?.contains("agentctl") ?? true)
     }
 
+    func testInstallLeavesSettingsSavedAfterPlanningUntouched() throws {
+        let workspace = try TempWorkspace()
+        let installer = Installer(paths: workspace.paths)
+        let settings = try workspace.write(".claude/settings.json", lines: ["{}"])
+        let plan = try installer.planInstall(.claude)
+        let newer = Data(#"{"theme":"dark"}"#.utf8)
+        try newer.write(to: settings)
+
+        XCTAssertThrowsError(try installer.apply(plan, installing: true, nowMs: 1)) { error in
+            XCTAssertEqual(error as? InstallError, .fileChanged(settings.path))
+        }
+        XCTAssertEqual(try Data(contentsOf: settings), newer)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: installer.installDirectory.path))
+    }
+
     func testReinstallAfterEditsNeverLetsUninstallRestoreTheOldBackup() throws {
         let workspace = try TempWorkspace()
         let installer = Installer(paths: workspace.paths)

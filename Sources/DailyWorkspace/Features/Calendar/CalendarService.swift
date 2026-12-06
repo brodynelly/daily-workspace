@@ -64,9 +64,9 @@ final class CalendarService: ObservableObject {
         reload()
     }
 
-    func deleteEvent(identifier: String) throws {
+    func deleteEvent(_ occurrence: CalendarOccurrence) throws {
         do {
-            try store.deleteEvent(identifier: identifier)
+            try store.deleteEvent(occurrence)
         } catch {
             Log.calendar.error(
                 "Event delete failed: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"

@@ -43,6 +43,16 @@ enum QuickPanelMarkdownFile {
         load(path: path, vaultRoot: vaultRoot, cached: nil)
     }
 
+    /// Daily previews must stay in the selected vault, even if the opened file has moved.
+    static func readVaultNote(path: String, root: URL) -> State {
+        do {
+            let allowed = try VaultReadPolicy.resolve(path, root: root, scope: .standard)
+            return contents(of: allowed.url, vaultRoot: root, requiresVaultContainment: true)
+        } catch {
+            return .unreadable(error.localizedDescription)
+        }
+    }
+
     /// Checks and reads `path`. `cached` stands when the policy still allows the file and its modification date
     /// has not changed.
     static func load(path: String, vaultRoot: URL?, cached: Read?) -> Read {
@@ -107,6 +117,20 @@ enum QuickPanelMarkdownFile {
         return buffer.withUnsafeBufferPointer { pointer in pointer.baseAddress.map { String(cString: $0) } }
     }
 
+    /// Why the open file is refused with a vault selected, or nil when it is allowed: its real path (`F_GETPATH`) must
+    /// still be inside the vault when containment is required, and allowed by the vault's policy.
+    private static func vaultCheck(_ descriptor: Int32, vaultRoot: URL, containment: Bool) -> State? {
+        guard let opened = openedPath(descriptor) else { return .unreadable("Its location could not be checked.") }
+        if containment {
+            guard let root = realPath(vaultRoot.path), opened.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+            else { return .excluded("outside the selected vault") }
+        }
+        if let reason = vaultRefusal(URL(fileURLWithPath: opened), vaultRoot: vaultRoot) {
+            return .excluded(reason)
+        }
+        return nil
+    }
+
     private static func isText(_ state: State) -> Bool {
         if case .text = state { return true }
         return false
@@ -115,7 +139,7 @@ enum QuickPanelMarkdownFile {
     /// The file's text, opened without following a link and checked again once open: a regular file, and, with a
     /// vault selected, its real path (`F_GETPATH`) still allowed by the vault's policy. A file swapped in after the
     /// first check is refused before a byte is read.
-    static func contents(of url: URL, vaultRoot: URL?) -> State {
+    static func contents(of url: URL, vaultRoot: URL?, requiresVaultContainment: Bool = false) -> State {
         let descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else { return .unreadable("It could not be opened.") }
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
@@ -123,11 +147,10 @@ enum QuickPanelMarkdownFile {
         guard fstat(descriptor, &status) == 0, status.st_mode & S_IFMT == S_IFREG else {
             return .unreadable("It is not a regular file.")
         }
-        if let vaultRoot {
-            guard let opened = openedPath(descriptor) else { return .unreadable("Its location could not be checked.") }
-            if let reason = vaultRefusal(URL(fileURLWithPath: opened), vaultRoot: vaultRoot) {
-                return .excluded(reason)
-            }
+        if let vaultRoot,
+            let refusal = vaultCheck(descriptor, vaultRoot: vaultRoot, containment: requiresVaultContainment)
+        {
+            return refusal
         }
         guard status.st_size <= maxBytes else { return .tooLarge(bytes: Int(status.st_size)) }
         let data: Data

@@ -80,7 +80,7 @@ final class NotesBrowserTests: XCTestCase {
             let status = SearchResultsSection.status(notes: notes, results: results, query: "x", skipped: 3)
             XCTAssertEqual(status?.tone, .attention)
             XCTAssertTrue(
-                status?.text.contains("3 folders or notes could not be read") ?? false, "\(status?.text ?? "")")
+                status?.text.contains("3 folders or notes were skipped") ?? false, "\(status?.text ?? "")")
             XCTAssertFalse(status?.text.contains("No notes match") ?? true)
             XCTAssertFalse(status?.text.contains("has no Markdown notes") ?? true)
         }

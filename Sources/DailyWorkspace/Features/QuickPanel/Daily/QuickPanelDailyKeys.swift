@@ -16,9 +16,10 @@ extension QuickPanelController {
         rows.indices.contains(selectedIndex) ? daily.entry(forRowID: rows[selectedIndex].id) : nil
     }
 
-    func loadDailyPreview() {
+    /// - Parameter reload: false from the Daily view's selection task, which only reads a note not already shown.
+    func loadDailyPreview(reload: Bool = true) {
         guard let model, currentRoute == .daily else { return }
-        daily.loadPreview(selectedDailyEntry, model: model)
+        daily.loadPreview(selectedDailyEntry, model: model, reload: reload)
     }
 
     // MARK: Note editor

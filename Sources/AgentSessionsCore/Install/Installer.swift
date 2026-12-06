@@ -19,12 +19,15 @@ public enum InstallError: Error, Equatable, CustomStringConvertible, Sendable {
     case symlink(String)
     /// A file we didn't write is already at the adapter's path.
     case foreignFile(String)
+    /// Another writer changed or created the target after this plan read it.
+    case fileChanged(String)
     case invalid(String, String)
 
     public var description: String {
         switch self {
         case .symlink(let path): "refusing to write through the symlink \(path)"
         case .foreignFile(let path): "\(path) exists and wasn't written by agentctl; leaving it alone"
+        case .fileChanged(let path): "\(path) changed after planning; rerun to see the current diff"
         case .invalid(let path, let reason): "\(path): \(reason)"
         }
     }
@@ -129,7 +132,7 @@ public struct Installer {
     /// Writes one planned change with a backup and a manifest entry. A no-op change writes nothing.
     public func apply(_ change: InstallChange, installing: Bool, nowMs: Int64) throws {
         guard change.changes else { return }
-        try refuseSymlink(change.path)
+        try requireCurrentFile(for: change)
         try AgentStore.prepareDirectory(installDirectory)
         var entries = manifest()
         if installing, entries[change.path.path] == nil {
@@ -147,9 +150,12 @@ public struct Installer {
         if let after = change.after {
             try FileManager.default.createDirectory(
                 at: change.path.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try write(after, to: change.path, mode: existingMode(change.path) ?? 0o644)
+            try write(after, to: change.path, mode: existingMode(change.path) ?? 0o644) {
+                try requireCurrentFile(for: change)
+            }
             if installing { entries[change.path.path]?.afterHash = Self.hash(after) }
         } else {
+            try requireCurrentFile(for: change)
             try FileManager.default.removeItem(at: change.path)
         }
         if !installing { entries[change.path.path] = nil }
@@ -197,9 +203,13 @@ public struct Installer {
         }
     }
 
-    private func refuseSymlink(_ url: URL) throws {
-        var info = stat()
-        if lstat(url.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFLNK { throw InstallError.symlink(url.path) }
+    private func requireCurrentFile(for change: InstallChange) throws {
+        let current = try read(change.path)
+        switch (current, change.before) {
+        case (nil, nil): return
+        case (let current?, let before?) where current.utf8.elementsEqual(before.utf8): return
+        default: throw InstallError.fileChanged(change.path.path)
+        }
     }
 
     private func existingMode(_ url: URL) -> mode_t? {
@@ -208,13 +218,14 @@ public struct Installer {
     }
 
     /// Atomic: a temporary file in the same folder, then rename(2).
-    private func write(_ text: String, to url: URL, mode: mode_t) throws {
+    private func write(_ text: String, to url: URL, mode: mode_t, validate: () throws -> Void = {}) throws {
         let temporary = url.deletingLastPathComponent()
             .appendingPathComponent(".\(url.lastPathComponent).agentctl-\(getpid())")
         try Data(text.utf8).write(to: temporary, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: temporary) }
         chmod(temporary.path, mode)
+        try validate()
         guard rename(temporary.path, url.path) == 0 else {
-            try? FileManager.default.removeItem(at: temporary)
             throw InstallError.invalid(url.path, "could not replace the file")
         }
     }

@@ -35,6 +35,7 @@ final class WorkspaceAgent: AgentWorkspace {
     func propose(_ request: VaultChangeRequest, summary: String, run: AgentRunContext) async throws
         -> VaultChangeOutcome
     {
+        try Task.checkCancellation()
         do {
             return try changes.propose(request, summary: summary, run: run)
         } catch let failure as ToolFailure {
@@ -45,6 +46,7 @@ final class WorkspaceAgent: AgentWorkspace {
     }
 
     func memory(_ command: AgentMemoryCommand) async throws -> String {
+        try Task.checkCancellation()
         guard settings().memory, let memory = memoryStore() else {
             throw ToolFailure("Memory is off in Settings → AI → Agent.")
         }

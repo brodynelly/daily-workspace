@@ -9,7 +9,13 @@ import SwiftUI
 /// One reusable panel; it does not own workspace stores or start another process.
 @MainActor
 final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
-    @Published var currentRoute: QuickPanelRoute = .home
+    @Published var currentRoute: QuickPanelRoute = .home {
+        didSet {
+            guard currentRoute != oldValue else { return }
+            if oldValue == .board { board.invalidatePresentation() }
+            if oldValue == .daily { daily.cancelPreview() }
+        }
+    }
     @Published var rows: [QuickPanelDataRow] = []
     var resultViewportHeight: CGFloat = 0
     var playlistViewportHeight: CGFloat = 0
@@ -250,6 +256,8 @@ extension QuickPanelController {
         dismissToast()
         stopWatchingSources()
         refreshGeneration += 1
+        board.invalidatePresentation()
+        daily.cancelPreview()
         music.setVisible(false)
         panel.orderOut(nil)
         panel.alphaValue = 1

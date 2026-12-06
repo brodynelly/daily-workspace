@@ -24,7 +24,11 @@ public enum NoteSections {
 
     /// The note's headings in order. Front matter and fenced code blocks are skipped.
     public static func headings(in text: String) -> [Heading] {
-        let lines = rawLines(text).map(stripCarriageReturn)
+        var lines = rawLines(text).map(stripCarriageReturn)
+        // Ignore a UTF-8 BOM for Markdown syntax only. Insertion calculates offsets from the original lines.
+        if lines.first?.unicodeScalars.first == "\u{FEFF}" {
+            lines[0] = String(lines[0].unicodeScalars.dropFirst())
+        }
         var headings: [Heading] = []
         var fence: (marker: Character, length: Int)?
         var index = 0
@@ -83,7 +87,9 @@ public enum NoteSections {
             }
         }
         bytes.insert(contentsOf: insertion, at: offset)
-        return String(bytes: bytes, encoding: .utf8) ?? text
+        // Both parts are valid UTF-8, so decoding is lossless; unlike String(bytes:encoding:) it keeps a leading BOM.
+        // swiftlint:disable:next optional_data_string_conversion
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     /// The `## Title` line a missing heading is added with.

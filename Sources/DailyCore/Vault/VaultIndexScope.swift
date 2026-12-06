@@ -9,9 +9,11 @@ public struct ScopedVaultIndex: Sendable {
     /// Listed files over the size limit, which were not read.
     public let oversizedNotes: [String]
 
-    /// Folders and files that could not be listed or read. Non-zero means the index may be missing notes.
+    /// Folders and files that could not be listed or read.
     public var skippedUnreadable: Int { traversal.skippedUnreadable + unreadableNotes.count }
-    public var isComplete: Bool { skippedUnreadable == 0 }
+    /// In-scope entries omitted by read failures or the size limit. Intentional scope exclusions do not count.
+    public var skippedCount: Int { skippedUnreadable + oversizedNotes.count }
+    public var isComplete: Bool { skippedCount == 0 }
 }
 
 extension VaultIndex {

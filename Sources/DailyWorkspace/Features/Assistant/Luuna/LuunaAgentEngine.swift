@@ -10,7 +10,8 @@ extension LuunaCLIReader: LuunaAgentSocketLocating {}
 
 /// Why a Luuna run could not start. Carries no content.
 enum LuunaAgentSetupError: Error, Equatable {
-    case wrongProvider
+    /// OpenRouter is selected, and this Luuna's agent host predates it (no `hello_ok.providers`, amendment A13).
+    case openRouterUnsupported
     case missingToken
     /// No saved Luuna runtime connection to run `lu agent socket` with.
     case noRuntimeConnection
@@ -57,6 +58,8 @@ final class LuunaAgentEngine: AssistantRunEngine {
     private var answered: [String: [String: ToolRunResult]] = [:]
     /// The cancel a failed or stopped run sends on its way out (tests await it).
     private(set) var abandoning: Task<Void, Never>?
+    /// A conversation-level cancel must finish before another turn can submit to the same conversation.
+    private var pendingAbandons: [UUID: Task<Void, Never>] = [:]
     /// The latest best-effort `delete` of discarded conversations (tests await it).
     private(set) var deletion: Task<Void, Never>?
 
@@ -71,8 +74,10 @@ final class LuunaAgentEngine: AssistantRunEngine {
 
     func run(_ run: AssistantEngineRun, in session: AssistantSession) async throws -> AssistantSession.LoopOutcome {
         let turn = LuunaAgentTurn(engine: self, session: session, run: run)
+        await pendingAbandons[turn.key]?.value
+        try Task.checkCancellation()
         // The last turn of this chat changed something and Luuna never confirmed keeping that part (the connection
-        // died, or the cancel is still on its way): its copy may have dropped the change, so it is discarded and the
+        // died or the cancel timed out): its copy may have dropped the change, so it is discarded and the
         // change is named in the next question, as after a failed turn.
         if let notice = unconfirmedPartials.removeValue(forKey: turn.key)?.notice {
             discard(turn.key)
@@ -89,6 +94,15 @@ final class LuunaAgentEngine: AssistantRunEngine {
             if turn.finished, turn.outcome.changedSomething { dropAfterFailedChange(turn) }
             throw Self.agentError(error)
         }
+    }
+
+    func scheduleAbandon(for key: UUID, _ work: @escaping @MainActor () async -> Void) -> Task<Void, Never> {
+        let task = Task { @MainActor in
+            await work()
+            pendingAbandons[key] = nil
+        }
+        pendingAbandons[key] = task
+        return task
     }
 
     /// Luuna ended the turn itself (failed, stopped or cancelled there) after a tool had changed the vault or
@@ -153,8 +167,8 @@ final class LuunaAgentEngine: AssistantRunEngine {
 
     /// The app no longer needs `conversation` (a cleared chat, a deleted saved chat): forget it and ask Luuna to
     /// delete its copy. Best effort and never awaited by the UI; a failure is logged by code only.
-    func discard(_ conversation: UUID) {
-        carriedNotices[conversation] = nil
+    func discard(_ conversation: UUID, preservingNotice: Bool = false) {
+        if !preservingNotice { carriedNotices[conversation] = nil }
         guard let luuna = conversations.removeValue(forKey: conversation) else { return }
         answered[luuna] = nil
         deleteOnHost([luuna])

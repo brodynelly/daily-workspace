@@ -98,6 +98,8 @@ final class OpenRouterClientTests: XCTestCase {
         XCTAssertEqual(body["model"] as? String, "openai/gpt-4.1")
         XCTAssertEqual(body["stream"] as? Bool, true)
         XCTAssertEqual(body["max_tokens"] as? Int, 4096)
+        let routing = try XCTUnwrap(body["provider"] as? [String: Any])
+        XCTAssertEqual(routing["data_collection"] as? String, "deny", "no provider that keeps prompts")
         for key in ["thinking", "fallbacks", "cache_control", "output_config", "tool_choice"] {
             XCTAssertNil(body[key], key)
         }

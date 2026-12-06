@@ -66,11 +66,44 @@ final class CalendarServiceTests: XCTestCase {
         let store = FakeCalendarStore()
         let service = CalendarService(store: store)
         let draft = EventDraft(
-            identifier: nil, title: "Lunch", start: thursday, end: thursday, isAllDay: false, calendarID: "home",
+            occurrence: nil, title: "Lunch", start: thursday, end: thursday, isAllDay: false, calendarID: "home",
             location: "")
 
         XCTAssertThrowsError(try service.save(draft))
         XCTAssertTrue(store.saved.isEmpty)
+    }
+
+    func testEditsKeepTheSelectedOccurrenceWhenItsStartAndCalendarChange() throws {
+        let store = FakeCalendarStore()
+        let service = CalendarService(store: store)
+        let first = CalendarOccurrence(identifier: "series", calendarID: "home", start: thursday)
+        let selected = CalendarOccurrence(
+            identifier: first.identifier, calendarID: first.calendarID,
+            start: first.start.addingTimeInterval(7 * 86_400))
+        let revisedStart = selected.start.addingTimeInterval(3600)
+        let draft = EventDraft(
+            occurrence: selected, title: "Lunch", start: revisedStart, end: revisedStart.addingTimeInterval(3600),
+            isAllDay: false, calendarID: "work", location: "")
+
+        try service.save(draft)
+        try service.deleteEvent(selected)
+
+        XCTAssertEqual(store.saved.first?.occurrence, selected)
+        XCTAssertNotEqual(store.saved.first?.occurrence, first)
+        XCTAssertNotEqual(store.saved.first?.occurrence?.start, revisedStart)
+        XCTAssertEqual(store.deleted, [selected])
+    }
+
+    func testDetachedOccurrenceIdentityIncludesItsOriginalSlot() {
+        let nextWeek = thursday.addingTimeInterval(7 * 86_400)
+        let event = AgendaEvent(
+            identifier: "series", id: "detached", title: "Lunch", start: nextWeek,
+            end: nextWeek.addingTimeInterval(3600), isAllDay: false, calendarID: "home", calendarTitle: "Home",
+            color: .blue, location: nil, occurrenceDate: thursday)
+
+        XCTAssertTrue(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: thursday))
+        XCTAssertFalse(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: nextWeek))
+        XCTAssertFalse(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: nil))
     }
 
     func testDeniedAccessShowsNoEventsAndDoesNotFetch() {
@@ -244,6 +277,8 @@ final class CalendarServiceTests: XCTestCase {
 
 @MainActor
 final class RemindersServiceTests: XCTestCase {
+    private let reminder = ReminderEntry(id: "r1", title: "Renew passport", list: "Inbox", due: nil)
+
     func testFailedAddReportsWhyAndKeepsList() async {
         let store = FakeReminderStore()
         store.addError = ReminderError(message: "Choose a writable default list in Apple Reminders.")
@@ -278,4 +313,67 @@ final class RemindersServiceTests: XCTestCase {
         XCTAssertEqual(service.status, .notRequested)
         XCTAssertEqual(store.fetchCount, 0)
     }
+
+    func testNewestReadWinsWhenOlderReadFinishesLast() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let older = Task { await service.refresh() }
+        let olderRequest = await requests.next()
+        let newer = Task { await service.refresh() }
+        let newerRequest = await requests.next()
+
+        try XCTUnwrap(newerRequest).resume(returning: [])
+        await newer.value
+        try XCTUnwrap(olderRequest).resume(returning: [reminder])
+        await older.value
+
+        XCTAssertTrue(service.items.isEmpty)
+        XCTAssertTrue(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+
+    func testARevokedReadDoesNotPublishOrPretendToHaveLoaded() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let refresh = Task { await service.refresh() }
+        let pending = await requests.next()
+
+        store.authorization = .denied
+        service.updateStatus()
+        try XCTUnwrap(pending).resume(returning: [reminder])
+        await refresh.value
+
+        XCTAssertEqual(service.status, .denied)
+        XCTAssertTrue(service.items.isEmpty)
+        XCTAssertFalse(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+}
+
+@MainActor
+private final class ControlledReminderStore: ReminderStore {
+    typealias Response = CheckedContinuation<[ReminderEntry], Never>
+
+    var authorization: PermissionStatus = .authorized
+    let requests: AsyncStream<Response>
+    private let deliverRequest: AsyncStream<Response>.Continuation
+
+    init() {
+        let stream = AsyncStream<Response>.makeStream()
+        requests = stream.stream
+        deliverRequest = stream.continuation
+    }
+
+    func requestAccess() async throws {}
+
+    func incompleteReminders() async -> [ReminderEntry] {
+        await withCheckedContinuation { continuation in
+            _ = deliverRequest.yield(continuation)
+        }
+    }
+
+    func add(title: String, due: Date?) throws {}
+    func complete(id: String) throws {}
 }

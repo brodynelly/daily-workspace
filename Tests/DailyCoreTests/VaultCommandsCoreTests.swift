@@ -11,6 +11,22 @@ final class VaultCommandsCoreTests: XCTestCase {
         XCTAssertEqual(NoteSections.headings(in: text).map(\.level), [1, 2])
     }
 
+    func testLeadingByteOrderMarkDoesNotHideFirstHeadingOrShiftInsertion() throws {
+        let text = "\u{FEFF}## Log\r\n- one\r\n\r\n## Next\r\n"
+        let expected = "\u{FEFF}## Log\r\n- one\r\n- two\r\n\r\n## Next\r\n"
+        XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log", "Next"])
+        let updated = try NoteSections.inserting("- two\r\n", under: "Log", in: text)
+        XCTAssertEqual(Data(updated.utf8), Data(expected.utf8))
+    }
+
+    func testLeadingByteOrderMarkDoesNotExposeFrontMatterAsHeadings() throws {
+        let text = "\u{FEFF}---\n# Log\n---\n## Log\n- one\n"
+        let expected = "\u{FEFF}---\n# Log\n---\n## Log\n- one\n- two\n"
+        XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log"])
+        let updated = try NoteSections.inserting("- two\n", under: "Log", in: text)
+        XCTAssertEqual(Data(updated.utf8), Data(expected.utf8))
+    }
+
     func testALongerFenceIsOnlyClosedByAMatchingFence() throws {
         let text = "## Log\n- 09:00 a\n````md\n```\n## Inside\n```\n````\n## Next\n"
         XCTAssertEqual(NoteSections.headings(in: text).map(\.title), ["Log", "Next"])

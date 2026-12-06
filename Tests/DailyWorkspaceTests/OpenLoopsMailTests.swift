@@ -201,4 +201,41 @@ extension OpenLoopsStoreTests {
         XCTAssertNil(store.observations[.mail])
         XCTAssertTrue(store.loops(authority: .mail).isEmpty)
     }
+
+    func testCancelledGmailReadsLeaveTheLastCompleteObservationInPlace() async {
+        let store = makeStore(root: nil)
+        let now = Date()
+        let loop = OpenLoop(
+            authority: .gmail, nativeID: "gmail-1", title: "Original", kind: "message",
+            nativeStatus: GmailOpenLoopReader.unreadStatus, isDoneInSource: false, observedAt: now)
+        let complete = SourceObservation(state: .populated, value: [loop], observedAt: now)
+        store.gmailRead = { complete }
+        await store.refreshGmail()
+
+        for refreshAll in [false, true] {
+            let started = AsyncStream<Void>.makeStream()
+            let release = AsyncStream<Void>.makeStream()
+            var sourceWasCancelled = false
+            store.gmailRead = {
+                started.continuation.yield(())
+                var responses = release.stream.makeAsyncIterator()
+                _ = await responses.next()
+                sourceWasCancelled = Task.isCancelled
+                return SourceObservation(
+                    state: .readable(count: 0, issues: [SourceIssue(message: "Incomplete read")]),
+                    value: [], observedAt: now)
+            }
+            let pending = Task {
+                if refreshAll { await store.refresh() } else { await store.refreshGmail() }
+            }
+            var requests = started.stream.makeAsyncIterator()
+            _ = await requests.next()
+            pending.cancel()
+            release.continuation.yield(())
+            await pending.value
+
+            XCTAssertTrue(sourceWasCancelled)
+            XCTAssertEqual(store.observations[.gmail], complete)
+        }
+    }
 }

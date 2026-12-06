@@ -115,14 +115,16 @@ final class VaultChanges: ObservableObject {
         }
         // The audit event and the before/after text must be on disk before anything can reach the vault.
         try recordDurably(change, event)
-        let counts = change.lineCounts
+        let diff = LineDiff(before: change.before ?? "", after: change.after)
         // A change already waiting keeps waiting: whatever made it need review still holds after a merge.
         let reason =
-            queued == nil ? reviewReason(change, run: run, limits: limits) : "it joins a change already waiting"
+            queued == nil
+            ? reviewReason(change, diff: diff, run: run, limits: limits)
+            : "it joins a change already waiting"
         if let reason {
             return VaultChangeOutcome(
                 changeID: change.id.uuidString, status: .awaitingReview, path: change.path,
-                linesAdded: counts.added, linesRemoved: counts.removed,
+                linesAdded: diff.added, linesRemoved: diff.removed,
                 note: "Queued for Brody's review (\(reason)). It is not in the vault yet; say so.")
         }
         do {
@@ -132,8 +134,8 @@ final class VaultChanges: ObservableObject {
         }
         autoApplied[run.id, default: 0] += 1
         return VaultChangeOutcome(
-            changeID: change.id.uuidString, status: .applied, path: change.path, linesAdded: counts.added,
-            linesRemoved: counts.removed, note: "Applied. Brody can review or undo it in the Assistant's Changes list.")
+            changeID: change.id.uuidString, status: .applied, path: change.path, linesAdded: diff.added,
+            linesRemoved: diff.removed, note: "Applied. Brody can review or undo it in the Assistant's Changes list.")
     }
 
     // MARK: Review actions

@@ -38,6 +38,12 @@ final class AppModel: ObservableObject {
     /// Saved, encrypted conversations.
     let conversationArchive: ConversationArchive
     let routines: RoutineScheduler
+    /// The Sentinel: background hole-hunting while the app is open (`AppModel+Sentinel.swift`, docs/SENTINEL.md).
+    let sentinel: SentinelScheduler
+    /// The Sentinel's Luuna engine: its own token on the read-only `daily-workspace-sentinel` profile.
+    let sentinelEngine: LuunaAgentEngine
+    /// Vault, Luuna and calendar changes that ask the Sentinel for a sweep; nil until it is observed.
+    var sentinelTriggers: SentinelTriggers?
     /// The Feed page: public AI news and lessons ranked for the person (`AppModel+Feed.swift`).
     let feed: FeedStore
 
@@ -125,6 +131,10 @@ final class AppModel: ObservableObject {
         routines = RoutineScheduler(
             store: RoutineStore(url: dependencies.directory.routinesURL),
             isEnabled: { prefs.agent.routines && prefs.assistantEnabled })
+        sentinel = SentinelScheduler(
+            store: SentinelLedgerStore(url: dependencies.directory.sentinelURL),
+            isEnabled: { prefs.sentinel.enabled && prefs.assistantEnabled }, settings: { prefs.sentinel })
+        sentinelEngine = Self.makeLuunaEngine(dependencies, account: LuunaAgentCredentials.sentinelTokenAccount)
         feed = FeedStore(
             fetcher: dependencies.feedFetcher, persistence: FeedPersistence(directory: dependencies.directory))
 
@@ -133,6 +143,7 @@ final class AppModel: ObservableObject {
         if vaultSession.vault != nil { openToday(create: false) }
         observeAssistant()
         observeAgent(startRoutines: dependencies.observesSystem)
+        observeSentinel(start: dependencies.observesSystem)
         observeFeed()
         observeVault(refreshNow: dependencies.observesSystem)
         if dependencies.observesSystem {
@@ -255,6 +266,7 @@ final class AppModel: ObservableObject {
             default: return .rejected(document.readOnlyReason ?? "Resolve the conflict on today's note in Notes first.")
             }
         }
+        if let refusal = NoteDocument.writeRefusal(for: path, in: vault) { return .rejected(refusal) }
         do {
             let url = try vault.resolve(relativePath: path)
             let initialText =
@@ -314,9 +326,11 @@ extension AppModel {
 
 extension AppModel {
     /// The Assistant's opt-in Luuna run engine (docs/AGENT-RUNTIME.md).
-    static func makeLuunaEngine(_ dependencies: Dependencies) -> LuunaAgentEngine {
+    static func makeLuunaEngine(
+        _ dependencies: Dependencies, account: String = LuunaAgentCredentials.tokenAccount
+    ) -> LuunaAgentEngine {
         LuunaAgentEngine(
-            credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore),
+            credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore, account: account),
             locator: dependencies.luunaAgentLocator, connector: dependencies.luunaAgentConnector)
     }
 
@@ -377,22 +391,4 @@ extension AppModel {
 
     private var dailyNoteHeader: String { "# \(LocalDay(Date()))\n\n" }
 
-    /// Text for a new daily note: the configured Obsidian template rendered for `date` when it can be read,
-    /// otherwise the plain date header. The template file is only read, never written.
-    static func newDailyNoteText(for resolution: DailyNoteResolution, in vault: NoteVault, date: Date) -> String {
-        let dailyNoteHeader = "# \(LocalDay(date))\n\n"
-        guard let templatePath = resolution.templatePath else { return dailyNoteHeader }
-        do {
-            guard let body = try ObsidianDailyNotes.readTemplate(at: templatePath, in: vault) else {
-                Log.notes.notice("Daily-note template not found at \(templatePath, privacy: .private)")
-                return dailyNoteHeader
-            }
-            return ObsidianDailyNotes.render(template: body, title: resolution.title, date: date)
-        } catch {
-            Log.notes.error(
-                "Daily-note template could not be read: \(Log.code(error), privacy: .public) \(error.localizedDescription, privacy: .private(mask: .hash))"
-            )
-            return dailyNoteHeader
-        }
-    }
 }

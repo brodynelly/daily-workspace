@@ -38,6 +38,8 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var assistantRuntime: AssistantRuntimeSettings
     /// Saved chats, memory, routines and vault-write approval for the durable Assistant. See `AgentSettings`.
     public var agent: AgentSettings
+    /// The Sentinel's sweep, digest, quiet-hour and token limits. Only a person changes them. See `SentinelSettings`.
+    public var sentinel: SentinelSettings
     /// External Mail access requires explicit opt-in.
     public var mailEnabled: Bool
     /// Quick Panel clipboard access requires explicit opt-in.
@@ -57,7 +59,8 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var showSidebarBrand: Bool
 
     public static let defaultAssistantModel = "claude-opus-5-5"
-    public static let defaultOpenRouterModel = "anthropic/claude-sonnet-4"
+    /// DeepSeek through OpenRouter: the owner's cheap default (2026-12-06), and a model Luuna's agent profile offers.
+    public static let defaultOpenRouterModel = "deepseek/deepseek-v4-flash"
 
     public init(
         vaultBookmark: Data? = nil,
@@ -69,7 +72,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         showNotePreview: Bool = false,
         recentNotes: [String] = [],
         assistantEnabled: Bool = false,
-        assistantProvider: AssistantProvider = .anthropic,
+        assistantProvider: AssistantProvider = .openRouter,
         assistantModel: String = WorkspaceSettings.defaultAssistantModel,
         openRouterModel: String = WorkspaceSettings.defaultOpenRouterModel,
         mailEnabled: Bool = false,
@@ -79,6 +82,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         shortcutOverrides: [String: ShortcutOverride] = [:],
         assistantRuntime: AssistantRuntimeSettings = AssistantRuntimeSettings(),
         agent: AgentSettings = AgentSettings(),
+        sentinel: SentinelSettings = SentinelSettings(),
         onboardingCompleted: Bool = false,
         debugLogToFile: Bool = false,
         showSidebarBrand: Bool = false
@@ -102,6 +106,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         self.shortcutOverrides = shortcutOverrides
         self.assistantRuntime = assistantRuntime.validated
         self.agent = agent.validated
+        self.sentinel = sentinel.validated
         self.onboardingCompleted = onboardingCompleted
         self.debugLogToFile = debugLogToFile
         self.showSidebarBrand = showSidebarBrand
@@ -133,6 +138,7 @@ public struct WorkspaceSettings: Codable, Equatable {
             (try? c.decodeIfPresent(AssistantRuntimeSettings.self, forKey: .assistantRuntime))
             ?? fallback.assistantRuntime
         agent = (try? c.decodeIfPresent(AgentSettings.self, forKey: .agent)) ?? fallback.agent
+        sentinel = (try? c.decodeIfPresent(SentinelSettings.self, forKey: .sentinel)) ?? fallback.sentinel
         // Malformed consent values cannot opt into external sources or integrations.
         mailEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .mailEnabled)) ?? fallback.mailEnabled
         quickPanelClipboardEnabled =

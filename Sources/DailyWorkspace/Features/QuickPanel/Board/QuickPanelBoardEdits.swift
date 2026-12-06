@@ -69,6 +69,7 @@ extension QuickPanelController {
     /// n: a new ticket in the Board's project, in the popup editor.
     func newBoardTicket() {
         guard let binding = writableBinding(), let model else { return }
+        board.invalidatePresentation()
         let name = model.luuna.projects.value?.first { $0.id == binding.projectID }?.name ?? binding.projectID
         board.present(QuickPanelTicketDocuments.newTicket(projectName: name, binding: binding, store: model.luunaWork))
     }
@@ -83,14 +84,15 @@ extension QuickPanelController {
         }
         let work = model.luunaWork
         let origin = model.luuna.origin
+        let generation = board.presentationGeneration
         let started = board.run { [weak self] in
             do {
                 let record = try await work.readTicket(ticket.id, in: binding)
-                guard work.observedProjectBinding == binding else { return }
-                self?.board.present(QuickPanelTicketDocuments.editTicket(record, binding: binding, store: work))
+                guard let self, presentsTicket(ticket.id, in: binding, generation: generation) else { return }
+                board.present(QuickPanelTicketDocuments.editTicket(record, binding: binding, store: work))
             } catch {
-                guard work.observedProjectBinding == binding else { return }
-                self?.board.notice = QuickPanelController.unreadNotice(ticket.id, error, origin: origin)
+                guard let self, presentsTicket(ticket.id, in: binding, generation: generation) else { return }
+                board.notice = QuickPanelController.unreadNotice(ticket.id, error, origin: origin)
             }
         }
         if !started { board.notice = Self.busyNotice }
@@ -116,31 +118,44 @@ extension QuickPanelController {
         }
         let work = model.luunaWork
         let origin = model.luuna.origin
+        let generation = board.presentationGeneration
         let started = board.run { [weak self] in
             do {
                 let record = try await work.readTicket(ticket.id, in: binding)
-                guard work.observedProjectBinding == binding else { return }
+                guard let self, presentsTicket(ticket.id, in: binding, generation: generation) else { return }
                 if let refusal = QuickPanelController.refusal(change, ticketID: record.id, status: record.status) {
-                    self?.board.notice = refusal
+                    board.notice = refusal
                 } else {
-                    self?.board.confirmation = QuickPanelBoardConfirmation(
+                    board.confirmation = QuickPanelBoardConfirmation(
                         change: change, ticketID: record.id, revision: record.revision, binding: binding)
                 }
             } catch {
-                guard work.observedProjectBinding == binding else { return }
-                self?.board.notice = QuickPanelController.unreadNotice(ticket.id, error, origin: origin)
+                guard let self, presentsTicket(ticket.id, in: binding, generation: generation) else { return }
+                board.notice = QuickPanelController.unreadNotice(ticket.id, error, origin: origin)
             }
         }
         if !started { board.notice = Self.busyNotice }
+    }
+
+    private func presentsTicket(_ ticketID: String, in binding: LuunaProjectBinding, generation: Int) -> Bool {
+        presentsBoard(in: binding, generation: generation) && boardTicket?.id == ticketID
+    }
+
+    private func presentsBoard(in binding: LuunaProjectBinding, generation: Int) -> Bool {
+        boardActive && board.presentationGeneration == generation
+            && model?.luunaWork.observedProjectBinding == binding
     }
 
     /// y: runs the confirmed close or reopen, then shows the runtime's answer once the Board has been read again.
     func confirmBoardChange() {
         guard let confirmation = board.confirmation else { return }
         board.confirmation = nil
-        guard writableBinding() != nil, let model else { return }
+        guard writableBinding() == confirmation.binding, boardTicket?.id == confirmation.ticketID, let model else {
+            return
+        }
         let work = model.luunaWork
         let origin = model.luuna.origin
+        let generation = board.presentationGeneration
         let started = board.run { [weak self] in
             let result =
                 confirmation.change == .close
@@ -148,7 +163,7 @@ extension QuickPanelController {
                     confirmation.ticketID, revision: confirmation.revision, in: confirmation.binding)
                 : await work.reopenTicket(
                     confirmation.ticketID, revision: confirmation.revision, in: confirmation.binding)
-            guard let self else { return }
+            guard let self, presentsBoard(in: confirmation.binding, generation: generation) else { return }
             switch result {
             case .success(let record):
                 showToast("\(confirmation.change.done) \(record.id) (revision \(record.revision))")

@@ -82,16 +82,53 @@ public struct FeedRanker: Sendable {
         if let link = entry.link, let parts = URLComponents(url: link, resolvingAgainstBaseURL: false) {
             var host = (parts.host ?? "").lowercased()
             if host.hasPrefix("www.") { host.removeFirst(4) }
-            let path = parts.path.hasSuffix("/") ? String(parts.path.dropLast()) : parts.path
-            let query = (parts.queryItems ?? [])
+            let defaultPort = parts.scheme?.lowercased() == "https" ? 443 : 80
+            if let port = parts.port, port != defaultPort { host += ":\(port)" }
+            let encodedPath = normalizeEscapes(parts.percentEncodedPath)
+            let path = encodedPath.hasSuffix("/") ? String(encodedPath.dropLast()) : encodedPath
+            // Sort by normalized name, keeping relative order among repeated names. Reserved escapes stay encoded.
+            let items = (parts.percentEncodedQueryItems ?? [])
+                .map { URLQueryItem(name: normalizeEscapes($0.name), value: $0.value.map(normalizeEscapes)) }
                 .filter { !isTracking($0.name) }
-                .map { "\($0.name)=\($0.value ?? "")" }
-                .sorted()
-                .joined(separator: "&")
-            return "link:\(host)\(path)" + (query.isEmpty ? "" : "?\(query)")
+                .sorted { $0.name < $1.name }
+            var query = URLComponents()
+            query.percentEncodedQueryItems = items.isEmpty ? nil : items
+            return "link:\(host)\(path)" + (query.percentEncodedQuery.map { "?\($0)" } ?? "")
         }
         return "title:" + FeedInterests.searchable(entry.title)
     }
+
+    /// URI unreserved characters are equivalent to their escapes. Keep reserved characters encoded and unify
+    /// escape case, so `%2f` and `%2F` match each other but stay distinct from a path separator.
+    private static func normalizeEscapes(_ component: String) -> String {
+        guard component.utf8.contains(UInt8(ascii: "%")) else { return component }
+        let bytes = Array(component.utf8)
+        let hex = Array("0123456789ABCDEF".utf8)
+        var normalized: [UInt8] = []
+        normalized.reserveCapacity(bytes.count)
+        var index = 0
+        while index < bytes.count {
+            if bytes[index] == UInt8(ascii: "%"), index + 2 < bytes.count,
+                // swiftlint:disable:next optional_data_string_conversion
+                let value = UInt8(String(decoding: bytes[(index + 1)...(index + 2)], as: UTF8.self), radix: 16)
+            {
+                if unreserved.contains(value) {
+                    normalized.append(value)
+                } else {
+                    normalized += [UInt8(ascii: "%"), hex[Int(value >> 4)], hex[Int(value & 0x0f)]]
+                }
+                index += 3
+            } else {
+                normalized.append(bytes[index])
+                index += 1
+            }
+        }
+        // `component`'s own bytes with escapes rewritten as ASCII, so this is valid UTF-8 and decodes losslessly.
+        // swiftlint:disable:next optional_data_string_conversion
+        return String(decoding: normalized, as: UTF8.self)
+    }
+
+    private static let unreserved = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~".utf8)
 
     private static let trackingNames: Set<String> = [
         "ref", "source", "fbclid", "gclid", "mc_cid", "mc_eid", "igshid", "si", "cmpid",

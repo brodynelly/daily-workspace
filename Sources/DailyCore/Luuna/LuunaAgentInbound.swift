@@ -1,3 +1,4 @@
+import CoreFoundation
 import Foundation
 
 /// `lu agent socket --json`: where Luuna's agent host listens.
@@ -65,11 +66,13 @@ public enum LuunaAgentEvent: Equatable, Sendable {
 
 /// A direct response to a client message.
 public enum LuunaAgentReply: Equatable, Sendable {
-    case helloOK(profile: String, protocolVersion: Int, models: [String])
+    /// `providers` (amendment A13) is nil from a host that predates OpenRouter.
+    case helloOK(profile: String, protocolVersion: Int, models: [String], providers: [String]? = nil)
     case opened(conversationID: String, state: String, pendingToolCalls: [LuunaAgentToolCall])
     case accepted(turnID: String, duplicate: Bool)
     case toolResultOK(duplicate: Bool)
-    case cancelled(state: String)
+    /// The affected turn is absent when the conversation was already idle.
+    case cancelled(state: String, turnID: String? = nil, turnState: String? = nil)
     case history(turns: [LuunaAgentHistoryTurn])
     case deleted
     /// One of the protocol's error codes. The server's message is never read: it could echo content.
@@ -115,7 +118,8 @@ public enum LuunaAgentInbound: Equatable, Sendable {
         case "hello_ok":
             return .helloOK(
                 profile: try fields.string("profile"), protocolVersion: fields.int("protocol") ?? 0,
-                models: fields.object["models"] as? [String] ?? [])
+                models: fields.object["models"] as? [String] ?? [],
+                providers: fields.object["providers"] as? [String])
         case "opened":
             let conversationID = try fields.string("conversation_id")
             let pending = try fields.rawArray("pending_tool_calls").map {
@@ -127,7 +131,10 @@ public enum LuunaAgentInbound: Equatable, Sendable {
         case "accepted":
             return .accepted(turnID: try fields.string("turn_id"), duplicate: fields.bool("duplicate"))
         case "tool_result_ok": return .toolResultOK(duplicate: fields.bool("duplicate"))
-        case "cancelled": return .cancelled(state: fields.object["state"] as? String ?? "")
+        case "cancelled":
+            return .cancelled(
+                state: fields.object["state"] as? String ?? "", turnID: fields.object["turn_id"] as? String,
+                turnState: fields.object["turn_state"] as? String)
         case "history": return .history(turns: try fields.rawArray("turns").map { try historyTurn(Fields.parse($0)) })
         case "deleted": return .deleted
         case "error": return .error(code: try fields.string("code"))

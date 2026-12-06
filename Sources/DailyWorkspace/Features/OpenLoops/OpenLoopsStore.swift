@@ -141,6 +141,7 @@ final class OpenLoopsStore: ObservableObject {
     /// Refresh Reminders without requesting access; read Mail only when opted in.
     /// A newer refresh or vault change supersedes any earlier result.
     func refresh() async {
+        guard !Task.isCancelled else { return }
         generation += 1
         let generation = generation
         mailAuthorization?.revoke()
@@ -149,7 +150,7 @@ final class OpenLoopsStore: ObservableObject {
         // The task may not start until later: hide old Mail subjects synchronously with the recheck.
         clearMailForRecheck()
         let mailRead = Task { await refreshMail(expectedVaultGeneration: generation) }
-        let gmailRead = Task { await refreshGmail() }
+        async let gmailRead: Void = refreshGmail()
         isRefreshing = true
         reminders.updateStatus()
         if reminders.status == .authorized { await reminders.refresh() }
@@ -159,22 +160,23 @@ final class OpenLoopsStore: ObservableObject {
         }
         // A slow Mail response does not delay publishing unrelated owners.
         await mailRead.value
-        await gmailRead.value
+        await gmailRead
     }
 
     /// Reads Gmail when an account is connected. Without one, Gmail is "not connected" (unauthorized), never empty.
     func refreshGmail() async {
+        guard !Task.isCancelled else { return }
         guard let gmailRead else {
             gmailGeneration += 1
             observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
             rebuild()
             return
         }
-        // A read that a newer refresh or a disconnect overtook never publishes: it could restore old subjects.
+        // An overtaken read could restore old subjects, and cancellation can return partial metadata.
         gmailGeneration += 1
         let expected = gmailGeneration
         let observation = await gmailRead()
-        guard expected == gmailGeneration else { return }
+        guard expected == gmailGeneration, !Task.isCancelled else { return }
         observations[.gmail] = observation
         rebuild()
     }
@@ -276,8 +278,9 @@ extension OpenLoopsStore {
             state = .unavailable(reason: "Reminders is unavailable.")
         }
         let loops = state.isReadable ? items.map { Self.loop(for: $0, observedAt: date, calendar: calendar) } : []
-        observations[.reminders] = SourceObservation(state: state, value: loops, observedAt: date)
-            .following(observations[.reminders])
+        let observation = SourceObservation(state: state, value: loops, observedAt: date)
+        observations[.reminders] =
+            state == .unauthorized ? observation : observation.following(observations[.reminders])
         rebuild()
     }
 

@@ -20,6 +20,7 @@ final class AssistantWiringTests: XCTestCase {
         AppModel(
             dependencies: .test(agentTransport: transport, assistantKeys: keys) {
                 $0.assistantEnabled = enabled
+                $0.assistantProvider = .anthropic
             })
     }
 

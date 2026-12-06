@@ -51,7 +51,7 @@ final class WorkspaceAssistantContext: AssistantContext {
     func searchNotes(query: String, limit: Int) async throws -> ToolNoteSearch {
         let root = try requireVault()
         let index = await scopedIndex(root: root)
-        if index.notes.isEmpty, !index.isComplete {
+        if index.notes.isEmpty, index.skippedUnreadable > 0 {
             throw ToolFailure("The vault could not be read right now, so search results are unknown, not empty.")
         }
         let notes = index.notes
@@ -83,7 +83,7 @@ final class WorkspaceAssistantContext: AssistantContext {
         let task = Task.detached(priority: .userInitiated) { VaultIndex.scan(root: root, scope: scope) }
         notesIndex = (root, task)
         let index = await task.value
-        if index.notes.isEmpty, !index.isComplete, notesIndex?.root == root { notesIndex = nil }
+        if index.notes.isEmpty, index.skippedUnreadable > 0, notesIndex?.root == root { notesIndex = nil }
         return index
     }
 

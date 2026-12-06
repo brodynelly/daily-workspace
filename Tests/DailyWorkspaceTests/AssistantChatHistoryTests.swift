@@ -145,6 +145,46 @@ final class AssistantChatHistoryTests: XCTestCase {
 
     // MARK: Delete
 
+    func testAReplacementThatCannotBeSavedKeepsThePreviouslySavedChatListed() throws {
+        let folder = try makeTemporaryVault(self)
+        let archive = makeArchive(folder, keys: FakeKeyStore())
+        let chat = conversation("Private question")
+        archive.save(chat)
+        let file = folder.appendingPathComponent("\(chat.id.uuidString).chat")
+        let before = try Data(contentsOf: file)
+
+        try lock(folder)
+        var replacement = chat
+        replacement.interruptedQuestion = "Follow-up"
+        archive.save(replacement)
+
+        XCTAssertEqual(archive.conversations.map(\.id), [chat.id])
+        XCTAssertNil(archive.conversations.first?.interruptedQuestion)
+        XCTAssertNotNil(archive.storageError)
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testAnInterruptedChatStaysListedWhenCleanupCannotRemoveItsFile() throws {
+        let folder = try makeTemporaryVault(self)
+        let archive = makeArchive(folder, keys: FakeKeyStore())
+        var chat = AssistantConversation(
+            id: UUID(), turns: [], transcript: [], provider: .anthropic, model: "claude-opus-5-5",
+            contextFingerprint: "context", startedAt: AssistantTestClock.now, archivedAt: AssistantTestClock.now)
+        chat.interruptedQuestion = "Failed question"
+        archive.save(chat)
+        chat.interruptedQuestion = nil
+
+        try lock(folder)
+        archive.save(chat)
+        XCTAssertEqual(archive.conversations.first?.interruptedQuestion, "Failed question")
+        XCTAssertNotNil(archive.storageError)
+
+        try unlock(folder)
+        archive.save(chat)
+        XCTAssertTrue(archive.conversations.isEmpty)
+        XCTAssertNil(archive.storageError)
+    }
+
     func testDeleteKeepsAChatListedUntilItsFileIsGone() throws {
         let folder = try makeTemporaryVault(self)
         let archive = makeArchive(folder, keys: FakeKeyStore())

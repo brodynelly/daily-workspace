@@ -27,6 +27,7 @@ enum ScanCommand {
             return fail("cannot open store: \(error)")
         }
         let started = DispatchTime.now().uptimeNanoseconds
+        Spool.drain(paths.spool, into: store, nowMs: Clock.nowMilliseconds())
         let report = LogScanner(store: store, paths: paths).scan(
             agents: agents.isEmpty ? Set(AgentKind.allCases) : agents)
         let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1e9
