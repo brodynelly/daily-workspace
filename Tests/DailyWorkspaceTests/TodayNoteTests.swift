@@ -94,14 +94,18 @@ final class TodayNoteTests: XCTestCase {
         try write("ref: refs/heads/main\n", to: root.appendingPathComponent("250-daily/.git/HEAD"))
         let note = root.appendingPathComponent(try expectedPath)
         try write("Existing note\n", to: note)
+        try write("Elsewhere\n", to: root.appendingPathComponent("notes/elsewhere.md"))
         let model = makeModel()
+        // Opening the vault opens today's existing note; open another so capture must check today's path itself.
+        model.openNote("notes/elsewhere.md", navigate: false)
+        XCTAssertEqual(model.document.relativePath, "notes/elsewhere.md")
 
         guard case .rejected(let reason) = model.capture("idea", to: .note) else {
             return XCTFail("Capture should respect the vault write scope")
         }
 
         XCTAssertTrue(reason.contains("nested repository"), reason)
-        XCTAssertNil(model.document.relativePath)
+        XCTAssertEqual(model.document.relativePath, "notes/elsewhere.md", "Today's note is never opened for it")
         XCTAssertEqual(try contents(of: note), "Existing note\n")
     }
 
