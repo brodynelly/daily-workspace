@@ -131,11 +131,10 @@ extension LuunaAgentEngine {
 
     private static func setupFailure(_ error: LuunaAgentSetupError) -> AgentError {
         switch error {
-        case .wrongProvider:
+        case .openRouterUnsupported:
             return AgentError(
-                .engineRefused,
-                "The Luuna engine runs Anthropic models only. Choose Anthropic in Settings → AI, or This Mac as the "
-                    + "engine.")
+                .engineUnavailable,
+                "This Luuna can't run OpenRouter models yet. Update Luuna, or choose This Mac as the engine.")
         case .missingToken:
             return AgentError(
                 .missingKey,

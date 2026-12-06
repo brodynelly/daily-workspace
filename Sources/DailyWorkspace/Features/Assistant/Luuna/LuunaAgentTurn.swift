@@ -21,7 +21,7 @@ final class LuunaAgentTurn {
     private var sealKey = Data()
     private(set) var conversationID = ""
     /// Luuna may have committed the submission even before it sends its accepted reply.
-    private var mayHaveSubmitted = false
+    private(set) var mayHaveSubmitted = false
     var turnID: String?
     var outcome: AssistantSession.LoopOutcome
     var reconnects = 0
@@ -67,7 +67,6 @@ final class LuunaAgentTurn {
     var generation: Int? { run.options.showsProgress ? run.options.generation : nil }
 
     func perform() async throws -> AssistantSession.LoopOutcome {
-        guard configuration.provider == .anthropic else { throw LuunaAgentSetupError.wrongProvider }
         guard let token = try engine.credentials.token() else { throw LuunaAgentSetupError.missingToken }
         self.token = token
         sealKey = try engine.credentials.sealKey()
@@ -90,58 +89,6 @@ final class LuunaAgentTurn {
         client = nil
     }
 
-    /// After a failure or Stop: tell Luuna to cancel a turn still running, then close. Never awaited, so a stopped
-    /// answer returns at once. When a tool already changed something, the app keeps the turn's completed part
-    /// (`LoopProgress`), so Luuna gets every result the app has but hasn't had acknowledged, then
-    /// `cancel {keep_partial: true}`, and keeps the same part (amendment A4). Otherwise a plain cancel drops the
-    /// whole turn on both sides.
-    @discardableResult
-    func abandon() -> Task<Void, Never>? {
-        let keepPartial = outcome.changedSomething
-        let unsettled = !finished && mayHaveSubmitted && !conversationID.isEmpty
-        // Until Luuna confirms it kept the completed part, the change counts as possibly lost on its side.
-        if unsettled, keepPartial { engine.expectPartialCancel(self) }
-        guard let client else { return nil }
-        self.client = nil
-        guard unsettled else {
-            client.close()
-            return nil
-        }
-        let conversation = conversationID
-        let key = self.key
-        let submittedTurn = turnID
-        let results: [LuunaAgentOutbound]
-        if keepPartial {
-            results = latest.keys.sorted().compactMap { id in
-                guard !acknowledged.contains(id), let call = latest[id],
-                    let result = engine.answer(for: id, in: conversation)
-                else { return nil }
-                return toolResultMessage(result, for: call)
-            }
-        } else {
-            results = []
-        }
-        let engine = self.engine
-        return engine.scheduleAbandon(for: key) {
-            defer { client.close() }
-            let reply = try? await AgentDeadline.run(seconds: 5) {
-                for message in results { _ = try? await client.send(message) }
-                try Task.checkCancellation()
-                return try await client.request(.cancel(conversationID: conversation, keepPartial: keepPartial))
-            }
-            if case .cancelled("idle", let stoppedTurn, let stoppedState)? = reply,
-                let stoppedTurn, !stoppedTurn.isEmpty, submittedTurn == nil || submittedTurn == stoppedTurn,
-                stoppedState == (keepPartial ? "cancelled_partial" : "cancelled")
-            {
-                if keepPartial { engine.confirmPartialCancel(key, in: conversation) }
-            } else if !keepPartial, engine.luunaConversation(for: key) == conversation {
-                // A cancelled reply with no affected turn can mean the host finished it but the app dropped it.
-                // Rotate the conversation to avoid hidden replay or a late cancel targeting a follow-up.
-                engine.discard(key, preservingNotice: true)
-            }
-        }
-    }
-
     // MARK: Connecting
 
     private struct Opened {
@@ -162,7 +109,12 @@ final class LuunaAgentTurn {
         self.client = client
         let hello = try await client.request(
             .hello(token: token, sealKey: sealKey, clientVersion: engine.clientVersion))
-        guard case .helloOK(_, _, let models) = hello else { throw LuunaAgentEngine.failure(hello) }
+        guard case .helloOK(_, _, let models, let providers) = hello else { throw LuunaAgentEngine.failure(hello) }
+        // OpenRouter needs a host with amendment A13, which lists its providers; an older host would run the
+        // model id on Anthropic.
+        if configuration.provider == .openRouter, providers?.contains("openrouter") != true {
+            throw LuunaAgentSetupError.openRouterUnsupported
+        }
         guard models.isEmpty || models.contains(configuration.model) else {
             throw LuunaAgentModelError(model: configuration.model)
         }
@@ -188,8 +140,8 @@ final class LuunaAgentTurn {
         LuunaAgentOpen(
             conversationID: conversation, system: LuunaAgentOpen.systemText(session.system),
             tools: AssistantTool.enabledDefinitions(configuration.enabledTools).map(LuunaAgentOpen.wireTool),
-            model: configuration.model, maxOutputTokens: configuration.maxTokens, effort: run.options.effort,
-            maxToolRounds: configuration.maxToolRounds)
+            model: configuration.model, provider: configuration.provider, maxOutputTokens: configuration.maxTokens,
+            effort: run.options.effort, maxToolRounds: configuration.maxToolRounds)
     }
 
     /// Run `step`; if the stream drops, reconnect (at most `maxReconnects` times per run) and run it again.

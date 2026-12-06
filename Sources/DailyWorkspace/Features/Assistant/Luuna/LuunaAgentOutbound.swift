@@ -84,6 +84,9 @@ struct LuunaAgentOpen {
     /// `{name, description, input_schema}` per tool, sorted by name.
     var tools: [OrderedJSON]
     var model: String
+    /// Amendment A13: `openrouter` is sent as `provider`; Anthropic is the host's default and is left out, so an
+    /// Anthropic `open` is the same bytes as before.
+    var provider: AssistantProvider = .anthropic
     var maxOutputTokens: Int
     var effort: AgentEffort
     /// Settings' tool round limit (amendment A1); Luuna clamps it to its profile's limit. Not part of Luuna's context
@@ -93,11 +96,16 @@ struct LuunaAgentOpen {
     fileprivate var fields: [(String, OrderedJSON)] {
         var members: [(String, OrderedJSON)] = []
         if let conversationID { members.append(("conversation_id", .string(conversationID))) }
-        members += [
-            ("system", .string(system)), ("tools", .array(tools)), ("model", .string(model)),
-            ("max_output_tokens", .int(maxOutputTokens)), ("effort", .string(effort.rawValue)),
-            ("thinking", .object([("type", .string("adaptive"))])),
-        ]
+        members += [("system", .string(system)), ("tools", .array(tools)), ("model", .string(model))]
+        if provider == .openRouter {
+            // No effort or thinking: Claude-only controls, left out as the local OpenRouter client does.
+            members += [("provider", .string("openrouter")), ("max_output_tokens", .int(maxOutputTokens))]
+        } else {
+            members += [
+                ("max_output_tokens", .int(maxOutputTokens)), ("effort", .string(effort.rawValue)),
+                ("thinking", .object([("type", .string("adaptive"))])),
+            ]
+        }
         if let maxToolRounds { members.append(("max_tool_rounds", .int(maxToolRounds))) }
         return members
     }

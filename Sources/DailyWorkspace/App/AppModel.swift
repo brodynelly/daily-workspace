@@ -255,9 +255,7 @@ final class AppModel: ObservableObject {
             default: return .rejected(document.readOnlyReason ?? "Resolve the conflict on today's note in Notes first.")
             }
         }
-        if let refusal = NoteDocument.writeRefusal(for: path, in: vault) {
-            return .rejected(refusal)
-        }
+        if let refusal = NoteDocument.writeRefusal(for: path, in: vault) { return .rejected(refusal) }
         do {
             let url = try vault.resolve(relativePath: path)
             let initialText =

@@ -226,9 +226,7 @@ final class AssistantSession: ObservableObject {
     }
 
     /// Start a new chat while keeping the filed conversation available to reopen.
-    func leaveConversation() {
-        reset()
-    }
+    func leaveConversation() { reset() }
 
     /// Empty the conversation without discarding Luuna's copy of it, so a reopened chat can switch back to it.
     private func reset() {

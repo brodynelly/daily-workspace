@@ -157,4 +157,12 @@ final class AssistantKey: ObservableObject {
     }
 
     func remove() throws { try save("") }
+
+    /// The saved OpenRouter key, read only for the explicit "Use in Luuna" action in Settings → AI, which hands it to
+    /// `lu auth set` and keeps nothing. Read off the main actor, so a stalled Keychain never freezes the window.
+    func savedOpenRouterKey() async throws -> String? {
+        let store = openRouterStore
+        let key = try await Task.detached(priority: .userInitiated) { try store.read() }.value
+        return key?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }

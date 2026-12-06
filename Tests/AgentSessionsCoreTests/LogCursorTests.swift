@@ -129,6 +129,7 @@ final class LogCursorTests: XCTestCase {
         let end = try LogCursor.readLines(
             path: url.path, from: 0, maxBytes: 32, chunkSize: 8, deadlineNanoseconds: UInt64.max
         ) { line in
+            // swiftlint:disable:next optional_data_string_conversion
             lines.append(String(decoding: line, as: UTF8.self))
             return true
         }
