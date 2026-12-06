@@ -70,6 +70,10 @@ extension AppModel {
         let session = assistant.makeSibling(origin: "sentinel", luunaEngine: hasToken ? sentinelEngine : nil)
         session.onSave = nil
         session.setWorkspace(nil)
+        // Background checks use the cheap OpenRouter model whenever its key is saved, whatever the Assistant chats on.
+        if (try? session.openRouterKeyStore.read())??.isEmpty == false {
+            session.setProvider(.openRouter, model: preferences.openRouterModel)
+        }
         var limits = AgentRuntimeLimits(preferences.assistantRuntime)
         limits.enabledTools.formIntersection(AssistantTool.readOnly)
         limits.capabilities = .readOnly

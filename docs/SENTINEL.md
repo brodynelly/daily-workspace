@@ -58,7 +58,7 @@ Ids are stable (feedback and evals key on them). Day and hour thresholds are mul
 | `luuna.unhealthy` | luuna | `lu health` is not ok | high | projectID `runtime` |
 | `projects.hub-stale` | projects | a hub note unmodified for 14 days while a ticket of its project changed in the last 7 | low | notePath, projectID |
 | `commitments.loose-end` | commitments | a promise phrase ("I'll send", "follow up", "get back to", "remind me", "need to") in a daily note 2+ days old whose key words appear in no later daily note | medium | notePath |
-| `tasks.overdue` | tasks | a task or reminder due before today | medium | taskID or reminderID |
+| `tasks.overdue` | tasks, reminders | a task or reminder due before today | medium | taskID or reminderID |
 | `sessions.waiting` | agentSessions | an agent session waiting for attention for 2 hours | medium | sessionID |
 | `review.waiting` | reviewQueue | a vault change waiting for review for 2 days | low | changeID, notePath |
 

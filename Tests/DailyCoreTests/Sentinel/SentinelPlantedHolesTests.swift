@@ -70,12 +70,14 @@ final class SentinelPlantedHolesTests: XCTestCase {
         }
     }
 
-    func testEveryCandidateCitesARecordAndKeepsItsDetectorsArea() {
-        let areas = Dictionary(uniqueKeysWithValues: SentinelDetectors.all.map { ($0.id, $0.area) })
+    func testEveryCandidateCitesARecordAndKeepsItsDetectorsAreas() {
+        let areas = Dictionary(uniqueKeysWithValues: SentinelDetectors.all.map { ($0.id, $0.areas) })
         for item in PlantedHoles.all {
             for candidate in candidates(item.snapshot) {
                 XCTAssertTrue(candidate.isCited, "\(candidate.detector) cites nothing")
-                XCTAssertEqual(candidate.area, areas[candidate.detector], "\(candidate.detector) reports another area")
+                XCTAssertTrue(
+                    areas[candidate.detector]?.contains(candidate.area) == true,
+                    "\(candidate.detector) reports an area it does not read")
                 XCTAssertFalse(candidate.title.isEmpty, "\(candidate.detector) has no title")
             }
         }

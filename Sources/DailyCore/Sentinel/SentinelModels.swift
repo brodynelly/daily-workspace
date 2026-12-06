@@ -12,7 +12,7 @@ public enum SentinelSweepReason: String, Codable, Sendable {
 
 /// Where a hole was found.
 public enum SentinelArea: String, Codable, CaseIterable, Sendable {
-    case dailyNote, inbox, calendar, luuna, projects, commitments, tasks, agentSessions, reviewQueue
+    case dailyNote, inbox, calendar, luuna, projects, commitments, tasks, reminders, agentSessions, reviewQueue
 }
 
 public enum SentinelSeverity: String, Codable, CaseIterable, Comparable, Sendable {

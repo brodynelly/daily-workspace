@@ -224,22 +224,24 @@ extension AppModel {
     }
 
     /// Local tasks and Reminders only; Mail and Gmail loops never reach the Sentinel. Done items are left out, and
-    /// only sources whose latest read succeeded count.
+    /// each source is its own area, available only when its latest read succeeded.
     private func addSentinelLoops(to snapshot: inout SentinelSnapshot) {
-        let sources: [(LoopAuthority, SentinelLoopSource)] = [(.local, .task), (.reminders, .reminder)]
-        var readable = false
-        for (authority, source) in sources {
-            guard let observation = openLoops.observations[authority], observation.state.isReadable else { continue }
-            readable = true
+        let sources: [(LoopAuthority, SentinelLoopSource, SentinelArea, String)] = [
+            (.local, .task, .tasks, "Tasks could not be read."),
+            (.reminders, .reminder, .reminders, "Reminders could not be read."),
+        ]
+        for (authority, source, area, problem) in sources {
+            guard let observation = openLoops.observations[authority], observation.state.isReadable else {
+                snapshot.sources[area] = .unavailable(problem)
+                continue
+            }
+            snapshot.sources[area] = .available
             let calendar = snapshot.calendar
             snapshot.loops += observation.value.filter { !$0.isDoneInSource }.map { loop in
                 let due = loop.deadline.flatMap { $0.instant ?? $0.localDay.date(in: calendar) }
                 return SentinelSnapshot.Loop(id: loop.id, source: source, title: loop.title, due: due)
             }
         }
-        let tasksState: SentinelSnapshot.SourceState =
-            readable ? .available : .unavailable("Tasks and Reminders could not be read.")
-        snapshot.sources[.tasks] = tasksState
     }
 
     /// Sessions waiting for the person, from the agent session store (read-only). The title names the agent and

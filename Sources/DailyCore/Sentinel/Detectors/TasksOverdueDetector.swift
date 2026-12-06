@@ -5,6 +5,8 @@ import Foundation
 public struct TasksOverdueDetector: SentinelDetector {
     public let id = "tasks.overdue"
     public let area = SentinelArea.tasks
+    /// Local tasks and Reminders are read separately, so a failed Reminders read never resolves a reminder finding.
+    public let areas: [SentinelArea] = [.tasks, .reminders]
 
     public init() {}
 
@@ -14,6 +16,7 @@ public struct TasksOverdueDetector: SentinelDetector {
             guard let due = loop.due, snapshot.calendarDays(since: due) >= minimumDays else { return nil }
             let kind: SentinelEvidence.Kind = loop.source == .task ? .taskID : .reminderID
             let noun = loop.source == .task ? "Task" : "Reminder"
+            let area: SentinelArea = loop.source == .task ? .tasks : .reminders
             return SentinelCandidate(
                 detector: id, area: area, title: "\(noun) “\(loop.title)” was due \(snapshot.dayText(due))",
                 evidence: [SentinelEvidence(kind: kind, id: loop.id)], severity: .medium,

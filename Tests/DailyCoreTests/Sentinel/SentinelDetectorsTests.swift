@@ -161,6 +161,21 @@ final class SentinelDetectorsTests: XCTestCase {
         XCTAssertEqual(TasksOverdueDetector().detect(snapshot, tuning: strict), [], "due 2 days ago, needs 3")
     }
 
+    func testUnreadRemindersStillCheckTasksAndKeepReminderFindings() {
+        let snapshot = Holes.snapshot([.tasks]) {
+            $0.loops = [.init(id: "task-1", source: .task, title: "File expenses", due: Holes.december(5, 17))]
+        }
+        let found = SentinelDetectors.candidates(in: snapshot, tuning: SentinelTuning())
+        XCTAssertEqual(found.map(\.area), [.tasks])
+        var ledger = SentinelLedger()
+        let reminder = SentinelCandidate(
+            detector: "tasks.overdue", area: .reminders, title: "Reminder “Call the bank” was due 2026-12-05",
+            evidence: [SentinelEvidence(kind: .reminderID, id: "rem-1")], severity: .medium)
+        ledger.merge([reminder], checkedAreas: [.tasks, .reminders], now: Holes.december(6, 9))
+        ledger.merge(found, checkedAreas: [.tasks], now: Holes.december(7, 9))
+        XCTAssertEqual(ledger.findings.first?.status, .open, "an unread Reminders source resolves nothing")
+    }
+
     func testSessionsAndReviewsScaleWithTuning() {
         let snapshot = Holes.snapshot([.agentSessions, .reviewQueue]) {
             $0.sessions = [.init(id: "claude:1", title: "Claude Code in app", attentionSince: Holes.ago(hours: 3))]

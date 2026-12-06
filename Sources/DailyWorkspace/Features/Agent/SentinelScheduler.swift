@@ -246,6 +246,7 @@ final class SentinelScheduler: ObservableObject {
     }
 
     private func deliverIfDue() {
+        guard isEnabled() else { return }
         let date = now()
         guard let moment = settings().dueDigest(lastDigest: ledger.lastDigestAt, now: date, calendar: calendar)
         else { return }

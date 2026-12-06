@@ -25,8 +25,8 @@ public enum SentinelDetectors {
         in snapshot: SentinelSnapshot, tuning: SentinelTuning, detectors: [any SentinelDetector] = all
     ) -> [SentinelCandidate] {
         detectors
-            .filter { snapshot.isAvailable($0.area) }
+            .filter { $0.areas.contains(where: snapshot.isAvailable) }
             .flatMap { $0.detect(snapshot, tuning: tuning) }
-            .filter(\.isCited)
+            .filter { $0.isCited && snapshot.isAvailable($0.area) }
     }
 }

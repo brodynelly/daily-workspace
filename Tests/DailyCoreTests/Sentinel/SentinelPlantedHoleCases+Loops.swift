@@ -35,7 +35,7 @@ extension PlantedHoles {
         return [
             planted(
                 "tasks.overdue", "a task and a reminder due before today",
-                snapshot([.tasks]) {
+                snapshot([.tasks, .reminders]) {
                     $0.loops = [
                         Loop(id: "task-1", source: .task, title: "File expenses", due: december(4, 17)),
                         Loop(id: "rem-1", source: .reminder, title: "Call the bank", due: december(5, 9)), later,
@@ -47,7 +47,7 @@ extension PlantedHoles {
                 ]),
             decoy(
                 "tasks.overdue", "due earlier today, later or never",
-                snapshot([.tasks]) {
+                snapshot([.tasks, .reminders]) {
                     $0.loops = [
                         Loop(id: "rem-today", source: .reminder, title: "Water plants", due: december(7, 9)), later,
                         Loop(id: "task-undated", source: .task, title: "Someday: learn piano", due: nil),

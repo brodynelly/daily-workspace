@@ -208,7 +208,13 @@ public enum SentinelLoopSource: String, Sendable {
 public protocol SentinelDetector: Sendable {
     var id: String { get }
     var area: SentinelArea { get }
+    /// Every area the detector reads; it runs when any of them was read. Defaults to `area`.
+    var areas: [SentinelArea] { get }
     func detect(_ snapshot: SentinelSnapshot, tuning: SentinelTuning) -> [SentinelCandidate]
+}
+
+extension SentinelDetector {
+    public var areas: [SentinelArea] { [area] }
 }
 
 /// How strict each detector is, raised by "Not a hole" feedback and lowered by "Useful" (`SentinelFeedback`).

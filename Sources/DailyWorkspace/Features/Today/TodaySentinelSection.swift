@@ -78,6 +78,7 @@ struct TodaySentinelSection: View {
         case .projects: "projects"
         case .commitments: "commitments"
         case .tasks: "tasks"
+        case .reminders: "Reminders"
         case .agentSessions: "agent sessions"
         case .reviewQueue: "review queue"
         }

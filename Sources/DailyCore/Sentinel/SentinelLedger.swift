@@ -66,7 +66,11 @@ public struct SentinelLedger: Codable, Equatable, Sendable {
             switch existing.status {
             case .open, .snoozed:
                 findings[index].candidate = candidate
-                if changed { findings[index].updatedAt = now }
+                guard changed else { continue }
+                // The hole changed (it got worse, say): the old verdict no longer applies, so judge it again.
+                findings[index].updatedAt = now
+                findings[index].triage = nil
+                toTriage.append(candidate)
             case .useful, .notAHole, .resolved:
                 guard changed else { continue }
                 findings[index] = SentinelFinding(candidate: candidate, createdAt: now)
