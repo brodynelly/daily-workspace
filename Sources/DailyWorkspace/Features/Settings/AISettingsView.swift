@@ -46,6 +46,7 @@ struct AISettingsView: View {
             }
             AIRuntimeSettingsSection()
             AIAgentSettingsSection()
+            AISentinelSettingsSection()
         }
         .onAppear { key.refresh() }
         .onChange(of: preferences.assistantProvider) { _, _ in

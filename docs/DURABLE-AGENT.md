@@ -13,6 +13,7 @@ All under `~/.config/daily-workspace/agent/` (folders 0700, files 0600, written 
 | `memories/` | The `memory` tool's Markdown files (16 KB each, 256 KB and 200 files in all) | Yes |
 | `conversations/<uuid>.chat` | One AES-GCM sealed conversation each; key in the Keychain (`app.dailyworkspace.agent-history`) | Sealed |
 | `routines.json` | The user's routines and each one's last run | Prompts only |
+| `sentinel.json` | Sentinel findings, detector tuning and today's token count ([SENTINEL.md](SENTINEL.md)) | Titles and paths, no note text |
 
 ## Vault writes
 

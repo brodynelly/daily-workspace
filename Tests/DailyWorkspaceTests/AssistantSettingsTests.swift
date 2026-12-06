@@ -11,7 +11,7 @@ extension AssistantWiringTests {
         let legacy = try JSONDecoder().decode(WorkspaceSettings.self, from: Data(#"{"dailyFolder":"Daily"}"#.utf8))
         XCTAssertFalse(legacy.assistantEnabled)
         XCTAssertEqual(legacy.assistantModel, "claude-opus-5-5")
-        XCTAssertEqual(legacy.assistantProvider, .anthropic)
+        XCTAssertEqual(legacy.assistantProvider, .openRouter, "new installs default to OpenRouter (2026-12-06)")
         XCTAssertEqual(legacy.openRouterModel, WorkspaceSettings.defaultOpenRouterModel)
         let wrongType = try JSONDecoder().decode(
             WorkspaceSettings.self,
@@ -20,7 +20,7 @@ extension AssistantWiringTests {
                     .utf8))
         XCTAssertFalse(wrongType.assistantEnabled)
         XCTAssertEqual(wrongType.assistantModel, "claude-opus-5-5")
-        XCTAssertEqual(wrongType.assistantProvider, .anthropic)
+        XCTAssertEqual(wrongType.assistantProvider, .openRouter)
         XCTAssertEqual(wrongType.openRouterModel, WorkspaceSettings.defaultOpenRouterModel)
 
         let store = InMemorySettings()
