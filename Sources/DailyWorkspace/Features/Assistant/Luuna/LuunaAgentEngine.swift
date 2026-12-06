@@ -10,7 +10,8 @@ extension LuunaCLIReader: LuunaAgentSocketLocating {}
 
 /// Why a Luuna run could not start. Carries no content.
 enum LuunaAgentSetupError: Error, Equatable {
-    case wrongProvider
+    /// OpenRouter is selected, and this Luuna's agent host predates it (no `hello_ok.providers`, amendment A13).
+    case openRouterUnsupported
     case missingToken
     /// No saved Luuna runtime connection to run `lu agent socket` with.
     case noRuntimeConnection

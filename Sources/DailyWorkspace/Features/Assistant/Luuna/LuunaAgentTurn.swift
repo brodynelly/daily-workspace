@@ -67,7 +67,6 @@ final class LuunaAgentTurn {
     var generation: Int? { run.options.showsProgress ? run.options.generation : nil }
 
     func perform() async throws -> AssistantSession.LoopOutcome {
-        guard configuration.provider == .anthropic else { throw LuunaAgentSetupError.wrongProvider }
         guard let token = try engine.credentials.token() else { throw LuunaAgentSetupError.missingToken }
         self.token = token
         sealKey = try engine.credentials.sealKey()
@@ -110,7 +109,12 @@ final class LuunaAgentTurn {
         self.client = client
         let hello = try await client.request(
             .hello(token: token, sealKey: sealKey, clientVersion: engine.clientVersion))
-        guard case .helloOK(_, _, let models) = hello else { throw LuunaAgentEngine.failure(hello) }
+        guard case .helloOK(_, _, let models, let providers) = hello else { throw LuunaAgentEngine.failure(hello) }
+        // OpenRouter needs a host with amendment A13, which lists its providers; an older host would run the
+        // model id on Anthropic.
+        if configuration.provider == .openRouter, providers?.contains("openrouter") != true {
+            throw LuunaAgentSetupError.openRouterUnsupported
+        }
         guard models.isEmpty || models.contains(configuration.model) else {
             throw LuunaAgentModelError(model: configuration.model)
         }
@@ -136,8 +140,8 @@ final class LuunaAgentTurn {
         LuunaAgentOpen(
             conversationID: conversation, system: LuunaAgentOpen.systemText(session.system),
             tools: AssistantTool.enabledDefinitions(configuration.enabledTools).map(LuunaAgentOpen.wireTool),
-            model: configuration.model, maxOutputTokens: configuration.maxTokens, effort: run.options.effort,
-            maxToolRounds: configuration.maxToolRounds)
+            model: configuration.model, provider: configuration.provider, maxOutputTokens: configuration.maxTokens,
+            effort: run.options.effort, maxToolRounds: configuration.maxToolRounds)
     }
 
     /// Run `step`; if the stream drops, reconnect (at most `maxReconnects` times per run) and run it again.
