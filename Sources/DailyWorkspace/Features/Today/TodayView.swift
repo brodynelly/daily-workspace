@@ -46,6 +46,8 @@ struct TodayContent: View {
             TodayMailSection()
         }
         .padding(.top, Space.s2)
+        TodaySentinelSection()
+            .padding(.top, Space.s2)
         TodayBlockersSection()
             .padding(.top, Space.s2)
             .task(id: day) { calendar.show(day: Date()) }

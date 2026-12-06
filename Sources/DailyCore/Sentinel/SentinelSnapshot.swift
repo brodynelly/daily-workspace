@@ -122,13 +122,12 @@ public struct SentinelSnapshot: Sendable {
     }
 
     public struct Loop: Hashable, Sendable {
-        public enum Source: String, Sendable { case task, reminder }
         public var id: String
-        public var source: Source
+        public var source: SentinelLoopSource
         public var title: String
         public var due: Date?
 
-        public init(id: String, source: Source, title: String, due: Date?) {
+        public init(id: String, source: SentinelLoopSource, title: String, due: Date?) {
             self.id = id
             self.source = source
             self.title = title
@@ -198,6 +197,11 @@ public struct SentinelSnapshot: Sendable {
 
     /// True only when the area's source was read. A missing entry means it was not read.
     public func isAvailable(_ area: SentinelArea) -> Bool { sources[area] == .available }
+}
+
+/// Where an open loop lives: the app's local task list or Reminders. Mail is never a Sentinel source.
+public enum SentinelLoopSource: String, Sendable {
+    case task, reminder
 }
 
 /// One deterministic check. Pure: the same snapshot and tuning give the same candidates.

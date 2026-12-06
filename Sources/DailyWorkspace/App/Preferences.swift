@@ -56,6 +56,14 @@ final class Preferences: ObservableObject {
             persist()
         }
     }
+    /// The Sentinel's limits. Stored validated; only Settings (a person) writes them.
+    @Published var sentinel: SentinelSettings {
+        didSet {
+            let valid = sentinel.validated
+            if valid != sentinel { sentinel = valid }
+            persist()
+        }
+    }
     @Published var mailEnabled: Bool { didSet { persist() } }
     @Published var quickPanelClipboardEnabled: Bool { didSet { persist() } }
     @Published var quickPanelTerminalBorderEnabled: Bool { didSet { persist() } }
@@ -108,6 +116,7 @@ final class Preferences: ObservableObject {
         openRouterModel = settings.openRouterModel
         assistantRuntime = settings.assistantRuntime.validated
         agent = settings.agent.validated
+        sentinel = settings.sentinel.validated
         mailEnabled = settings.mailEnabled
         quickPanelClipboardEnabled = settings.quickPanelClipboardEnabled
         quickPanelTerminalBorderEnabled = settings.quickPanelTerminalBorderEnabled
@@ -176,6 +185,7 @@ final class Preferences: ObservableObject {
             shortcutOverrides: shortcutOverrides,
             assistantRuntime: assistantRuntime,
             agent: agent,
+            sentinel: sentinel,
             onboardingCompleted: onboardingCompleted,
             debugLogToFile: debugLogToFile,
             showSidebarBrand: showSidebarBrand
