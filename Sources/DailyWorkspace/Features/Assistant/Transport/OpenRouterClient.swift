@@ -35,13 +35,16 @@ struct OpenRouterClient: AgentTransport {
 
 extension AgentRequest {
     /// Provider-neutral Messages payload: tool results are retained, while Claude-only thinking and cache
-    /// directives are omitted. A draft's output schema is not sent: OpenRouter documents
-    /// `output_config.format` as Claude-specific, so the draft prompt asks for JSON and the caller validates it.
+    /// directives are omitted, and only providers that do not collect data are used. A draft's output schema is not
+    /// sent: OpenRouter documents `output_config.format` as Claude-specific, so the draft prompt asks for JSON and
+    /// the caller validates it.
     func openRouterBody() -> Data {
         var members: [(String, OrderedJSON)] = [
             ("model", .string(model)),
             ("max_tokens", .int(maxTokens)),
             ("stream", .bool(true)),
+            // OpenRouter's default `allow` would let note text reach a provider that stores or trains on it.
+            ("provider", .object([("data_collection", .string("deny"))])),
         ]
         if !tools.isEmpty {
             members.append(("tools", .array(tools.map { $0.removingClaudeDirectives(removeStrict: true) })))

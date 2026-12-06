@@ -70,7 +70,7 @@ public struct WorkspaceSettings: Codable, Equatable {
         showNotePreview: Bool = false,
         recentNotes: [String] = [],
         assistantEnabled: Bool = false,
-        assistantProvider: AssistantProvider = .anthropic,
+        assistantProvider: AssistantProvider = .openRouter,
         assistantModel: String = WorkspaceSettings.defaultAssistantModel,
         openRouterModel: String = WorkspaceSettings.defaultOpenRouterModel,
         mailEnabled: Bool = false,
