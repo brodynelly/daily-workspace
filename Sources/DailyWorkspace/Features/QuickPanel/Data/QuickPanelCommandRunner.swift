@@ -95,6 +95,14 @@ struct QuickPanelCommandRunner: Sendable {
             onStdout: onStdout)
     }
 
+    private struct Invocation {
+        let executable: URL
+        let arguments: [String]
+        let environment: [String: String]
+        let standardInput: Data?
+        let onStdout: (@Sendable (Data) -> Void)?
+    }
+
     private func run(
         executable: URL, arguments: [String], environment: [String: String], standardInput: Data?,
         onStdout: (@Sendable (Data) -> Void)?
@@ -106,13 +114,14 @@ struct QuickPanelCommandRunner: Sendable {
             environment.allSatisfy({ !$0.key.contains("=") && !$0.key.contains("\0") && !$0.value.contains("\0") })
         else { throw QuickPanelCommandError.invalidArguments }
         let cancellation = CancellationState()
+        let invocation = Invocation(
+            executable: executable, arguments: arguments, environment: environment, standardInput: standardInput,
+            onStdout: onStdout)
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 DispatchQueue.global(qos: .utility).async {
                     do {
-                        let output = try execute(
-                            executable: executable, arguments: arguments, environment: environment,
-                            standardInput: standardInput, cancellation: cancellation, onStdout: onStdout)
+                        let output = try execute(invocation, cancellation: cancellation)
                         continuation.resume(returning: output)
                     } catch {
                         continuation.resume(throwing: error)
@@ -124,22 +133,10 @@ struct QuickPanelCommandRunner: Sendable {
         }
     }
 
-    private func execute(
-        executable: URL, arguments: [String], environment: [String: String], standardInput: Data?,
-        cancellation: CancellationState, onStdout: (@Sendable (Data) -> Void)?
-    ) throws -> QuickPanelCommandOutput {
+    private func execute(_ invocation: Invocation, cancellation: CancellationState) throws -> QuickPanelCommandOutput {
         try cancellation.check()
-        var stdinPipe: [Int32] = [-1, -1]
-        defer {
-            for fd in stdinPipe where fd >= 0 { _ = close(fd) }
-        }
-        if standardInput != nil {
-            guard pipe(&stdinPipe) == 0 else { throw QuickPanelCommandError.ioFailed }
-            // A child that exits without reading must not raise SIGPIPE in the app.
-            guard stdinPipe.allSatisfy({ fcntl($0, F_SETFD, FD_CLOEXEC) == 0 }),
-                fcntl(stdinPipe[1], F_SETNOSIGPIPE, 1) == 0
-            else { throw QuickPanelCommandError.ioFailed }
-        }
+        let executable = invocation.executable
+        let input = try StandardInputPipe(invocation.standardInput)
         var stdoutPipe: [Int32] = [-1, -1]
         var stderrPipe: [Int32] = [-1, -1]
         guard pipe(&stdoutPipe) == 0 else { throw QuickPanelCommandError.ioFailed }
@@ -160,22 +157,11 @@ struct QuickPanelCommandRunner: Sendable {
         guard posix_spawnattr_init(&attributes) == 0 else { throw QuickPanelCommandError.ioFailed }
         defer { posix_spawnattr_destroy(&attributes) }
         try Self.configureSpawn(
-            actions: &actions, attributes: &attributes, stdinPipe: standardInput == nil ? nil : stdinPipe,
-            stdoutPipe: stdoutPipe, stderrPipe: stderrPipe)
+            actions: &actions, attributes: &attributes, stdin: input, stdoutPipe: stdoutPipe, stderrPipe: stderrPipe)
 
         // Spawn takes C argv/envp, not a shell command string. Do not include either in errors or logs.
-        let argv = try CStringArray([executable.path] + arguments)
-        var childEnvironment: [String: String] = [
-            "HOME": FileManager.default.homeDirectoryForCurrentUser.path,
-            "TMPDIR": FileManager.default.temporaryDirectory.path,
-            "USER": NSUserName(),
-            "LANG": "en_US.UTF-8",
-        ]
-        childEnvironment.merge(environment) { _, replacement in replacement }
-        childEnvironment["PATH"] =
-            "/opt/homebrew/bin:/usr/local/bin:"
-            + (environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin")
-        let envp = try CStringArray(childEnvironment.map { "\($0.key)=\($0.value)" })
+        let argv = try CStringArray([executable.path] + invocation.arguments)
+        let envp = try CStringArray(Self.childEnvironment(invocation.environment).map { "\($0.key)=\($0.value)" })
         var pid: pid_t = 0
         let spawnStatus = executable.path.withCString { path in
             posix_spawn(&pid, path, &actions, &attributes, argv.pointers, envp.pointers)
@@ -189,19 +175,11 @@ struct QuickPanelCommandRunner: Sendable {
         _ = close(stderrPipe[1])
         stderrPipe[1] = -1
         defer { cancellation.unregister() }
-        if let standardInput {
-            _ = close(stdinPipe[0])
-            stdinPipe[0] = -1
-            // The input fits in the pipe's buffer (`standardInputLimit`), so this never waits on the child. A child
-            // that already exited (EPIPE) is reported by its exit status, not here.
-            Self.writeAll(standardInput, to: stdinPipe[1])
-            _ = close(stdinPipe[1])
-            stdinPipe[1] = -1
-        }
+        input.feed()
         do {
             let output = try collect(
                 stdout: stdoutPipe[0], stderr: stderrPipe[0], pid: pid, cancellation: cancellation,
-                onStdout: onStdout)
+                onStdout: invocation.onStdout)
             if (output.status & 0x7f) == 0 {
                 let exitCode = (output.status >> 8) & 0xff
                 return QuickPanelCommandOutput(stdout: output.stdout, exitStatus: exitCode, stderr: output.stderr)
@@ -292,73 +270,6 @@ struct QuickPanelCommandRunner: Sendable {
     private func reap(_ pid: pid_t) {
         var status: Int32 = 0
         while waitpid(pid, &status, 0) == -1 && errno == EINTR {}
-    }
-}
-
-/// Spawn plumbing: pipes, descriptors and the child's stdin.
-extension QuickPanelCommandRunner {
-    private static func configurePipe(_ descriptors: [Int32]) throws {
-        for fd in descriptors {
-            guard fcntl(fd, F_SETFD, FD_CLOEXEC) == 0 else { throw QuickPanelCommandError.ioFailed }
-        }
-        let flags = fcntl(descriptors[0], F_GETFL)
-        guard flags >= 0, fcntl(descriptors[0], F_SETFL, flags | O_NONBLOCK) == 0 else {
-            throw QuickPanelCommandError.ioFailed
-        }
-    }
-
-    private static func writeAll(_ data: Data, to fd: Int32) {
-        data.withUnsafeBytes { bytes in
-            var offset = 0
-            while offset < bytes.count {
-                let written = write(fd, bytes.baseAddress! + offset, bytes.count - offset)
-                if written > 0 {
-                    offset += written
-                } else if written < 0 && errno == EINTR {
-                    continue
-                } else {
-                    return
-                }
-            }
-        }
-    }
-
-    private static func configureSpawn(
-        actions: inout posix_spawn_file_actions_t?, attributes: inout posix_spawnattr_t?,
-        stdinPipe: [Int32]?, stdoutPipe: [Int32], stderrPipe: [Int32]
-    ) throws {
-        // The runner spawns from a Dispatch worker thread, which blocks asynchronous signals, and posix_spawn
-        // keeps the caller's signal mask and ignored signals. A child that waits for SIGCHLD (the Luuna client
-        // relaunches itself) would never see its own child exit, so start every child with nothing blocked and
-        // default actions. CLOEXEC_DEFAULT passes only the three descriptors set up below, so no app socket or
-        // another helper's pipe reaches the child. stdin is /dev/null unless the caller hands the child input.
-        var noSignals = sigset_t()
-        var allSignals = sigset_t()
-        sigemptyset(&noSignals)
-        sigfillset(&allSignals)
-        let flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT
-        guard posix_spawnattr_setflags(&attributes, Int16(flags)) == 0,
-            posix_spawnattr_setpgroup(&attributes, 0) == 0,
-            posix_spawnattr_setsigmask(&attributes, &noSignals) == 0,
-            posix_spawnattr_setsigdefault(&attributes, &allSignals) == 0,
-            Self.addStandardInput(&actions, stdinPipe),
-            posix_spawn_file_actions_adddup2(&actions, stdoutPipe[1], STDOUT_FILENO) == 0,
-            posix_spawn_file_actions_adddup2(&actions, stderrPipe[1], STDERR_FILENO) == 0,
-            posix_spawn_file_actions_addclose(&actions, stdoutPipe[0]) == 0,
-            posix_spawn_file_actions_addclose(&actions, stderrPipe[0]) == 0,
-            posix_spawn_file_actions_addclose(&actions, stdoutPipe[1]) == 0,
-            posix_spawn_file_actions_addclose(&actions, stderrPipe[1]) == 0
-        else { throw QuickPanelCommandError.ioFailed }
-    }
-
-    /// stdin from `stdinPipe`'s read end, or /dev/null.
-    private static func addStandardInput(_ actions: inout posix_spawn_file_actions_t?, _ stdinPipe: [Int32]?) -> Bool {
-        guard let stdinPipe else {
-            return posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0) == 0
-        }
-        return posix_spawn_file_actions_adddup2(&actions, stdinPipe[0], STDIN_FILENO) == 0
-            && posix_spawn_file_actions_addclose(&actions, stdinPipe[0]) == 0
-            && posix_spawn_file_actions_addclose(&actions, stdinPipe[1]) == 0
     }
 }
 

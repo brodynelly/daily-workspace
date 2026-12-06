@@ -4,17 +4,25 @@ import XCTest
 @testable import DailyWorkspace
 
 final class LuunaCredentialSharerTests: XCTestCase {
+    private struct Call {
+        let executable: URL
+        let arguments: [String]
+        let environment: [String: String]
+        let input: Data
+    }
+
     private final class FakeRunner: LuunaInputRunning, @unchecked Sendable {
         let lock = NSLock()
         var exitStatus: Int32 = 0
         var error: Error?
-        private(set) var calls: [(URL, [String], [String: String], Data)] = []
+        private(set) var calls: [Call] = []
 
         func run(executable: URL, arguments: [String], environment: [String: String], standardInput: Data)
             async throws -> QuickPanelCommandOutput
         {
             lock.lock()
-            calls.append((executable, arguments, environment, standardInput))
+            calls.append(
+                Call(executable: executable, arguments: arguments, environment: environment, input: standardInput))
             lock.unlock()
             if let error { throw error }
             return QuickPanelCommandOutput(stdout: Data(), exitStatus: exitStatus)
@@ -35,11 +43,11 @@ final class LuunaCredentialSharerTests: XCTestCase {
         let lu = try executable()
         try await LuunaCredentialSharer(executable: lu, runner: runner).shareOpenRouterKey("sk-or-v1-abc123")
         let call = try XCTUnwrap(runner.calls.first)
-        XCTAssertEqual(call.0, lu)
-        XCTAssertEqual(call.1, ["auth", "set", "OPENROUTER_API_KEY"])
-        XCTAssertEqual(call.2, ["LUUNA_NO_AUTO_START": "1"])
-        XCTAssertEqual(String(data: call.3, encoding: .utf8), "sk-or-v1-abc123\n")
-        XCTAssertFalse(call.1.joined().contains("sk-or"))
+        XCTAssertEqual(call.executable, lu)
+        XCTAssertEqual(call.arguments, ["auth", "set", "OPENROUTER_API_KEY"])
+        XCTAssertEqual(call.environment, ["LUUNA_NO_AUTO_START": "1"])
+        XCTAssertEqual(String(data: call.input, encoding: .utf8), "sk-or-v1-abc123\n")
+        XCTAssertFalse(call.arguments.joined().contains("sk-or"))
     }
 
     func testKeysLuunaWouldRefuseNeverStartAProcess() async throws {
