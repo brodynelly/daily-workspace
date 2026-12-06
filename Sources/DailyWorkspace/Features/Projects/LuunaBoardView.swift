@@ -46,8 +46,8 @@ struct LuunaBoardView: View {
     private func lanes(_ board: LuunaBoard) -> some View {
         ScrollView(.horizontal) {
             HStack(alignment: .top, spacing: Space.s3) {
-                ForEach(board.columns, id: \.column.id) { lane in
-                    LuunaBoardLaneView(lane: lane, tickets: ticketsByID)
+                ForEach(Array(board.columns.enumerated()), id: \.element.column.id) { index, lane in
+                    LuunaBoardLaneView(lane: lane, tickets: ticketsByID, wash: Wash.ordered(index))
                 }
             }
             .padding(Space.s4)
@@ -82,10 +82,13 @@ struct LuunaBoardView: View {
     }
 }
 
-/// One lane: its title, card count and description (tooltip), then its cards, scrolling on their own.
+/// One lane: a Playroom card on its own wash (left to right, so neighbouring stages never share a colour) with
+/// its title, card count and description (tooltip), then its white cards, scrolling on their own. The colour marks
+/// the lane's place, never a status.
 struct LuunaBoardLaneView: View {
     let lane: LuunaBoardLane
     let tickets: [String: LuunaTicketRecord]
+    var wash: Wash = .lilac
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s2) {
@@ -95,7 +98,7 @@ struct LuunaBoardLaneView: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .surface(.clear, edge: Theme.border, radius: Radius.md)
+                    .surface(Theme.surfaceRaised.opacity(0.45), edge: Theme.edge.opacity(0.35), radius: Radius.md)
             } else {
                 ScrollView(.vertical) {
                     VStack(spacing: Space.s2) {
@@ -111,7 +114,9 @@ struct LuunaBoardLaneView: View {
         .padding(Space.s2)
         .frame(width: LuunaBoardView.laneWidth, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
-        .surface(Theme.fill, radius: Radius.lg)
+        .cardSurface(fill: wash.color, shadow: Metrics.shadowOffsetSmall)
+        .padding(.trailing, Metrics.shadowOffsetSmall)
+        .padding(.bottom, Metrics.shadowOffsetSmall)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(lane.column.title), \(Self.count(lane.cards.count))"))
     }
@@ -119,7 +124,7 @@ struct LuunaBoardLaneView: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             Text(verbatim: lane.column.title)
-                .textRole(.bodyStrong, lineBox: false)
+                .textRole(.sectionTitle, lineBox: false)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Text(verbatim: "\(lane.cards.count)")
@@ -127,7 +132,7 @@ struct LuunaBoardLaneView: View {
                 .foregroundStyle(Theme.inkMuted)
                 .monospacedDigit()
                 .padding(.horizontal, Space.s1Half)
-                .surface(Theme.fillStrong, radius: Radius.full)
+                .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.full)
             Spacer(minLength: 0)
             if let description = lane.column.description {
                 Image(systemName: "info.circle")

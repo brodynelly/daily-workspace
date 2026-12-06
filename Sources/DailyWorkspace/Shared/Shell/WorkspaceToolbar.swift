@@ -299,14 +299,12 @@ struct GoToField: View {
     }
 }
 
-/// Before macOS 26 a toolbar draws no ground behind a custom item, so the field draws a search field's own.
-/// From macOS 26 the toolbar's glass is the field.
+/// The Go to… field's own Playground pill on every macOS: the raised fill inside the control outline, as in the
+/// mockup (on macOS 26 the toolbar's glass around it is hidden, `RootView.goToItem`).
 private struct GoToFieldGround: View {
     var body: some View {
-        if #available(macOS 26, *) {
-            Color.clear
-        } else {
-            RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.fill)
-        }
+        Capsule(style: .continuous)
+            .fill(Theme.surfaceRaised)
+            .overlay(Capsule(style: .continuous).strokeBorder(Theme.controlEdge, lineWidth: Metrics.borderWidth))
     }
 }

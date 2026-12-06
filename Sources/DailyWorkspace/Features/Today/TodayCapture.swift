@@ -49,7 +49,7 @@ struct TodayCaptureSection: View {
     var onCaptured: () -> Void = {}
 
     var body: some View {
-        TodaySection("Capture") {
+        TodaySection("Capture", wash: Wash.lilac.color) {
             VStack(alignment: .leading, spacing: Space.s3) {
                 field
                 HStack(alignment: .center, spacing: Space.s3) {

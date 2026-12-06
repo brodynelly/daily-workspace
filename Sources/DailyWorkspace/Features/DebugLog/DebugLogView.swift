@@ -17,13 +17,13 @@ struct DebugLogView: View {
     static let allCategories = "All categories"
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.s3) {
             controls
-                .padding(.horizontal, Space.s4)
-                .padding(.vertical, Space.s2)
-            Divider()
             list
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .cardContainer(inset: Metrics.edgeWidth)
         }
+        .padding(Space.s4)
         .background(Theme.surface)
         .onAppear {
             log.setWritesFile(preferences.debugLogToFile)
@@ -37,41 +37,62 @@ struct DebugLogView: View {
             .apply(log.entries)
     }
 
+    /// Two rows: the severity pills, category and search; then the line count and what the window does with them.
     private var controls: some View {
-        HStack(spacing: Space.s3) {
-            Picker("Level", selection: $minimum) {
-                ForEach(DebugLogEntry.Level.allCases, id: \.self) { level in
-                    Text(level == .debug ? "Everything" : "\(level.title) and above").tag(level)
-                }
+        VStack(alignment: .leading, spacing: Space.s2) {
+            HStack(spacing: Space.s3) {
+                PillTabs(
+                    options: DebugLogEntry.Level.allCases, selection: $minimum,
+                    title: { $0 == .debug ? "All" : "\($0.title)+" },
+                    help: { $0 == .debug ? "Show every line" : "Show \($0.title.lowercased()) and above" })
+                categoryPicker
+                SearchField("Search the log", text: $query)
             }
-            .labelsHidden()
-            .fixedSize()
-            .help("Lowest level shown")
-            Picker("Category", selection: $category) {
-                Text(Self.allCategories).tag(Self.allCategories)
-                ForEach(Array(Set(log.entries.map(\.category))).sorted(), id: \.self) { Text($0).tag($0) }
+            HStack(spacing: Space.s3) {
+                Text(countLine)
+                    .textRole(.caption, lineBox: false)
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                actions
             }
-            .labelsHidden()
-            .fixedSize()
-            SearchField("Search the log", text: $query)
-            Toggle("Follow", isOn: $followsEnd)
-                .help("Keep the newest line in view")
-            Toggle(
-                "Write to file",
-                isOn: Binding(
-                    get: { preferences.debugLogToFile },
-                    set: {
-                        preferences.debugLogToFile = $0
-                        log.setWritesFile($0)
-                    })
-            )
-            .help("Also keep the log in ~/.config/daily-workspace/logs/debug.log (rotated at 5 MB)")
-            Button("Copy", action: copy)
-                .disabled(visible.isEmpty)
-            Button("Clear", action: log.clear)
-                .disabled(log.entries.isEmpty)
         }
         .controlSize(.small)
+    }
+
+    private var countLine: String {
+        let shown = visible.count
+        let kept = log.entries.count
+        return shown == kept ? "\(kept) lines" : "\(shown) of \(kept) lines"
+    }
+
+    private var categoryPicker: some View {
+        Picker("Category", selection: $category) {
+            Text(Self.allCategories).tag(Self.allCategories)
+            ForEach(Array(Set(log.entries.map(\.category))).sorted(), id: \.self) { Text($0).tag($0) }
+        }
+        .labelsHidden()
+        .fixedSize()
+        .help("Show one category")
+    }
+
+    @ViewBuilder private var actions: some View {
+        Toggle("Follow", isOn: $followsEnd)
+            .help("Keep the newest line in view")
+        Toggle(
+            "Write to file",
+            isOn: Binding(
+                get: { preferences.debugLogToFile },
+                set: {
+                    preferences.debugLogToFile = $0
+                    log.setWritesFile($0)
+                })
+        )
+        .help("Also keep the log in ~/.config/daily-workspace/logs/debug.log (rotated at 5 MB)")
+        Button("Copy", action: copy)
+            .disabled(visible.isEmpty)
+        Button("Clear", action: log.clear)
+            .disabled(log.entries.isEmpty)
     }
 
     @ViewBuilder
@@ -103,19 +124,31 @@ struct DebugLogView: View {
     }
 }
 
-/// One log line: time, level, category, then the message.
+/// One log line in aligned columns: time, level, category, then the message.
 private struct DebugLogRow: View {
     let entry: DebugLogEntry
+
+    /// Column widths, so every line's message starts at the same place.
+    private static let timeWidth: CGFloat = 92
+    private static let levelWidth: CGFloat = 64
+    private static let categoryWidth: CGFloat = 112
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             Text(entry.date.formatted(.dateTime.hour().minute().second().secondFraction(.fractional(3))))
                 .textRole(.monoCaption, lineBox: false)
+                .monospacedDigit()
                 .foregroundStyle(Theme.inkMuted)
+                .frame(width: Self.timeWidth, alignment: .leading)
             StatusBadge(entry.level.title, tone: Self.tone(entry.level))
+                .frame(width: Self.levelWidth, alignment: .leading)
             Text(verbatim: entry.category)
                 .textRole(.monoCaption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(width: Self.categoryWidth, alignment: .leading)
+                .help(entry.category)
             Text(verbatim: entry.message)
                 .textRole(.mono, lineBox: false)
                 .foregroundStyle(Theme.ink)

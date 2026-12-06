@@ -137,7 +137,7 @@ final class WorkspaceAssistantContext: AssistantContext {
                 throw ToolFailure("There is no source \(source).")
             }
             // Open Loops consent does not grant the Assistant access to Mail metadata.
-            guard match != .mail else { throw ToolFailure("Mail is not available to the Assistant.") }
+            guard !match.isMail else { throw ToolFailure("Mail is not available to the Assistant.") }
             if let reason = Self.unreadableReason(openLoopsStore.observations[match]) {
                 throw ToolFailure("\(source) \(reason), so its items are unknown, not empty.")
             }
@@ -145,7 +145,7 @@ final class WorkspaceAssistantContext: AssistantContext {
         }
         let loops = openLoopsStore.loops(authority: authority, project: project, includeDone: true)
             .filter { loop in
-                loop.authority != .mail
+                !loop.authority.isMail
                     && (status.map { loop.nativeStatus.caseInsensitiveCompare($0) == .orderedSame } ?? true)
             }
         return loops.prefix(Self.maxLoopRows).map(Self.row)
@@ -154,7 +154,7 @@ final class WorkspaceAssistantContext: AssistantContext {
     func unreadableLoopSources() async -> [String: String] {
         var reasons: [String: String] = [:]
         for authority in OpenLoopsStore.authorities {
-            guard authority != .mail else { continue }
+            guard !authority.isMail else { continue }
             if let reason = Self.unreadableReason(openLoopsStore.observations[authority]) {
                 reasons[authority.rawValue] = reason
             }
@@ -205,7 +205,7 @@ final class WorkspaceAssistantContext: AssistantContext {
         }
         let association = projectsStore.association(forHubPath: hub.path)
         let loops = openLoopsStore.loops(project: hub.projectKey, includeDone: true)
-            .filter { $0.authority != .mail && $0.authority != .luuna }
+            .filter { !$0.authority.isMail && $0.authority != .luuna }
         let nativeTickets: [ToolNativeTicket]
         let nativeTicketsUnavailable: String?
         if let binding = association?.luuna {

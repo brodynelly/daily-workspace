@@ -9,7 +9,7 @@ struct TodayBlockersSection: View {
     @EnvironmentObject private var luuna: LuunaStore
 
     var body: some View {
-        TodaySection("Project blockers") {
+        TodaySection("Project blockers", wash: Wash.mint.color) {
             Text("From Luuna")
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)

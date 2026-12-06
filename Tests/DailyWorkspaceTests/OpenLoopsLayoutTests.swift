@@ -164,6 +164,15 @@ final class OpenLoopsLayoutTests: XCTestCase {
         XCTAssertEqual(mailRead.state, "1 flagged, 2 unread")
         XCTAssertEqual(summary(.mail, observation(.empty)).state, "Nothing flagged or unread")
         for item in [local, mailRead] { XCTAssertNotEqual(item.tone, .success) }
+
+        let starred = OpenLoop(
+            authority: .gmail, nativeID: "g1", title: "Invoice", kind: "message",
+            nativeStatus: GmailOpenLoopReader.starredStatus, isDoneInSource: false, observedAt: now)
+        XCTAssertEqual(summary(.gmail, observation(.populated, [starred])).state, "1 starred")
+        let both = OpenLoop(
+            authority: .gmail, nativeID: "g2", title: "Lunch", kind: "message",
+            nativeStatus: GmailOpenLoopReader.starredUnreadStatus, isDoneInSource: false, observedAt: now)
+        XCTAssertEqual(summary(.gmail, observation(.populated, [both])).state, "1 starred, 1 unread")
     }
 
     func testASourceThatIsNotConnectedSaysSoAndOffersItsOneFix() {
@@ -246,7 +255,7 @@ final class OpenLoopsLayoutTests: XCTestCase {
     // MARK: Filter
 
     func testTheFilterOffersOnlyTheSourcesThisScreenListsAndSaysWhatItHides() {
-        XCTAssertEqual(LoopSourceFilter.offered, [.all, .local, .reminders, .mail])
+        XCTAssertEqual(LoopSourceFilter.offered, [.all, .local, .reminders, .mail, .gmail])
         XCTAssertTrue(OpenLoopsFilter().isDefault)
         XCTAssertNil(OpenLoopsFilter().summary)
         XCTAssertEqual(OpenLoopsFilter(source: .mail).summary, "Mail")

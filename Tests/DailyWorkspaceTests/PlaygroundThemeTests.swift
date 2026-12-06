@@ -46,6 +46,22 @@ final class PlaygroundThemeTests: XCTestCase {
         }
     }
 
+    /// The Playroom washes keep every body ink at AA in both appearances, cobalt keeps its white ink, and a name
+    /// always gets the same wash.
+    func testWashesKeepTextLegible() {
+        for dark in [false, true] {
+            for wash in Wash.allCases {
+                for ink in [ColorToken.ink, .inkBody, .inkMuted] {
+                    assertContrast(ink, on: wash.token, dark: dark, atLeast: 4.5)
+                }
+            }
+            assertContrast(.inkOnAccent, on: .washCobalt, dark: dark, atLeast: 4.5)
+        }
+        XCTAssertEqual(Wash.stable(for: "daily-workspace"), Wash.stable(for: "daily-workspace"))
+        XCTAssertNotEqual(Wash.ordered(0), Wash.ordered(1))
+        XCTAssertEqual(Wash.ordered(Wash.allCases.count), Wash.ordered(0))
+    }
+
     private func assertContrast(
         _ text: ColorToken, on ground: ColorToken, dark: Bool, atLeast minimum: Double,
         file: StaticString = #filePath, line: UInt = #line

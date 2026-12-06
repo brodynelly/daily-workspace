@@ -119,9 +119,11 @@ extension View {
 
     /// A Playground card around content that brings its own insets (a list, a grid, an editor): `inset` of padding
     /// inside the card, and room after it for the card's shadow, so a neighbour never sits on the shadow.
-    func cardContainer(inset: CGFloat = Space.s2, radius: CGFloat = Radius.lg) -> some View {
+    func cardContainer(
+        inset: CGFloat = Space.s2, radius: CGFloat = Radius.lg, fill: Color = Theme.surfaceRaised
+    ) -> some View {
         padding(inset)
-            .cardSurface(radius: radius)
+            .cardSurface(radius: radius, fill: fill)
             .padding(.trailing, Metrics.shadowOffset)
             .padding(.bottom, Metrics.shadowOffset)
     }

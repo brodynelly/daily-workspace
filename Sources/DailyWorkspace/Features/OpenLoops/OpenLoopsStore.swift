@@ -13,7 +13,7 @@ typealias MailOpenLoopFactory = @Sendable (Bool) -> MailOpenLoopReader
 @MainActor
 final class OpenLoopsStore: ObservableObject {
     /// The sources this store reflects, in the order the UI lists them.
-    static let authorities: [LoopAuthority] = [.local, .reminders, .mail]
+    static let authorities: [LoopAuthority] = [.local, .reminders, .mail, .gmail]
 
     /// The latest observation of each source, with its real state.
     @Published private(set) var observations: [LoopAuthority: SourceObservation<[OpenLoop]>] = [:]
@@ -26,11 +26,15 @@ final class OpenLoopsStore: ObservableObject {
 
     /// Bumped by every refresh and every vault change. A file read started under an older value is discarded.
     private(set) var generation = 0
+    /// Counts Gmail reads, so only the newest one publishes.
+    private var gmailGeneration = 0
     /// Also invalidated by consent changes, without discarding unrelated file and Reminders reads.
     private var mailGeneration = 0
     /// Synchronously revoked on opt-out, even if the detached read has not started yet.
     private var mailAuthorization: MailReadAuthorization?
     private(set) var mailEnabled: Bool
+    /// Reads the connected Gmail account (`GmailAccount.readLoops`); nil, or no account, leaves Gmail not connected.
+    var gmailRead: (@MainActor () async -> SourceObservation<[OpenLoop]>)?
 
     private let tasks: TaskStore
     private let reminders: RemindersService
@@ -58,6 +62,7 @@ final class OpenLoopsStore: ObservableObject {
         if !mailEnabled {
             observations[.mail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
         }
+        observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
         // `@Published` emits before the property changes, so each sink uses the emitted values.
         tasks.$tasks.combineLatest(tasks.$loadError)
             .sink { [weak self] list, loadError in self?.reflectTasks(list, loadError: loadError) }
@@ -144,6 +149,7 @@ final class OpenLoopsStore: ObservableObject {
         // The task may not start until later: hide old Mail subjects synchronously with the recheck.
         clearMailForRecheck()
         let mailRead = Task { await refreshMail(expectedVaultGeneration: generation) }
+        let gmailRead = Task { await refreshGmail() }
         isRefreshing = true
         reminders.updateStatus()
         if reminders.status == .authorized { await reminders.refresh() }
@@ -153,6 +159,24 @@ final class OpenLoopsStore: ObservableObject {
         }
         // A slow Mail response does not delay publishing unrelated owners.
         await mailRead.value
+        await gmailRead.value
+    }
+
+    /// Reads Gmail when an account is connected. Without one, Gmail is "not connected" (unauthorized), never empty.
+    func refreshGmail() async {
+        guard let gmailRead else {
+            gmailGeneration += 1
+            observations[.gmail] = SourceObservation(state: .unauthorized, value: [], observedAt: now())
+            rebuild()
+            return
+        }
+        // A read that a newer refresh or a disconnect overtook never publishes: it could restore old subjects.
+        gmailGeneration += 1
+        let expected = gmailGeneration
+        let observation = await gmailRead()
+        guard expected == gmailGeneration else { return }
+        observations[.gmail] = observation
+        rebuild()
     }
 }
 

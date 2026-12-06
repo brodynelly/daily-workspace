@@ -24,8 +24,8 @@ struct OpenLoopsSections: Equatable {
                 done.append(loop)
             } else if OpenLoopsStore.needsYou(loop) {
                 // Local tasks and reminders (dated first) lead; flagged mail, which has no dates, follows them.
-                if loop.authority == .mail { flagged.append(loop) } else { needsYou.append(loop) }
-            } else if loop.authority == .mail, loop.nativeStatus == MailOpenLoopReader.unreadStatus {
+                if loop.authority.isMail { flagged.append(loop) } else { needsYou.append(loop) }
+            } else if loop.authority.isMail, loop.nativeStatus == MailOpenLoopReader.unreadStatus {
                 unread.append(loop)
             } else {
                 other.append(loop)
