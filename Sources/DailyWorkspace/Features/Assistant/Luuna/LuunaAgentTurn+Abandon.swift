@@ -23,6 +23,7 @@ extension LuunaAgentTurn {
         let conversation = conversationID
         let key = self.key
         let submittedTurn = turnID
+        let engine = self.engine
         let results: [LuunaAgentOutbound]
         if keepPartial {
             results = latest.keys.sorted().compactMap { id in
@@ -34,7 +35,6 @@ extension LuunaAgentTurn {
         } else {
             results = []
         }
-        let engine = self.engine
         return engine.scheduleAbandon(for: key) {
             defer { client.close() }
             let reply = try? await AgentDeadline.run(seconds: 5) {
