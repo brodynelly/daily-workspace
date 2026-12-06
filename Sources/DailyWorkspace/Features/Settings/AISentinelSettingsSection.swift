@@ -7,6 +7,8 @@ import SwiftUI
 struct AISentinelSettingsSection: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var sentinel: SentinelScheduler
+    /// The digest times in the order the pickers show them, read when the page opens.
+    @State private var digestDraft: [Int] = []
 
     var body: some View {
         Section {
@@ -29,7 +31,7 @@ struct AISentinelSettingsSection: View {
                     }
                 }
                 SettingsRow("Digest at", description: "When findings are sent as one notification.") {
-                    ForEach(preferences.sentinel.digestTimes.indices, id: \.self) { index in
+                    ForEach(digestDraft.indices, id: \.self) { index in
                         timePicker("Digest \(index + 1)", minutes: digestBinding(index))
                     }
                 }
@@ -59,6 +61,7 @@ struct AISentinelSettingsSection: View {
         } footer: {
             SectionFooter("Only you change these; the Sentinel can read them but never edit them.")
         }
+        .onAppear { digestDraft = preferences.sentinel.digestTimes }
     }
 
     private var capText: String {
@@ -78,19 +81,25 @@ struct AISentinelSettingsSection: View {
         .accessibilityLabel(label)
     }
 
+    /// Each picker edits its own slot of `digestDraft`, so a time moved past another stays in the picker being
+    /// edited; the saved setting is sorted (`SentinelSettings.validated`) without reordering the pickers.
     private func digestBinding(_ index: Int) -> Binding<Int> {
         Binding(
-            get: {
-                let times = preferences.sentinel.digestTimes
-                return times.indices.contains(index) ? times[index] : 0
-            },
+            get: { digestDraft.indices.contains(index) ? digestDraft[index] : 0 },
             set: { value in
-                // Two equal times would merge into one (`SentinelSettings.validated`), losing a digest.
-                guard preferences.sentinel.digestTimes.indices.contains(index),
-                    !preferences.sentinel.digestTimes.contains(value)
-                else { return }
-                preferences.sentinel.digestTimes[index] = value
+                guard let updated = Self.editedDigests(digestDraft, at: index, to: value) else { return }
+                digestDraft = updated
+                preferences.sentinel.digestTimes = updated
             })
+    }
+
+    /// `times` with slot `index` set to `value`, or nil when that would repeat another digest's time (two equal
+    /// times merge into one when saved, losing a digest).
+    static func editedDigests(_ times: [Int], at index: Int, to value: Int) -> [Int]? {
+        guard times.indices.contains(index) else { return nil }
+        var updated = times
+        updated[index] = value
+        return Set(updated).count == updated.count ? updated : nil
     }
 
     /// Today at `minutes` after midnight.

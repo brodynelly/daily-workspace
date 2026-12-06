@@ -85,6 +85,15 @@ final class AISettingsPagesTests: XCTestCase {
         }
     }
 
+    func testEditingADigestPastAnotherKeepsEachPickersSlot() {
+        // 08:00 moved to 18:00 stays in the first slot, so a later minute edit changes that digest, not 16:00.
+        let moved = AISentinelSettingsSection.editedDigests([480, 960], at: 0, to: 1_080)
+        XCTAssertEqual(moved, [1_080, 960])
+        XCTAssertEqual(AISentinelSettingsSection.editedDigests([1_080, 960], at: 0, to: 1_110), [1_110, 960])
+        XCTAssertNil(AISentinelSettingsSection.editedDigests([480, 960], at: 0, to: 960))
+        XCTAssertNil(AISentinelSettingsSection.editedDigests([480, 960], at: 2, to: 600))
+    }
+
     func testTokenRowsShowTheCommandThatMintsEachToken() {
         XCTAssertEqual(
             LuunaAgentTokenRow.mintCommand(sentinel: false), "~/.local/bin/lu agent token daily-workspace --json")
