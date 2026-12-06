@@ -43,6 +43,8 @@ final class SentinelScheduler: ObservableObject {
     /// A read-only Assistant session for one model step that fits in the given tokens, or nil when the Assistant
     /// cannot run; set by `AppModel`.
     var makeSession: ((Int) -> AssistantSession?)?
+    /// The selected vault's identity, so note findings never carry across vaults; set by `AppModel`.
+    var vaultKey: (() -> String?)?
     /// Hands a digest to the person (a notification); set by `AppModel`.
     var deliver: (([SentinelFinding]) -> Void)?
     /// Detectors to run; tests replace them.
@@ -131,15 +133,18 @@ final class SentinelScheduler: ObservableObject {
         pendingReason = nil
         lastSweepStart = now()
         activity = .sweeping
+        let started = generation
         let snapshot = await makeSnapshot()
-        guard isEnabled() else {
-            activity = .off
+        guard isEnabled(), started == generation else {
+            // Turned off, or the vault switched while sources were read: the snapshot may mix two vaults.
+            activity = isEnabled() ? .idle : .off
             return
         }
         let checked = Set(SentinelArea.allCases.filter { snapshot.isAvailable($0) })
         unreadAreas = Self.unread(snapshot)
         let candidates = SentinelDetectors.candidates(in: snapshot, tuning: ledger.tuning, detectors: detectors)
         var updated = ledger
+        updated.useVault(vaultKey?())
         let fresh = updated.merge(candidates, checkedAreas: checked, now: now())
         persist(updated)
         Log.assistant.info(
@@ -158,6 +163,7 @@ final class SentinelScheduler: ObservableObject {
         running = true
         defer { running = false }
         var updated = ledger
+        updated.useVault(vaultKey?())
         updated.lastHuntAt = now()
         persist(updated)
         let known = ledger.visible(at: now()).map(\.candidate.title)

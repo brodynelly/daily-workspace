@@ -16,6 +16,7 @@ extension AppModel {
             return await self.makeSentinelSnapshot()
         }
         sentinel.deliver = { findings in SentinelNotifier.post(findings) }
+        sentinel.vaultKey = { [weak self] in self?.vaultSession.vault?.root.standardizedFileURL.path }
         preferences.$assistantEnabled
             .dropFirst()
             .removeDuplicates()

@@ -23,6 +23,8 @@ public struct SentinelLedger: Codable, Equatable, Sendable {
     /// Model tokens used on `tokenDay` (a `yyyy-MM-dd` local day).
     public var tokenDay: String?
     public var tokensUsed: Int
+    /// The vault the note-citing findings came from (its standardized root path).
+    public var vaultKey: String?
 
     /// Findings no longer open are kept up to this many, newest first, so dismissals stay remembered.
     public static let maxClosedFindings = 500
@@ -44,6 +46,16 @@ public struct SentinelLedger: Codable, Equatable, Sendable {
     }
 
     // MARK: Sweeps
+
+    /// Findings that cite notes belong to one vault: when another vault is selected, drop them so neither they nor
+    /// the person's answers about them carry over. Detector tuning stays. Nil (no vault) changes nothing.
+    public mutating func useVault(_ key: String?) {
+        guard let key, key != vaultKey else { return }
+        if vaultKey != nil {
+            findings.removeAll { $0.candidate.evidence.contains { $0.kind == .notePath } }
+        }
+        vaultKey = key
+    }
 
     /// Fold one sweep's candidates in. Returns the candidates the model has not judged yet: new holes, open holes
     /// without a verdict or whose state changed, resolved holes that came back, and holes the person closed whose

@@ -102,6 +102,21 @@ final class SentinelCoreTests: XCTestCase {
         XCTAssertEqual(ledger.visible(at: at(15)).count, 1)
     }
 
+    func testNoteFindingsDoNotCarryAcrossVaults() {
+        var ledger = SentinelLedger()
+        ledger.useVault("/vaults/a")
+        let ticket = SentinelCandidate(
+            detector: "luuna.stalled", area: .luuna, title: "Ticket DW-2 stalled",
+            evidence: [SentinelEvidence(kind: .ticketID, id: "DW-2")], severity: .medium)
+        ledger.merge([candidate(), ticket], checkedAreas: [.inbox, .luuna], now: at(9))
+        ledger.record(.notAHole, for: ledger.findings[0].id, now: at(9))
+        ledger.useVault(nil)
+        XCTAssertEqual(ledger.findings.count, 2, "no vault selected changes nothing")
+        ledger.useVault("/vaults/b")
+        XCTAssertEqual(ledger.findings.map(\.candidate.detector), ["luuna.stalled"])
+        XCTAssertEqual(ledger.merge([candidate()], checkedAreas: [.inbox], now: at(10)), [candidate()])
+    }
+
     func testUncitedCandidatesAreNeverStored() {
         var ledger = SentinelLedger()
         let uncited = SentinelCandidate(
