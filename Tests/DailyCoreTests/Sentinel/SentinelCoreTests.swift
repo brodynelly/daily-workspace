@@ -75,8 +75,12 @@ final class SentinelCoreTests: XCTestCase {
         let first = candidate()
         let result1 = ledger.merge([first, first], checkedAreas: [.inbox], now: at(9))
         XCTAssertEqual(result1, [first])
+        let retry = ledger.merge([first], checkedAreas: [.inbox], now: at(9, 30))
+        XCTAssertEqual(retry, [first], "no verdict yet (the review failed), so it is judged again")
+        let verdict = SentinelTriage(keep: true, severity: .low, why: "w", nextStep: "n", model: "m")
+        ledger.applyTriage([first.fingerprint: verdict], now: at(9, 30))
         let result2 = ledger.merge([first], checkedAreas: [.inbox], now: at(10))
-        XCTAssertEqual(result2, [], "already known")
+        XCTAssertEqual(result2, [], "already judged")
         XCTAssertEqual(ledger.visible(at: at(10)).count, 1)
 
         let id = ledger.findings[0].id
@@ -93,6 +97,9 @@ final class SentinelCoreTests: XCTestCase {
         XCTAssertEqual(ledger.visible(at: at(13)).count, 1, "an area that was not read keeps its findings")
         ledger.merge([], checkedAreas: [.inbox], now: at(14))
         XCTAssertTrue(ledger.visible(at: at(14)).isEmpty, "gone from a checked area means resolved")
+        let back = ledger.merge([moved], checkedAreas: [.inbox], now: at(15))
+        XCTAssertEqual(back, [moved], "a resolved hole that comes back unchanged reopens")
+        XCTAssertEqual(ledger.visible(at: at(15)).count, 1)
     }
 
     func testUncitedCandidatesAreNeverStored() {

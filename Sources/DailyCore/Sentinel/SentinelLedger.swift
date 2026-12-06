@@ -45,8 +45,9 @@ public struct SentinelLedger: Codable, Equatable, Sendable {
 
     // MARK: Sweeps
 
-    /// Fold one sweep's candidates in. Returns the candidates the model has not judged yet: new holes, and holes the
-    /// person closed whose state has since changed (they reopen). An open finding whose detector checked its area
+    /// Fold one sweep's candidates in. Returns the candidates the model has not judged yet: new holes, open holes
+    /// without a verdict or whose state changed, resolved holes that came back, and holes the person closed whose
+    /// state has since changed (they reopen). An open finding whose detector checked its area
     /// and no longer reports it is resolved; areas that were not read leave their findings alone.
     @discardableResult
     public mutating func merge(
@@ -66,12 +67,18 @@ public struct SentinelLedger: Codable, Equatable, Sendable {
             switch existing.status {
             case .open, .snoozed:
                 findings[index].candidate = candidate
-                guard changed else { continue }
-                // The hole changed (it got worse, say): the old verdict no longer applies, so judge it again.
-                findings[index].updatedAt = now
-                findings[index].triage = nil
+                if changed {
+                    // The hole changed (it got worse, say): the old verdict no longer applies, so judge it again.
+                    findings[index].updatedAt = now
+                    findings[index].triage = nil
+                }
+                // Never judged (no key, the token cap, a failed request): try again now.
+                if findings[index].triage == nil { toTriage.append(candidate) }
+            case .resolved:
+                // The Sentinel closed it when it went away; it is back, so it is open again.
+                findings[index] = SentinelFinding(candidate: candidate, createdAt: now)
                 toTriage.append(candidate)
-            case .useful, .notAHole, .resolved:
+            case .useful, .notAHole:
                 guard changed else { continue }
                 findings[index] = SentinelFinding(candidate: candidate, createdAt: now)
                 toTriage.append(candidate)
