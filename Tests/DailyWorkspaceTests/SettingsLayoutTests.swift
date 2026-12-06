@@ -71,8 +71,10 @@ final class SettingsLayoutTests: XCTestCase {
     func testAssistantSettingsNameWhereQuestionsAndKeysGo() {
         XCTAssertTrue(AIAssistantSettingsPage.enableDescription(for: .anthropic).hasSuffix("sent to Anthropic."))
         XCTAssertTrue(
-            AIAssistantSettingsPage.enableDescription(for: .openRouter).hasSuffix("OpenRouter and its selected model provider."))
-        XCTAssertTrue(AIAssistantSettingsPage.keyFooter(for: .anthropic).hasPrefix("Stored only in the macOS Keychain."))
+            AIAssistantSettingsPage.enableDescription(for: .openRouter).hasSuffix(
+                "OpenRouter and its selected model provider."))
+        XCTAssertTrue(
+            AIAssistantSettingsPage.keyFooter(for: .anthropic).hasPrefix("Stored only in the macOS Keychain."))
         XCTAssertTrue(AIAssistantSettingsPage.keyFooter(for: .openRouter).contains("never in a file or the vault"))
     }
 

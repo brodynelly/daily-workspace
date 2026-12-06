@@ -41,7 +41,9 @@ struct TodaySentinelSection: View {
             if let error = sentinel.storageError {
                 quiet(error)
             } else if sentinel.activity == .off {
-                quiet("The Sentinel is off. Turn on the Assistant in Settings → AI, and the Sentinel in Settings → AI → Sentinel.")
+                quiet(
+                    "The Sentinel is off. Turn on the Assistant in Settings → AI, and the Sentinel in Settings → AI → Sentinel."
+                )
             } else if sentinel.ledger.lastSweepAt == nil {
                 quiet("The Sentinel has not checked yet.")
             } else if findings.isEmpty {

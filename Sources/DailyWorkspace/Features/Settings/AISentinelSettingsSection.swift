@@ -23,34 +23,34 @@ struct AISentinelSettingsSection: View {
                     "The Sentinel waits until the Assistant is on (Assistant, above).", systemImage: "info.circle")
             }
             Group {
-            SettingsRow("Check every", description: "Minutes between checks. Changes also start one.") {
-                Stepper(value: $preferences.sentinel.sweepMinutes, in: SentinelSettings.sweepRange, step: 10) {
-                    Text("\(preferences.sentinel.sweepMinutes) min").font(TextRole.mono.font)
+                SettingsRow("Check every", description: "Minutes between checks. Changes also start one.") {
+                    Stepper(value: $preferences.sentinel.sweepMinutes, in: SentinelSettings.sweepRange, step: 10) {
+                        Text("\(preferences.sentinel.sweepMinutes) min").font(TextRole.mono.font)
+                    }
                 }
-            }
-            SettingsRow("Digest at", description: "When findings are sent as one notification.") {
-                ForEach(preferences.sentinel.digestTimes.indices, id: \.self) { index in
-                    timePicker("Digest \(index + 1)", minutes: digestBinding(index))
+                SettingsRow("Digest at", description: "When findings are sent as one notification.") {
+                    ForEach(preferences.sentinel.digestTimes.indices, id: \.self) { index in
+                        timePicker("Digest \(index + 1)", minutes: digestBinding(index))
+                    }
                 }
-            }
-            SettingsRow("Quiet hours", description: "Nothing is sent from the first time to the second.") {
-                timePicker("Quiet hours start", minutes: $preferences.sentinel.quietStart)
-                Text("to").foregroundStyle(Theme.inkMuted)
-                timePicker("Quiet hours end", minutes: $preferences.sentinel.quietEnd)
-            }
-            SettingsRow("Daily hunt at", description: "A deeper check, once a day.") {
-                timePicker("Daily hunt", minutes: $preferences.sentinel.huntTime)
-            }
-            SettingsRow(
-                "Daily token cap",
-                description: "Most model tokens per day. Past it, findings show without the model's review."
-            ) {
-                Stepper(
-                    value: $preferences.sentinel.dailyTokenCap, in: SentinelSettings.tokenCapRange, step: 50_000
+                SettingsRow("Quiet hours", description: "Nothing is sent from the first time to the second.") {
+                    timePicker("Quiet hours start", minutes: $preferences.sentinel.quietStart)
+                    Text("to").foregroundStyle(Theme.inkMuted)
+                    timePicker("Quiet hours end", minutes: $preferences.sentinel.quietEnd)
+                }
+                SettingsRow("Daily hunt at", description: "A deeper check, once a day.") {
+                    timePicker("Daily hunt", minutes: $preferences.sentinel.huntTime)
+                }
+                SettingsRow(
+                    "Daily token cap",
+                    description: "Most model tokens per day. Past it, findings show without the model's review."
                 ) {
-                    Text(capText).font(TextRole.mono.font)
+                    Stepper(
+                        value: $preferences.sentinel.dailyTokenCap, in: SentinelSettings.tokenCapRange, step: 50_000
+                    ) {
+                        Text(capText).font(TextRole.mono.font)
+                    }
                 }
-            }
             }
             .disabled(!preferences.sentinel.enabled)
             LuunaAgentTokenRow(sentinel: true)

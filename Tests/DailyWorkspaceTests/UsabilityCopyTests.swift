@@ -21,7 +21,8 @@ final class UsabilityCopyTests: XCTestCase {
             AssistantComposer.disclosure(for: .openRouter, engine: .luuna),
             "Questions and the sources read to answer them are sent to Luuna's agent host, then to OpenRouter and "
                 + "its selected model provider.")
-        XCTAssertEqual(AssistantComposer.shortDisclosure(for: .anthropic, engine: .luuna), "Sent to Anthropic through Luuna")
+        XCTAssertEqual(
+            AssistantComposer.shortDisclosure(for: .anthropic, engine: .luuna), "Sent to Anthropic through Luuna")
         XCTAssertEqual(AssistantComposer.shortDisclosure(for: .anthropic), "Sent to Anthropic")
     }
 
@@ -41,7 +42,8 @@ final class UsabilityCopyTests: XCTestCase {
         preferences.assistantEnabled = true
         preferences.sentinel.enabled = false
         XCTAssertEqual(
-            TodaySentinelSection.checkNowBlocker(preferences), "Turn on the Sentinel in Settings → AI → Sentinel to check now")
+            TodaySentinelSection.checkNowBlocker(preferences),
+            "Turn on the Sentinel in Settings → AI → Sentinel to check now")
         preferences.sentinel.enabled = true
         XCTAssertNil(TodaySentinelSection.checkNowBlocker(preferences))
     }
