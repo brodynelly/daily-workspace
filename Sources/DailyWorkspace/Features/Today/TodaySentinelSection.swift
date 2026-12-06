@@ -74,6 +74,7 @@ struct TodaySentinelSection: View {
         case .dailyNote: "daily note"
         case .inbox: "inbox"
         case .calendar: "calendar"
+        case .runtime: "Luuna runtime"
         case .luuna: "Luuna"
         case .projects: "projects"
         case .commitments: "commitments"

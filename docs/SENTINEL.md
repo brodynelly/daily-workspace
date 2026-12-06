@@ -55,7 +55,7 @@ Ids are stable (feedback and evals key on them). Day and hour thresholds are mul
 | `calendar.no-free-hour` | calendar | today or tomorrow has no free 60 minutes between 09:00 and 18:00 | medium | eventID of the day's events |
 | `luuna.stalled` | luuna | a ticket whose status is in progress has not changed for 7 days | medium | ticketID, projectID |
 | `luuna.nothing-ready` | luuna | a project has open tickets but none ready and none in progress | low | projectID |
-| `luuna.unhealthy` | luuna | `lu health` is not ok | high | projectID `runtime` |
+| `luuna.unhealthy` | runtime | `lu health` is not ok | high | projectID `runtime` |
 | `projects.hub-stale` | projects | a hub note unmodified for 14 days while a ticket of its project changed in the last 7 | low | notePath, projectID |
 | `commitments.loose-end` | commitments | a promise phrase ("I'll send", "follow up", "get back to", "remind me", "need to") in a daily note 2+ days old whose key words appear in no later daily note | medium | notePath |
 | `tasks.overdue` | tasks, reminders | a task or reminder due before today | medium | taskID or reminderID |

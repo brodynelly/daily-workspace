@@ -121,6 +121,11 @@ final class SentinelDetectorsTests: XCTestCase {
         let found = LuunaUnhealthyDetector().detect(snapshot, tuning: SentinelTuning())
         XCTAssertEqual(found.first?.title, "The Luuna runtime reports “degraded”")
         XCTAssertEqual(found.first?.evidence, [SentinelEvidence(kind: .projectID, id: "runtime")])
+        XCTAssertEqual(found.first?.area, .luuna, "a snapshot without the runtime area reports under Luuna")
+        let separate = Holes.snapshot([.runtime]) { $0.runtimeHealth = .init(ok: false, detail: "degraded") }
+        let candidates = SentinelDetectors.candidates(in: separate, tuning: SentinelTuning())
+        XCTAssertEqual(candidates.map(\.detector), ["luuna.unhealthy"], "health alone, without tickets")
+        XCTAssertEqual(candidates.first?.area, .runtime)
     }
 
     func testHubStaleNeedsATicketChangeAfterTheHub() {

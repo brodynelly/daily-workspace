@@ -9,7 +9,7 @@ import Foundation
 extension AppModel {
     /// Days of daily notes read for `commitments.loose-end`, besides today's.
     static let sentinelLookbackDays = 14
-    /// At most this many Luuna projects have their tickets read per sweep.
+    /// Past this many Luuna projects, tickets are not read and Luuna counts as not checked.
     static let sentinelProjectLimit = 25
 
     @MainActor func makeSentinelSnapshot() async -> SentinelSnapshot {
@@ -157,44 +157,58 @@ extension AppModel {
 // MARK: - Luuna, tasks, agent sessions and the review queue
 
 extension AppModel {
-    /// Health from the runtime; tickets read fresh for every runtime project through the work store's reader. When
-    /// the runtime is not healthy only `luuna.unhealthy` can fire, since its tickets cannot be trusted.
+    /// Health from the runtime (`.runtime`), then tickets read fresh for every runtime project through the work
+    /// store's reader (`.luuna`, `.projects`). Health and ticket coverage are separate areas, so an unhealthy runtime
+    /// can report itself without its tickets' findings being taken as resolved.
     private func addSentinelLuuna(to snapshot: inout SentinelSnapshot) async {
         if !luunaCredentialLoading { await luuna.refresh() }
         guard luuna.health.state.isSuccess, let health = luuna.health.value else {
-            snapshot.markSentinel([.luuna, .projects], unavailable: "The Luuna runtime could not be read.")
+            snapshot.markSentinel([.runtime, .luuna, .projects], unavailable: "The Luuna runtime could not be read.")
             return
         }
         let ok = health.status == "ok"
         snapshot.runtimeHealth = SentinelSnapshot.RuntimeHealth(ok: ok, detail: health.status)
+        snapshot.sources[.runtime] = .available
         guard ok else {
+            snapshot.markSentinel([.luuna, .projects], unavailable: "The Luuna runtime is not healthy.")
+            return
+        }
+        switch await readSentinelTickets() {
+        case .failed(let problem):
+            snapshot.markSentinel([.luuna, .projects], unavailable: problem)
+        case .read(let records, let tickets):
+            snapshot.tickets = tickets
+            snapshot.projects = records.map { sentinelProject($0, tickets: tickets) }
             snapshot.sources[.luuna] = .available
-            snapshot.sources[.projects] = .unavailable("The Luuna runtime is not healthy.")
-            return
+            let hubsRead = projects.hubs?.state.isReadable == true && projects.associationsStatus == .loaded
+            let projectsState: SentinelSnapshot.SourceState =
+                hubsRead ? .available : .unavailable("Project hubs could not be read.")
+            snapshot.sources[.projects] = projectsState
         }
+    }
+
+    /// Every project's tickets, or why they were not all read. Past `sentinelProjectLimit` projects nothing counts
+    /// as checked, so findings of projects left out are never taken as resolved. A connection that changed during
+    /// the reads (another origin or token) discards them, as the work store does.
+    private func readSentinelTickets() async -> SentinelTicketRead {
         guard luuna.projects.state.isSuccess, let records = luuna.projects.value,
-            let connection = luunaWork.currentConnection
-        else {
-            snapshot.markSentinel([.luuna, .projects], unavailable: "Luuna projects could not be read.")
-            return
+            let connection = luunaWork.currentConnection, connection.origin == luuna.origin
+        else { return .failed("Luuna projects could not be read.") }
+        guard records.count <= Self.sentinelProjectLimit else {
+            return .failed("More than \(Self.sentinelProjectLimit) Luuna projects; tickets were not checked.")
         }
-        let listed = Array(records.prefix(Self.sentinelProjectLimit))
         var tickets: [SentinelSnapshot.Ticket] = []
-        for record in listed {
+        for record in records {
             do {
                 tickets += try await luunaWork.ticketReader.tickets(record.id, connection).map(Self.sentinelTicket)
             } catch {
-                snapshot.markSentinel([.luuna, .projects], unavailable: "Tickets of \(record.id) could not be read.")
-                return
+                return .failed("Tickets of \(record.id) could not be read.")
             }
         }
-        snapshot.tickets = tickets
-        snapshot.projects = listed.map { sentinelProject($0, tickets: tickets) }
-        snapshot.sources[.luuna] = .available
-        let hubsRead = projects.hubs?.state.isReadable == true && projects.associationsStatus == .loaded
-        let projectsState: SentinelSnapshot.SourceState =
-            hubsRead ? .available : .unavailable("Project hubs could not be read.")
-        snapshot.sources[.projects] = projectsState
+        guard luunaWork.currentConnection == connection, luuna.origin == connection.origin else {
+            return .failed("The Luuna connection changed while tickets were read.")
+        }
+        return .read(records, tickets)
     }
 
     /// The runtime omits `status` for an open ticket (Missions' default, Luuna ADR 0082), so a missing status is
@@ -302,6 +316,11 @@ private struct SentinelVaultRead: Sendable {
     var inboxProblem: String?
     /// Why a daily note in the lookback could not be read, which leaves commitments unavailable.
     var lookbackProblem: String?
+}
+
+private enum SentinelTicketRead {
+    case read([LuunaProjectRecord], [SentinelSnapshot.Ticket])
+    case failed(String)
 }
 
 private struct SentinelLoopFeed {
