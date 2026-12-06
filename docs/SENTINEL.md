@@ -51,3 +51,12 @@ Ids are stable (feedback and evals key on them). Day and hour thresholds are mul
 | `review.waiting` | reviewQueue | a vault change waiting for review for 2 days | low | changeID, notePath |
 
 A completed Luuna run is never a closed ticket, ticket status words are shown verbatim, and `commitments.loose-end` titles say "possible loose end", never "task".
+
+## Parallel build (2026-12-06)
+
+Each piece branches from this branch and opens its PR with base `claude/project-thread-cdq0a9`, not `main`. Swift is verified only by the PR's GitHub macOS CI (no Swift toolchain in the cloud).
+
+1. **Detectors.** The catalog above as pure types in `Sources/DailyCore/Sentinel/Detectors/` (one per file), registered in `SentinelDetectors.all`, unit tests in `Tests/DailyCoreTests/Sentinel/`. Plus `AppModel+SentinelSnapshot.swift`: `@MainActor func makeSentinelSnapshot() async -> SentinelSnapshot`, mapping the daily note resolver, a `VaultScope.standard` listing of `00-inbox`, `CalendarStore`, the Luuna work store, `OpenLoopsStore` (local tasks and Reminders only), agent sessions and `VaultChanges.pending`, and setting `sources` per area.
+2. **Triggers.** `SentinelTriggers` (`@MainActor`, `Sources/DailyWorkspace/Features/Agent/`) with `start()`, `stop()` and `onTrigger`, firing `.vaultChanged` on in-scope `.md` changes, `.luunaChanged` on board or ticket changes and `.calendarChanged` on `EKEventStoreChanged`, each debounced 2 minutes, with tests. Not wired into `AppModel`.
+3. **Evals.** `Tests/DailyCoreTests/Sentinel/SentinelPlantedHolesTests.swift`: snapshots with a planted hole and a clean decoy per catalog id, asserting `SentinelDetectors.candidates` finds each planted hole (detector id and evidence) and nothing for decoys or unavailable sources, printing recall and precision per detector. Fails until piece 1 lands.
+4. **Core (this thread).** `SentinelScheduler`, the findings store and feedback tuning, read-only triage, the daily hunt, digest delivery, the Today card, Settings, activity states, DECISIONS.md and integration.
