@@ -145,7 +145,7 @@ struct AISettingsView: View {
         Task {
             defer { isSharing = false }
             do {
-                guard let saved = try key.savedOpenRouterKey(), !saved.isEmpty else {
+                guard let saved = try await key.savedOpenRouterKey(), !saved.isEmpty else {
                     throw LuunaCredentialShareFailure.invalidKey
                 }
                 try await LuunaCredentialSharer().shareOpenRouterKey(saved)
