@@ -94,6 +94,9 @@ struct EventEditorView: View {
     }
 
     private var hint: String {
+        if service.writableCalendars.isEmpty {
+            return "No writable calendar is available. Choose one in Apple Calendar first."
+        }
         if end <= start { return "The end must be after the start." }
         if event != nil { return "For repeating events, only this occurrence is changed." }
         return "Adds the event to the chosen calendar."

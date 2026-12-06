@@ -43,6 +43,17 @@ final class QuickPanelNotePopupSnapshotTests: XCTestCase {
         let scenes = [
             Scene(name: "daily", document: daily()),
             Scene(name: "note", document: inbox()),
+            Scene(
+                name: "ticket",
+                document: document(
+                    .ticket, "Keep the reading column clear", "Luuna · daily-workspace · tkt_fixture",
+                    "## Intent\n\nKeep source identity and reviewed writes visible at narrow widths.\n", editable: true)
+            ),
+            Scene(
+                name: "newTicket",
+                document: document(
+                    .ticket, "", "Luuna · daily-workspace",
+                    "## Intent\n\n\n## Acceptance criteria\n\n- ", editable: true, isNew: true)),
             Scene(name: "fleeting", document: fleeting),
             Scene(name: "actions", document: inbox()) { $0.toggleActions() },
             Scene(name: "slash", document: daily()) { Self.type("/h", in: $0) },

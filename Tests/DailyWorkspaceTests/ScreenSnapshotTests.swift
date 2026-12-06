@@ -14,6 +14,7 @@ struct SnapshotScene {
     var sizes: [CGSize]?
     /// Draws first-launch setup open at this page over the main window (`SnapshotWorkspace.onboardingWindow`).
     var onboarding: OnboardingFlow.Step?
+    var surface = SnapshotSurface.main
     /// Puts the workspace into this state before each window is drawn (navigation, selection, conversation).
     var prepare: @MainActor (SnapshotWorkspace) -> Void = { _ in }
 
@@ -99,6 +100,29 @@ final class ScreenSnapshotTests: XCTestCase {
         ) { $0.go(.reminders) },
         SnapshotScene(screen: "reminders", state: "notAllowed") { $0.go(.reminders) },
         SnapshotScene(screen: "feed", state: "populated") { $0.go(.feed) },
+        SnapshotScene(screen: "feed", state: "sourceFailure") { workspace in
+            workspace.go(.feed)
+            RunLoopSpin.wait { await workspace.model.feed.refresh() }
+        },
+        SnapshotScene(screen: "feed", state: "loading", options: SnapshotOptions(feedLoading: true)) { $0.go(.feed) },
+        SnapshotScene(
+            screen: "debugLog", state: "populated",
+            sizes: [CGSize(width: 960, height: 520), CGSize(width: 640, height: 320)], surface: .debugLog),
+        SnapshotScene(screen: "calendar", state: "eventEditor", surface: .eventEditor) { $0.go(.calendar) },
+        SnapshotScene(screen: "calendar", state: "newEvent", surface: .newEvent) { $0.go(.calendar) },
+        SnapshotScene(screen: "calendar", state: "noWritableCalendar", surface: .newEvent) {
+            $0.go(.calendar)
+            $0.calendarStore.calendars = []
+        },
+        SnapshotScene(
+            screen: "calendar", state: "monthPicker", sizes: [CGSize(width: 280, height: 500)], surface: .monthPicker
+        ) { $0.model.calendar.reload() },
+        SnapshotScene(screen: "assistant", state: "review", options: connected, surface: .review) { workspace in
+            workspace.go(.assistant)
+            _ = try? workspace.model.vaultChanges.propose(
+                .edit(path: SnapshotVault.longNotePath, old: "# Toolbar design", new: "## Toolbar design"),
+                summary: "Review a heading change", run: AgentRunContext(origin: "chat", conversationID: nil))
+        },
         SnapshotScene(screen: "notes", state: "editor") { $0.openNote(SnapshotVault.longNotePath) },
         SnapshotScene(screen: "notes", state: "backlinks") { workspace in
             workspace.openNote(SnapshotVault.longNotePath)
@@ -164,6 +188,10 @@ final class ScreenSnapshotTests: XCTestCase {
         SnapshotScene(screen: "projects", state: "wholeDetail", sizes: [CGSize(width: 1440, height: 1800)]) {
             $0.go(.projects)
             $0.selectProject("daily-workspace", bindLuuna: true)
+        },
+        SnapshotScene(screen: "notes", state: "narrowPreview", sizes: [SnapshotRenderer.minimumSize]) {
+            $0.openNote(SnapshotVault.longNotePath)
+            $0.model.preferences.showNotePreview = true
         },
         SnapshotScene(screen: "notes", state: "preview") { workspace in
             workspace.openNote(SnapshotVault.longNotePath)
@@ -245,25 +273,9 @@ final class ScreenSnapshotTests: XCTestCase {
             screen: "onboarding", state: "ai", options: settingUp(vault: true), onboarding: .assistant),
     ]
 
-    private static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
+}
 
-    /// A first launch: no vault, no tasks, Calendar never asked, no Luuna token, setup not done (the real sheet
-    /// opens).
-    private static var firstLaunch: SnapshotOptions {
-        SnapshotOptions(
-            vault: false, calendarAuthorized: false, luunaConnected: false, tasks: false, onboardingCompleted: false)
-    }
-
-    /// Mid-setup, for a page drawn by `SnapshotWorkspace.onboardingWindow(at:)`: setup counts as done so the real
-    /// sheet stays closed and only the drawn page shows.
-    private static func settingUp(vault: Bool, calendarAuthorized: Bool = false) -> SnapshotOptions {
-        SnapshotOptions(vault: vault, calendarAuthorized: calendarAuthorized, luunaConnected: false, tasks: false)
-    }
-
-    private static func mail(_ rows: [[String]], incomplete: Bool = false) -> SnapshotOptions {
-        SnapshotOptions(mailRows: rows, mailIncomplete: incomplete)
-    }
-
+extension ScreenSnapshotTests {
     func testRenderEveryScreenInBothAppearances() throws {
         let environment = ProcessInfo.processInfo.environment
         guard let path = environment["DW_SNAPSHOT_DIR"], !path.isEmpty else {
@@ -276,6 +288,9 @@ final class ScreenSnapshotTests: XCTestCase {
         let filter = environment["DW_SNAPSHOT_FILTER"].flatMap { $0.isEmpty ? nil : $0 }
         let scale = environment["DW_SNAPSHOT_SCALE"].flatMap(Double.init).map { CGFloat($0) }
         let renderer = SnapshotRenderer(directory: directory, scale: scale)
+        if let screen = NSScreen.main {
+            print("Snapshot display: \(screen.frame.size), backing scale: \(screen.backingScaleFactor)")
+        }
 
         let selected = Self.scenes.filter { scene in filter.map { scene.name.contains($0) } ?? true }
         XCTAssertFalse(selected.isEmpty, "No scene matches DW_SNAPSHOT_FILTER")
@@ -283,6 +298,10 @@ final class ScreenSnapshotTests: XCTestCase {
         for scene in selected {
             let workspace = try SnapshotWorkspace(options: scene.options, testCase: self)
             scene.prepare(workspace)
+            if scene.surface == .review { XCTAssertEqual(workspace.model.vaultChanges.pending.count, 1) }
+            if scene.screen == "feed", scene.state == "populated" {
+                XCTAssertEqual(workspace.model.feed.ranked.count, 2)
+            }
             for appearance in SnapshotAppearance.allCases {
                 let sizes =
                     environment["DW_SNAPSHOT_DISPLAY_SIZE"] == "1"
@@ -290,7 +309,8 @@ final class ScreenSnapshotTests: XCTestCase {
                     : scene.sizes ?? SnapshotRenderer.sizes
                 for size in sizes {
                     let name = "\(scene.name)-\(appearance.rawValue)-\(Int(size.width))"
-                    let window = scene.onboarding.map(workspace.onboardingWindow(at:)) ?? AnyView(workspace.mainWindow)
+                    let window =
+                        scene.onboarding.map(workspace.onboardingWindow(at:)) ?? workspace.window(for: scene.surface)
                     try renderer.render(window, name: name, appearance: appearance, size: size)
                     written.append(name)
                 }
@@ -298,6 +318,28 @@ final class ScreenSnapshotTests: XCTestCase {
         }
         print("Wrote \(written.count) snapshots to \(directory.path)")
     }
+}
+
+extension ScreenSnapshotTests {
+    fileprivate static var connected: SnapshotOptions { SnapshotOptions(assistantConnected: true) }
+
+    /// A first launch: no vault, no tasks, Calendar never asked, no Luuna token, setup not done (the real sheet
+    /// opens).
+    fileprivate static var firstLaunch: SnapshotOptions {
+        SnapshotOptions(
+            vault: false, calendarAuthorized: false, luunaConnected: false, tasks: false, onboardingCompleted: false)
+    }
+
+    /// Mid-setup, for a page drawn by `SnapshotWorkspace.onboardingWindow(at:)`: setup counts as done so the real
+    /// sheet stays closed and only the drawn page shows.
+    fileprivate static func settingUp(vault: Bool, calendarAuthorized: Bool = false) -> SnapshotOptions {
+        SnapshotOptions(vault: vault, calendarAuthorized: calendarAuthorized, luunaConnected: false, tasks: false)
+    }
+
+    fileprivate static func mail(_ rows: [[String]], incomplete: Bool = false) -> SnapshotOptions {
+        SnapshotOptions(mailRows: rows, mailIncomplete: incomplete)
+    }
+
 }
 
 /// Registers the repository's bundled fonts for this process, as the .app does at launch (the main window uses the

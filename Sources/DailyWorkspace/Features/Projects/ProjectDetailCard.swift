@@ -116,20 +116,32 @@ struct ProjectFact<Value: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: FactColumns.gap) {
-            Text(term)
-                .foregroundStyle(Theme.inkMuted)
-                .multilineTextAlignment(.trailing)
-                .frame(width: Metrics.factsTerm, alignment: .trailing)
-                .accessibilityHidden(true)
-            value
-                .foregroundStyle(Theme.ink)
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel(Text(term))
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: FactColumns.gap) {
+                label.frame(width: Metrics.factsTerm, alignment: .trailing)
+                content.frame(minWidth: 140)
+            }
+            VStack(alignment: .leading, spacing: Space.s1) {
+                label
+                content
+            }
         }
         .textRole(.body, lineBox: false)
+    }
+
+    private var label: some View {
+        Text(term)
+            .foregroundStyle(Theme.inkMuted)
+            .accessibilityHidden(true)
+    }
+
+    private var content: some View {
+        value
+            .foregroundStyle(Theme.ink)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text(term))
     }
 }

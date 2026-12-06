@@ -48,6 +48,7 @@ struct RootsView: View {
                     PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
                         .accessibilityLabel("Layout")
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Space.s4)
                 .padding(.vertical, Space.s2)
                 if layout == .cards {

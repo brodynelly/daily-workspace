@@ -21,6 +21,7 @@ struct DebugLogView: View {
             controls
             list
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 .cardContainer(inset: Metrics.edgeWidth)
         }
         .padding(Space.s5)
@@ -128,7 +129,7 @@ private struct DebugLogRow: View {
     let entry: DebugLogEntry
 
     /// Column widths, so every line's message starts at the same place.
-    private static let timeWidth: CGFloat = 92
+    private static let timeWidth: CGFloat = 116
     private static let levelWidth: CGFloat = 64
     private static let categoryWidth: CGFloat = 112
 

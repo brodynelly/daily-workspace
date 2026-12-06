@@ -36,6 +36,7 @@ struct PillTabs<Value: Hashable>: View {
         } label: {
             Text(title(option))
                 .textRole(.label, lineBox: false)
+                .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(chosen ? Theme.inkOnAccent : Theme.ink)
                 .padding(.horizontal, Space.s3)
                 .frame(minHeight: Metrics.controlMd)

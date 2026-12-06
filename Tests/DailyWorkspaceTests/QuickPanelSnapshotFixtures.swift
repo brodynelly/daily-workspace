@@ -15,7 +15,7 @@ enum QuickPanelSnapshotFixtures {
         let short = { (path: String) in
             path == home ? "~" : path.hasPrefix(home + "/") ? "~" + path.dropFirst(home.count) : path
         }
-        var snapshot = QuickPanelDataSnapshot()
+        var snapshot = connections()
         // A Kitty agent tab no session claims: shown as not reporting.
         var agent = QuickPanelDataRow(
             id: "agent:31", title: "refactor tokenizer", detail: "~/github/atlas-index", group: "Agents", badge: "OC",
@@ -87,6 +87,24 @@ enum QuickPanelSnapshotFixtures {
             bundledShortcuts: repository.appendingPathComponent("Resources/Shortcuts"), desktopDiscovery: { [] },
             rexExecutable: nil)
         (snapshot.shortcutTools, snapshot.shortcutEntries) = reader.shortcutRows()
+        return snapshot
+    }
+
+    private static func connections() -> QuickPanelDataSnapshot {
+        var snapshot = QuickPanelDataSnapshot()
+        snapshot.ssh = [
+            QuickPanelDataRow(
+                id: "ssh:build", title: "Build server", detail: "SSH host alias", group: "SSH")
+        ]
+        snapshot.tmux = [
+            QuickPanelDataRow(
+                id: "tmux:work", title: "work", detail: "3 windows", group: "tmux")
+        ]
+        snapshot.workspaces = [
+            QuickPanelDataRow(
+                id: "workspace:daily", title: "Daily Workspace", detail: "~/github/misc/daily-workspace",
+                group: "Workspaces")
+        ]
         return snapshot
     }
 

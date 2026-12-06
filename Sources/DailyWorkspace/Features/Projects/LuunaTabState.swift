@@ -48,7 +48,7 @@ struct LuunaTabFooter<Value>: View {
     }
 }
 
-/// A two-column tab with a detail column that yields space at narrow widths.
+/// Project content beside its details, stacked into independently scrolling panes at narrow widths.
 struct TabDetailSplit<Main: View, Side: View>: View {
     var sideWidth: CGFloat = 320
     @ViewBuilder var main: Main
@@ -56,12 +56,24 @@ struct TabDetailSplit<Main: View, Side: View>: View {
 
     var body: some View {
         GeometryReader { geometry in
-            HStack(spacing: 0) {
-                main.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+            let stacked = geometry.size.width < 760
+            let layout =
+                stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+            layout {
+                main
+                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: stacked ? geometry.size.width : nil)
+                    .clipped()
                 Divider()
-                side.frame(width: min(sideWidth, max(180, geometry.size.width * 0.33)))
-                    .frame(maxHeight: .infinity, alignment: .top)
+                side
+                    .frame(
+                        width: stacked ? geometry.size.width : sideWidth,
+                        height: stacked ? min(180, geometry.size.height * 0.4) : nil
+                    )
+                    .frame(maxHeight: stacked ? nil : .infinity, alignment: .top)
+                    .clipped()
             }
+            .frame(width: geometry.size.width, height: geometry.size.height)
         }
     }
 }

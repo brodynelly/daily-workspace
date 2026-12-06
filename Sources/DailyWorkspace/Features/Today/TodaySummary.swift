@@ -8,7 +8,7 @@ struct TodayHeader: View {
     var open: (AppSection) -> Void = { _ in }
 
     var body: some View {
-        VStack(alignment: .center, spacing: Space.s6) {
+        VStack(alignment: .center, spacing: Space.s4) {
             heading
             TodaySummary(stats: stats, open: open)
         }
@@ -24,7 +24,7 @@ struct TodayHeader: View {
     }
 }
 
-/// The day's counts as a compact row: each value over its term, hairlines between them. Counts are projections of
+/// The day's counts as a compact adaptive row, each value over its term. Counts are projections of
 /// records, not evidence, so they are never toned; a count that cannot be read shows "—" and says why in words.
 /// A tile with a destination is a quiet button that opens the screen listing what it counts (Calendar or Open
 /// Loops), so the summary is also the way in.
@@ -33,7 +33,7 @@ struct TodaySummary: View {
     var open: (AppSection) -> Void = { _ in }
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s4) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), alignment: .leading)], spacing: Space.s4) {
             ForEach(stats) { stat in
                 tile(stat)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,7 +74,8 @@ struct TodaySummary: View {
                     .foregroundStyle(Theme.inkMuted)
             }
         }
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: Metrics.controlMd, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(TodaySummary.spoken(stat))
     }

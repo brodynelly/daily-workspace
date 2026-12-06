@@ -95,7 +95,7 @@ struct CalendarMonthGrid: View {
     let today: Date
     let select: (Date) -> Void
 
-    private static let cell: CGFloat = 24
+    private static let cell: CGFloat = Metrics.controlMd
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     var body: some View {

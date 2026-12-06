@@ -20,13 +20,13 @@ struct AgentChangesView: View {
             if let storageError = changes.storageError { ReasonNote(storageError, tone: .danger) }
             if let error { ReasonNote(error, tone: .danger) }
             HStack(alignment: .top, spacing: Space.s4) {
-                list.frame(width: 280)
+                list.frame(width: 220)
                 VerticalHairline()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
         }
         .padding(Space.s5)
-        .frame(minWidth: 820, minHeight: 520)
+        .frame(width: Metrics.sheetComparisonWidth, height: 520)
         .background(Theme.surfaceOverlay)
         .onAppear {
             // A change written just before a quit shows as applied, not waiting, whenever this list opens.

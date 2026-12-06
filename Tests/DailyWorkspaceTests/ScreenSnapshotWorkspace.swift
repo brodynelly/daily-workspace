@@ -7,6 +7,7 @@ import XCTest
 /// Which sources a snapshot state starts with. Everything is a fake: no EventKit, Keychain, network, Mail
 /// automation, `lu` process or real vault is touched.
 struct SnapshotOptions {
+    var feedLoading = false
     var vault = true
     var calendarAuthorized = true
     /// Reminders stays "not allowed" by default, as the owner runs the app (decision 2026-11-15).
@@ -39,6 +40,7 @@ final class SnapshotWorkspace {
         let scratch = try makeTemporaryVault(testCase)
         let directory = WorkspaceDirectory(url: scratch.appendingPathComponent("app-folder", isDirectory: true))
         try directory.prepare()
+        if !options.feedLoading { try SnapshotFeed.seed(in: directory) }
         let yesterday = LocalDay(calendar.date(byAdding: .day, value: -1, to: Date()) ?? Date())
         let vaultRoot = try SnapshotVault.make(in: scratch, today: today, yesterday: yesterday)
 
@@ -69,6 +71,7 @@ final class SnapshotWorkspace {
             $0.mailEnabled = options.mailRows != nil
             $0.onboardingCompleted = options.onboardingCompleted
         }
+        dependencies.feedFetcher = options.feedLoading ? SnapshotLoadingFeed() : FakeFeedFetcher()
         dependencies.openRouterTransport = FakeAgentTransport()
         dependencies.openRouterKeyStore = FakeKeyStore()
         let mail = FakeMailResponseSource(.data(rows: options.mailRows ?? [], incomplete: options.mailIncomplete))

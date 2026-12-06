@@ -29,7 +29,7 @@ struct ConflictBanner: View {
                 }
                 .textRole(.bodySmall, lineBox: false)
                 .accessibilityElement(children: .combine)
-                HStack(spacing: Space.s2) {
+                ChipFlow(spacing: Space.s2) {
                     Button("Reload from disk") { document.resolveConflictByReloading() }
                         .buttonStyle(.secondary)
                         .help("Show the note as it is on disk; your version is saved to the recovery folder")

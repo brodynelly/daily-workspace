@@ -51,6 +51,7 @@ struct SettingsView: View {
             minHeight: Metrics.sheetComparisonWidth * 3 / 4, idealHeight: Metrics.settingsDialogHeight
         )
         .background(Theme.surface)
+        .background(SheetAllowsQuit())
         .tint(Theme.accent)
     }
 
