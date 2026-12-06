@@ -13,9 +13,21 @@ SentinelScheduler (app, every 30 min + requestSweep(reason:))
   └─ digest                   at question-digest times outside quiet hours: one notification + the Findings card on Today
 ```
 
+## Where things are
+
+| Piece | File |
+| --- | --- |
+| Shared types, settings, ledger, prompts | `Sources/DailyCore/Sentinel/` |
+| Scheduler (sweeps, triage, hunt, digest, activity) | `Features/Agent/SentinelScheduler.swift` |
+| Triggers (vault FSEvents, Luuna store, `EKEventStoreChanged`) | `Features/Agent/SentinelTriggers.swift` |
+| Read-only session, wiring | `App/AppModel+Sentinel.swift` |
+| Digest notification | `Features/Agent/SentinelNotifier.swift` |
+| Today card, Settings | `Features/Today/TodaySentinelSection.swift`, `Features/Settings/AISentinelSettingsSection.swift` |
+| State | `~/.config/daily-workspace/agent/sentinel.json` (findings, tuning, token count; no note text) |
+
 ## Rules
 
-- Detectors do the searching; the model only judges. A candidate cites at least one path or record id, and every word a person sees about it comes from adapters. Model text (`SentinelTriage.why`, `nextStep`) is shown labelled as the model's.
+- Detectors do the searching; the model only judges. A candidate cites at least one path or record id, and every word a person sees about it comes from adapters. Model text (`SentinelTriage.why`, `nextStep`) is shown labelled as the model's. The daily hunt (`hunt.model`) is the one exception: its titles are the model's words, every evidence id must be one its tools returned in that run, at most 5 per day, and only the person closes them.
 - The Sentinel never interrupts (ADR 0107). Nothing is sent outside digest moments or inside quiet hours.
 - It never writes. Its tools are the 10 read tools; on the Luuna engine it uses its own token on the `daily-workspace-sentinel` profile, never the `daily-workspace` token.
 - Its limits (digest times, quiet hours, daily token cap) are Settings, written only by a person. No tool can change them. When `lu autonomy` exposes `question_digest`, `quiet_hours` and `daily_spend_cap`, read those instead.
