@@ -13,7 +13,7 @@ struct Callout<Content: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s4) {
+        HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
             if let tone {
                 ToneMark(tone: tone).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
             }
@@ -23,7 +23,10 @@ struct Callout<Content: View>: View {
         .textRole(.bodySmall, lineBox: false)
         .foregroundStyle(tone == nil ? Theme.inkMuted : Theme.inkBody)
         .padding(Space.s4)
-        .surface(tone?.background ?? Theme.surfaceMuted)
+        .surface(
+            tone?.background ?? Theme.surfaceMuted,
+            edge: tone.map { $0.markColor.opacity(0.25) } ?? Theme.separator,
+            lineWidth: Metrics.borderWidth)
         .accessibilityElement(children: .combine)
     }
 }
@@ -111,9 +114,9 @@ struct EmptyState<Action: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.system(size: iconSize, weight: .regular))
+                    .iconRole(.leading)
                     .foregroundStyle(Theme.inkMuted)
-                    .frame(width: iconWidth)
+                    .frame(width: Metrics.badgeHeight)
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Space.s1) {
@@ -140,9 +143,6 @@ struct EmptyState<Action: View>: View {
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)
     }
-
-    private var iconSize: CGFloat { 17 }
-    private var iconWidth: CGFloat { 22 }
 }
 
 extension EmptyState where Action == EmptyView {

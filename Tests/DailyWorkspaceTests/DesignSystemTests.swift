@@ -94,13 +94,13 @@ final class DesignSystemTests: XCTestCase {
     // MARK: Colour
 
     func testTokensMatchCurrentPalette() {
-        XCTAssertEqual(ColorToken.surface.light, RGBA(hex: "#faf9f6"))
-        XCTAssertEqual(ColorToken.surface.dark, RGBA(hex: "#191b20"))
+        XCTAssertEqual(ColorToken.surface.light, RGBA(hex: "#f9f9f9"))
+        XCTAssertEqual(ColorToken.surface.dark, RGBA(hex: "#212121"))
         XCTAssertEqual(ColorToken.surfaceRaised.light, RGBA(hex: "#ffffff"))
-        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#4a4a8a"))
-        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#9c9ce5"))
-        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#dcd7ee"))
-        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#d2cec6"))
+        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#0066cc"))
+        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#60a5fa"))
+        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#0d0d0d"))
+        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#e5e5e5"))
         XCTAssertEqual(ColorToken.scrim.dark.alpha, 0.55)
         XCTAssertEqual(Set(ColorToken.all.map(\.name)).count, ColorToken.all.count, "role names are unique")
     }
@@ -134,7 +134,7 @@ final class DesignSystemTests: XCTestCase {
 
     /// Increase Contrast: hairlines and edges reach 3:1 and muted text 4.5:1 on the surfaces and the grouped fill,
     /// disabled text 3:1 (WCAG exempts it; Increase Contrast should still make it legible). The values come from
-    /// other Playground roles, and every other role keeps its own.
+    /// other palette roles, and every other role keeps its own.
     func testIncreaseContrastStrengthensLinesAndMutedText() {
         for dark in [false, true] {
             for ground in [ColorToken.surface, .surfaceRaised, .fill] {
@@ -147,8 +147,8 @@ final class DesignSystemTests: XCTestCase {
                 assertContrast(.inkDisabled, on: ground, dark: dark, increased: true, atLeast: 3)
             }
         }
-        // Values from other Playground roles, not new colours.
-        XCTAssertEqual(ColorToken.separator.increasedContrast?.light, RGBA(hex: "#454b55"))
+        // Values from other palette roles, not new colours.
+        XCTAssertEqual(ColorToken.separator.increasedContrast?.light, RGBA(hex: "#5d5d5d"))
         XCTAssertEqual(ColorToken.separator.increasedContrast?.dark, ColorToken.borderStrong.dark)
         XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.light, ColorToken.inkBody.light)
         XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.dark, ColorToken.inkBody.dark)
@@ -171,7 +171,7 @@ final class DesignSystemTests: XCTestCase {
         contrast.performAsCurrentDrawingAppearance {
             red = ColorToken.separator.nsColor.usingColorSpace(.sRGB)?.redComponent ?? -1
         }
-        XCTAssertEqual(red, 0x45 / 255, accuracy: 0.001, "the separator takes its Increase Contrast value")
+        XCTAssertEqual(red, 0x5d / 255, accuracy: 0.001, "the separator takes its Increase Contrast value")
     }
 
     func testContrastFormula() {
@@ -191,8 +191,8 @@ final class DesignSystemTests: XCTestCase {
                 resolved.append(color?.redComponent ?? -1)
             }
         }
-        XCTAssertEqual(resolved[0], 0xfa / 255, accuracy: 0.001)
-        XCTAssertEqual(resolved[1], 0x19 / 255, accuracy: 0.001)
+        XCTAssertEqual(resolved[0], 0xf9 / 255, accuracy: 0.001)
+        XCTAssertEqual(resolved[1], 0x21 / 255, accuracy: 0.001)
     }
 
     // MARK: Type and identities

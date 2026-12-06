@@ -80,15 +80,14 @@ extension AppSection {
         }
     }
 
-    /// The glyph on the tile: ink, or white on the Projects blue.
-    var tileGlyphToken: ColorToken { self == .projects ? .inkOnAccent : .inkOnHighlight }
+    /// The glyph on the tile: monochrome ink so neutral tiles stay legible in both appearances.
+    var tileGlyphToken: ColorToken { .ink }
 }
 
-/// The main window's sidebar, the Playground rail: the app's mark, the nine screens in `AppSection` order (so
-/// ⌘1…⌘9 match what you see), each led by its coloured tile, then Settings and the vault capsule pinned at the
-/// bottom. The current screen is a card on the rail (outline, hard shadow, its tile tipped). Up and Down move
-/// between screens while the rail has keyboard focus, like a source list. A badge appears only where its count
-/// is meaningful and exact.
+/// The main window's sidebar rail: the app's wordmark, the nine screens in `AppSection` order (so ⌘1…⌘9 match
+/// what you see), each led by a monochrome outlined symbol, then Settings and the vault capsule pinned at the
+/// bottom. Up and Down move between screens while the rail has keyboard focus, like a source list. A badge
+/// appears only where its count is meaningful and exact.
 struct WorkspaceSidebar: View {
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var preferences: Preferences
@@ -105,7 +104,7 @@ struct WorkspaceSidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s4) {
                     if preferences.showSidebarBrand { SidebarBrand() }
-                    VStack(alignment: .leading, spacing: Space.s1) {
+                    VStack(alignment: .leading, spacing: Space.sHalf) {
                         ForEach(AppSection.allCases) { section in
                             row(.section(section), count: badge(for: section))
                                 .accessibilityHint(section.description)
@@ -133,7 +132,7 @@ struct WorkspaceSidebar: View {
     /// Debug Log ⌥⌘L, from anywhere.)
     private var footer: some View {
         VStack(alignment: .leading, spacing: Space.s2Half) {
-            VStack(alignment: .leading, spacing: Space.s1) {
+            VStack(alignment: .leading, spacing: Space.sHalf) {
                 row(.settings)
                 SidebarRow(item: .debugLog, count: 0, selected: false, focused: false) {
                     openWindow(id: WindowID.debugLog)
@@ -175,23 +174,26 @@ struct WorkspaceSidebar: View {
     }
 }
 
-/// The app's mark and name at the head of the rail. Decorative: the window title names the screen.
+/// The app's minimal mark and wordmark at the head of the rail. Decorative: the window title names the screen.
 private struct SidebarBrand: View {
     var body: some View {
-        HStack(spacing: Space.s2Half) {
-            SidebarTile(symbol: "sparkles", fill: Theme.highlight, glyph: Theme.inkOnHighlight, tilted: true)
+        HStack(spacing: Space.s2) {
+            Image(systemName: "sparkles")
+                .iconRole(.leading)
+                .foregroundStyle(Theme.ink)
             Text("Daily Workspace")
                 .textRole(.wordmark, lineBox: false)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
         }
-        .padding(.horizontal, Space.s1Half)
+        .padding(.horizontal, Space.s2)
+        .padding(.top, Space.s1)
         .accessibilityHidden(true)
     }
 }
 
-/// One rail row: the tile, the title and an optional count. The current row is a card with a 3 pt hard shadow,
-/// lifted a point; a hovered row takes the page ground inside an outline.
+/// One rail row: a monochrome outlined symbol, the title and an optional count. The selected row sits on a soft
+/// raised pill; a hovered row takes a quiet borderless fill.
 private struct SidebarRow: View {
     let item: SidebarItem
     let count: Int
@@ -201,13 +203,14 @@ private struct SidebarRow: View {
 
     @State private var hovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Space.s2Half) {
-                SidebarTile(symbol: item.symbol, fill: item.tile, glyph: item.glyph, tilted: selected)
+                SidebarTile(symbol: item.symbol, glyph: selected ? Theme.ink : Theme.inkMuted)
                 Text(item.title)
-                    .textRole(.label, lineBox: false)
+                    .textRole(selected ? .label : .body, lineBox: false)
                     .foregroundStyle(selected ? Theme.ink : Theme.inkBody)
                     .lineLimit(1)
                 Spacer(minLength: Space.s1)
@@ -218,22 +221,21 @@ private struct SidebarRow: View {
                         .foregroundStyle(Theme.surface)
                         .padding(.horizontal, Space.s1Half)
                         .frame(minWidth: Metrics.badgeHeight, minHeight: StatusBadge.height)
-                        .background(Capsule().fill(Theme.ink))
+                        .background(Capsule(style: .continuous).fill(Theme.ink))
                         .accessibilityLabel("\(count) need you")
                 }
             }
-            .padding(.leading, Space.s1Half)
-            .padding(.trailing, Space.s2)
+            .padding(.horizontal, Space.s2)
             .frame(maxWidth: .infinity, minHeight: Metrics.sidebarRowHeight, alignment: .leading)
             .background { background }
             .overlay {
                 if selected && focused {
-                    RoundedRectangle(cornerRadius: Radius.md + Space.s1Half / 2, style: .continuous)
-                        .strokeBorder(Theme.focusRing, lineWidth: Metrics.edgeWidth)
-                        .padding(-Space.s1)
+                    RoundedRectangle(cornerRadius: Radius.md + Space.sHalf, style: .continuous)
+                        .strokeBorder(Theme.focusRing, lineWidth: Metrics.borderWidth)
+                        .padding(-Space.sHalf)
                 }
             }
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -245,42 +247,37 @@ private struct SidebarRow: View {
 
     @ViewBuilder private var background: some View {
         if selected {
-            PlaygroundCardShape(
-                radius: Radius.md, fill: Theme.sidebarSelected, edge: Theme.sidebarSelectedEdge,
-                shadow: Metrics.sidebarRowShadow)
+            let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+            shape
+                .fill(Theme.sidebarSelected)
+                .overlay(shape.strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth))
+                .shadow(
+                    color: colorScheme == .dark ? Theme.scrim.opacity(0.2) : Theme.ink.opacity(0.05),
+                    radius: 3, y: 1)
         } else if hovered {
             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .fill(Theme.surface)
-                .overlay {
-                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                        .strokeBorder(Theme.controlEdge, lineWidth: Metrics.edgeWidth)
-                }
+                .fill(Theme.fill)
         }
     }
 }
 
-/// A screen's tile: its colour in a small rounded square with an ink outline and the screen's glyph. The current
-/// screen's tile tips a few degrees.
+/// A clean, monochromatic outlined icon for sidebar rows and section headers.
 struct SidebarTile: View {
     let symbol: String
-    let fill: Color
-    let glyph: Color
+    var fill: Color = .clear
+    var glyph: Color = Theme.inkMuted
     var tilted = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
         Image(systemName: symbol)
-            .symbolVariant(.fill)
-            .font(.system(size: Metrics.tileGlyph, weight: .semibold))
+            .iconRole(.leading)
             .foregroundStyle(glyph)
-            .frame(width: Metrics.tileSize, height: Metrics.tileSize)
-            .background(shape.fill(fill))
-            .overlay(shape.strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth))
+            .frame(width: Metrics.badgeHeight, height: Metrics.badgeHeight)
             .accessibilityHidden(true)
     }
 }
 
-/// The vault's live state in words, led by its tone's mark, in a Playground capsule at the foot of the rail.
+/// The vault's live state in words, led by its tone's mark, in a quiet capsule at the foot of the rail.
 /// Nothing pulses.
 struct StatusLine: View {
     let tone: Tone
@@ -298,7 +295,8 @@ struct StatusLine: View {
         }
         .padding(.horizontal, Space.s3)
         .frame(minHeight: Metrics.controlMd)
-        .surface(Theme.surfaceRaised, edge: Theme.controlEdge, lineWidth: Metrics.edgeWidth)
+        .background(Capsule(style: .continuous).fill(Theme.surfaceRaised))
+        .overlay(Capsule(style: .continuous).strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
         .help(detail ?? label)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

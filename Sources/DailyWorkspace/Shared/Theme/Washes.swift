@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// The Playroom washes: soft grounds for colourful cards (Today's tiles, the Projects list, board lanes and the
-/// Expertise, Prompts and Roots cards). Each keeps the normal inks readable in both appearances; cobalt is the
-/// loud one and takes `Theme.inkOnAccent`. A view picks a wash for a meaning (a screen, a stage, a project) and keeps
-/// it, so colour stays a landmark rather than decoration.
+/// Neutralized architectural washes: ultra-subtle near-neutral card grounds that keep every surface calm and
+/// legible in both appearances without competing with content. Cobalt carries the blue accent with `Theme.inkOnAccent`.
 enum Wash: CaseIterable, Hashable {
     case peach, butter, lilac, mint, sky, rose
 
@@ -20,10 +18,10 @@ enum Wash: CaseIterable, Hashable {
 
     var color: Color { Self.colors[self] ?? Theme.surfaceRaised }
 
-    /// The loud ground for the one hero of a view.
+    /// The accent ground for a single hero highlight.
     static let cobalt = ColorToken.washCobalt.color
 
-    /// A stable wash for a name (a project id, a lane, a domain): the same name always gets the same colour.
+    /// A stable wash for a name (a project id, a lane, a domain): the same name always gets the same tint.
     static func stable(for name: String) -> Wash {
         let sum = name.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
         return allCases[sum % allCases.count]
@@ -36,8 +34,7 @@ enum Wash: CaseIterable, Hashable {
 }
 
 extension AppSection {
-    /// The screen's Playroom wash: the soft partner of its sidebar tile's colour, so a screen's cards and its tile
-    /// read as one place (Open Loops pink, Notes green, Calendar orange, and so on).
+    /// The screen's subtle architectural wash.
     var wash: Wash {
         switch self {
         case .today: return .butter
@@ -53,8 +50,7 @@ extension AppSection {
     }
 }
 
-/// A Playroom card: a wash ground inside the Playground outline and hard shadow, padded like a grouped section,
-/// with room after it for the shadow.
+/// An elevated card on a subtle wash ground, padded like a grouped section.
 struct WashCard: ViewModifier {
     let fill: Color
     var inset: CGFloat = Space.s4
@@ -72,11 +68,11 @@ struct WashCard: ViewModifier {
 }
 
 extension View {
-    /// A Playroom card on a wash (or any ground colour).
+    /// A card on a wash (or any ground colour).
     func washCard(_ fill: Color, inset: CGFloat = Space.s4) -> some View {
         modifier(WashCard(fill: fill, inset: inset))
     }
 
-    /// A Playroom card on one of the washes.
+    /// A card on one of the architectural washes.
     func washCard(_ wash: Wash, inset: CGFloat = Space.s4) -> some View { washCard(wash.color, inset: inset) }
 }

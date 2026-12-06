@@ -72,6 +72,7 @@ struct RecordRow<Content: View>: View {
     @Environment(\.recordListVariant) private var variant
     @Environment(\.componentGround) private var ground
     @Environment(\.recordRowOutdent) private var outdent
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     /// The text's inset from the row's edges.
@@ -92,6 +93,7 @@ struct RecordRow<Content: View>: View {
             }
         }
         .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .padding(.horizontal, -min(outdent, Self.inset))
     }
 

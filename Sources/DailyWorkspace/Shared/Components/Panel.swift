@@ -14,7 +14,7 @@ struct SectionHeading<Accessory: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.sHalf) {
+        VStack(alignment: .leading, spacing: Space.s1) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
                 Text(title)
                     .textRole(.sectionTitle, lineBox: false)

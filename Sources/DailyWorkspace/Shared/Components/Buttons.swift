@@ -88,10 +88,11 @@ private struct PlaygroundPushButton: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var hovered = false
 
     var body: some View {
         let pressed = configuration.isPressed && isEnabled
-        let drop = pressed ? Metrics.shadowOffsetSmall : 0
         let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
         configuration.label
             .textRole(.label, lineBox: false)
@@ -101,16 +102,34 @@ private struct PlaygroundPushButton: View {
             .frame(minHeight: PlaygroundPushButtonStyle.height(controlSize))
             .background {
                 ZStack {
-                    if isEnabled && !pressed {
-                        shape.fill(Theme.edge).offset(x: Metrics.shadowOffsetSmall, y: Metrics.shadowOffsetSmall)
+                    shape.fill(backgroundFill)
+                    if variant == .secondary {
+                        shape.strokeBorder(isEnabled ? Theme.border : Theme.separator, lineWidth: Metrics.borderWidth)
+                    } else if !isEnabled {
+                        shape.strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth)
                     }
-                    shape.fill(isEnabled ? fill : Theme.surfaceDisabled)
-                    shape.strokeBorder(isEnabled ? Theme.controlEdge : Theme.border, lineWidth: Metrics.edgeWidth)
                 }
+                .shadow(
+                    color: secondaryShadowColor(pressed: pressed),
+                    radius: 2, y: 1)
             }
             .contentShape(shape)
-            .offset(x: drop, y: drop)
+            .opacity(pressed ? 0.88 : 1)
+            .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
+            .onHover { hovered = $0 }
             .animation(Motion.stateChange(reduceMotion: reduceMotion), value: pressed)
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+    }
+
+    private var backgroundFill: Color {
+        guard isEnabled else { return Theme.surfaceDisabled }
+        if variant == .secondary && hovered { return Theme.fill }
+        return fill
+    }
+
+    private func secondaryShadowColor(pressed: Bool) -> Color {
+        guard variant == .secondary, isEnabled, !pressed else { return .clear }
+        return colorScheme == .dark ? Theme.scrim.opacity(0.22) : Theme.ink.opacity(0.06)
     }
 
     private var fill: Color {

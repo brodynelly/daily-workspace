@@ -21,8 +21,8 @@ struct SurfaceModifier: ViewModifier {
     }
 }
 
-/// The field ground: the field fill inside the Playground control outline, which turns to the focus ring while
-/// focused. Disabled uses the disabled ground and a quiet edge, never opacity.
+/// The field ground: a clean raised fill inside a quiet `Theme.border` hairline that turns to `Theme.focusRing`
+/// while focused. Disabled uses `Theme.surfaceDisabled` and a quiet edge, never opacity.
 struct FieldSurfaceModifier: ViewModifier {
     var focused: Bool
     var enabled: Bool
@@ -30,13 +30,13 @@ struct FieldSurfaceModifier: ViewModifier {
     func body(content: Content) -> some View {
         content.surface(
             enabled ? Theme.field : Theme.surfaceDisabled,
-            edge: !enabled ? Theme.border : focused ? Theme.focusRing : Theme.controlEdge,
+            edge: !enabled ? Theme.border : focused ? Theme.focusRing : Theme.border,
             lineWidth: enabled ? Metrics.edgeWidth : Metrics.borderWidth)
     }
 }
 
-/// The Playground card: a raised fill inside a 2 pt ink outline, sitting on a hard offset shadow of the same ink
-/// (no blur), in both appearances. Panels, trays, tiles and the sidebar's current screen all draw it.
+/// An elevated card surface: a raised fill inside a whisper-quiet 1 pt `Theme.edge` hairline with a soft ambient
+/// macOS shadow that adapts to light and dark mode.
 struct CardSurface: ViewModifier {
     var radius: CGFloat = Radius.lg
     var fill: Color = Theme.surfaceRaised
@@ -49,20 +49,24 @@ struct CardSurface: ViewModifier {
     }
 }
 
-/// The card's drawing on its own: the hard shadow, the fill, then the outline.
+/// The card's drawing on its own: the fill with a soft ambient macOS shadow, then a quiet 1 pt hairline border.
 struct PlaygroundCardShape: View {
     var radius: CGFloat = Radius.lg
     var fill: Color = Theme.surfaceRaised
     var edge: Color = Theme.edge
     var shadow: CGFloat = Metrics.shadowOffset
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let ambientOpacity = colorScheme == .dark ? 0.22 : 0.05
+        let ambientRadius = shadow > 0 ? shadow : 8
+        let ambientY = shadow > 0 ? shadow / 2 : 2
         ZStack {
-            if shadow > 0 {
-                shape.fill(Theme.edge).offset(x: shadow, y: shadow)
-            }
-            shape.fill(fill)
+            shape
+                .fill(fill)
+                .shadow(color: Color.black.opacity(ambientOpacity), radius: ambientRadius, x: 0, y: ambientY)
             shape.strokeBorder(edge, lineWidth: Metrics.edgeWidth)
         }
         .accessibilityHidden(true)
@@ -110,15 +114,14 @@ extension View {
         modifier(FieldSurfaceModifier(focused: focused, enabled: enabled))
     }
 
-    /// The Playground card: raised fill, ink outline, hard offset shadow.
+    /// An elevated card: raised fill, quiet 1 pt hairline, and a soft ambient shadow.
     func cardSurface(
         radius: CGFloat = Radius.lg, fill: Color = Theme.surfaceRaised, shadow: CGFloat = Metrics.shadowOffset
     ) -> some View {
         modifier(CardSurface(radius: radius, fill: fill, shadow: shadow))
     }
 
-    /// A Playground card around content that brings its own insets (a list, a grid, an editor): `inset` of padding
-    /// inside the card, and room after it for the card's shadow, so a neighbour never sits on the shadow.
+    /// A card container around content that brings its own insets (a list, a grid, an editor).
     func cardContainer(
         inset: CGFloat = Space.s2, radius: CGFloat = Radius.lg, fill: Color = Theme.surfaceRaised
     ) -> some View {
@@ -131,7 +134,7 @@ extension View {
     func viewEntrance() -> some View { modifier(ViewEntrance()) }
 }
 
-/// The window's ground: the lavender page, edge to edge.
+/// The window's ground: the neutral canvas, edge to edge.
 struct WorkspaceCanvas: View {
     var body: some View { Theme.surface.ignoresSafeArea() }
 }

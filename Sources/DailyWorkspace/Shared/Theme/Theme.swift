@@ -25,9 +25,9 @@ enum Theme {
     static let separator = ColorToken.separator.color
     static let border = ColorToken.border.color
     static let borderStrong = ColorToken.borderStrong.color
-    /// The ink outline of cards, buttons and tiles, and the colour of their hard offset shadow.
+    /// The quiet hairline outline of elevated cards and trays.
     static let edge = ColorToken.edge.color
-    /// The outline of a control: ink in light, a 3:1 lavender in dark.
+    /// The 3:1 outline of controls that need a distinct boundary on every ground.
     static let controlEdge = ColorToken.controlEdge.color
 
     // Text.
@@ -47,7 +47,7 @@ enum Theme {
     static let focusRing = ColorToken.focusRing.color
     /// `accentText` for AppKit drawing (links and the editor caret): readable on the surface in both schemes.
     static let accentTextNSColor = ColorToken.accentText.nsColor
-    /// The yellow of the one primary button, with ink on it.
+    /// High-contrast monochrome fill for the one primary button of a view, paired with `inkOnHighlight`.
     static let highlight = ColorToken.highlight.color
     static let inkOnHighlight = ColorToken.inkOnHighlight.color
 
@@ -76,14 +76,14 @@ enum Theme {
     static let infoSoft = ColorToken.infoSoft.color
 }
 
-/// Main-window radii. Chips and key caps use `sm`, rows, fields and buttons `md`, cards and
-/// tiles `lg`.
+/// Main-window radii. Chips and key caps use `sm` (6), rows, fields and buttons `md` (10), cards and
+/// panels `lg` (14).
 enum Radius {
     static let xs: CGFloat = 3
     static let sm: CGFloat = 6
-    static let md: CGFloat = 12
-    static let lg: CGFloat = 18
-    static let xl: CGFloat = 32
+    static let md: CGFloat = 10
+    static let lg: CGFloat = 14
+    static let xl: CGFloat = 24
     static let full: CGFloat = 9999
 }
 
@@ -136,8 +136,8 @@ enum Metrics {
     static let contentMaxWidth: CGFloat = 1080
     /// Reading content (`Page(width: .reading)`): an Assistant transcript, a note's text.
     static let readingWidth: CGFloat = 720
-    /// The page's padding inside the detail column.
-    static let pagePadding = EdgeInsets(top: Space.s5, leading: Space.s6, bottom: Space.s6, trailing: Space.s6)
+    /// Generous page padding inside the detail column for calm breathing room.
+    static let pagePadding = EdgeInsets(top: Space.s6, leading: Space.s8, bottom: Space.s8, trailing: Space.s8)
     /// Readable width for a sentence of secondary text.
     static let measure: CGFloat = 560
     /// The toolbar's "Go to…" field: its width, and its shorter width (`ToolbarFit.wide`, `.regular`).
@@ -154,15 +154,15 @@ enum Metrics {
     static let toolbarCompactRoom: CGFloat = 560
 
     static let borderWidth: CGFloat = 1
-    /// The main-window outline: cards, buttons, tiles and fields.
+    /// The main-window hairline width for cards and controls.
     static let edgeWidth: CGFloat = 1
-    /// Flat cards keep these offsets at zero.
+    /// Soft ambient shadows replace hard offset shadows, so layout offsets stay at zero.
     static let shadowOffset: CGFloat = 0
     static let shadowOffsetSmall: CGFloat = 0
-    /// A sidebar screen tile (its coloured square) and its glyph.
+    /// A sidebar screen tile and its glyph.
     static let tileSize: CGFloat = 26
     static let tileGlyph: CGFloat = 14
-    /// A sidebar row, and the hard shadow under the current one.
+    /// A sidebar row height and legacy shadow offset (zero).
     static let sidebarRowHeight: CGFloat = 40
     static let sidebarRowShadow: CGFloat = 0
     static let ruleWidth: CGFloat = 3

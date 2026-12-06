@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// The one status chip: the source's own status text, verbatim, in a Playground pill on the tone's soft ground,
-/// outlined in the tone's colour, with its shape mark (colour, mark and words, so colour is never the only
-/// signal). Never transforms case and never adds words. Untoned, it is a plain pill on the strong fill with a
-/// quiet edge. It never animates.
+/// The one status chip: the source's own status text, verbatim, in a soft tinted capsule with its shape mark
+/// (colour, mark and words, so colour is never the only signal). Never transforms case and never adds words.
+/// Untoned, it is a quiet pill on the strong fill. It never animates.
 struct StatusBadge: View {
     let text: String
     var tone: Tone?
@@ -17,8 +16,8 @@ struct StatusBadge: View {
     static let markSize: CGFloat = 7
     /// A badge's (and a tag's) height.
     static let height: CGFloat = 18
-    /// The pill's outline.
-    static let edgeWidth: CGFloat = 1.5
+    /// A whisper-quiet hairline around the pill.
+    static let edgeWidth: CGFloat = 0.5
 
     var body: some View {
         HStack(spacing: Space.s1) {
@@ -33,15 +32,18 @@ struct StatusBadge: View {
         .foregroundStyle(tone?.foreground ?? Theme.inkBody)
         .padding(.horizontal, Space.s2)
         .frame(minHeight: Self.height)
-        .background(Capsule().fill(tone?.background ?? Theme.fillStrong))
-        .overlay(Capsule().strokeBorder(tone?.markColor ?? Theme.borderStrong, lineWidth: Self.edgeWidth))
+        .background(Capsule(style: .continuous).fill(tone?.background ?? Theme.fillStrong))
+        .overlay(
+            Capsule(style: .continuous).strokeBorder(
+                (tone?.markColor ?? Theme.border).opacity(0.35), lineWidth: Self.edgeWidth)
+        )
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: text))
     }
 }
 
-/// A static descriptor chip ("project:alpha", "Local", "read-only"): a dashed outline, untoned, quieter than a
+/// A static descriptor chip ("project:alpha", "Local", "read-only"): a clean neutral capsule, quieter than a
 /// status.
 struct Tag: View {
     let text: String
@@ -57,16 +59,14 @@ struct Tag: View {
             .foregroundStyle(Theme.inkBody)
             .padding(.horizontal, Space.s2)
             .frame(minHeight: StatusBadge.height)
-            .overlay(
-                Capsule().strokeBorder(
-                    Theme.borderStrong, style: StrokeStyle(lineWidth: StatusBadge.edgeWidth, dash: [3, 2]))
-            )
+            .background(Capsule(style: .continuous).fill(Theme.fill))
+            .overlay(Capsule(style: .continuous).strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth))
             .fixedSize()
     }
 }
 
-/// A key cap: the key glyphs in the 11 pt monospaced system face on the raised fill, a control outline with a 2 pt hard shadow under
-/// it, and the small radius.
+/// A key cap: the key glyphs in the 11 pt monospaced system face on a subtle neutral fill with a quiet hairline
+/// border and the small radius.
 struct Kbd: View {
     let keys: String
 
@@ -82,11 +82,9 @@ struct Kbd: View {
             .frame(minWidth: Metrics.kbdSize, minHeight: Metrics.kbdSize)
             .background {
                 let shape = RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                ZStack {
-                    shape.fill(Theme.controlEdge).offset(y: Metrics.shadowOffsetSmall / 2)
-                    shape.fill(ground == .grouped ? Theme.surfaceMuted : Theme.surfaceRaised)
-                    shape.strokeBorder(Theme.controlEdge, lineWidth: StatusBadge.edgeWidth)
-                }
+                shape
+                    .fill(ground == .grouped ? Theme.surfaceMuted : Theme.fill)
+                    .overlay(shape.strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
             }
             .fixedSize()
             .accessibilityLabel(Text(verbatim: keys))

@@ -299,12 +299,12 @@ struct GoToField: View {
     }
 }
 
-/// The Go to… field's own Playground pill on every macOS: the raised fill inside the control outline, as in the
-/// mockup (on macOS 26 the toolbar's glass around it is hidden, `RootView.goToItem`).
+/// The Go to… field's clean pill on every macOS: the raised fill inside a subtle hairline border
+/// (on macOS 26 the toolbar's glass around it is hidden, `RootView.goToItem`).
 private struct GoToFieldGround: View {
     var body: some View {
         Capsule(style: .continuous)
             .fill(Theme.surfaceRaised)
-            .overlay(Capsule(style: .continuous).strokeBorder(Theme.controlEdge, lineWidth: Metrics.borderWidth))
+            .overlay(Capsule(style: .continuous).strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
     }
 }

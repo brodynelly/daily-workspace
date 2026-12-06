@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A quiet block of Today's source-backed content, with a small colour marker beside its heading.
+/// A calm, scannable card of Today's source-backed content.
 struct TodaySection<Accessory: View, Content: View>: View {
     let title: String
-    /// The heading marker's colour distinguishes sections without filling the reading column.
+    /// Retained for call-site compatibility; Today sections use clean neutral cards rather than coloured accents.
     var wash: Color
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
@@ -20,11 +20,7 @@ struct TodaySection<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            HStack(alignment: .center, spacing: Space.s2) {
-                RoundedRectangle(cornerRadius: Radius.xs)
-                    .fill(wash)
-                    .frame(width: 3, height: 18)
-                    .accessibilityHidden(true)
+            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                 Text(title)
                     .textRole(.sectionTitle, lineBox: false)
                     .foregroundStyle(Theme.ink)
@@ -36,7 +32,7 @@ struct TodaySection<Accessory: View, Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .washCard(Theme.surfaceRaised)
+        .groupedSurface()
         .accessibilityElement(children: .contain)
     }
 }
@@ -47,7 +43,7 @@ extension TodaySection where Accessory == EmptyView {
     }
 }
 
-/// Rows with a hairline between them (none above the first or below the last).
+/// Rows with a soft hairline between them (none above the first or below the last).
 struct TodayRows<Data: RandomAccessCollection, Row: View>: View where Data.Element: Identifiable {
     let data: Data
     @ViewBuilder let row: (Data.Element) -> Row
@@ -60,7 +56,7 @@ struct TodayRows<Data: RandomAccessCollection, Row: View>: View where Data.Eleme
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(data.enumerated()), id: \.element.id) { index, element in
-                if index > 0 { Divider() }
+                if index > 0 { Hairline() }
                 row(element)
             }
         }

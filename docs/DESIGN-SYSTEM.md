@@ -2,11 +2,12 @@
 
 Daily Workspace has two visual systems, each in one place:
 
-- **The main window** uses warm neutral pages, white cards with hairline edges, restrained indigo actions and
-  softly tinted source cues. Apple's system face carries titles and body text, with the monospaced system face
-  for identities. The six tones still pair a
-  colour with a shape. Its tokens live in `Shared/Theme`, its components in `Shared/Components` and
-  `Shared/Shell`.
+- **The main window** follows an OpenAI-UI-Guidelines-inspired minimalist design: airy neutral surfaces (`#f9f9f9`
+  light, `#212121` dark), elevated cards with whisper-quiet 1 pt hairlines and soft ambient depth, high-contrast
+  monochrome primary CTAs, a restrained blue interactive accent, monochrome outlined sidebar iconography, neutralized
+  architectural washes, and clean pills and tags. Apple's system face carries titles and body text, with the
+  monospaced system face for identities. The six tones pair a colour with a shape. Its tokens live in `Shared/Theme`,
+  its components in `Shared/Components` and `Shared/Shell`.
 - **The Quick Panel** is a Raycast-grade frosted popup: dark translucent HUD glass (`16 pt` continuous corners), a
   search-first top bar, one footer action bar, a single SF Pro type scale (`PanelText`) with SF Mono only for code,
   status dots with attention glow, and `0.14 s` ease-out transitions. Its tokens and frosted chrome live in
@@ -23,16 +24,17 @@ A view never draws with literals. `DesignSystemTests.testMainWindowViewsUseToken
 | `ColorToken` / `Theme` | Every colour role with its light and dark hex. Read colours as `Theme.ink`, `Theme.surface`, `Theme.accent`. Read status colours through `Tone`, so each state keeps its shape mark. |
 | `TextRole` | Type roles: `pageTitle` 26, `sectionTitle` 16, `metric` 28, `wordmark` 15, `bodyStrong`, `body`, `label` 13, `bodySmall` 12, `caption`, `overline` 11 in Apple's system face; `mono` 12 and `monoCaption` 11 in its monospaced face. Apply with `.textRole(_:)`, or `.font(TextRole.x.font)` where the line box would get in the way. |
 | `IconRole` | SF Symbol sizes matched to adjacent text: `disclosure` 10, `caption` 11, `inline` 13, `control` 15, `leading` 16, `emptyState` 28 light. Apply with `.iconRole(_:)`. |
-| `Space`, `Radius`, `Metrics` | The 4 pt rhythm; radii (`sm` 6 for chips, `md` 12 for rows, fields and buttons, `lg` 18 for cards); control heights (22/28/32); 1 pt edges and flat cards; the sidebar tile and row sizes; page padding; sheet widths (480/640/720). |
+| `Space`, `Radius`, `Metrics` | The 4 pt rhythm; radii (`sm` 6 for chips and key caps, `md` 10 for rows, fields and buttons, `lg` 14 for cards and panels, `xl` 24); control heights (22/28/32); 1 pt hairlines with soft ambient card shadows; generous page padding (`24, 32, 32, 32`); the sidebar tile and row sizes; sheet widths (480/640/720). |
 | `Motion` | `stateChange` and `entrance`, both instant under Reduce Motion. |
-| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:, lineWidth:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)`, the shared card (`.cardSurface()`, `PlaygroundCardShape`, and `.cardContainer(inset:)` for a list or grid that brings its own insets), `.viewEntrance()` and `WorkspaceCanvas`. |
+| `Surfaces.swift` | The one rounded surface: `.surface(fill, edge:, radius:, lineWidth:)`, plus `.mutedSurface()`, `.fieldSurface(focused:enabled:)` (`Theme.border` unfocused, `Theme.focusRing` focused), the shared elevated card (`.cardSurface()`, `PlaygroundCardShape` with a 1 pt `Theme.edge` hairline and `colorScheme`-aware ambient macOS shadow, and `.cardContainer(inset:)` for a list or grid that brings its own insets), `.viewEntrance()` and `WorkspaceCanvas`. |
 
-Colour rules worth repeating: the accent means Brody acts (the next step, focus, selection); the lilac
-`highlight` is the one primary button of a view, always with `inkOnHighlight`; runtime activity is `info`; green
-only for verified or authorised states, never for "done"; text in the accent on a selected ground uses
-`accentText`, which keeps 4.5:1 in dark mode where `accent` does not. Cards outline in `edge`; controls outline
-in `controlEdge`, which keeps 3:1 on the dark grounds. Each
-screen's tile colour (`tileToday` … `tileReminders`) belongs to that screen alone.
+Colour rules worth repeating: the restrained blue `accent` (`#0066cc` light, `#60a5fa` dark) means Brody acts (focus,
+selection and interactive links); the high-contrast monochrome `highlight` (`#0d0d0d` light, `#ffffff` dark) is the
+one primary CTA of a view, always paired with `inkOnHighlight` (`#ffffff` light, `#0d0d0d` dark); runtime activity is
+`info`; green (`success`) stays strictly reserved for verified or authorised states, never for "done"; text in the
+accent on a selected ground uses `accentText`, which keeps 4.5:1 in both appearances. Cards outline in `edge`;
+controls that need a distinct 3:1 boundary outline in `controlEdge`. Screen tile tokens (`tileToday` … `tileReminders`)
+are cohesive monochrome neutral surfaces paired with `ink`.
 
 ## Components
 
@@ -42,18 +44,18 @@ screen's tile colour (`tileToday` … `tileReminders`) belongs to that screen al
 | A section | `Panel(title, description:, variant: .card / .subpanel / .plain)` (`.card` includes the heading), `SectionHeading`, `Tray`, `.groupedSurface()` | `Panel.swift` |
 | A list of records | `RecordList(variant: .rows / .cards) { RecordRow(title:meta:action:leading:trailing:) }` | `Records.swift` |
 | Numbers and facts | `StatGrid`, `StatTile`, `Facts`, `FactRow` | `Stats.swift` |
-| Status | `StatusBadge(text, tone:)`, `ToneMark`, `Tag`, `Kbd`, `ShortId` | `StatusBadge.swift`, `Tone.swift`, `ShortId.swift` |
+| Status | `StatusBadge(text, tone:)` (soft tinted capsule with a 0.5 pt tinted hairline and `ToneMark`), `ToneMark`, `Tag` (clean neutral `Theme.fill` + `Theme.separator` capsule), `Kbd` (flat keycap with `Theme.border` hairline), `ShortId` | `StatusBadge.swift`, `Tone.swift`, `ShortId.swift` |
 | Feedback | `Callout(tone:)`, `ReasonNote(_, tone:, next:)`, `NextStepNote`, `EmptyState`, `StreamingDots` | `Feedback.swift` |
-| Buttons | `.buttonStyle(.primary / .secondary / .quiet / .danger / .text)`, `.workspace(_, size:)`; primary, secondary and danger use flat outlined buttons (`PlaygroundPushButtonStyle`); quiet and text stay native; `RowIconButton` for icon-only; `SegmentedControl`; `.toggleStyle(.quiet)` | `Buttons.swift`, `IconButton.swift`, `Fields.swift` |
+| Buttons | `.buttonStyle(.primary / .secondary / .quiet / .danger / .text)`, `.workspace(_, size:)`; `.primary` and `.danger` are solid buttons (`Theme.highlight`/`Theme.danger`) without harsh borders, `.secondary` uses `Theme.surfaceRaised` + `Theme.border` hairline + soft ambient shadow (`PlaygroundPushButtonStyle`); `.quiet` and `.text` stay native; `RowIconButton` for icon-only; `SegmentedControl`; `.toggleStyle(.quiet)` | `Buttons.swift`, `IconButton.swift`, `Fields.swift` |
 | Text input | `BoxedTextField`, `SearchField`, `TextArea`, `.fieldChrome(focused:)` for a custom `TextField`; wrap in `LabeledField(label, hint:)` | `BoxedTextField.swift`, `Fields.swift`, `TextArea.swift`, `FormFields.swift` |
 | Read-only text as stored | `CodePreview(text:)` | `TextArea.swift` |
 | A sheet | `FormSheet(title, description:, width: .form / .review / .comparison) { …; FormFooter { Cancel; Primary } }` | `FormSheet.swift` |
 | Wrapping chips | `ChipFlow` | `ChipFlow.swift` |
 | Permissions and the vault | `PermissionPrompt`, `PermissionEmptyState`, `VaultStatusView`, `SettingsRow` | |
-| Colourful cards (Playroom) | `Wash` (`.peach`, `.butter`, `.lilac`, `.mint`, `.sky`, `.rose`; `Wash.cobalt` for the one loud ground), `.washCard(_:)`, `Wash.stable(for:)` for a name's colour, `Wash.ordered(_:)` for lanes; `KnowledgeCard`, `KnowledgeCardGroup` | `Theme/Washes.swift`, `Features/Projects/KnowledgeCards.swift` |
-| A screen's own colour | `AppSection.wash` (the soft partner of its sidebar tile: Open Loops rose, Notes mint, Calendar peach, Assistant lilac, Feed sky, Mail peach, Reminders mint); `Panel(…, wash:)`, `Tray(wash:)` and `.cardContainer(fill:)` draw a section on a wash | `Theme/Washes.swift`, `Panel.swift`, `Surfaces.swift` |
-| Tabs for a screen's own views | `PillTabs(options:selection:title:)` (accent pill for the chosen one) | `PillTabs.swift` |
-| Window chrome | `WorkspaceSidebar` (the navigation rail: optional brand, nine screen rows with tiles, Settings and Debug Log, the vault capsule; Up and Down move between screens), `SidebarTile`, `StatusLine`; the toolbar's `GoToField` | `Shell/WorkspaceSidebar.swift`, `Shell/WorkspaceToolbar.swift` |
+| Architectural washes | `Wash` (`.peach`, `.butter`, `.lilac`, `.mint`, `.sky`, `.rose` neutralized to barely-there near-neutral tints; `Wash.cobalt` for the blue accent), `.washCard(_:)`, `Wash.stable(for:)`, `Wash.ordered(_:)`; `KnowledgeCard`, `KnowledgeCardGroup` | `Theme/Washes.swift`, `Features/Projects/KnowledgeCards.swift` |
+| A screen's wash | `AppSection.wash` (subtle near-neutral architectural tint per screen); `Panel(…, wash:)`, `Tray(wash:)` and `.cardContainer(fill:)` draw a section on a wash | `Theme/Washes.swift`, `Panel.swift`, `Surfaces.swift` |
+| Tabs for a screen's own views | `PillTabs(options:selection:title:)` (segmented pills: `Theme.highlight`/`Theme.inkOnHighlight` active, `Theme.fill` + hover inactive, focus ring only when chosen and focused) | `PillTabs.swift` |
+| Window chrome | `WorkspaceSidebar` (minimal `SidebarBrand`, nine screen rows with 16 pt monochrome outlined SF Symbols, soft `Theme.sidebarSelected` pill with `Theme.separator` hairline and ambient shadow, borderless `Theme.fill` hover pill, Settings and Debug Log, quiet `StatusLine` vault capsule; Up and Down move between screens), `SidebarTile`, `StatusLine`; the toolbar's `GoToField` (`Theme.surfaceRaised` + `Theme.border` hairline) | `Shell/WorkspaceSidebar.swift`, `Shell/WorkspaceToolbar.swift` |
 
 When a view needs a piece that two features would share, add it here rather than in a feature folder.
 
@@ -119,6 +121,30 @@ Migrating an old literal: 20, 16, 15 → `.title`; 14.25, 14, 13.5 → `.body` (
 | `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `10 pt` rounded frosted cards with `0.5 pt` hairline rules. |
 | `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `QuickPanelHairline`, `.pascalSelection` | Status dots, SF Pro tags, quiet section labels, 24 pt rounded icon buttons, per-key square key caps (`⇧⌘P` → ⇧ ⌘ P), hairline separators and `8 pt` rounded selection highlights. |
 | `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
+
+## OpenAI UI Guidelines overhaul (2026-12-06)
+
+The main window was refined to follow the OpenAI UI Guidelines — a calm, minimalist, ChatGPT-desktop-inspired surface
+language while keeping the Quick Panel unchanged:
+
+- **Minimalist neutral foundation**: airy neutral canvas (`surface` `#f9f9f9` light / `#212121` dark), pure white /
+  charcoal elevated cards and fields (`surfaceRaised` `#ffffff` / `#2a2a2a`), soft neutral sidebar (`sidebar` `#f3f3f3`
+  / `#171717`), subtle hairlines (`separator`, `edge`, `border`), and high-legibility monochrome inks (`ink`, `inkBody`,
+  `inkMuted`).
+- **High-contrast primary CTAs & restrained blue accent**: `highlight` / `inkOnHighlight` use crisp monochrome pills
+  (`#0d0d0d`/`#ffffff` light, `#ffffff`/`#0d0d0d` dark); `accent` uses a calm modern blue (`#0066cc` light, `#60a5fa`
+  dark) while `success` stays strictly reserved for verified/authorised states.
+- **Monochrome outlined sidebar iconography**: `SidebarTile` renders 16 pt monochrome outlined SF Symbols
+  (`.iconRole(.leading)`) instead of filled coloured squares, paired with a minimal `SidebarBrand`, a soft
+  `Theme.sidebarSelected` pill with `Theme.separator` hairline and subtle ambient shadow on the active row, borderless
+  `Theme.fill` hover pills, and a quiet `StatusLine` capsule.
+- **Neutralized architectural washes & soft ambient depth**: `washPeach`…`washRose` are barely-there near-neutral tints
+  so cards and text areas never look like pastel stickers; `PlaygroundCardShape` adds a `colorScheme`-aware ambient
+  macOS shadow behind a 1 pt `Theme.edge` hairline; `Radius` (`sm` 6, `md` 10, `lg` 14, `xl` 24) and generous
+  `Metrics.pagePadding` (`24, 32, 32, 32`) give pages breathing room.
+- **Clean pills, buttons and tags**: solid `.primary`/`.danger` buttons without harsh `controlEdge` outlines,
+  `.secondary` with `Theme.border` hairline and soft shadow, `StatusBadge` with a 0.5 pt tinted hairline, `Tag` as a
+  clean neutral capsule (no dashed wireframe), flat `Kbd` keycaps, and segmented `PillTabs`.
 
 ## Playground migration (2026-12-05)
 

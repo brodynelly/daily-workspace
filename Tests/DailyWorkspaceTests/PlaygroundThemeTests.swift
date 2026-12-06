@@ -2,12 +2,11 @@ import XCTest
 
 @testable import DailyWorkspace
 
-/// The Playground system's own pieces: ink outlines on controls, the sidebar rail's tiles and selection, and the
+/// The main-window theme's own pieces: control outlines, the sidebar rail's tiles and selection, and the
 /// push buttons' labels stay legible in both appearances.
 final class PlaygroundThemeTests: XCTestCase {
-    /// Playground's ink outlines: a control's edge reaches 3:1 on every ground it sits on (in dark the card ink
-    /// would vanish, so controls take a lavender edge), and the rail's current-screen outline reaches 3:1 on the
-    /// rail.
+    /// Control outlines: a control's edge reaches 3:1 on every ground it sits on, and the rail's
+    /// current-screen outline and focus ring reach 3:1 on the rail.
     func testControlEdgesMeetNonTextContrast() {
         for dark in [false, true] {
             for ground in [ColorToken.surface, .surfaceRaised, .field, .sidebar] {
@@ -35,7 +34,8 @@ final class PlaygroundThemeTests: XCTestCase {
         XCTAssertEqual(Set(AppSection.allCases.map(\.tileToken.name)).count, AppSection.allCases.count)
     }
 
-    /// The push buttons' label on their fill: ink on the yellow and on the raised fill, the danger ink on danger.
+    /// The push buttons' label on their fill: ink on the monochrome primary CTA and on the raised fill, the
+    /// danger ink on danger.
     func testPushButtonLabelsMeetAA() {
         for dark in [false, true] {
             for variant in [WorkspaceButtonStyle.Variant.secondary, .primary, .danger] {
@@ -46,7 +46,7 @@ final class PlaygroundThemeTests: XCTestCase {
         }
     }
 
-    /// The Playroom washes keep every body ink at AA in both appearances, cobalt keeps its white ink, and a name
+    /// The neutralized washes keep every body ink at AA in both appearances, cobalt keeps its accent ink, and a name
     /// always gets the same wash.
     func testWashesKeepTextLegible() {
         for dark in [false, true] {

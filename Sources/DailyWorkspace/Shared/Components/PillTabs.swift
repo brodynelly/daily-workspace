@@ -9,9 +9,11 @@ struct PillTabs<Value: Hashable>: View {
     var help: (Value) -> String = { _ in "" }
 
     @FocusState private var focused: Bool
+    @State private var hovered: Value?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Space.s2) {
+        HStack(spacing: Space.s1Half) {
             ForEach(options, id: \.self) { option in
                 pill(option)
             }
@@ -31,28 +33,39 @@ struct PillTabs<Value: Hashable>: View {
 
     private func pill(_ option: Value) -> some View {
         let chosen = option == selection
+        let isHovered = hovered == option
         return Button {
             selection = option
         } label: {
             Text(title(option))
-                .textRole(.label, lineBox: false)
+                .textRole(chosen ? .label : .body, lineBox: false)
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(chosen ? Theme.inkOnAccent : Theme.ink)
+                .foregroundStyle(chosen ? Theme.inkOnHighlight : (isHovered ? Theme.ink : Theme.inkBody))
                 .padding(.horizontal, Space.s3)
                 .frame(minHeight: Metrics.controlMd)
                 .background {
                     Capsule(style: .continuous)
-                        .fill(chosen ? Theme.accent : Theme.surfaceRaised)
-                        .overlay {
-                            Capsule(style: .continuous)
-                                .strokeBorder(
-                                    chosen && focused ? Theme.focusRing : Theme.controlEdge,
-                                    lineWidth: Metrics.edgeWidth)
-                        }
+                        .fill(chosen ? Theme.highlight : (isHovered ? Theme.fillStrong : Theme.fill))
                 }
-                .contentShape(Capsule())
+                .overlay {
+                    if chosen && focused {
+                        Capsule(style: .continuous)
+                            .strokeBorder(Theme.focusRing, lineWidth: Metrics.borderWidth)
+                            .padding(-Space.sHalf)
+                    }
+                }
+                .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovering in
+            if hovering {
+                hovered = option
+            } else if hovered == option {
+                hovered = nil
+            }
+        }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: chosen)
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: isHovered)
         .help(help(option))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
