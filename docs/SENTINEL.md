@@ -28,3 +28,26 @@ SentinelScheduler (app, every 30 min + requestSweep(reason:))
 - Detectors: one type per file in `DailyCore/Sentinel/Detectors/`, registered in `SentinelDetectors.all`, tested in `Tests/DailyCoreTests/Sentinel/`.
 - Triggers live in `SentinelTriggers` (app), which watches sources and calls its `onTrigger: (SentinelSweepReason) -> Void`; `AppModel` connects it to `SentinelScheduler.requestSweep(reason:)`, which debounces (at most one sweep per 2 minutes) and skips sweeps while one runs.
 - Evals: planted-hole fixtures as `SentinelSnapshot` values in `Tests/DailyCoreTests/Sentinel/`.
+
+## Detector catalog
+
+Ids are stable (feedback and evals key on them). Day and hour thresholds are multiplied by `SentinelTuning.factor(for:)`.
+
+| Id | Area | Candidate when | Severity | Evidence |
+| --- | --- | --- | --- | --- |
+| `daily.missing` | dailyNote | today's note does not exist after 10:00 | medium | notePath (expected path) |
+| `daily.empty` | dailyNote | it exists but its daily section is empty after 12:00 | low | notePath |
+| `inbox.stale` | inbox | an inbox note unmodified for 7 days | low (high at 30) | notePath |
+| `calendar.overlap` | calendar | two timed events overlap today or tomorrow | high | eventID × 2 |
+| `calendar.unprepared` | calendar | a timed event in the next 24 hours of 30+ minutes with no linked note | low | eventID |
+| `calendar.no-free-hour` | calendar | today or tomorrow has no free 60 minutes between 09:00 and 18:00 | medium | eventID of the day's events |
+| `luuna.stalled` | luuna | a ticket whose status is in progress has not changed for 7 days | medium | ticketID, projectID |
+| `luuna.nothing-ready` | luuna | a project has open tickets but none ready and none in progress | low | projectID |
+| `luuna.unhealthy` | luuna | `lu health` is not ok | high | projectID `runtime` |
+| `projects.hub-stale` | projects | a hub note unmodified for 14 days while a ticket of its project changed in the last 7 | low | notePath, projectID |
+| `commitments.loose-end` | commitments | a promise phrase ("I'll send", "follow up", "get back to", "remind me", "need to") in a daily note 2+ days old whose key words appear in no later daily note | medium | notePath |
+| `tasks.overdue` | tasks | a task or reminder due before today | medium | taskID or reminderID |
+| `sessions.waiting` | agentSessions | an agent session waiting for attention for 2 hours | medium | sessionID |
+| `review.waiting` | reviewQueue | a vault change waiting for review for 2 days | low | changeID, notePath |
+
+A completed Luuna run is never a closed ticket, ticket status words are shown verbatim, and `commitments.loose-end` titles say "possible loose end", never "task".
