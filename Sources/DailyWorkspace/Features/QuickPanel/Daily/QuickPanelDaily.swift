@@ -97,7 +97,14 @@ final class QuickPanelDaily: ObservableObject {
     }
 
     /// Reads one listed note for the preview pane. The open editor's text wins over disk so unsaved edits show.
-    func loadPreview(_ entry: Entry?, model: AppModel) {
+    /// - Parameter reload: false when only the selection may have changed (the Daily view's selection task): a note
+    ///   already shown or being read is left alone, so that task never cancels and repeats the controller's read.
+    func loadPreview(_ entry: Entry?, model: AppModel, reload: Bool = true) {
+        if !reload, let entry, entry.exists, entry.id == previewPath,
+            preview != nil || previewTask.map({ !$0.isCancelled }) == true
+        {
+            return
+        }
         cancelPreview()
         previewScroll = 0
         previewPath = entry?.id

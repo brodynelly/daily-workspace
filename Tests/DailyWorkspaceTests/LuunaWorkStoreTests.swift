@@ -333,9 +333,17 @@ extension LuunaWorkStoreTests {
         let gate = reader.holdBoard()
         let earlier = Task { await store.refresh() }
         try await gate.waitForArrival()
-        let result = await store.closeTicket("t", revision: 1)
-        XCTAssertEqual(try result.get().status?.rawValue, "closed")
+        var completed = false
+        let write = Task {
+            let result = await store.closeTicket("t", revision: 1)
+            completed = true
+            return result
+        }
+        while writer.calls.isEmpty { await Task.yield() }
+        XCTAssertFalse(completed, "The write's answer waits for a board read that starts after it")
         gate.open()
+        let result = await write.value
+        XCTAssertEqual(try result.get().status?.rawValue, "closed")
         await earlier.value
         XCTAssertEqual(reader.calls.filter { $0.0 == "board" }.count, 2, "The read that predates the write runs again")
     }
