@@ -2,21 +2,28 @@ import DailyCore
 import SwiftUI
 
 /// Settings → AI → Runtime, with the Luuna engine chosen: the per-app agent token, pasted from
-/// `lu agent token daily-workspace --json` and kept only in the Keychain (`LuunaAgentCredentials`).
+/// `lu agent token daily-workspace --json` and kept only in the Keychain (`LuunaAgentCredentials`). With `sentinel`,
+/// the Sentinel's own token for the read-only `daily-workspace-sentinel` profile (Settings → AI → Sentinel).
 struct LuunaAgentTokenRow: View {
     @EnvironmentObject private var model: AppModel
+    var sentinel = false
 
     @State private var newToken = ""
     @State private var isSaved = false
     @State private var message: String?
     @State private var failed = false
 
-    private var credentials: LuunaAgentCredentials? { model.assistant.luunaEngine?.credentials }
+    private var credentials: LuunaAgentCredentials? {
+        sentinel ? model.sentinelEngine.credentials : model.assistant.luunaEngine?.credentials
+    }
 
     var body: some View {
         SettingsRow(
-            "Luuna agent token",
-            description: "Mint it with lu agent token daily-workspace --json. Kept only in the Keychain.",
+            sentinel ? "Sentinel token" : "Luuna agent token",
+            description: sentinel
+                ? "Optional. Mint it with lu agent token daily-workspace-sentinel --json to run the Sentinel on "
+                    + "Luuna's read-only profile; without it the Sentinel runs on this Mac. Kept only in the Keychain."
+                : "Mint it with lu agent token daily-workspace --json. Kept only in the Keychain.",
             stacked: true
         ) {
             SecureField("Token", text: $newToken, prompt: Text(isSaved ? "Replace the saved token" : "Agent token"))
@@ -45,7 +52,7 @@ struct LuunaAgentTokenRow: View {
 
     private func refresh() {
         isSaved = (try? credentials?.token()) != nil
-        model.assistantKey.refreshAgentToken()
+        if !sentinel { model.assistantKey.refreshAgentToken() }
     }
 
     private func save() {

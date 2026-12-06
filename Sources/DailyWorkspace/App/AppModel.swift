@@ -38,6 +38,12 @@ final class AppModel: ObservableObject {
     /// Saved, encrypted conversations.
     let conversationArchive: ConversationArchive
     let routines: RoutineScheduler
+    /// The Sentinel: background hole-hunting while the app is open (`AppModel+Sentinel.swift`, docs/SENTINEL.md).
+    let sentinel: SentinelScheduler
+    /// The Sentinel's Luuna engine: its own token on the read-only `daily-workspace-sentinel` profile.
+    let sentinelEngine: LuunaAgentEngine
+    /// Vault, Luuna and calendar changes that ask the Sentinel for a sweep; nil until it is observed.
+    var sentinelTriggers: SentinelTriggers?
     /// The Feed page: public AI news and lessons ranked for the person (`AppModel+Feed.swift`).
     let feed: FeedStore
 
@@ -125,6 +131,10 @@ final class AppModel: ObservableObject {
         routines = RoutineScheduler(
             store: RoutineStore(url: dependencies.directory.routinesURL),
             isEnabled: { prefs.agent.routines && prefs.assistantEnabled })
+        sentinel = SentinelScheduler(
+            store: SentinelLedgerStore(url: dependencies.directory.sentinelURL),
+            isEnabled: { prefs.sentinel.enabled && prefs.assistantEnabled }, settings: { prefs.sentinel })
+        sentinelEngine = Self.makeLuunaEngine(dependencies, account: LuunaAgentCredentials.sentinelTokenAccount)
         feed = FeedStore(
             fetcher: dependencies.feedFetcher, persistence: FeedPersistence(directory: dependencies.directory))
 
@@ -133,6 +143,7 @@ final class AppModel: ObservableObject {
         if vaultSession.vault != nil { openToday(create: false) }
         observeAssistant()
         observeAgent(startRoutines: dependencies.observesSystem)
+        observeSentinel(start: dependencies.observesSystem)
         observeFeed()
         observeVault(refreshNow: dependencies.observesSystem)
         if dependencies.observesSystem {
@@ -315,9 +326,11 @@ extension AppModel {
 
 extension AppModel {
     /// The Assistant's opt-in Luuna run engine (docs/AGENT-RUNTIME.md).
-    static func makeLuunaEngine(_ dependencies: Dependencies) -> LuunaAgentEngine {
+    static func makeLuunaEngine(
+        _ dependencies: Dependencies, account: String = LuunaAgentCredentials.tokenAccount
+    ) -> LuunaAgentEngine {
         LuunaAgentEngine(
-            credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore),
+            credentials: LuunaAgentCredentials(keys: dependencies.luunaKeyStore, account: account),
             locator: dependencies.luunaAgentLocator, connector: dependencies.luunaAgentConnector)
     }
 

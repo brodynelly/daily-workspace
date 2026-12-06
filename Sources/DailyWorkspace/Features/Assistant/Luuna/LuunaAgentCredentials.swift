@@ -11,12 +11,16 @@ import Security
 struct LuunaAgentCredentials: Sendable {
     /// Neither account name is a runtime origin, so they never collide with the per-origin runtime tokens.
     static let tokenAccount = "agent-token"
+    /// The Sentinel's own token (`lu agent token daily-workspace-sentinel --json`), for its read-only profile.
+    static let sentinelTokenAccount = "sentinel-token"
     static let sealKeyAccount = "agent-seal-key"
     static let sealKeyBytes = 32
 
     let keys: AccountKeyStore
     /// Fills a new seal key; tests replace it.
     var randomBytes: @Sendable (Int) -> Data? = { LuunaAgentCredentials.secureRandomBytes($0) }
+    /// Which token this engine sends: the Assistant's, or the Sentinel's.
+    var account = LuunaAgentCredentials.tokenAccount
 
     enum Failure: Error, Equatable {
         /// Not the 64 hex characters `lu agent token` prints.
@@ -28,7 +32,7 @@ struct LuunaAgentCredentials: Sendable {
 
     /// The saved agent token, or nil when none is saved.
     func token() throws -> String? {
-        let token = try keys.account(Self.tokenAccount).read()?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let token = try keys.account(account).read()?.trimmingCharacters(in: .whitespacesAndNewlines)
         return token?.isEmpty == false ? token : nil
     }
 
@@ -36,7 +40,7 @@ struct LuunaAgentCredentials: Sendable {
     func saveToken(_ token: String) throws {
         let trimmed = token.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.isEmpty || Self.isWellFormedToken(trimmed) else { throw Failure.malformedToken }
-        try keys.account(Self.tokenAccount).save(trimmed)
+        try keys.account(account).save(trimmed)
     }
 
     /// 64 hex digits; the UTF-8 count rules out non-ASCII digits.

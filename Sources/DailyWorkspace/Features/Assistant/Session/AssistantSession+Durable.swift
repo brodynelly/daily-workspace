@@ -19,10 +19,15 @@ extension AssistantSession {
     /// A new, empty session with this one's transports, keys, context, limits, prompt and workspace, for a routine
     /// run that must not disturb this conversation. It saves through the same `onSave`.
     func makeSibling(origin: String) -> AssistantSession {
+        makeSibling(origin: origin, luunaEngine: luunaEngine)
+    }
+
+    /// A sibling that runs on another Luuna engine (the Sentinel's, with its own token and read-only profile).
+    func makeSibling(origin: String, luunaEngine engine: LuunaAgentEngine?) -> AssistantSession {
         let sibling = AssistantSession(
             transport: transport, keyStore: keyStore, context: context, vaultAgents: vaultAgents,
             configuration: configuration, isEnabled: isEnabled, openRouterTransport: openRouterTransport,
-            openRouterKeyStore: openRouterKeyStore, luunaEngine: luunaEngine)
+            openRouterKeyStore: openRouterKeyStore, luunaEngine: engine)
         sibling.workspace = workspace
         sibling.contextIdentity = contextIdentity
         sibling.origin = origin
