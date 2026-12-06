@@ -57,6 +57,29 @@ final class QuickPanelCommandRunnerTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(String(data: output.stdout, encoding: .utf8)), "stdin-closed")
     }
 
+    func testStandardInputReachesTheChildAndIsClosed() async throws {
+        let output = try await QuickPanelCommandRunner().run(
+            executable: shell,
+            arguments: ["-c", "read line; printf '%s|' \"$line\"; read more || printf 'closed'"],
+            environment: [:], standardInput: Data("secret-value\n".utf8))
+        XCTAssertEqual(try XCTUnwrap(String(data: output.stdout, encoding: .utf8)), "secret-value|closed")
+    }
+
+    func testStandardInputToAChildThatNeverReadsDoesNotRaiseSIGPIPE() async throws {
+        let output = try await QuickPanelCommandRunner().run(
+            executable: shell, arguments: ["-c", "exec 0<&-; exit 3"], environment: [:],
+            standardInput: Data(repeating: 0x61, count: QuickPanelCommandRunner.standardInputLimit))
+        XCTAssertEqual(output.exitStatus, 3)
+    }
+
+    func testStandardInputOverTheLimitIsRefusedBeforeSpawn() async {
+        await expectError(.invalidArguments) {
+            try await QuickPanelCommandRunner().run(
+                executable: self.shell, arguments: ["-c", "true"], environment: [:],
+                standardInput: Data(count: QuickPanelCommandRunner.standardInputLimit + 1))
+        }
+    }
+
     func testExitStatusRetainsStdoutWithoutLeakingStderrOrArguments() async throws {
         let secret = "private-token-value"
         let json = #"{"error":"unavailable"}"#
