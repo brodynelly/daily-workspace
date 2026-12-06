@@ -156,7 +156,7 @@ final class QuickPanelBoardTests: XCTestCase {
         let (panel, model) = await makePanel()
         press(panel, "bll")
         XCTAssertTrue(panel.handleKey(keyCode: 36))
-        await model.luunaWork.refreshSelectedTicket()
+        await model.luunaWork.waitForSelectedTicketDetail()
         XCTAssertEqual(model.luunaWork.selectedTicket.value?.id, "tkt_7f3a91c2e4b5")
         for appearance in SnapshotAppearance.allCases {
             // The panel draws over HUD glass; a dark backing stands in for it.

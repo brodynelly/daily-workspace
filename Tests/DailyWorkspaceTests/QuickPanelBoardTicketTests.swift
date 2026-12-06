@@ -257,7 +257,7 @@ final class QuickPanelBoardTicketTests: XCTestCase {
         let writer = setup.writer
         press(panel, "bll")
         XCTAssertTrue(panel.handleKey(keyCode: 36))
-        await model.luunaWork.refreshSelectedTicket()
+        await model.luunaWork.waitForSelectedTicketDetail()
         XCTAssertEqual(
             hints(panel), ["n New ticket", "e Edit ticket", "o Reopen ticket", "↵/h/esc Close detail", "q Hide"])
         press(panel, "x")
