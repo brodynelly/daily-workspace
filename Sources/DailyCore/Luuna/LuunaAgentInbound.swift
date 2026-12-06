@@ -66,7 +66,8 @@ public enum LuunaAgentEvent: Equatable, Sendable {
 
 /// A direct response to a client message.
 public enum LuunaAgentReply: Equatable, Sendable {
-    case helloOK(profile: String, protocolVersion: Int, models: [String])
+    /// `providers` (amendment A13) is nil from a host that predates OpenRouter.
+    case helloOK(profile: String, protocolVersion: Int, models: [String], providers: [String]? = nil)
     case opened(conversationID: String, state: String, pendingToolCalls: [LuunaAgentToolCall])
     case accepted(turnID: String, duplicate: Bool)
     case toolResultOK(duplicate: Bool)
@@ -117,7 +118,8 @@ public enum LuunaAgentInbound: Equatable, Sendable {
         case "hello_ok":
             return .helloOK(
                 profile: try fields.string("profile"), protocolVersion: fields.int("protocol") ?? 0,
-                models: fields.object["models"] as? [String] ?? [])
+                models: fields.object["models"] as? [String] ?? [],
+                providers: fields.object["providers"] as? [String])
         case "opened":
             let conversationID = try fields.string("conversation_id")
             let pending = try fields.rawArray("pending_tool_calls").map {

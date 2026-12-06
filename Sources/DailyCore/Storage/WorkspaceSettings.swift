@@ -57,7 +57,8 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var showSidebarBrand: Bool
 
     public static let defaultAssistantModel = "claude-opus-5-5"
-    public static let defaultOpenRouterModel = "anthropic/claude-sonnet-4"
+    /// DeepSeek through OpenRouter: the owner's cheap default (2026-12-06), and a model Luuna's agent profile offers.
+    public static let defaultOpenRouterModel = "deepseek/deepseek-v4-flash"
 
     public init(
         vaultBookmark: Data? = nil,
