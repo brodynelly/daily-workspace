@@ -183,6 +183,21 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertTrue(panel.paletteItems.contains { $0.id == "alternate" })
     }
 
+    func testTheViewsSelectionTaskNeverRestartsAReadAlreadyUnderway() async throws {
+        try write("# Kept\n", to: root.appendingPathComponent("00-inbox/kept.md"))
+        let (panel, _) = try dailyPanel()
+        let row = try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/kept.md" })
+        panel.select(row)
+        panel.loadDailyPreview()
+        let read = try XCTUnwrap(panel.daily.previewTask)
+        panel.loadDailyPreview(reload: false)
+        XCTAssertFalse(read.isCancelled, "The selection task leaves the controller's read alone")
+        await read.value
+        XCTAssertEqual(panel.daily.preview, "# Kept\n")
+        panel.loadDailyPreview()
+        XCTAssertTrue(read.isCancelled || panel.daily.previewTask != read, "An explicit reload reads again")
+    }
+
     func testPreviewScrollsCRLFNotesByTheirSourceLines() async throws {
         let lines = (0..<40).map { "- line \($0)" }
         try write(lines.joined(separator: "\r\n") + "\r\n", to: root.appendingPathComponent("00-inbox/crlf.md"))

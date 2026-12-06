@@ -29,7 +29,7 @@ struct QuickPanelDailyView: View {
             }
         }
         .panelText(.callout)
-        .task(id: selectionKey) { controller.loadDailyPreview() }
+        .task(id: selectionKey) { controller.loadDailyPreview(reload: false) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Daily notes")
     }
