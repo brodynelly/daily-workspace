@@ -140,6 +140,12 @@ final class WorkspaceAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // The note popup holds its own unsaved text, which the main window's note knows nothing about. It comes
+        // forward asking "Save changes…?", and the quit waits for the user's answer.
+        if QuickPanelNotePopup.prepareToQuit() {
+            Log.app.notice("Quit deferred: the note popup has unsaved text")
+            return .terminateCancel
+        }
         guard let model, !model.prepareToQuit() else { return .terminateNow }
         Log.app.notice("Quit deferred: the open note needs attention")
         let alert = NSAlert()

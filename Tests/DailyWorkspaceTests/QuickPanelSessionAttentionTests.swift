@@ -94,8 +94,8 @@ final class QuickPanelSessionAttentionTests: XCTestCase {
         await attention.check()
         await settle()
         XCTAssertEqual(notified(), [], "you're in its app: no pop yet")
-        await settle()
-        await settle()
+        // The reminder fires 0.4 s after the session appeared; a busy runner can take longer, so wait up to 3 s.
+        for _ in 0..<15 where notified().isEmpty { await settle() }
         XCTAssertEqual(notified(), ["desk"], "still waiting after the reminder delay: probably another session")
     }
 
@@ -152,7 +152,9 @@ final class QuickPanelSessionAttentionTests: XCTestCase {
         let rows = QuickPanelAgentSessionRows.attentionRows(
             waiting, live: snapshot, excludingKittyWindows: [5], home: "/Users/me")
         XCTAssertEqual(rows.map(\.id), ["attention-session:claude:a"])
-        XCTAssertEqual(rows.first?.title, "CC · fix tests")
+        XCTAssertEqual(rows.first?.title, "fix tests", "the Attention · Claude Code group names the agent")
+        XCTAssertEqual(rows.first?.detail, "/w · Kitty 9", "no directory subheading here, so the folder stays")
+        XCTAssertEqual(rows.first?.section, "")
         XCTAssertEqual(rows.first?.action, .focusAgent(9))
         XCTAssertEqual(rows.first?.badge, "needs you: permission")
     }

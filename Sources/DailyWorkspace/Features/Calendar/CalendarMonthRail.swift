@@ -1,23 +1,30 @@
 import SwiftUI
 
-/// The month to pick a day from, then the selected day's agenda. Beside the week at wide widths, in a popover
-/// from the month title at narrow ones. It owns no calendar data and offers no control it cannot honour.
+/// The month to pick a day from, then the selected day's agenda, each on its own Playroom card (the month in the
+/// Calendar wash, the day in sky, as on Today). Beside the week at wide widths, in a popover from the month title at
+/// narrow ones. It owns no calendar data and offers no control it cannot honour.
 struct CalendarMonthRail: View {
     @EnvironmentObject private var calendar: CalendarService
     @State private var displayedMonth = Date()
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s3) {
-            header
-            CalendarMonthGrid(month: displayedMonth, selectedDay: calendar.selectedDay, today: Date()) {
-                calendar.show(day: $0)
+            VStack(alignment: .leading, spacing: Space.s3) {
+                header
+                CalendarMonthGrid(month: displayedMonth, selectedDay: calendar.selectedDay, today: Date()) {
+                    calendar.show(day: $0)
+                }
             }
-            Divider().padding(.vertical, Space.s1)
-            Text(calendar.selectedDay, format: .dateTime.weekday(.wide).month(.wide).day())
-                .textRole(.bodyStrong, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            dayAgenda
+            .washCard(AppSection.calendar.wash, inset: Space.s3)
+            VStack(alignment: .leading, spacing: Space.s2) {
+                Text(calendar.selectedDay, format: .dateTime.weekday(.wide).month(.wide).day())
+                    .textRole(.sectionTitle, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                dayAgenda
+            }
+            .washCard(.sky, inset: Space.s3)
+            Spacer(minLength: 0)
         }
         .padding(Space.s4)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -29,7 +36,7 @@ struct CalendarMonthRail: View {
     private var header: some View {
         HStack(spacing: Space.s1) {
             Text(displayedMonth, format: .dateTime.month(.wide).year())
-                .textRole(.bodyStrong, lineBox: false)
+                .textRole(.sectionTitle, lineBox: false)
                 .foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
@@ -81,7 +88,8 @@ struct CalendarMonthRail: View {
 }
 
 /// A month as macOS draws its small calendars: very short weekday letters, then the weeks. Today's date sits in
-/// an accent circle, the selected day in a grey one, days of the neighbouring months in the muted ink.
+/// an outlined accent circle, the selected day in an outlined raised one, days of the neighbouring months in the
+/// muted ink.
 struct CalendarMonthGrid: View {
     let month: Date
     let selectedDay: Date
@@ -121,9 +129,9 @@ struct CalendarMonthGrid: View {
                 .frame(width: Self.cell, height: Self.cell)
                 .background {
                     if isToday {
-                        Circle().fill(Theme.accent)
+                        Circle().fill(Theme.accent).overlay(Circle().strokeBorder(Theme.edge, lineWidth: 1))
                     } else if isSelected {
-                        Circle().fill(Theme.fillStrong)
+                        Circle().fill(Theme.surfaceRaised).overlay(Circle().strokeBorder(Theme.edge, lineWidth: 1))
                     }
                 }
                 .frame(maxWidth: .infinity)

@@ -21,12 +21,13 @@ final class QuickPanelAgentSessionsTests: XCTestCase {
         AgentSessionsSnapshot(sessions: sessions, usage: [:], storeStatus: status, kittyAvailable: true, takenMs: 0)
     }
 
-    private func kittyRow(window: UInt64, status: String) -> QuickPanelDataRow {
+    private func kittyRow(window: UInt64, status: String, path: String = "") -> QuickPanelDataRow {
         var row = QuickPanelDataRow(
             id: "agent:\(window)", title: "pi", detail: "~/w", group: "Agents", action: .focusAgent(window))
         row.badge = "Pi"
         row.status = status
         row.keys = status
+        row.path = path
         return row
     }
 
@@ -34,12 +35,16 @@ final class QuickPanelAgentSessionsTests: XCTestCase {
         let rows = QuickPanelAgentSessionRows.rows(
             snapshot: snapshot([session(state: .attention, kitty: 7)]), kittyRows: [], home: "/Users/me")
         XCTAssertEqual(rows.count, 1)
-        XCTAssertEqual(rows[0].title, "CC · app")
+        XCTAssertEqual(
+            rows[0].title, "Claude Code",
+            "an untitled session is named by its agent, not by the folder its heading names")
         XCTAssertEqual(rows[0].badge, "needs you: permission")
         XCTAssertEqual(rows[0].status, "attention")
-        XCTAssertEqual(rows[0].detail, "~/github/app · Kitty 7")
+        XCTAssertEqual(rows[0].detail, "Kitty 7", "one subtitle: the surface, no path and no usage")
         XCTAssertEqual(rows[0].action, .focusAgent(7))
         XCTAssertEqual(rows[0].path, "/Users/me/github/app")
+        XCTAssertEqual(rows[0].section, "app")
+        XCTAssertEqual(rows[0].sectionDetail, "~/github")
     }
 
     func testGoToUsesEachSurfacesOwnAction() {
@@ -64,7 +69,9 @@ final class QuickPanelAgentSessionsTests: XCTestCase {
         XCTAssertEqual(rows.map(\.id), ["agent-session:claude:s1", "agent:8"])
         XCTAssertEqual(rows[1].badge, "not reporting")
         XCTAssertEqual(rows[1].keys, "")
-        XCTAssertEqual(rows[1].title, "Pi · pi")
+        XCTAssertEqual(rows[1].title, "pi", "no Kitty badge prefix")
+        XCTAssertEqual(rows[1].detail, "Kitty 8")
+        XCTAssertTrue(rows[1].keywords.contains("Pi"), "the agent's kind stays searchable")
         XCTAssertEqual(rows[1].action, .focusAgent(8))
     }
 
@@ -78,15 +85,22 @@ final class QuickPanelAgentSessionsTests: XCTestCase {
     func testMissingStoreIsShownDistinctlyNotAsEmpty() {
         let rows = QuickPanelAgentSessionRows.rows(
             snapshot: snapshot([session()], status: .uninitialized), kittyRows: [], home: "/Users/me")
-        XCTAssertEqual(rows.last?.id, "agent-sessions:store")
-        XCTAssertTrue(rows.last?.detail.contains("agentctl scan") == true)
+        XCTAssertEqual(rows.first?.id, "agent-sessions:store", "notices lead, above the directory subheadings")
+        XCTAssertEqual(rows.first?.section, "")
+        XCTAssertTrue(rows.first?.detail.contains("agentctl scan") == true)
         XCTAssertNil(QuickPanelAgentSessionRows.storeNotice(.available))
         XCTAssertNotNil(QuickPanelAgentSessionRows.storeNotice(.unsafe("owned by another user")))
     }
 
-    func testWithoutASnapshotKittyRowsPassThrough() {
-        let kitty = kittyRow(window: 1, status: "running")
-        XCTAssertEqual(QuickPanelAgentSessionRows.rows(snapshot: nil, kittyRows: [kitty], home: "/"), [kitty])
+    func testWithoutASnapshotKittyRowsKeepTheirStatusUnderTheirDirectory() {
+        let kitty = kittyRow(window: 1, status: "running", path: "/Users/me/github/app")
+        let unavailable = QuickPanelDataRow.unavailable("Agents", "Kitty helper unavailable")
+        let rows = QuickPanelAgentSessionRows.rows(snapshot: nil, kittyRows: [kitty, unavailable], home: "/Users/me")
+        XCTAssertEqual(rows.map(\.id), ["unavailable:Agents", "agent:1"])
+        XCTAssertEqual(rows[1].title, "pi")
+        XCTAssertEqual(rows[1].status, "running", "nothing says yet whether it reports, so Kitty's status stands")
+        XCTAssertEqual(rows[1].section, "app")
+        XCTAssertEqual(rows[1].action, .focusAgent(1))
     }
 
     func testUsageRowsShowTotalsLimitsAndPriceDate() {

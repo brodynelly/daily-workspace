@@ -33,7 +33,7 @@ Report the real exit status of `swift test`, not filtered output.
 - Never copy an external item into `tasks.json` or any app store. `tasks.json` is preserved as-is: don't migrate, merge or reshape it without an approved proposal.
 - Historical Markdown checkboxes are context, not current tasks. Never surface them as open loops or infer status from them.
 - A Luuna run `completed` does not mean a task is closed. Never derive one owner's status from another's.
-- External Luuna and Org writes are explicitly declined for this app. On 2026-11-13 the owner approved only T00 rows B (reviewed Quick Notes/Inbox Markdown capture) and E (Assistant-guided reviewed Markdown drafts) under their exact path, confirmation and conflict rules; declined C (Luuna writes) and D (scheduled automation).
+- External Luuna and Org writes are explicitly declined for this app. On 2026-11-13 the owner approved only T00 rows B (reviewed Quick Notes/Inbox Markdown capture) and E (Assistant-guided reviewed Markdown drafts) under their exact path, confirmation and conflict rules; declined C (Luuna writes) and D (scheduled automation). On 2026-12-05 the owner lifted C for one surface only: the Quick Panel Board may create, edit, close and reopen Luuna tickets (see Luuna below). Every other Luuna write and every Org write stays declined.
 
 **The vault** (`~/github/brodynelly-brain`, chosen by the user through a security-scoped bookmark)
 - Do not edit the vault's `AGENTS.md` or change task ownership rules from this repo.
@@ -51,13 +51,15 @@ Report the real exit status of `swift test`, not filtered output.
 
 **Luuna** (Increment 3)
 - The app reads runtime-backed project and ticket data only through fixed-argv `~/.local/bin/lu … --json`, with source identity checks, distinct source states and stale-response rejection. Resolve the executable to an absolute path; never start or initialize the runtime from the app.
-- The canonical developer checkout is `~/github/luuna/luuna`, distinct from the managed runtime source. Never treat a checkout as the selected runtime store; Luuna and Org app writes were declined.
+- Board ticket writes (approved 2026-12-05) use only the top-level runtime commands `lu create-ticket`, `edit-ticket`, `close-ticket` and `reopen-ticket`, with fixed argv, `--json` and an explicit `--revision` the app read. Never use `lu tickets <verb>`, a component command on the current folder's store. Create sends the acceptance criteria the runtime requires; an edit changes only the title and intent, never criteria. Each write runs only on an explicit user action (saving in the note popup, or confirming a close or reopen with `y` or a click), and the board is re-read from the runtime afterwards.
+- The canonical developer checkout is `~/github/luuna/luuna`, distinct from the managed runtime source. Never treat a checkout as the selected runtime store. Org app writes, and Luuna app writes other than Board ticket edits, were declined.
 
 **The Assistant**
 - Vault writes (approved 2026-11-26) go only through `VaultChanges`: `create_note`, `edit_note` and `append_to_note` on visible, in-scope `.md` paths in existing folders (never the root), conflict-checked against the exact text read, never deleting, renaming or moving. Settings → AI → Agent sets the approval policy; edits to existing text, links/embeds and anything past the per-run cap always wait for review. Every event is journaled by hash (`agent/vault-journal.jsonl`), never by text. All other tools stay read-only; Org and Luuna writes stay declined. Accepted restart records remain app-owned.
 - Statuses, owners, paths and dates in the UI come from adapters, never from model text. Claims must cite a record ID or path.
 - Note text leaves the Mac only when the user has enabled the Assistant. Keys live in the Keychain. Never log note text, chat or keys.
 - Keep the transcript append-only; replay thinking blocks unchanged. Saved conversations (approved 2026-11-26, on by default, Settings → AI → Agent) are AES-GCM sealed under a Keychain key in `agent/conversations/`; nothing else writes chat to disk.
+- The opt-in Luuna engine (2026-12-05) runs the loop in Luuna's agent host over its socket while every tool still runs in the app; the local loop stays the default. See docs/AGENT-RUNTIME.md › Luuna engine.
 
 **UI and state**
 - App-owned files (settings, `tasks.json`, recovery, and later the ledger and associations) live in `~/.config/daily-workspace/` via `WorkspaceDirectory`. Never write them to Application Support or the vault. Secrets stay in the Keychain.
@@ -81,7 +83,7 @@ Registered 2026-11-13 after explicit owner approval:
 - Missions, Atlas and Beacon are enabled in the managed workspace `/Users/bnelly/.luuna-data/components/projects/daily-workspace`. This is distinct from the developer checkout.
 - Claude reads this file through `CLAUDE.md`'s existing `@AGENTS.md`; Codex reads this file directly.
 
-Use the verified CLI at `~/.local/bin/lu` from a safe working directory for human/agent reads: `~/.local/bin/lu health --json`, `~/.local/bin/lu project daily-workspace --json`, `~/.local/bin/lu tickets daily-workspace --json`, `~/.local/bin/lu show-ticket <id> --json`, and `~/.local/bin/lu board --project daily-workspace --json`. The app now uses fixed-argv read-only CLI JSON, but scripted coverage does not certify a live runtime. Read live help before separately requested human/agent mutations. Human/agent ticket filing outside the app uses `~/.local/bin/lu create-ticket daily-workspace ... --repository app --key <stable-key> --json`; Luuna app writes were explicitly declined under T00.
+Use the verified CLI at `~/.local/bin/lu` from a safe working directory for human/agent reads: `~/.local/bin/lu health --json`, `~/.local/bin/lu project daily-workspace --json`, `~/.local/bin/lu tickets daily-workspace --json`, `~/.local/bin/lu show-ticket <id> --json`, and `~/.local/bin/lu board --project daily-workspace --json`. The app now uses fixed-argv read-only CLI JSON, but scripted coverage does not certify a live runtime. Read live help before separately requested human/agent mutations. Human/agent ticket filing outside the app uses `~/.local/bin/lu create-ticket daily-workspace ... --repository app --key <stable-key> --json`. Luuna app writes were declined under T00, except Board ticket edits (2026-12-05).
 
 For selected expertise, `~/.local/bin/lu memory daily-workspace --query <term> --json` reads Atlas through the runtime without private-user inclusion. `~/.local/bin/lu prompts daily-workspace --json` reads Beacon prompts. Do not automatically record memory, onboard hooks, synchronize or commit. Native component onboarding previews assumed local stores; no second local store was initialized. Direct component commands must target the explicitly verified managed source, never this checkout by accident.
 

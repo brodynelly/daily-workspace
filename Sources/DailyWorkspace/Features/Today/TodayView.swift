@@ -1,8 +1,9 @@
 import DailyCore
 import SwiftUI
 
-/// Today, the home: the date as the title with the day's counts beside it, then the agenda beside what is due,
-/// today's note beside quick capture, and the project blockers Luuna reports. Every row keeps its owner's status
+/// Today, the home: the date as the title with the day's counts beside it, then Playroom-coloured cards: the agenda
+/// beside what is due, today's note (rendered for reading) beside quick capture, the Luuna projects beside Mail,
+/// and the project blockers Luuna reports. Every row keeps its owner's status
 /// and source; an unreadable source is said, never shown as "nothing due".
 struct TodayView: View {
     var body: some View {
@@ -38,6 +39,11 @@ struct TodayContent: View {
                 location: hasVault ? TodayNoteLocation.current(in: model) : nil, vaultState: vaultSession.state,
                 revision: noteRevision)
             TodayCaptureSection { noteRevision += 1 }
+        }
+        .padding(.top, Space.s2)
+        TodayColumns {
+            TodayProjectsSection()
+            TodayMailSection()
         }
         .padding(.top, Space.s2)
         TodayBlockersSection()

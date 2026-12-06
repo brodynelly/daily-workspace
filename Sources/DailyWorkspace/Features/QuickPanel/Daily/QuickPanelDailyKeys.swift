@@ -1,8 +1,9 @@
 import AppKit
 import Foundation
 
-/// Keys and actions for the Daily screen. `a` adds to today's note (Tab picks the section), `f` starts a fleeting
-/// inbox note; Return in the composer shows the exact change and `y` (or Return) saves it.
+/// Keys and actions for the Daily screen. `a` opens today's note in the popup note editor with the cursor in its
+/// Daily Note section, `f` a new fleeting note in `00-inbox/`, and Return or `e` the selected note; each saves only on
+/// ⌘S in the editor (`QuickPanelVaultNote`).
 extension QuickPanelController {
     func loadDaily() {
         guard let model else { return }
@@ -20,18 +21,84 @@ extension QuickPanelController {
         daily.loadPreview(selectedDailyEntry, model: model)
     }
 
-    func confirmDailyReview() {
-        guard let model, let path = daily.confirm(model: model) else { return }
+    // MARK: Note editor
+
+    /// `a` and ⌘K Add to Today's Note: the whole of today's note, or a new one at the resolver's path.
+    func openTodayNote() {
+        presentVaultNote { try QuickPanelVaultNote.today(model: $0, services: $1) }
+    }
+
+    /// `f` and ⌘K New Fleeting Note.
+    func newFleetingNote() {
+        presentVaultNote { try QuickPanelVaultNote.fleeting(model: $0, services: $1) }
+    }
+
+    /// Return, `e` and `l`: the selected Daily row's note. Only today's note can be missing; it opens as `a` does.
+    func editSelectedDailyEntry() {
+        guard let entry = selectedDailyEntry else { return }
+        guard entry.exists else { return openTodayNote() }
+        let kind: QuickPanelNoteDocument.Kind = entry.kind == .inbox ? .note : .dailyNote
+        presentVaultNote {
+            try QuickPanelVaultNote.open(entry.id, kind: kind, title: entry.title, model: $0, services: $1)
+        }
+    }
+
+    /// Opens the note made by `make` in the popup and hides the panel so the popup is key, or says why not.
+    private func presentVaultNote(
+        _ make: (AppModel, QuickPanelVaultNote.Services) throws -> QuickPanelNoteDocument
+    ) {
+        guard let model else { return }
+        var services = QuickPanelVaultNote.Services(recovery: daily.recovery(model))
+        if let copy = daily.copyText { services.copy = copy }
+        services.saved = { [weak self] path in self?.vaultNoteSaved(path) }
+        do {
+            let document = try make(model, services)
+            reportError(nil)
+            hide(restoreFocus: false)
+            daily.presentNote(document)
+        } catch {
+            reportError(error.localizedDescription)
+        }
+    }
+
+    /// After a popup save reached disk: the rest of the app sees the new text, and Daily lists and shows it.
+    private func vaultNoteSaved(_ path: String) {
+        guard let model else { return }
+        model.preferences.rememberRecent(path)
+        model.assistantContext.invalidateNotes()
+        model.document.checkExternalChange()
+        daily.load(model: model)
+        guard currentRoute == .daily else { return }
         updateRows()
         if let index = rows.firstIndex(where: { $0.id == "daily:\(path)" }) { select(index) }
         loadDailyPreview()
     }
 
-    func openDailyEntryInNotes() {
-        guard let model, let entry = selectedDailyEntry, entry.exists else { return }
-        model.openNote(entry.id)
-        open(.notes)
+    /// `activateSelected` on Daily. Rows carry no action, so Return (in the search field too) and Open selection edit
+    /// the selected note. False off Daily and for the alternate and remove actions, which Daily rows don't have.
+    func activateDailyRow(alternate: Bool, remove: Bool) -> Bool {
+        guard onDailyScreen, !alternate, !remove else { return false }
+        editSelectedDailyEntry()
+        return true
     }
+
+    /// The Daily screen itself, not a workspace or session page opened over it.
+    var onDailyScreen: Bool { currentRoute == .daily && workspacePath == nil && sessionPage == nil }
+
+    /// ⌘K entries that open the note editor from any page. The keys show only where they do this (Daily).
+    var notePaletteItems: [QuickPanelPaletteItem] {
+        let onDaily = onDailyScreen
+        return [
+            .init(
+                id: "note:today", title: "Add to Today's Note", symbol: "calendar.badge.plus", keys: onDaily ? "a" : ""
+            ) { [weak self] in self?.openTodayNote() },
+            .init(
+                id: "note:fleeting", title: "New Fleeting Note", symbol: "square.and.pencil", keys: onDaily ? "f" : ""
+            ) { [weak self] in self?.newFleetingNote() },
+        ]
+    }
+
+    // MARK: Other editors
 
     func openDailyEntryInObsidian() {
         guard let entry = selectedDailyEntry, entry.exists, let root = model?.vaultSession.vault?.root else { return }
@@ -84,46 +151,19 @@ extension QuickPanelController {
             name: entry.title)
     }
 
-    /// Text typed into a focused panel field: the Daily composer, then the workspace page's fields.
+    /// Text typed into a focused panel field: the workspace page's fields.
     func handleTextFieldKey(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Bool? {
-        handleDailyTextKey(keyCode: keyCode, modifiers: modifiers)
-            ?? handleWorkspaceTextKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
+        handleWorkspaceTextKey(keyCode: keyCode, characters: characters, modifiers: modifiers)
     }
 
     private var dailyActive: Bool {
         currentRoute == .daily && workspacePath == nil && sessionPage == nil && !aiPopup.isVisible && !palette.isVisible
     }
 
-    private func handleDailyTextKey(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool? {
-        guard dailyActive, daily.isTyping, let model else { return nil }
-        switch keyCode {
-        case 53: daily.cancel()
-        case 36, 76:
-            // ⌥↵ and ⇧↵ insert a new line.
-            guard modifiers.isDisjoint(with: [.option, .shift]) else { return false }
-            daily.prepareReview(model: model)
-        case 48 where daily.composing == .fleeting: daily.editingTitle.toggle()
-        case 48 where daily.composing == .today: daily.cycleSection()
-        default: return false
-        }
-        return true
-    }
-
     private static let dailyKeys: [Character: @MainActor (QuickPanelController) -> Void] = [
-        "a": { panel in
-            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
-            panel.daily.begin(.today)
-        },
-        "i": { panel in
-            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
-            panel.daily.begin(.today)
-        },
-        "f": { panel in
-            guard panel.daily.unavailable == nil || !panel.daily.entries.isEmpty else { return }
-            panel.daily.begin(.fleeting)
-        },
+        "a": { $0.openTodayNote() }, "i": { $0.openTodayNote() }, "f": { $0.newFleetingNote() },
+        "e": { $0.editSelectedDailyEntry() }, "l": { $0.editSelectedDailyEntry() },
         "J": { $0.daily.scrollPreview(by: 3) }, "K": { $0.daily.scrollPreview(by: -3) },
-        "l": { $0.openDailyEntryInNotes() }, "e": { $0.openDailyEntryInNotes() },
         "o": { $0.openDailyEntryInKitty() }, "O": { $0.openDailyEntryInObsidian() },
         "?": { $0.askAboutDailyNote() },
         "t": { panel in
@@ -132,13 +172,12 @@ extension QuickPanelController {
         },
     ]
 
-    /// Daily screen keys outside the composer; `nil` leaves j/k, gg/G, h, r, q and the rest to the panel.
+    /// Daily screen keys; `nil` leaves j/k, gg/G, h, r, q and the rest to the panel.
     func handleDailyKey(keyCode: UInt16, characters: String, modifiers: NSEvent.ModifierFlags) -> Bool? {
         guard dailyActive, focusedPane != "command", modifiers.isDisjoint(with: [.command, .option]) else {
             return nil
         }
         let key = characters.count == 1 ? characters.first : nil
-        if daily.review != nil { return handleDailyReviewKey(keyCode: keyCode, key: key) }
         if modifiers.contains(.control) {
             let lines: [Character: Int] = ["d": 15, "u": -15, "e": 1, "y": -1]
             guard let key, let step = lines[key] else { return nil }
@@ -146,7 +185,7 @@ extension QuickPanelController {
             return true
         }
         switch keyCode {
-        case 36, 76: openDailyEntryInNotes()
+        case 36, 76: editSelectedDailyEntry()
         case 121: daily.scrollPreview(by: 15)
         case 116: daily.scrollPreview(by: -15)
         default:
@@ -156,32 +195,17 @@ extension QuickPanelController {
         return true
     }
 
-    private func handleDailyReviewKey(keyCode: UInt16, key: Character?) -> Bool {
-        if key == "y" || keyCode == 36 || keyCode == 76 {
-            confirmDailyReview()
-        } else if key == "n" || keyCode == 53 {
-            daily.cancel()
-        }
-        return true
-    }
-
+    /// Every label names what its key does on this screen (`handleDailyKey`, then the panel's vim keys). The editor's
+    /// keys come first: a narrow footer keeps only the first few.
     var dailyHints: [(String, String)]? {
-        guard currentRoute == .daily, workspacePath == nil, sessionPage == nil, focusedPane != "command" else {
-            return nil
-        }
-        if daily.review != nil { return [("y/↵", "Save"), ("n/esc", "Edit")] }
-        if daily.isTyping {
-            var tabHint: [(String, String)] = []
-            if daily.composing == .fleeting {
-                tabHint = [("tab", "Title/Body")]
-            } else if !daily.sections.isEmpty {
-                tabHint = [("tab", "Section")]
-            }
-            return [("↵", "Review"), ("⌥↵", "New line")] + tabHint + [("esc", "Cancel")]
+        guard onDailyScreen else { return nil }
+        if focusedPane == "command" {
+            // Return in the search field edits the selected note too (`activateSelected`).
+            return [("↑/↓", "Select"), ("↵", "Edit"), ("esc", query.isEmpty ? "Close search" : "Clear search")]
         }
         return [
-            ("j/k", "Move"), ("a", "Add to today"), ("f", "Fleeting note"), ("↵", "Open"),
-            ("o", "Kitty daily"), ("O", "Obsidian"), ("J/K", "Scroll"), ("?", "Ask AI"), ("h", "Back"),
+            ("↵", "Edit"), ("a", "Add to today"), ("f", "Fleeting note"), ("j/k", "Move"), ("o", "Kitty daily"),
+            ("O", "Obsidian"), ("J/K", "Scroll"), ("?", "Ask AI"), ("h", "Back"),
         ]
     }
 }

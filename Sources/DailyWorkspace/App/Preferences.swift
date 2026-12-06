@@ -65,6 +65,8 @@ final class Preferences: ObservableObject {
     /// (saved with the next change), so it never sees setup.
     @Published var onboardingCompleted: Bool { didSet { persist() } }
     @Published var debugLogToFile: Bool { didSet { persist() } }
+    /// The app's mark and name at the head of the sidebar (Settings › Editor › Sidebar). Off by default.
+    @Published var showSidebarBrand: Bool { didSet { persist() } }
     /// Transient: suspends the registered global hotkey while Settings records a replacement.
     @Published var isRecordingShortcut = false
     @Published private(set) var recentNotes: [String]
@@ -113,6 +115,7 @@ final class Preferences: ObservableObject {
         shortcutOverrides = KeyboardShortcutCatalog.sanitized(settings.shortcutOverrides)
         onboardingCompleted = settings.onboardingCompleted || settings.vaultBookmark != nil
         debugLogToFile = settings.debugLogToFile
+        showSidebarBrand = settings.showSidebarBrand
         recentNotes = settings.recentNotes
         vaultBookmark = settings.vaultBookmark
         vaultPath = settings.vaultPath
@@ -174,7 +177,8 @@ final class Preferences: ObservableObject {
             assistantRuntime: assistantRuntime,
             agent: agent,
             onboardingCompleted: onboardingCompleted,
-            debugLogToFile: debugLogToFile
+            debugLogToFile: debugLogToFile,
+            showSidebarBrand: showSidebarBrand
         )
     }
 

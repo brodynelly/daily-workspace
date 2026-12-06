@@ -4,6 +4,8 @@ import Foundation
 extension AssistantSession {
     struct Configuration: Sendable {
         var provider: AssistantProvider = .anthropic
+        /// `local` runs `runLocalLoop`; `luuna` hands chat turns to Luuna's agent host (`LuunaAgentEngine`).
+        var engine = AssistantEngine.local
         var model = "claude-opus-5-5"
         var maxTokens = 16_000
         var maxToolRounds = 8
@@ -28,7 +30,8 @@ extension AssistantSession {
         /// How retries wait (tests replace it).
         var sleep: @Sendable (TimeInterval) async throws -> Void = { try await RetryingAgentTransport.taskSleep($0) }
 
-        /// Apply runtime limits from Settings → AI / settings.json. Provider, model and clocks are unchanged.
+        /// Apply runtime limits and the engine from Settings → AI / settings.json. Provider, model and clocks are
+        /// unchanged.
         mutating func apply(_ limits: AgentRuntimeLimits) {
             maxToolRounds = limits.maxToolRounds
             maxTokens = limits.maxOutputTokens
@@ -39,6 +42,7 @@ extension AssistantSession {
             maxToolResultBytes = limits.maxToolResultBytes
             enabledTools = limits.enabledTools
             capabilities = limits.capabilities
+            engine = limits.engine
         }
     }
 

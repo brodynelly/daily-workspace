@@ -299,3 +299,102 @@ final class LuunaWorkStoreTests: XCTestCase {
         XCTAssertEqual(store.runs.state, .unavailable(.notChecked))
     }
 }
+
+/// Board ticket changes (approved 2026-12-05) through a fake writer; never a real `lu`.
+extension LuunaWorkStoreTests {
+    func testTicketWritesUseTheCurrentConnectionAndReadTheRuntimeAgain() async throws {
+        let reader = WorkReaderFake()
+        reader.setBoard(Self.nativeBoard)
+        reader.setTickets(Self.ticket)
+        let writer = FakeLuunaTicketWriter()
+        writer.script("edit", .success(FakeLuunaTicketWriter.ticket("t", project: "p", revision: 2)))
+        let store = LuunaWorkStore(reader: reader, writer: writer)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        await store.refresh()
+        store.selectTicket("t")
+        let before = reader.calls.count
+        let edit = LuunaTicketEdit(title: "Edited", intent: "Why")
+        let result = await store.editTicket("t", edit, revision: 1)
+        XCTAssertEqual(try result.get().revision, 2)
+        XCTAssertEqual(writer.calls.map(\.command), ["edit"])
+        XCTAssertEqual(writer.calls.first?.ticketID, "t")
+        XCTAssertEqual(writer.calls.first?.revision, 1)
+        XCTAssertEqual(writer.calls.first?.edit, edit)
+        XCTAssertEqual(writer.calls.first?.connection.token, "first")
+        XCTAssertEqual(
+            Set(reader.calls[before...].map(\.0)), ["board", "tickets", "home", "runs", "detail"],
+            "The board, tickets and the open ticket are read again; nothing is patched from the request")
+
+        writer.script("close", .failure(.conflict))
+        let conflictReads = reader.calls.count
+        let conflict = await store.closeTicket("t", revision: 1)
+        XCTAssertEqual(conflict, .failure(.conflict))
+        XCTAssertGreaterThan(reader.calls.count, conflictReads, "A conflict reads the runtime's current state")
+
+        writer.script("create", .success(FakeLuunaTicketWriter.ticket("t2", project: "elsewhere", revision: 1)))
+        let foreign = await store.createTicket(LuunaTicketDraft(title: "T", intent: "I", criteria: ["c"]), key: "k")
+        XCTAssertEqual(foreign, .failure(.invalidResponse), "A record of another project is never shown as saved")
+        XCTAssertEqual(writer.calls.last?.projectID, "p")
+        XCTAssertEqual(writer.calls.last?.key, "k")
+    }
+
+    func testRefusedInputReadsNothingAndAStoreWithoutWriterOrTokenCannotWrite() async throws {
+        let reader = WorkReaderFake()
+        let writer = FakeLuunaTicketWriter()
+        writer.script("edit", .failure(.invalidInput("A ticket needs a title.")))
+        let store = LuunaWorkStore(reader: reader, writer: writer)
+        let edit = LuunaTicketEdit(title: "", intent: nil)
+        let noToken = await store.editTicket("t", edit, revision: 1)
+        XCTAssertEqual(noToken, .failure(.unauthorized))
+        XCTAssertTrue(writer.calls.isEmpty)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        let refused = await store.editTicket("t", edit, revision: 1)
+        XCTAssertEqual(refused, .failure(.invalidInput("A ticket needs a title.")))
+        XCTAssertTrue(reader.calls.isEmpty, "Nothing was sent, so nothing is read again")
+
+        let readOnly = LuunaWorkStore(reader: reader)
+        readOnly.connect(origin: .standard, token: "first", projectID: "p")
+        XCTAssertFalse(readOnly.canWriteTickets, "A fake reader never brings a real lu writer")
+        let unsupported = await readOnly.closeTicket("t", revision: 1)
+        XCTAssertEqual(unsupported, .failure(.unsupported))
+        let elsewhere = LuunaProjectBinding(
+            origin: try LuunaOrigin(validating: "http://127.0.0.1:5151"), projectID: "p")
+        let otherRuntime = await store.closeTicket("t", revision: 1, in: elsewhere)
+        XCTAssertEqual(
+            otherRuntime, .failure(.invalidInput("Luuna is now connected to another runtime; nothing was sent.")))
+        XCTAssertEqual(writer.calls.count, 1, "Only the refused edit reached the writer")
+        let cli = LuunaWorkStore(reader: LuunaCLIReader(executable: URL(fileURLWithPath: "/nonexistent/lu")))
+        XCTAssertTrue(cli.ticketWriter is LuunaCLIWriter, "The CLI reader's own executable and runner")
+    }
+
+    func testAWriteDuringARefreshReadsTheBoardAgainAfterIt() async throws {
+        let reader = WorkReaderFake()
+        reader.setBoard(Self.nativeBoard)
+        let writer = FakeLuunaTicketWriter()
+        writer.script("close", .success(FakeLuunaTicketWriter.ticket("t", project: "p", revision: 2, status: "closed")))
+        let store = LuunaWorkStore(reader: reader, writer: writer)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        let gate = reader.holdBoard()
+        let earlier = Task { await store.refresh() }
+        try await gate.waitForArrival()
+        let result = await store.closeTicket("t", revision: 1)
+        XCTAssertEqual(try result.get().status?.rawValue, "closed")
+        gate.open()
+        await earlier.value
+        XCTAssertEqual(reader.calls.filter { $0.0 == "board" }.count, 2, "The read that predates the write runs again")
+    }
+
+    func testReadTicketRefusesAnotherTicketsRecord() async throws {
+        let reader = WorkReaderFake()
+        let store = LuunaWorkStore(reader: reader)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        let record = try await store.readTicket("t")
+        XCTAssertEqual(record.revision, 1)
+        do {
+            _ = try await store.readTicket("other")
+            XCTFail("Another ticket's record must not open")
+        } catch {
+            XCTAssertEqual(error as? LuunaReadFailure, .undecodable)
+        }
+    }
+}

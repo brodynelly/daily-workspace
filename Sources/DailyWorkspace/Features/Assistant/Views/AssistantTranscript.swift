@@ -94,7 +94,7 @@ struct AssistantTurnView: View {
     }
 }
 
-/// The question as asked: a quiet bubble on the trailing side, the time under it.
+/// The question as asked: a Playroom bubble in the Assistant's wash on the trailing side, the time under it.
 struct AssistantQuestion: View {
     let text: String
     var askedAt: Date?
@@ -111,9 +111,13 @@ struct AssistantQuestion: View {
                     .textSelection(.enabled)
                     .padding(.horizontal, Space.s3)
                     .padding(.vertical, Space.s2)
-                    .background(
-                        RoundedRectangle(cornerRadius: Self.bubbleRadius, style: .continuous).fill(Theme.fill)
-                    )
+                    .background {
+                        PlaygroundCardShape(
+                            radius: Self.bubbleRadius, fill: AppSection.assistant.wash.color,
+                            shadow: Metrics.shadowOffsetSmall)
+                    }
+                    .padding(.trailing, Metrics.shadowOffsetSmall)
+                    .padding(.bottom, Metrics.shadowOffsetSmall)
                 if let askedAt {
                     Text(askedAt, format: .dateTime.hour().minute())
                         .textRole(.caption, lineBox: false)

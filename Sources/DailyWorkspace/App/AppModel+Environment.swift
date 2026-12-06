@@ -15,6 +15,8 @@ extension View {
             .environmentObject(model.luunaWork)
             .environmentObject(model.luunaKnowledge)
             .environmentObject(model.openLoops)
+            .environmentObject(model.gmail)
+            .environmentObject(model.mailSnoozes)
             .environmentObject(model.projects)
             .environmentObject(model.assistant)
             .environmentObject(model.assistantKey)

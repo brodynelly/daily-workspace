@@ -68,7 +68,7 @@ struct QuickPanelAIConversationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private typealias Ink = QuickPanelPascalSkin.Ink
 
-    private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
+    private var isConnected: Bool { preferences.assistantEnabled && key.canAsk }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -205,13 +205,16 @@ struct QuickPanelAIConversationView: View {
         )
     }
 
+    /// The credential the selected engine needs: the app's API key, or Luuna's agent token with the Luuna engine.
+    private var credential: String { key.engine == .luuna ? "Luuna agent token" : "API key" }
+
     /// Off and no-key stay two distinct states, each with the way to fix it.
     private var disconnected: some View {
         QuickPanelAIEmptyState(
             symbol: preferences.assistantEnabled ? "key" : "sparkles",
-            title: preferences.assistantEnabled ? "No API key" : "The Assistant is off",
+            title: preferences.assistantEnabled ? "No \(credential)" : "The Assistant is off",
             detail: preferences.assistantEnabled
-                ? "Add an API key in Settings → AI to chat here."
+                ? "Add the \(credential) in Settings → AI to chat here."
                 : "Nothing is sent until you turn it on in Settings → AI."
         ) {
             QuickPanelAIControlButton(title: "Open Settings → AI") {
@@ -237,11 +240,14 @@ struct QuickPanelAIComposerView: View {
     @State private var modelHovered = false
     private typealias Ink = QuickPanelPascalSkin.Ink
 
-    private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
+    private var isConnected: Bool { preferences.assistantEnabled && key.canAsk }
 
     private var placeholder: String {
         if !preferences.assistantEnabled { return "The Assistant is off" }
-        if !key.isSaved { return "No API key · add one in Settings → AI" }
+        if !key.canAsk {
+            return key.engine == .luuna
+                ? "No Luuna agent token · add one in Settings → AI" : "No API key · add one in Settings → AI"
+        }
         return "Ask anything, or / for commands…"
     }
 

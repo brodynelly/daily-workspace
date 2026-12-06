@@ -12,7 +12,7 @@ struct AssistantInspector: View {
     @EnvironmentObject private var preferences: Preferences
     @State private var reveal: UUID?
 
-    private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
+    private var isConnected: Bool { preferences.assistantEnabled && key.canAsk }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

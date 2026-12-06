@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The workspace page's Harness tab: agent configuration files grouped by root, beside the selected file in SF Mono
-/// (or its editor). Keys are in `QuickPanelWorkspaceTabs`.
+/// The workspace page's Harness tab: agent configuration files grouped by root, beside the selected file in SF Mono,
+/// rendered when it is Markdown (or its editor). Keys are in `QuickPanelWorkspaceTabs`.
 @MainActor
 struct QuickPanelHarnessView: View {
     @ObservedObject var harness: QuickPanelHarness
@@ -210,10 +210,14 @@ struct QuickPanelHarnessView: View {
             }
         } else if let content = harness.content {
             VStack(alignment: .leading, spacing: 8) {
-                QuickPanelDiffLines(
-                    lines: content.split(separator: "\n", omittingEmptySubsequences: false).prefix(5_000).enumerated()
-                        .map { .init(id: $0.offset, text: String($0.element)) },
-                    scroll: harness.previewScroll, plain: true)
+                if let file = harness.selectedFile, QuickPanelMarkdownFile.isMarkdown(file.id) {
+                    QuickPanelMarkdownDocumentView(text: content, scroll: harness.previewScroll)
+                } else {
+                    QuickPanelDiffLines(
+                        lines: content.split(separator: "\n", omittingEmptySubsequences: false).prefix(5_000)
+                            .enumerated().map { .init(id: $0.offset, text: String($0.element)) },
+                        scroll: harness.previewScroll, plain: true)
+                }
                 HStack(spacing: 12) {
                     if harness.selectedFile?.editable == true {
                         button("e", "Edit") { harness.beginEdit() }

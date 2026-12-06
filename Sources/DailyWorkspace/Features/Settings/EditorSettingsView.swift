@@ -30,6 +30,12 @@ struct EditorSettingsView: View {
                     "The animated caret switches back to the system caret while you compose text with an input method and while text is selected."
                 )
             }
+            Section("Sidebar") {
+                Toggle(isOn: $preferences.showSidebarBrand) {
+                    Text("Show the app name")
+                    Text("The Daily Workspace mark at the top of the sidebar.").settingsSubtitle()
+                }
+            }
         }
     }
 }

@@ -52,11 +52,13 @@ struct PermissionsSettingsView: View {
                 Text("Mail")
             } footer: {
                 SectionFooter(
-                    "Optional read-only access to flagged messages and unread messages in Important mailboxes. "
-                        + "macOS asks for Apple Mail Automation only after you enable Mail and a Mail read is requested. "
+                    "Optional access to flagged messages and unread messages in Important mailboxes. A message "
+                        + "changes in Mail only when you press its key (archive, read, flag); replies open in Mail "
+                        + "and are never sent from here. macOS asks for Apple Mail Automation only after you enable Mail and a Mail read is requested. "
                         + "If access was denied, change it in System Settings → Privacy & Security → Automation."
                 )
             }
+            GmailSettingsSection()
             Section {
                 Toggle(isOn: $preferences.quickPanelClipboardEnabled) {
                     Text("Clipboard change count")

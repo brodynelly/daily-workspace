@@ -9,7 +9,7 @@ extension QuickPanelController {
         let alert = NSAlert()
         alert.messageText = "Daily Workspace quick panel"
         alert.informativeText =
-            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–0 jump to panels, n opens the Daily note screen, b the Luuna board (h/l lanes, j/k cards, Return ticket, [ ] project), [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Music: h/l switch panes, Space plays, n/p next/previous, -/+ volume, s shuffles, S plays one at random, x stops. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
+            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–0 jump to panels, n opens the Daily note screen (a today's note, f fleeting note, Return edits in the note editor), b the Luuna board (h/l lanes, j/k cards, Return ticket, [ ] project, n new ticket, e edits title and description, x close, o reopen; y confirms), [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Music: h/l switch panes, Space plays, n/p next/previous, -/+ volume, s shuffles, S plays one at random, x stops. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
         alert.runModal()
     }
 

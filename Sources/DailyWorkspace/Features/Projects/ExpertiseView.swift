@@ -1,8 +1,8 @@
 import DailyCore
 import SwiftUI
 
-/// Projects › Expertise: the project's Atlas memory (`lu memory <project> --json`, never `--include-user`) as a
-/// force-directed graph. Scope hubs (project, process) hold their records; records are joined when their
+/// Projects › Expertise: the project's Atlas memory (`lu memory <project> --json`, never `--include-user`) as
+/// Playroom cards grouped by scope (`ExpertiseCards`, the default) or as a force-directed graph. Scope hubs (project, process) hold their records; records are joined when their
 /// provenance cites the same file or their content shares salient terms (`ExpertiseGraphBuilder`). Search dims
 /// all but the matches and their neighbours; a selected node's content, provenance, hash and connections show in
 /// the detail column. Read-only.
@@ -10,6 +10,7 @@ struct ExpertiseView: View {
     @EnvironmentObject private var knowledge: LuunaKnowledgeStore
     @State private var selection: String?
     @State private var query = ""
+    @State private var layout = KnowledgeLayout.cards
 
     var body: some View {
         if let records = knowledge.memory.value, !records.isEmpty {
@@ -24,15 +25,21 @@ struct ExpertiseView: View {
                                 .textRole(.caption, lineBox: false)
                                 .foregroundStyle(Theme.inkMuted)
                             Spacer(minLength: 0)
+                            PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
+                                .accessibilityLabel("Layout")
                         }
                         .padding(.horizontal, Space.s4)
                         .padding(.vertical, Space.s2)
-                        KnowledgeGraphCanvas(
-                            graph: graph, selection: $selection, query: query, accessibilityName: "Expertise graph")
-                        GraphLegend(graph: graph)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, Space.s4)
-                            .padding(.vertical, Space.s2)
+                        if layout == .cards {
+                            ExpertiseCards(records: records, query: query, selection: $selection)
+                        } else {
+                            KnowledgeGraphCanvas(
+                                graph: graph, selection: $selection, query: query, accessibilityName: "Expertise graph")
+                            GraphLegend(graph: graph)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, Space.s4)
+                                .padding(.vertical, Space.s2)
+                        }
                     }
                 } side: {
                     ExpertiseDetail(records: records, graph: graph, selection: $selection)
@@ -82,9 +89,8 @@ private struct ExpertiseDetail: View {
                 .textRole(.sectionTitle, lineBox: false)
                 .foregroundStyle(Theme.ink)
             Text(
-                "Each dot is a memory Atlas holds for this project, joined to its scope. Lines join memories that cite "
-                    + "the same file or share terms. Click a dot to read it; drag to move it; pinch or use the "
-                    + "buttons to zoom."
+                "Each card is a memory Atlas holds for this project, grouped by its scope. Click one to read it "
+                    + "whole. In Graph, lines join memories that cite the same file or share terms."
             )
             .textRole(.bodySmall, lineBox: false)
             .foregroundStyle(Theme.inkBody)

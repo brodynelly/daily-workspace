@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// The Daily screen: notes on the left, the selected note on the right, and the composer underneath. Laid out like a
-/// Raycast list with its detail: quiet section labels over 36 pt rows, a hairline, then the note as read.
+/// The Daily screen: notes on the left and the selected note, rendered as Markdown, on the right. Laid out like a
+/// Raycast list with its detail: quiet section labels over 36 pt rows, a hairline, then the note as read. Notes are
+/// edited in the popup note editor (`a`, `f`, Return).
 @MainActor
 struct QuickPanelDailyView: View {
     @ObservedObject var controller: QuickPanelController
@@ -25,18 +26,12 @@ struct QuickPanelDailyView: View {
                             .padding(.leading, PascalMetrics.edgeInset)
                     }
                 }
-                QuickPanelDailyComposer(controller: controller, daily: daily)
             }
         }
         .panelText(.callout)
         .task(id: selectionKey) { controller.loadDailyPreview() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Daily notes")
-    }
-
-    static func lines(_ text: String) -> [QuickPanelGitPreviewLine] {
-        text.split(separator: "\n", omittingEmptySubsequences: false).prefix(5_000).enumerated()
-            .map { .init(id: $0.offset, text: String($0.element)) }
     }
 
     /// The note list's share of the row: wide enough for a title and its path, the rest for the note.
@@ -59,11 +54,7 @@ struct QuickPanelDailyView: View {
                 .foregroundStyle(Ink.title)
                 .layoutPriority(1)
             Spacer(minLength: 8)
-            if let status = daily.status {
-                Text(status)
-                    .panelText(.callout)
-                    .foregroundStyle(daily.statusIsError ? Ink.coral : Ink.cyan)
-            } else if let reason = daily.unavailable {
+            if let reason = daily.unavailable {
                 Text(reason)
                     .panelText(.callout)
                     .foregroundStyle(Ink.coral)
@@ -76,7 +67,6 @@ struct QuickPanelDailyView: View {
     private var list: some View {
         let rows = controller.rows
         let counts = Dictionary(rows.map { ($0.group, 1) }, uniquingKeysWith: +)
-        let focused = !daily.isTyping && daily.review == nil
         return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -88,11 +78,10 @@ struct QuickPanelDailyView: View {
                         QuickPanelDailyRow(
                             row: row,
                             selected: index == controller.selectedIndex,
-                            focused: focused,
                             onSelect: { controller.selectResultFromPointer(index) },
                             onOpen: {
                                 controller.selectResultFromPointer(index)
-                                controller.openDailyEntryInNotes()
+                                controller.editSelectedDailyEntry()
                             }
                         )
                         .id(row.id)
@@ -135,7 +124,7 @@ struct QuickPanelDailyView: View {
             .lineLimit(1)
             .padding(.top, 10)
             if let text = daily.preview {
-                QuickPanelDailyNoteLines(lines: Self.lines(text), scroll: daily.previewScroll)
+                QuickPanelMarkdownDocumentView(text: text, scroll: daily.previewScroll)
             } else {
                 QuickPanelDailyMessage(symbol: "doc.text", text: daily.previewNote ?? "", tint: Ink.tertiary)
             }
@@ -167,84 +156,10 @@ private struct QuickPanelDailyMessage: View {
     }
 }
 
-/// The selected note's text exactly as read, set like a Markdown preview: headings stand out; front matter, quotes
-/// and done items recede; fenced code stays monospaced. Scrolled by `scroll` (a line index).
-private struct QuickPanelDailyNoteLines: View {
-    let lines: [QuickPanelGitPreviewLine]
-    let scroll: Int
-    private typealias Ink = QuickPanelPascalSkin.Ink
-
-    enum Style { case heading, prose, quiet, code }
-
-    /// One style per line. Front matter is the block between a first-line `---` and the next one.
-    static func styles(_ lines: [QuickPanelGitPreviewLine]) -> [Style] {
-        var styles: [Style] = []
-        styles.reserveCapacity(lines.count)
-        var inFrontMatter = lines.first?.text.trimmingCharacters(in: .whitespaces) == "---"
-        var inFence = false
-        for (index, line) in lines.enumerated() {
-            let trimmed = line.text.trimmingCharacters(in: .whitespaces)
-            if inFrontMatter {
-                styles.append(.quiet)
-                if index > 0 && trimmed == "---" { inFrontMatter = false }
-            } else if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-                inFence.toggle()
-                styles.append(.code)
-            } else if inFence {
-                styles.append(.code)
-            } else if trimmed.hasPrefix("#") {
-                styles.append(.heading)
-            } else if trimmed == "---" || trimmed.hasPrefix(">") || trimmed.hasPrefix("- [x]")
-                || trimmed.hasPrefix("- [X]")
-            {
-                styles.append(.quiet)
-            } else {
-                styles.append(.prose)
-            }
-        }
-        return styles
-    }
-
-    var body: some View {
-        let styles = Self.styles(lines)
-        ScrollViewReader { proxy in
-            ScrollView([.vertical]) {
-                LazyVStack(alignment: .leading, spacing: 3) {
-                    ForEach(lines) { line in
-                        styled(line, styles.indices.contains(line.id) ? styles[line.id] : .prose)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .id(line.id)
-                    }
-                }
-                .padding(.bottom, 8)
-                .textSelection(.enabled)
-            }
-            .onChange(of: scroll) { _, line in proxy.scrollTo(line, anchor: .top) }
-        }
-    }
-
-    @ViewBuilder
-    private func styled(_ line: QuickPanelGitPreviewLine, _ style: Style) -> some View {
-        let text = Text(verbatim: line.text.isEmpty ? " " : line.text)
-        switch style {
-        case .heading:
-            text.panelText(.headline).foregroundStyle(Ink.title).padding(.top, 4)
-        case .prose:
-            text.panelText(.subtitle).foregroundStyle(Ink.primary)
-        case .quiet:
-            text.panelText(.subtitle).foregroundStyle(Ink.tertiary)
-        case .code:
-            // Wraps like prose: the preview scrolls only vertically, so no part of a long line is hidden.
-            text.panelText(.code).foregroundStyle(Ink.secondary)
-        }
-    }
-}
-
 @MainActor
 private struct QuickPanelDailyRow: View {
     let row: QuickPanelDataRow
     let selected: Bool
-    let focused: Bool
     let onSelect: () -> Void
     let onOpen: () -> Void
 
@@ -284,7 +199,7 @@ private struct QuickPanelDailyRow: View {
             RoundedRectangle(cornerRadius: PascalMetrics.rowCornerRadius, style: .continuous)
                 .fill(
                     selected
-                        ? (focused ? Ink.selection : Ink.selection.opacity(0.5)) : (hovered ? Ink.hover : .clear))
+                        ? Ink.selection : (hovered ? Ink.hover : .clear))
         )
         .contentShape(Rectangle())
         .onHover { hovered = $0 }

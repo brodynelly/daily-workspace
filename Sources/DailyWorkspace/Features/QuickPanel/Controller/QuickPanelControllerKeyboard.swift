@@ -243,7 +243,7 @@ extension QuickPanelController {
         return true
     }
 
-    /// Walk the rendered distance between row tops, including any intervening section headers.
+    /// Walk the rendered distance between row tops, including any intervening headings (`resultHeadings`).
     func pageStep(_ direction: Int, half: Bool = false) -> Int {
         let fraction: CGFloat = half ? 0.5 : 1
         if currentRoute == .music && focusedPane == "playlists" {
@@ -254,10 +254,8 @@ extension QuickPanelController {
         var index = selectedIndex
         while rows.indices.contains(index), rows.indices.contains(index + direction) {
             let next = index + direction
-            var distance = PascalMetrics.rowHeight
-            if resultSectionKey(for: rows[index]) != resultSectionKey(for: rows[next]) {
-                distance += PascalMetrics.sectionHeight + PascalMetrics.sectionSpacing
-            }
+            let headings = resultHeadings(in: rows, at: max(index, next)).count
+            let distance = PascalMetrics.rowHeight + QuickPanelListSections.height(of: headings)
             guard remaining >= distance else { break }
             remaining -= distance
             index = next
@@ -265,6 +263,8 @@ extension QuickPanelController {
         return index == selectedIndex ? direction : index - selectedIndex
     }
 
+    /// The source a row's heading names. A directory subheading inside a source is `row.section`
+    /// (`QuickPanelListSections`).
     func resultSectionKey(for row: QuickPanelDataRow) -> String {
         if currentRoute == .shortcuts {
             if shortcutTool != nil {

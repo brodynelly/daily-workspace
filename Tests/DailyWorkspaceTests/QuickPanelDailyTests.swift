@@ -25,15 +25,54 @@ final class QuickPanelDailyTests: XCTestCase {
         get throws { "250-daily/" + (try MomentFormat().string("YYYY/MM-MMM/YYYY-MM-DD-dddd", for: Date())) + ".md" }
     }
 
+    /// A panel on the Daily screen whose popup opens nowhere: presented notes are collected instead.
+    private func dailyPanel() throws -> (QuickPanelController, () -> [QuickPanelNoteDocument]) {
+        let panel = QuickPanelController()
+        panel.model = model
+        var presented: [QuickPanelNoteDocument] = []
+        panel.daily.presentNote = { presented.append($0) }
+        panel.daily.recovery = { _ in FakeRecovery() }
+        panel.daily.copyText = { _ in }
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "n"))
+        XCTAssertEqual(panel.currentRoute, .daily)
+        return (panel, { presented })
+    }
+
     func testSlugAndFleetingNoteShape() {
         XCTAssertEqual(QuickPanelDaily.slug("  My Big Idea! (v2) "), "my-big-idea-v2")
         XCTAssertNil(QuickPanelDaily.slug("!!! 123"))
         let note = QuickPanelDaily.fleetingNote(
-            title: "My Idea", body: "Body text", dailyPath: "250-daily/2026/11-Nov/2026-11-26-Thursday.md",
+            title: "My Idea", dailyPath: "250-daily/2026/11-Nov/2026-11-26-Thursday.md",
             now: Date(timeIntervalSince1970: 0))
         XCTAssertTrue(note.hasPrefix("---\ntype: note\ntags:\n  - capture\n---\n\n# My Idea\n\n## Captures\n\n- "))
-        XCTAssertTrue(note.contains("\nBody text\n"))
-        XCTAssertTrue(note.hasSuffix("Daily: [[250-daily/2026/11-Nov/2026-11-26-Thursday]]\n"))
+        XCTAssertTrue(note.hasSuffix("\nDaily: [[250-daily/2026/11-Nov/2026-11-26-Thursday]]\n\n"))
+        let untitled = QuickPanelDaily.fleetingNote(title: "", dailyPath: nil, now: Date())
+        XCTAssertTrue(untitled.contains("---\n\n# \n\n## Captures\n"))
+        XCTAssertFalse(untitled.contains("Daily:"))
+    }
+
+    func testRetitledChangesOnlyAnUntouchedTitleHeading() {
+        let note = "---\ntype: note\n# yaml comment\n---\n\n# Old\r\n\nbody\n# Old\n"
+        XCTAssertEqual(
+            QuickPanelDaily.retitled(note, from: "Old", to: "New"),
+            "---\ntype: note\n# yaml comment\n---\n\n# New\r\n\nbody\n# Old\n",
+            "Only the first heading after the front matter; its CRLF stays")
+        XCTAssertNil(QuickPanelDaily.retitled(note, from: "Other", to: "New"), "A heading edited by hand stays")
+        XCTAssertNil(QuickPanelDaily.retitled(note, from: "Old", to: " Old "), "No change, no rewrite")
+        XCTAssertEqual(QuickPanelDaily.retitled("# \nx\n", from: "", to: "Two\nLines"), "# Two Lines\nx\n")
+        XCTAssertNil(QuickPanelDaily.retitled("x\n## Sub\n", from: "", to: "T"), "No title heading, no change")
+    }
+
+    func testDailyCursorSitsAtTheEndOfTheDailyNoteSection() {
+        XCTAssertEqual(QuickPanelDaily.cursor(afterSection: "Daily Note", in: "# T\n\n## Work\n- a\n"), 17)
+        let empty = "# T\r\n\r\n## Daily Note\r\n\r\n## Work\r\n"
+        XCTAssertEqual(
+            (empty as NSString).substring(to: QuickPanelDaily.cursor(afterSection: "Daily Note", in: empty)),
+            "# T\r\n\r\n## Daily Note")
+        let bom = "\u{FEFF}## Other\n## Daily Note\n- x\n# Next\n- y\n"
+        XCTAssertTrue(
+            (bom as NSString).substring(to: QuickPanelDaily.cursor(afterSection: "Daily Note", in: bom))
+                .hasSuffix("- x"))
     }
 
     func testListsTodayAndOnlyTopLevelInboxNotes() throws {
@@ -45,162 +84,125 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertEqual(daily.entries.filter { $0.kind == .inbox }.map(\.id), ["00-inbox/old-idea.md"])
     }
 
-    func testAppendToTodayWritesOnlyAfterConfirmation() throws {
-        let daily = QuickPanelDaily()
-        daily.load(model: model)
-        daily.begin(.today)
-        daily.body = "Called the bank"
-        daily.prepareReview(model: model)
-        let review = try XCTUnwrap(daily.review)
-        XCTAssertEqual(review.path, try todayPath)
-        XCTAssertEqual(review.added, "- Called the bank")
-        let url = root.appendingPathComponent(try todayPath)
-        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path), "Review never writes")
+    func testKeysOpenNotesInThePopupEditor() throws {
+        let (panel, presented) = try dailyPanel()
+        XCTAssertEqual(panel.rows.first?.id, "daily:\(try todayPath)")
 
-        XCTAssertEqual(daily.confirm(model: model), try todayPath)
-        XCTAssertTrue(try contents(of: url).contains("- Called the bank\n"))
-        XCTAssertNil(daily.composing)
-        XCTAssertEqual(daily.body, "")
-        XCTAssertEqual(daily.status, "Saved to \(try todayPath)")
-        XCTAssertEqual(daily.entries.first?.exists, true)
-    }
-
-    func testFleetingNoteIsNewOnlyAndNeverOverwrites() throws {
-        let daily = QuickPanelDaily()
-        daily.load(model: model)
-        daily.begin(.fleeting)
-        XCTAssertTrue(daily.editingTitle)
-        daily.title = "Old Idea"
-        daily.body = "Second thought"
-        daily.prepareReview(model: model)
-        XCTAssertNil(daily.review, "An existing inbox note is never replaced")
-        XCTAssertTrue(daily.statusIsError)
-        XCTAssertEqual(try contents(of: root.appendingPathComponent("00-inbox/old-idea.md")), "# Old idea\n")
-
-        daily.title = "Fresh Idea"
-        daily.prepareReview(model: model)
-        XCTAssertEqual(daily.review?.path, "00-inbox/fresh-idea.md")
-        XCTAssertEqual(daily.confirm(model: model), "00-inbox/fresh-idea.md")
-        let saved = try contents(of: root.appendingPathComponent("00-inbox/fresh-idea.md"))
-        XCTAssertTrue(saved.contains("# Fresh Idea\n") && saved.contains("Second thought"))
-        XCTAssertTrue(saved.contains("Daily: [[" + String(try todayPath.dropLast(3)) + "]]"))
-    }
-
-    private static let dailyNote = """
-        ---
-        type: daily
-        ---
-
-        # Today
-
-        ## Daily Note
-
-        ## Work
-
-        - Existing item
-
-        ## Shutdown
-
-        - Return address
-
-        """
-
-    func testInsertingUnderSectionsKeepsTheNotesShape() {
-        let text = Self.dailyNote
-        XCTAssertEqual(QuickPanelDaily.sections(in: text), ["Daily Note", "Work", "Shutdown"])
-        let empty = QuickPanelDaily.inserting("- one", under: "Daily Note", in: text)
-        XCTAssertTrue(empty?.contains("## Daily Note\n\n- one\n\n## Work\n") == true)
-        let work = QuickPanelDaily.inserting("- two", under: "Work", in: text)
-        XCTAssertTrue(work?.contains("- Existing item\n- two\n\n## Shutdown") == true)
-        XCTAssertTrue(QuickPanelDaily.inserting("- end", under: "End of note", in: text)?.hasSuffix("- end\n") == true)
-        XCTAssertNil(QuickPanelDaily.inserting("- x", under: "Gone", in: text))
-        XCTAssertEqual(QuickPanelDaily.listItem("a\nb"), "- a\n  b")
-        let crlf = text.replacingOccurrences(of: "\n", with: "\r\n")
-        XCTAssertFalse(
-            QuickPanelDaily.inserting("- one", under: "Daily Note", in: crlf)?.contains(where: { $0 == "\n" }) == true,
-            "CRLF notes stay CRLF")
-    }
-
-    func testAddsUnderTheChosenSectionOfTodaysNoteAfterReview() throws {
-        let url = root.appendingPathComponent(try todayPath)
-        try write(Self.dailyNote, to: url)
-        let daily = QuickPanelDaily()
-        daily.load(model: model)
-        XCTAssertEqual(daily.sections, ["Daily Note", "Work", "Shutdown", "End of note"])
-        XCTAssertEqual(daily.section, "Daily Note", "Daily Note is the default place")
-        daily.begin(.today)
-        daily.cycleSection()
-        XCTAssertEqual(daily.section, "Work")
-        daily.body = "Shipped the panel"
-        daily.prepareReview(model: model)
-        XCTAssertEqual(daily.review?.note, "Under ## Work")
-        XCTAssertEqual(try contents(of: url), Self.dailyNote, "Review never writes")
-
-        try write(Self.dailyNote + "edited elsewhere\n", to: url)
-        XCTAssertNil(daily.confirm(model: model), "A note changed after the review is not overwritten")
-        XCTAssertTrue(daily.statusIsError)
-        XCTAssertEqual(daily.body, "Shipped the panel", "The draft is kept")
-
-        daily.prepareReview(model: model)
-        XCTAssertNotNil(daily.confirm(model: model))
-        XCTAssertTrue(try contents(of: url).contains("- Existing item\n- Shipped the panel\n\n## Shutdown"))
-        XCTAssertTrue(try contents(of: url).hasSuffix("edited elsewhere\n"))
-        XCTAssertEqual(daily.section, "Work", "The chosen section is remembered")
-    }
-
-    func testANewDailyNoteIsSavedOnlyWhereItWasReviewed() throws {
-        let daily = QuickPanelDaily()
-        daily.load(model: model)
-        daily.begin(.today)
-        daily.body = "Reviewed here"
-        daily.prepareReview(model: model)
-        XCTAssertEqual(daily.review?.path, try todayPath)
-        try write(
-            #"{"folder": "260-daily", "format": "YYYY-MM-DD", "template": "templates/daily-note"}"#,
-            to: root.appendingPathComponent(".obsidian/daily-notes.json"))
-
-        XCTAssertNil(daily.confirm(model: model), "A moved destination needs a new review")
-        XCTAssertTrue(daily.statusIsError)
-        XCTAssertEqual(daily.body, "Reviewed here")
-        XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("260-daily").path))
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "a"))
+        let today = try XCTUnwrap(presented().last)
+        XCTAssertEqual(today.kind, .dailyNote)
+        XCTAssertEqual(today.location, try todayPath)
+        XCTAssertTrue(today.isNew)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(try todayPath).path))
+
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "f"))
+        let fleeting = try XCTUnwrap(presented().last)
+        XCTAssertEqual(fleeting.kind, .fleetingNote)
+        XCTAssertTrue(fleeting.titleIsEditable)
+
+        let inbox = try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/old-idea.md" })
+        panel.select(inbox)
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertEqual(presented().last?.kind, .note)
+        XCTAssertEqual(presented().last?.location, "00-inbox/old-idea.md")
+        XCTAssertEqual(presented().last?.text, "# Old idea\n")
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "e"))
+        XCTAssertEqual(presented().count, 4)
+        XCTAssertEqual(presented().last?.location, "00-inbox/old-idea.md")
+
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "j"), "j moves; nothing types into a composer")
+        XCTAssertTrue(panel.handleKey(keyCode: 53))
+        XCTAssertEqual(panel.currentRoute, .home)
     }
 
-    func testAnExcludedDailyNoteFolderIsNeverRead() throws {
+    func testASavedFleetingNoteRefreshesTheListAndPreview() async throws {
+        let (panel, presented) = try dailyPanel()
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "f"))
+        let document = try XCTUnwrap(presented().last)
+        document.title = "Fresh Idea"
+        document.text += "From the popup\n"
+        await document.save()
+        guard case .saved = document.phase else { return XCTFail("Not saved: \(document.phase)") }
+        XCTAssertEqual(
+            try contents(of: root.appendingPathComponent("00-inbox/fresh-idea.md")), document.text)
+        XCTAssertEqual(panel.selectedDailyEntry?.id, "00-inbox/fresh-idea.md", "The saved note is listed and selected")
+        XCTAssertEqual(panel.daily.preview, document.text)
+    }
+
+    func testAnExcludedDailyNoteFolderIsNeverReadOrWritten() throws {
         try write(
             #"{"folder": "_private", "format": "YYYY-MM-DD", "template": "templates/daily-note"}"#,
             to: root.appendingPathComponent(".obsidian/daily-notes.json"))
         let path = "_private/" + (try MomentFormat().string("YYYY-MM-DD", for: Date())) + ".md"
         try write("# Today\n\n## Secret heading\n", to: root.appendingPathComponent(path))
-        let daily = QuickPanelDaily()
-        daily.load(model: model)
-        XCTAssertEqual(daily.sections, [], "No heading of an excluded note reaches the picker")
-        daily.begin(.today)
-        daily.body = "Something"
-        daily.prepareReview(model: model)
-        XCTAssertNil(daily.review)
-        XCTAssertTrue(daily.statusIsError)
+        let (panel, presented) = try dailyPanel()
+        XCTAssertNotNil(panel.daily.unavailable)
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "a"))
+        XCTAssertTrue(presented().isEmpty, "Nothing opens")
+        XCTAssertNotNil(panel.error, "The panel says why")
+        XCTAssertEqual(try contents(of: root.appendingPathComponent(path)), "# Today\n\n## Secret heading\n")
     }
 
-    func testPanelKeysComposeReviewAndSave() throws {
+    func testFooterHintsNameWhatEachKeyDoes() throws {
+        let (panel, _) = try dailyPanel()
+        let hints = Dictionary(try XCTUnwrap(panel.dailyHints), uniquingKeysWith: { first, _ in first })
+        XCTAssertEqual(hints["↵"], "Edit")
+        XCTAssertEqual(hints["a"], "Add to today")
+        XCTAssertEqual(hints["f"], "Fleeting note")
+        XCTAssertEqual(panel.vimHints.prefix(3).map(\.0), ["↵", "a", "f"], "Daily always shows its own hints")
+    }
+
+    func testReturnInTheSearchFieldAndOpenSelectionEditTheNote() throws {
+        let (panel, presented) = try dailyPanel()
+        let inbox = try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/old-idea.md" })
+        panel.select(inbox)
+        panel.focusSearch()
+        XCTAssertEqual(panel.dailyHints?.first { $0.0 == "↵" }?.1, "Edit", "Search mode names what Return does")
+        XCTAssertTrue(panel.handleKey(keyCode: 36))
+        XCTAssertEqual(presented().last?.location, "00-inbox/old-idea.md")
+        panel.performMenuCommand("open")
+        XCTAssertEqual(presented().count, 2)
+        XCTAssertEqual(presented().last?.location, "00-inbox/old-idea.md")
+
+        XCTAssertFalse(panel.paletteItems.contains { $0.id == "alternate" }, "No workspace actions on Daily")
+        XCTAssertFalse(panel.menuChoices(named: "File").contains { $0.command == "alternate" })
+        XCTAssertEqual(panel.paletteItems.first { $0.id == "note:today" }?.keys, "a")
+        panel.navigate(to: .home)
+        XCTAssertTrue(panel.paletteItems.contains { $0.id == "alternate" })
+    }
+
+    func testPreviewScrollsCRLFNotesByTheirSourceLines() throws {
+        let lines = (0..<40).map { "- line \($0)" }
+        try write(lines.joined(separator: "\r\n") + "\r\n", to: root.appendingPathComponent("00-inbox/crlf.md"))
+        let (panel, _) = try dailyPanel()
+        let row = try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/crlf.md" })
+        panel.select(row)
+        panel.loadDailyPreview()
+        XCTAssertEqual(panel.daily.preview?.hasPrefix("- line 0\r\n"), true)
+        XCTAssertTrue(panel.handleKey(keyCode: 2, characters: "d", modifiers: .control))
+        XCTAssertEqual(panel.daily.previewScroll, 15)
+        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "J"))
+        XCTAssertEqual(panel.daily.previewScroll, 18)
+        panel.daily.scrollPreview(by: 1_000)
+        XCTAssertEqual(
+            panel.daily.previewScroll, QuickPanelMarkdownDocument.sourceLines(panel.daily.preview ?? "").count - 1,
+            "The last source line, counted as the Markdown view counts them")
+    }
+
+    func testPaletteOpensTheEditorFromAnyPage() throws {
         let panel = QuickPanelController()
         panel.model = model
-        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "n"))
-        XCTAssertEqual(panel.currentRoute, .daily)
-        XCTAssertEqual(panel.rows.first?.id, "daily:\(try todayPath)")
-        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "a"))
-        XCTAssertEqual(panel.daily.composing, .today)
-        XCTAssertFalse(panel.handleKey(keyCode: 0, characters: "j"), "Typing goes to the composer field")
-        panel.daily.body = "From the panel"
-        XCTAssertTrue(panel.handleKey(keyCode: 36))
-        XCTAssertNotNil(panel.daily.review)
-        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "n"))
-        XCTAssertNil(panel.daily.review, "n returns to editing without saving")
-        XCTAssertTrue(panel.handleKey(keyCode: 36))
-        XCTAssertTrue(panel.handleKey(keyCode: 0, characters: "y"))
-        XCTAssertTrue(try contents(of: root.appendingPathComponent(try todayPath)).contains("- From the panel"))
-        XCTAssertEqual(panel.daily.preview?.contains("- From the panel"), true)
-        XCTAssertTrue(panel.handleKey(keyCode: 53))
+        var presented: [QuickPanelNoteDocument] = []
+        panel.daily.presentNote = { presented.append($0) }
         XCTAssertEqual(panel.currentRoute, .home)
+        let today = try XCTUnwrap(panel.paletteItems.first { $0.id == "note:today" })
+        XCTAssertEqual(today.title, "Add to Today's Note")
+        XCTAssertEqual(today.keys, "", "a does something else off the Daily screen")
+        today.perform()
+        XCTAssertEqual(presented.last?.kind, .dailyNote)
+        panel.paletteItems.first { $0.id == "note:fleeting" }?.perform()
+        XCTAssertEqual(presented.last?.kind, .fleetingNote)
+        panel.performMenuCommand("note:fleeting")
+        XCTAssertEqual(presented.count, 3)
     }
 }

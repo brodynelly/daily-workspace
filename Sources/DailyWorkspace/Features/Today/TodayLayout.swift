@@ -1,14 +1,20 @@
 import SwiftUI
 
-/// A titled block of Today: a Playground card with the heading (and optional trailing controls) on one line, then
-/// the content. Side by side, both cards of a row take the taller one's height (`TodayColumns`).
+/// A titled block of Today: a Playroom card on its wash with the heading (and optional trailing controls) on one
+/// line, then the content. Side by side, both cards of a row take the taller one's height (`TodayColumns`).
 struct TodaySection<Accessory: View, Content: View>: View {
     let title: String
+    /// The card's ground: one wash per section, so each keeps its colour as a landmark.
+    var wash: Color
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
 
-    init(_ title: String, @ViewBuilder accessory: () -> Accessory, @ViewBuilder content: () -> Content) {
+    init(
+        _ title: String, wash: Color = Theme.surfaceRaised, @ViewBuilder accessory: () -> Accessory,
+        @ViewBuilder content: () -> Content
+    ) {
         self.title = title
+        self.wash = wash
         self.accessory = accessory()
         self.content = content()
     }
@@ -27,14 +33,14 @@ struct TodaySection<Accessory: View, Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .groupedSurface()
+        .washCard(wash)
         .accessibilityElement(children: .contain)
     }
 }
 
 extension TodaySection where Accessory == EmptyView {
-    init(_ title: String, @ViewBuilder content: () -> Content) {
-        self.init(title, accessory: { EmptyView() }, content: content)
+    init(_ title: String, wash: Color = Theme.surfaceRaised, @ViewBuilder content: () -> Content) {
+        self.init(title, wash: wash, accessory: { EmptyView() }, content: content)
     }
 }
 

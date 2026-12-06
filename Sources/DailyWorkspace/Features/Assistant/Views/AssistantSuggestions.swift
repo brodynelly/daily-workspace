@@ -2,7 +2,7 @@ import DailyCore
 import SwiftUI
 
 /// Questions to start from while the conversation is empty, as chat assistants offer starters under an empty
-/// thread. Choosing one only fills the question field and focuses it: nothing is sent until the person asks, so
+/// thread, each an outlined Playroom pill on its own wash. Choosing one only fills the question field and focuses it: nothing is sent until the person asks, so
 /// the provider disclosure under the field still comes first.
 struct AssistantSuggestions: View {
     @EnvironmentObject private var navigation: AppNavigation
@@ -18,18 +18,19 @@ struct AssistantSuggestions: View {
                 .foregroundStyle(Theme.inkMuted)
                 .accessibilityAddTraits(.isHeader)
             ChipFlow(spacing: Space.s2) {
-                ForEach(compact ? Array(questions.prefix(2)) : questions, id: \.self) { question in
+                let shown = compact ? Array(questions.prefix(2)) : questions
+                ForEach(Array(shown.enumerated()), id: \.element) { index, question in
                     Button {
                         navigation.assistantDraft = question
                         navigation.assistantComposerFocus += 1
                     } label: {
                         Text(verbatim: question)
                             .textRole(.bodySmall, lineBox: false)
-                            .foregroundStyle(Theme.inkBody)
+                            .foregroundStyle(Theme.ink)
                             .padding(.horizontal, Space.s2Half)
                             .padding(.vertical, Space.s1Half)
-                            .background(Capsule().fill(Theme.fill))
-                            .overlay(Capsule().strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
+                            .background(Capsule().fill(Wash.ordered(index).color))
+                            .overlay(Capsule().strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
                             .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

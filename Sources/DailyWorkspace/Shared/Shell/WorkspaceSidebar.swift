@@ -4,6 +4,8 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case section(AppSection)
     case settings
+    /// Opens Help › Debug Log in its own window; never a selection.
+    case debugLog
 }
 
 extension AppNavigation {
@@ -14,6 +16,7 @@ extension AppNavigation {
         set {
             switch newValue {
             case .settings: showSettings()
+            case .debugLog: break
             case .section(let section): self.section = section
             }
         }
@@ -25,6 +28,7 @@ extension SidebarItem {
         switch self {
         case .section(let section): return section.title
         case .settings: return "Settings"
+        case .debugLog: return "Debug log"
         }
     }
 
@@ -32,6 +36,7 @@ extension SidebarItem {
         switch self {
         case .section(let section): return section.symbol
         case .settings: return AppCommand.settings.symbol
+        case .debugLog: return "ladybug"
         }
     }
 
@@ -39,14 +44,14 @@ extension SidebarItem {
     var tile: Color {
         switch self {
         case .section(let section): return section.tileToken.color
-        case .settings: return Theme.surfaceRaised
+        case .settings, .debugLog: return Theme.surfaceRaised
         }
     }
 
     var glyph: Color {
         switch self {
         case .section(let section): return section.tileGlyphToken.color
-        case .settings: return Theme.ink
+        case .settings, .debugLog: return Theme.ink
         }
     }
 
@@ -54,7 +59,7 @@ extension SidebarItem {
     var command: AppCommand {
         switch self {
         case .section(let section): return .go(section)
-        case .settings: return .settings
+        case .settings, .debugLog: return .settings
         }
     }
 }
@@ -89,6 +94,7 @@ struct WorkspaceSidebar: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var vaultSession: VaultSession
     @EnvironmentObject private var openLoops: OpenLoopsStore
+    @Environment(\.openWindow) private var openWindow
     @FocusState private var focused: Bool
 
     /// Every row, top to bottom: the screens, then Settings.
@@ -98,7 +104,7 @@ struct WorkspaceSidebar: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.s4) {
-                    SidebarBrand()
+                    if preferences.showSidebarBrand { SidebarBrand() }
                     VStack(alignment: .leading, spacing: Space.s1) {
                         ForEach(AppSection.allCases) { section in
                             row(.section(section), count: badge(for: section))
@@ -123,10 +129,17 @@ struct WorkspaceSidebar: View {
         .accessibilityLabel("Screens")
     }
 
-    /// Settings and the vault capsule, pinned under the screens. (Settings is also ⌘, from anywhere.)
+    /// Settings, the Debug Log and the vault capsule, pinned under the screens. (Settings is also ⌘, and the
+    /// Debug Log ⌥⌘L, from anywhere.)
     private var footer: some View {
         VStack(alignment: .leading, spacing: Space.s2Half) {
-            row(.settings)
+            VStack(alignment: .leading, spacing: Space.s1) {
+                row(.settings)
+                SidebarRow(item: .debugLog, count: 0, selected: false, focused: false) {
+                    openWindow(id: WindowID.debugLog)
+                }
+                .help("Debug Log (⌥⌘L)")
+            }
             StatusLine(
                 tone: vaultSession.state.statusTone, label: vaultSession.state.statusLabel,
                 detail: vaultSession.state.statusDetail)

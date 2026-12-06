@@ -3,7 +3,7 @@ import Foundation
 
 /// Which owner the Open Loops list shows.
 enum LoopSourceFilter: String, CaseIterable, Hashable, Sendable {
-    case all, local, reminders, luuna, mail
+    case all, local, reminders, luuna, mail, gmail
 
     /// The owner this filter keeps, or nil for every owner.
     var authority: LoopAuthority? {
@@ -13,6 +13,7 @@ enum LoopSourceFilter: String, CaseIterable, Hashable, Sendable {
         case .reminders: return .reminders
         case .luuna: return .luuna
         case .mail: return .mail
+        case .gmail: return .gmail
         }
     }
 
@@ -32,13 +33,24 @@ struct OpenLoopsFilter: Equatable, Sendable {
     /// A project slug as the owner states it; nil for every project.
     var project: String?
     var showDone = false
+    /// The Mail screen's split inbox. It is shown by its own tabs, so it is not part of `summary` or `isDefault`.
+    var mailSplit: MailSplit = .all
+    /// The Mail screen's search: words that must all appear in the subject or project, case and accents ignored.
+    var query = ""
 
     /// `loops` in their given order, keeping only those that pass every filter.
     func apply(to loops: [OpenLoop]) -> [OpenLoop] {
-        loops.filter { loop in
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        return loops.filter { loop in
             (source.authority.map { loop.authority == $0 } ?? true)
                 && (project.map { loop.project == $0 } ?? true)
                 && (showDone || !loop.isDoneInSource)
+                && mailSplit.keeps(loop)
+                && words.allSatisfy { word in
+                    [loop.title, loop.project ?? ""].contains {
+                        $0.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
+                    }
+                }
         }
     }
 
@@ -48,7 +60,12 @@ struct OpenLoopsFilter: Equatable, Sendable {
     }
 
     /// True when nothing is filtered out except done items.
-    var isDefault: Bool { self == OpenLoopsFilter() }
+    var isDefault: Bool {
+        var plain = self
+        plain.mailSplit = .all
+        plain.query = ""
+        return plain == OpenLoopsFilter()
+    }
 
     /// What a changed filter shows, in words ("Mail, project:alpha, done items included"); nil for the default.
     var summary: String? {
@@ -79,14 +96,14 @@ extension OpenLoop {
             return [isDoneInSource ? .reopen : .complete, .edit, .delete]
         case .reminders:
             return isDoneInSource ? [] : [.completeReminder]
-        case .luuna, .mail:
+        case .luuna, .mail, .gmail:
             return []
         }
     }
 
     /// The owner's dates as the source wrote them ("Due 2026-11-24 10:00"): the tooltip of the date line.
     var dateLines: [String] {
-        guard authority != .mail else { return [] }
+        guard !authority.isMail else { return [] }
         return [
             scheduled.map { "Scheduled \($0.raw)" },
             deadline.map { "Due \($0.raw)" },
@@ -97,7 +114,7 @@ extension OpenLoop {
     /// The owner's dates in the one format every row uses (`DueDateText`): "Due Nov 24", "Due Nov 26, 10:00 AM",
     /// "Scheduled Dec 2, 2027". Read from the owner's own date fields, never inferred.
     func dateWords(today: LocalDay, calendar: Calendar = .current) -> [String] {
-        guard authority != .mail else { return [] }
+        guard !authority.isMail else { return [] }
         let now = today.date(in: calendar) ?? Date()
         return [
             scheduled.map { Self.words("Scheduled", $0, today: now, calendar: calendar) },
@@ -134,6 +151,7 @@ extension LoopAuthority {
         case .reminders: return "Reminders"
         case .luuna: return "Luuna"
         case .mail: return "Mail"
+        case .gmail: return "Gmail"
         }
     }
 }

@@ -15,9 +15,9 @@ extension QuickPanelRoute {
         case .music: "Return to Home or open another view from the navigation list."
         case .monitor: "CPU, memory, network and processes, read live while this view is open."
         case .calendar: "Today's agenda and next event from Apple Calendar."
-        case .daily: "Today's note, the past week, Quick Notes and the inbox; add to them after a preview."
+        case .daily: "Today's note, the past week and the inbox; a, f or Return opens one in the note editor."
         case .usage: "Tokens and cost by agent and model, from each agent's own logs via agentctl."
-        case .board: "The selected Luuna project's board, read-only, in the runtime's own lanes."
+        case .board: "The selected Luuna project's board in the runtime's own lanes; n, e, x and o change tickets."
         }
     }
 

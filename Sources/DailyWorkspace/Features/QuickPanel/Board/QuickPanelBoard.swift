@@ -2,18 +2,61 @@ import AppKit
 import DailyCore
 import Foundation
 
-/// The Quick Panel Board screen's own state: the keyboard cursor and whether the ticket detail is open. The board,
-/// projects and ticket come from the same stores as Projects › Board (`LuunaWorkStore`, `LuunaStore`,
-/// `ProjectsStore`); nothing here is written to Luuna.
+/// The Quick Panel Board screen's own state: the keyboard cursor, whether the ticket detail is open, and a ticket
+/// change waiting for `y` or reporting why it failed. The board, projects and ticket come from the same stores as
+/// Projects › Board (`LuunaWorkStore`, `LuunaStore`, `ProjectsStore`). Ticket changes (approved 2026-12-05) go
+/// through `LuunaWorkStore` to `lu` and are shown only once the runtime has been read again.
 @MainActor
 final class QuickPanelBoard: ObservableObject {
     @Published var cursor = LuunaBoardCursor()
     @Published var showsDetail = false
+    /// A close or reopen asked for with x or o, waiting for y.
+    @Published var confirmation: QuickPanelBoardConfirmation?
+    /// Why the last ticket key did nothing or a change failed; cleared by the next Board key.
+    @Published var notice: String?
+    /// A ticket read or change is running; ticket keys wait for it.
+    @Published private(set) var isBusy = false
+    /// The running read or change, so a test can wait for it.
+    private(set) var work: Task<Void, Never>?
+    /// Opens a ticket document in the popup editor; tests replace it.
+    var present: @MainActor (QuickPanelNoteDocument) -> Void = { QuickPanelNotePopup.present($0) }
 
     func reset() {
         cursor = LuunaBoardCursor()
         showsDetail = false
+        confirmation = nil
+        notice = nil
     }
+
+    /// Runs one ticket read or change; false (and nothing runs) while another is running.
+    @discardableResult
+    func run(_ operation: @escaping @MainActor () async -> Void) -> Bool {
+        guard !isBusy else { return false }
+        isBusy = true
+        work = Task { [weak self] in
+            await operation()
+            self?.isBusy = false
+        }
+        return true
+    }
+}
+
+/// A close or reopen that waits for `y`, at the revision the Board read.
+struct QuickPanelBoardConfirmation: Equatable {
+    enum Change: Equatable {
+        case close, reopen
+
+        var verb: String { self == .close ? "Close" : "Reopen" }
+        var done: String { self == .close ? "Closed" : "Reopened" }
+    }
+
+    let change: Change
+    let ticketID: String
+    let revision: Int
+    /// The project the question was asked in; the change goes there even if the Board has moved on.
+    let binding: LuunaProjectBinding
+
+    var prompt: String { "\(change.verb) \(ticketID)? y to confirm, esc to cancel" }
 }
 
 /// A presentation-only selection of native cards. Search, keyboard movement and clicks share its indices.
@@ -43,7 +86,8 @@ struct QuickPanelBoardResults: LuunaBoardNavigation {
 }
 
 /// Keys for the Board screen: h/l lanes, j/k cards, gg/G first/last card, Return opens the ticket detail (Return,
-/// h or Esc closes it), [ and ] switch project. Every other key falls through to the panel.
+/// h or Esc closes it), [ and ] switch project; n, e, x and o create, edit, close and reopen tickets (x and o after
+/// y). Every other key falls through to the panel.
 extension QuickPanelController {
     var boardActive: Bool {
         currentRoute == .board && workspacePath == nil && sessionPage == nil && !aiPopup.isVisible
@@ -80,11 +124,8 @@ extension QuickPanelController {
             return true
         }
         let key = characters.count == 1 ? characters.first : nil
-        if board.showsDetail {
-            guard isReturn || keyCode == 53 || key == "h" else { return nil }
-            board.showsDetail = false
-            return true
-        }
+        if let handled = handleBoardChangeKey(key, keyCode: keyCode) { return handled }
+        if board.showsDetail { return closeBoardDetail(key, keyCode: keyCode) }
         if isReturn {
             openSelectedBoardCard()
             return true
@@ -102,12 +143,38 @@ extension QuickPanelController {
         return true
     }
 
+    /// While a close or reopen waits, y runs it, n or Esc cancels it and every other key is held back; otherwise n,
+    /// e, x and o start a ticket change. Any other key clears the last notice and continues.
+    private func handleBoardChangeKey(_ key: Character?, keyCode: UInt16) -> Bool? {
+        if board.confirmation != nil {
+            if key == "y" {
+                confirmBoardChange()
+            } else if key == "n" || keyCode == 53 {
+                board.confirmation = nil
+            }
+            return true
+        }
+        board.notice = nil
+        guard let key, let change = Self.boardChangeKeys[key] else { return nil }
+        change(self)
+        return true
+    }
+
+    /// Return, h or Esc closes the open ticket detail; other keys fall through.
+    private func closeBoardDetail(_ key: Character?, keyCode: UInt16) -> Bool? {
+        guard keyCode == 36 || keyCode == 76 || keyCode == 53 || key == "h" else { return nil }
+        board.showsDetail = false
+        return true
+    }
+
     /// A held h, j, k or l keeps moving through lanes and cards on the Board, as a press does; without this the
     /// repeat would reach the generic vim keys and move the list selection hidden under the Board. Other repeats
     /// (Return, g, brackets) are not board moves and fall through.
     func handleBoardRepeat(_ event: NSEvent) -> Bool? {
         let characters = event.charactersIgnoringModifiers ?? ""
-        guard ["h", "j", "k", "l"].contains(characters), !board.showsDetail else { return nil }
+        guard ["h", "j", "k", "l"].contains(characters), !board.showsDetail, board.confirmation == nil else {
+            return nil
+        }
         return handleBoardKey(keyCode: event.keyCode, characters: characters, modifiers: event.modifierFlags)
     }
 
@@ -168,12 +235,17 @@ extension QuickPanelController {
         model.projects.selectLuuna(LuunaProjectBinding(origin: model.luuna.origin, projectID: next))
     }
 
+    /// Footer hints, each naming what its key does here (mx-9666cd): ticket keys only while the Board can write, e/x/o
+    /// only for a selected ticket, and x or o by that ticket's native status.
     var boardHints: [(String, String)]? {
         guard boardActive, focusedPane != "command" else { return nil }
-        if board.showsDetail { return [("↵/h/esc", "Close detail"), ("q", "Hide")] }
-        return [
-            ("h/l", "Lanes"), ("j/k", "Cards"), ("↵", "Ticket"), ("[ ]", "Project"), ("r", "Refresh"),
-            ("1-0", "Panels"), ("q", "Hide"),
+        if let confirmation = board.confirmation {
+            return [("y", "\(confirmation.change.verb) ticket"), ("n/esc", "Cancel")]
+        }
+        let changes = boardChangeHints
+        if board.showsDetail { return changes + [("↵/h/esc", "Close detail"), ("q", "Hide")] }
+        return [("h/l", "Lanes"), ("j/k", "Cards"), ("↵", "Ticket")] + changes + [
+            ("[ ]", "Project"), ("r", "Refresh"), ("q", "Hide"),
         ]
     }
 }

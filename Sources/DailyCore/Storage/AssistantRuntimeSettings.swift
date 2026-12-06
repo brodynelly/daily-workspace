@@ -1,5 +1,19 @@
 import Foundation
 
+/// Where the Assistant's tool loop runs. `local` is the app's own hand-written loop; `luuna` (opt-in) hands the
+/// loop to Luuna's shared agent host while every tool still runs in the app.
+public enum AssistantEngine: String, Codable, CaseIterable, Sendable {
+    case local
+    case luuna
+
+    public var title: String {
+        switch self {
+        case .local: "This Mac (built in)"
+        case .luuna: "Luuna agent host"
+        }
+    }
+}
+
 /// How the Assistant's tool loop runs: limits, effort, retries, tool deadlines and result sizes, and which
 /// read-only tools it is offered. Saved as `assistantRuntime` in `settings.json` and editable in
 /// Settings → AI or by hand while the app is closed. Every value is clamped to a safe range, a missing or
@@ -21,6 +35,8 @@ public struct AssistantRuntimeSettings: Codable, Equatable, Sendable {
     public var maxToolResultBytes: Int
     /// Tool names the model is not offered, e.g. `["get_agenda"]`. Unknown names are ignored.
     public var disabledTools: [String]
+    /// Which loop answers chat turns and routines: `local` (default) or `luuna`. Restart drafts always run locally.
+    public var engine: AssistantEngine
 
     public static let defaultMaxToolRounds = 8
     public static let defaultMaxOutputTokens = 16_000
@@ -44,7 +60,8 @@ public struct AssistantRuntimeSettings: Codable, Equatable, Sendable {
         maxRetries: Int = AssistantRuntimeSettings.defaultMaxRetries,
         toolTimeoutSeconds: Double = AssistantRuntimeSettings.defaultToolTimeoutSeconds,
         maxToolResultBytes: Int = AssistantRuntimeSettings.defaultMaxToolResultBytes,
-        disabledTools: [String] = []
+        disabledTools: [String] = [],
+        engine: AssistantEngine = .local
     ) {
         self.maxToolRounds = maxToolRounds
         self.maxOutputTokens = maxOutputTokens
@@ -54,6 +71,7 @@ public struct AssistantRuntimeSettings: Codable, Equatable, Sendable {
         self.toolTimeoutSeconds = toolTimeoutSeconds
         self.maxToolResultBytes = maxToolResultBytes
         self.disabledTools = disabledTools
+        self.engine = engine
     }
 
     public init(from decoder: Decoder) throws {
@@ -70,7 +88,9 @@ public struct AssistantRuntimeSettings: Codable, Equatable, Sendable {
             maxRetries: value(Int.self, .maxRetries, fallback.maxRetries),
             toolTimeoutSeconds: value(Double.self, .toolTimeoutSeconds, fallback.toolTimeoutSeconds),
             maxToolResultBytes: value(Int.self, .maxToolResultBytes, fallback.maxToolResultBytes),
-            disabledTools: value([String].self, .disabledTools, fallback.disabledTools))
+            disabledTools: value([String].self, .disabledTools, fallback.disabledTools),
+            // An unknown engine name falls back to the built-in loop, never to Luuna.
+            engine: AssistantEngine(rawValue: value(String.self, .engine, fallback.engine.rawValue)) ?? .local)
         self = validated
     }
 

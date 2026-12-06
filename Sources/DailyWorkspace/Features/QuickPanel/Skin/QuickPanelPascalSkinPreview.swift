@@ -81,6 +81,11 @@ extension QuickPanelPascalSkin {
         if let runID = row.nativeRunID, let model = controller.model, model.luunaWork.selectedRunID == runID {
             runEvents(model)
         }
+        if let path = controller.markdownPreviewPath {
+            QuickPanelHairline()
+                .padding(.vertical, 2)
+            QuickPanelMarkdownFileView(path: path, vaultRoot: controller.model?.vaultSession.vault?.root)
+        }
     }
 
     /// The selected Luuna run's state and its latest events, as the runtime reports them.

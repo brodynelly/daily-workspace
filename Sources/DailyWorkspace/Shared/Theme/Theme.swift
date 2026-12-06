@@ -178,6 +178,9 @@ enum Metrics {
     static let sheetFormWidth: CGFloat = 480
     static let sheetReviewWidth: CGFloat = 640
     static let sheetComparisonWidth: CGFloat = 720
+    /// The Settings dialog: a floating sheet over the current screen.
+    static let settingsDialogWidth: CGFloat = 820
+    static let settingsDialogHeight: CGFloat = 640
 }
 
 /// Durations and easings (tokens-motion.css). Only functional motion: state colour changes and the
