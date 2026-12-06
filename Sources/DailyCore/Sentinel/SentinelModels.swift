@@ -60,7 +60,7 @@ public struct SentinelCandidate: Codable, Hashable, Sendable {
 
     public init(
         detector: String, area: SentinelArea, title: String, evidence: [SentinelEvidence],
-        severity: SentinelSeverity, stateKey: String
+        severity: SentinelSeverity, stateKey: String = ""
     ) {
         self.detector = detector
         self.area = area

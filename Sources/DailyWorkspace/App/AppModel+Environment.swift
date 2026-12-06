@@ -22,6 +22,7 @@ extension View {
             .environmentObject(model.assistantKey)
             .environmentObject(model.restarts)
             .environmentObject(model.feed)
+            .environmentObject(model.sentinel)
             .environmentObject(model.debugLog)
     }
 }
