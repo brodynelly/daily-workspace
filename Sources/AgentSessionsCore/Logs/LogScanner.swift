@@ -155,8 +155,10 @@ public final class LogScanner {
         var chunk = LogChunk()
         let end: Int64
         do {
-            end = try LogCursor.readLines(path: path, from: start, maxBytes: budget.maxBytesPerFile) { line in
-                guard !budget.expired else { return false }
+            end = try LogCursor.readLines(
+                path: path, from: start, maxBytes: budget.maxBytesPerFile,
+                deadlineNanoseconds: budget.deadlineNanoseconds
+            ) { line in
                 parser.consume(line, into: &chunk)
                 return true
             }
@@ -224,18 +226,29 @@ public final class LogScanner {
         guard FileIdentity.of(path: path) != nil else { return report }
         report.filesSeen = 1
         do {
-            var cursor = OpenCodeDatabaseReader.Cursor(text: try store.cursor(OpenCodeDatabaseReader.cursorSource))
+            var checkpoint = try store.openCodeCheckpoint()
+            // Replay the boundary millisecond. OpenCode can update a row twice within that millisecond
+            // or add a message with a smaller ID since the last scan.
+            var cursor = OpenCodeDatabaseReader.Cursor(
+                time: OpenCodeDatabaseReader.Cursor(text: checkpoint.position).time)
             let reader = OpenCodeDatabaseReader(path: path)
             let limit = 5000
             while true {
                 let (chunk, next) = try reader.read(after: cursor, limit: limit)
                 guard !chunk.records.isEmpty else { break }
-                report.inserted += try store.commit(
-                    chunk, cursorSource: OpenCodeDatabaseReader.cursorSource, cursor: next.text, nowMs: clock())
+                guard
+                    let committed = try store.commitOpenCodePage(
+                        chunk, endingAt: next, expected: checkpoint, nowMs: clock())
+                else {
+                    report.conflicts += 1
+                    break
+                }
+                report.inserted += committed.inserted
                 report.records += chunk.records.count
                 report.filesRead = 1
                 if chunk.records.count < limit || next == cursor { break }
                 cursor = next
+                checkpoint = committed.checkpoint
             }
         } catch {
             report.errors.append("opencode: \(error)")

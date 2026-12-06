@@ -54,7 +54,19 @@ final class SearchScopeTests: XCTestCase {
         XCTAssertEqual(search.results(for: "").map(\.path), ["only.md"])
         await search.refresh(root: nil)
         XCTAssertNil(search.index)
+        XCTAssertFalse(search.isScanning)
         XCTAssertTrue(search.results(for: "").isEmpty)
+    }
+
+    func testMissingOrUnauthorizedVaultReportsItsState() {
+        XCTAssertEqual(
+            SearchResultsSection.vaultStatus(.notConfigured)?.text,
+            "Choose your Obsidian vault folder to use notes.")
+        XCTAssertEqual(
+            SearchResultsSection.vaultStatus(.needsReauthorization)?.text,
+            "Choose the vault folder again to restore access.")
+        XCTAssertEqual(SearchResultsSection.vaultStatus(.unavailable("Folder moved"))?.text, "Folder moved")
+        XCTAssertNil(SearchResultsSection.vaultStatus(.available(URL(fileURLWithPath: "/vault"))))
     }
 
     func testBacklinksSkipExcludedNotes() throws {
@@ -128,6 +140,12 @@ final class SearchScopeTests: XCTestCase {
         XCTAssertEqual(SearchExcerpt.make(text: text, query: "HARBOUR"), "The word harbour is here.")
     }
 
+    func testExcerptHandlesBOMCRLFAndAnExactFrontMatterDelimiter() {
+        let note = "\u{FEFF}---\r\nfield: metadata\r\n---not a delimiter\r\n...\r\n# Heading\r\nFirst body line.\r\n"
+        XCTAssertEqual(SearchExcerpt.make(text: note, query: "metadata"), "First body line.")
+        XCTAssertEqual(SearchExcerpt.body(of: "---\n---\nBody text."), "Body text.")
+    }
+
     func testExcerptKeepsAMatchFarAlongALongLineInView() {
         let line = String(repeating: "lorem ipsum ", count: 20) + "needle at the end"
         let excerpt = SearchExcerpt.make(text: line, query: "needle")
@@ -139,10 +157,10 @@ final class SearchScopeTests: XCTestCase {
     func testIncompleteReadIsSaidNotHidden() {
         XCTAssertEqual(
             SearchResultsSection.incompleteText(1),
-            "1 folder or note could not be read, so results may be missing notes.")
+            "1 folder or note was skipped, so results may be missing notes.")
         XCTAssertEqual(
             SearchResultsSection.incompleteText(3),
-            "3 folders or notes could not be read, so results may be missing notes.")
+            "3 folders or notes were skipped, so results may be missing notes.")
     }
 
     // MARK: Fixture

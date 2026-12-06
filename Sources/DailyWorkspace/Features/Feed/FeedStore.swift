@@ -77,13 +77,10 @@ final class FeedStore: ObservableObject {
 
     /// Re-read feed.json and fetch every enabled source in parallel. A cancelled refresh changes nothing.
     func refresh() async {
-        guard !isRefreshing else { return }
-        if !canPersist { loadState() }
+        guard !isRefreshing, !Task.isCancelled else { return }
         let settingsRead = persistence.loadSettings()
-        settings = settingsRead.settings
-        settingsUnreadable = settingsRead.isUnreadable
         let started = now()
-        let sources = enabledSources
+        let sources = settingsRead.settings.sources.filter(\.enabled)
         let fetcher = fetcher
         isRefreshing = true
         let results = await withTaskGroup(of: (String, SourceObservation<[FeedEntry]>).self) { group in
@@ -96,6 +93,9 @@ final class FeedStore: ObservableObject {
         }
         isRefreshing = false
         guard !Task.isCancelled else { return }
+        if !canPersist { loadState() }
+        settings = settingsRead.settings
+        settingsUnreadable = settingsRead.isUnreadable
         apply(results, at: started, sources: sources)
     }
 

@@ -155,6 +155,22 @@ final class HookLatencyTests: XCTestCase {
         XCTAssertEqual((attributes[.posixPermissions] as? NSNumber)?.intValue, 0o600)
     }
 
+    func testScanRecoversTheLastQueuedEventWithoutAnotherHook() throws {
+        let paths = AgentPaths(home: home, stateDirectory: state)
+        var patch = SessionPatch(
+            agent: .claude, sessionID: "finished", stateSource: "hook", stateAtMicros: Clock.nowMicroseconds())
+        patch.state = .ended
+        let outcome = IngestOutcome(
+            patch: patch, event: "SessionEnd", channel: "hook", adapterVersion: nil, catchUpTranscript: nil)
+        XCTAssertTrue(Spool.write(outcome, to: paths.spool))
+
+        let result = try run(["scan", "--agent", "claude", "--json"], stdin: Data())
+        XCTAssertEqual(result.status, 0, String(decoding: result.stderr, as: UTF8.self))
+        XCTAssertEqual(Spool.count(paths.spool), 0)
+        let reader = try AgentStoreReader(paths: paths)
+        XCTAssertEqual(try reader.session(agent: .claude, sessionID: "finished")?.state, .ended)
+    }
+
     func testPostToolUseOnlyEndsAttention() throws {
         let reader = { try AgentStoreReader(paths: AgentPaths(home: self.home, stateDirectory: self.state)) }
         assertQuiet(try run(["hook", "claude"], stdin: hookInput("PostToolUse")), "PostToolUse with no store")

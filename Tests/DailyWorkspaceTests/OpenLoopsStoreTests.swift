@@ -149,6 +149,7 @@ final class OpenLoopsStoreTests: XCTestCase {
         reminderStore.authorization = .denied
         await reminders.refresh()
         XCTAssertEqual(store.observations[.reminders]?.state, .unauthorized)
+        XCTAssertTrue(store.loops(authority: .reminders).isEmpty)
         XCTAssertEqual(persistence.saveCount, 1, "Only the explicit add saved; the store never writes")
     }
 

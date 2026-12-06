@@ -122,6 +122,30 @@ final class LogCursorTests: XCTestCase {
         XCTAssertEqual(second.end, 60)
     }
 
+    func testInteractiveBudgetLeavesOverlongLineForTheUnlimitedScan() throws {
+        let long = String(repeating: "x", count: 128)
+        let url = try workspace.write("log.jsonl", lines: ["short", long, "next"])
+        var lines: [String] = []
+        let end = try LogCursor.readLines(
+            path: url.path, from: 0, maxBytes: 32, chunkSize: 8, deadlineNanoseconds: UInt64.max
+        ) { line in
+            lines.append(String(decoding: line, as: UTF8.self))
+            return true
+        }
+        XCTAssertEqual(lines, ["short"])
+        XCTAssertEqual(end, 6)
+        XCTAssertEqual(try read(url, from: end, chunkSize: 8).lines, [long, "next"])
+    }
+
+    func testExpiredDeadlineStopsBeforeTheFirstLine() throws {
+        let url = try workspace.write("log.jsonl", lines: ["one"])
+        let end = try LogCursor.readLines(path: url.path, from: 0, maxBytes: 20, deadlineNanoseconds: 0) { _ in
+            XCTFail("an expired scan must not parse input")
+            return true
+        }
+        XCTAssertEqual(end, 0)
+    }
+
     func testDeclinedLineIsNotConsumed() throws {
         let url = try workspace.write("log.jsonl", lines: ["one", "two", "three"])
         let first = try read(url, from: 0) { $0 != "two" }

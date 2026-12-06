@@ -226,7 +226,7 @@ final class LuunaAgentRecoveryTests: XCTestCase {
                     HostLine.toolCall("toolu_w", "create_note", input: createInput, park: "w1"),
                 ]
             case "tool_result": return [HostLine.toolResultOK(message.id)]
-            case "cancel": return [HostLine.cancelled(message.id)]
+            case "cancel": return [Self.cancelledTurn(message.id, turn: "t1", state: "cancelled_partial")]
             default: return []
             }
         }
@@ -245,6 +245,88 @@ final class LuunaAgentRecoveryTests: XCTestCase {
         XCTAssertEqual(tail.map(\.type), ["tool_result", "cancel"])
         XCTAssertEqual(tail.first?.object["park_token"] as? String, "w1")
         XCTAssertEqual(tail.last?.object["keep_partial"] as? Bool, true)
+    }
+
+    private nonisolated static func cancelledTurn(_ id: String, turn: String, state: String) -> String {
+        #"{"type":"cancelled","reply_to":"\#(id)","state":"idle","turn_id":"\#(turn)","turn_state":"\#(state)"}"#
+    }
+
+    private func stopBeforeSubmitReply(turnAlreadyFinished: Bool) async -> AssistantSession {
+        let stop = StopAfterSubmit()
+        let connector = StopAfterSubmitConnector(host: host, stop: stop)
+        let newEngine = LuunaAgentEngine(
+            credentials: engine.credentials, locator: FakeAgentSocketLocator(), connector: connector)
+        newEngine.runtimeConnection = engine.runtimeConnection
+        engine = newEngine
+        host.respond = { message in
+            let known = message.object["conversation_id"] as? String
+            switch message.type {
+            case "hello": return [HostLine.helloOK(message.id)]
+            case "open": return [HostLine.opened(message.id, known ?? (message.connection == 1 ? "c1" : "c2"))]
+            case "submit" where message.connection == 1 && !turnAlreadyFinished:
+                return [HostLine.accepted(message.id, "t1")]
+            case "submit":
+                let conversation = known ?? ""
+                let turn = message.connection == 1 ? "t1" : "t2"
+                return [
+                    HostLine.accepted(message.id, turn),
+                    HostLine.assistant(conversation, turn, [HostLine.text("Done.")], stop: "end_turn"),
+                    HostLine.turnFinished(conversation, turn),
+                ]
+            case "cancel":
+                return [
+                    turnAlreadyFinished
+                        ? HostLine.cancelled(message.id)
+                        : Self.cancelledTurn(message.id, turn: "t1", state: "cancelled")
+                ]
+            case "delete": return [HostLine.deleted(message.id)]
+            default: return []
+            }
+        }
+        let session = makeSession()
+        stop.session = session
+        await ask(session, "Stop before acceptance")
+        XCTAssertTrue(session.turns.isEmpty)
+        return session
+    }
+
+    func testStopBeforeTheSubmitReplyCancelsThatConversationBeforeItsNextTurn() async {
+        let session = await stopBeforeSubmitReply(turnAlreadyFinished: false)
+        await ask(session, "Follow up now")
+        let requests = host.messages.filter { ["open", "submit", "cancel"].contains($0.type) }
+        XCTAssertEqual(requests.map(\.type), ["open", "submit", "cancel", "open", "submit"])
+        XCTAssertEqual(host.messages("cancel").first?.object["conversation_id"] as? String, "c1")
+        XCTAssertEqual(host.messages("cancel").first?.connection, 1)
+        XCTAssertEqual(host.messages("open").last?.object["conversation_id"] as? String, "c1")
+        XCTAssertTrue(host.messages("delete").isEmpty)
+        XCTAssertEqual(session.turns.map(\.question), ["Follow up now"])
+    }
+
+    func testStopBeforeTheSubmitReplyDiscardsTheHostConversationIfTheTurnAlreadyFinished() async {
+        let session = await stopBeforeSubmitReply(turnAlreadyFinished: true)
+        await ask(session, "Follow up now")
+        await engine.deletion?.value
+
+        XCTAssertNil(host.messages("open").last?.object["conversation_id"])
+        XCTAssertEqual(host.messages("submit").last?.object["conversation_id"] as? String, "c2")
+        XCTAssertEqual(host.messages("delete").map { $0.object["conversation_id"] as? String }, ["c1"])
+        XCTAssertEqual(session.turns.map(\.question), ["Follow up now"])
+    }
+
+    func testLeavingAFiledChatKeepsTheSameLuunaConversationForReopening() async throws {
+        scriptAnswer()
+        let session = makeSession()
+        await ask(session, "First question")
+        let filed = try XCTUnwrap(session.archivedConversation())
+
+        session.leaveConversation()
+        XCTAssertTrue(session.turns.isEmpty)
+        XCTAssertNotEqual(session.conversationID, filed.id)
+        XCTAssertTrue(session.restore(filed), "same-context chat can resume against the original Luuna conversation")
+        await ask(session, "Follow up")
+
+        XCTAssertEqual(host.messages("open").last?.object["conversation_id"] as? String, "c1")
+        XCTAssertTrue(host.messages("delete").isEmpty)
     }
 
     func testClearingAChatDeletesLuunasCopy() async throws {
@@ -273,4 +355,41 @@ final class LuunaAgentRecoveryTests: XCTestCase {
 /// A count shared with a `@Sendable` closure in a test.
 private final class Counter: @unchecked Sendable {
     var value = 0
+}
+
+@MainActor
+private final class StopAfterSubmit {
+    weak var session: AssistantSession?
+
+    func stop() {
+        session?.stop()
+        session = nil
+    }
+}
+
+private struct StopAfterSubmitConnector: LuunaAgentConnecting {
+    let host: FakeLuunaAgentHost
+    let stop: StopAfterSubmit
+
+    func connect(to socketPath: String) async throws -> any LuunaAgentConnection {
+        StopAfterSubmitConnection(base: try await host.connect(to: socketPath), stop: stop)
+    }
+}
+
+private final class StopAfterSubmitConnection: LuunaAgentConnection {
+    let base: any LuunaAgentConnection
+    let stop: StopAfterSubmit
+
+    init(base: any LuunaAgentConnection, stop: StopAfterSubmit) {
+        self.base = base
+        self.stop = stop
+    }
+
+    func send(_ message: Data) async throws {
+        try await base.send(message)
+        if parseJSONObject(message)?["type"] as? String == "submit" { await stop.stop() }
+    }
+
+    func receive() async throws -> Data? { try await base.receive() }
+    func close() { base.close() }
 }

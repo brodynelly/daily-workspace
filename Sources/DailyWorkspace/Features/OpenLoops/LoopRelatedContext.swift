@@ -126,7 +126,7 @@ final class LoopRelatedContext: ObservableObject {
             RelatedMatch.rank(cached.notes, terms: terms, title: \.path, body: \.text)
                 .map { Note(path: $0.value.path, shared: $0.shared) }
         }.value
-        return .read(hits, missing: cached.complete ? nil : "Some notes could not be read, so matches may be missing.")
+        return .read(hits, missing: cached.complete ? nil : "Some notes were skipped, so matches may be missing.")
     }
 
     private func readTickets(bindings: [LuunaProjectBinding], work: LuunaWorkStore) async -> Read<Ticket> {

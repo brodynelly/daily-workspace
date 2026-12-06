@@ -36,13 +36,12 @@ final class LuunaWorkStore: ObservableObject {
     private var connection: LuunaConnection?
     private var projectID: String?
     private var generation = 0
-    private var connectionGeneration = 0
+    private var globalHomeGeneration = 0
     private var selectionGeneration = 0
     private var runSelectionGeneration = 0
 
-    private var refreshingGeneration: Int?
-    /// A ticket write finished while a refresh was in flight: that refresh may predate the write, so it runs again.
-    private var refreshAgain = false
+    /// A shared read survives cancellation of any one caller and is discarded when the store's context changes.
+    private var refreshTask: Task<Void, Never>?
 
     /// The connection reads use now, for `readTickets(projectID:)`.
     var currentConnection: LuunaConnection? { connection }
@@ -80,8 +79,8 @@ final class LuunaWorkStore: ObservableObject {
         runSelectionGeneration += 1
         follower.stop()
 
-        refreshingGeneration = nil
-        refreshAgain = false
+        refreshTask?.cancel()
+        refreshTask = nil
         isRefreshing = false
         board = LuunaObservation()
         tickets = LuunaObservation()
@@ -90,7 +89,7 @@ final class LuunaWorkStore: ObservableObject {
         selectedRunID = nil
         selectedRun = LuunaObservation()
         if connectionChanged {
-            connectionGeneration += 1
+            globalHomeGeneration += 1
             globalHome = LuunaObservation()
         }
         selectedTicketID = nil
@@ -117,28 +116,34 @@ final class LuunaWorkStore: ObservableObject {
     }
 
     func refresh() async {
-        guard await refreshOnce() else { return }
-        while refreshAgain, !Task.isCancelled {
-            refreshAgain = false
-            guard await refreshOnce() else { return }
+        if let refreshTask {
+            await refreshTask.value
+            return
         }
+        let generation = generation
+        let task = Task { [weak self] in
+            guard let self, generation == self.generation else { return }
+            await refreshOnce()
+            if generation == self.generation { refreshTask = nil }
+        }
+        refreshTask = task
+        await task.value
     }
 
-    /// After a ticket write: reads the board, tickets and the open ticket detail again from the runtime. A refresh
-    /// already in flight may predate the write, so it is asked to run once more instead.
+    /// After a ticket write, wait for a refresh started after the write and reread the open detail, if applicable.
+    /// An in-flight refresh may have captured the pre-write state, so do not count it as this read.
     func refreshAfterWrite(ticketID: String?) async {
-        if refreshingGeneration == generation {
-            refreshAgain = true
-        } else {
-            await refresh()
-        }
+        let generation = generation
+        await refreshTask?.value
+        guard generation == self.generation else { return }
+        await refresh()
+        guard generation == self.generation else { return }
         if let ticketID, ticketID == selectedTicketID { await refreshSelectedTicket() }
     }
 
-    /// One read of the project's board, tickets, Home and runs. False when one was already in flight.
-    private func refreshOnce() async -> Bool {
+    /// One read of the project's board, tickets, Home and runs.
+    private func refreshOnce() async {
         let generation = generation
-        guard refreshingGeneration != generation else { return false }
         guard let connection, let projectID else {
             let state: LuunaReadState = connection == nil ? .unauthorized : .unavailable(.notChecked)
             board.recordFailure(state, at: now())
@@ -146,13 +151,11 @@ final class LuunaWorkStore: ObservableObject {
             home.recordFailure(state, at: now())
             runs.recordFailure(state, at: now())
 
-            return true
+            return
         }
-        refreshingGeneration = generation
         isRefreshing = true
         defer {
             if generation == self.generation {
-                refreshingGeneration = nil
                 isRefreshing = false
             }
         }
@@ -162,7 +165,7 @@ final class LuunaWorkStore: ObservableObject {
         async let runResult = read { try await $0.runs(projectID, connection) }
 
         let (newBoard, newTickets, newHome, newRuns) = await (boardResult, ticketResult, homeResult, runResult)
-        guard generation == self.generation, !Task.isCancelled else { return false }
+        guard generation == self.generation, !Task.isCancelled else { return }
         if let newBoard {
             record(
                 newBoard.flatMap { boardForProject($0, projectID) }, in: \.board,
@@ -183,12 +186,12 @@ final class LuunaWorkStore: ObservableObject {
                     list.allSatisfy { $0.projectID == projectID } ? .success(list) : .failure(.undecodable)
                 }, in: \.runs, state: { $0.isEmpty ? .empty : .populated })
         }
-        return true
     }
 
     /// Reads all-project native Home without requiring a selected project.
     func refreshGlobalHome() async {
-        let generation = connectionGeneration
+        globalHomeGeneration += 1
+        let generation = globalHomeGeneration
         guard let connection else {
             globalHome.recordFailure(.unauthorized, at: now())
             return
@@ -196,7 +199,7 @@ final class LuunaWorkStore: ObservableObject {
         let result: Result<LuunaHome, LuunaReadFailure>? = await read {
             try await $0.homeAll(connection)
         }
-        guard generation == connectionGeneration, !Task.isCancelled, let result else { return }
+        guard generation == globalHomeGeneration, !Task.isCancelled, let result else { return }
         record(
             result, in: \.globalHome,
             state: {
@@ -206,8 +209,9 @@ final class LuunaWorkStore: ObservableObject {
 
     func refreshSelectedTicket() async {
         let generation = generation
-        let selection = selectionGeneration
         guard let connection, let projectID, let ticketID = selectedTicketID else { return }
+        selectionGeneration += 1
+        let selection = selectionGeneration
         let result: Result<LuunaTicketRecord, LuunaReadFailure>? = await read {
             try await $0.showTicket(ticketID, connection)
         }
@@ -221,8 +225,9 @@ final class LuunaWorkStore: ObservableObject {
     }
     func refreshSelectedRun() async {
         let generation = generation
-        let selection = runSelectionGeneration
         guard let connection, let projectID, let runID = selectedRunID else { return }
+        runSelectionGeneration += 1
+        let selection = runSelectionGeneration
         let result: Result<LuunaRunRecord, LuunaReadFailure>? = await read {
             try await $0.run(runID, connection)
         }

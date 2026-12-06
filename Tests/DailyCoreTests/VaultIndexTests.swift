@@ -36,4 +36,19 @@ final class VaultIndexTests: XCTestCase {
         XCTAssertEqual(index.unreadableNotes, ["bad.md"])
         XCTAssertEqual(index.traversal.skipped(.symlink), 1)
     }
+
+    func testOversizedNoteMakesAnOtherwiseReadableIndexIncomplete() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data("small".utf8).write(to: root.appendingPathComponent("small.md"))
+        try Data("over the limit".utf8).write(to: root.appendingPathComponent("large.md"))
+
+        let index = VaultIndex.scan(root: root, scope: .standard, maxFileSize: 5)
+        XCTAssertEqual(index.notes.map(\.path), ["small.md"])
+        XCTAssertEqual(index.oversizedNotes, ["large.md"])
+        XCTAssertEqual(index.skippedUnreadable, 0)
+        XCTAssertEqual(index.skippedCount, 1)
+        XCTAssertFalse(index.isComplete)
+    }
 }

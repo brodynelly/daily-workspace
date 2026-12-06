@@ -28,6 +28,34 @@ final class AgentVaultChangesTests: XCTestCase {
 
     private let chat = AgentRunContext(origin: "chat", conversationID: nil)
 
+    func testCancelledWorkDoesNotEnterTheVaultOrMemoryWrite() async throws {
+        let changes = makeChanges()
+        let memoryFolder = try makeTemporaryVault(self)
+        let memory = AgentMemory(root: memoryFolder)
+        let workspace = WorkspaceAgent(changes: changes, memory: { memory }, settings: { AgentSettings() })
+        let run = chat
+        let task = Task { @MainActor in
+            do {
+                _ = try await workspace.propose(.create(path: "00-inbox/x.md", text: "x"), summary: "", run: run)
+                XCTFail("the cancelled proposal should throw")
+            } catch is CancellationError {
+            } catch {
+                XCTFail("unexpected proposal error: \(error)")
+            }
+            do {
+                _ = try await workspace.memory(.create(path: "/memories/x.md", text: "x"))
+                XCTFail("the cancelled memory command should throw")
+            } catch is CancellationError {
+            } catch {
+                XCTFail("unexpected memory error: \(error)")
+            }
+        }
+        task.cancel()
+        await task.value
+        XCTAssertTrue(changes.changes.isEmpty)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: memoryFolder.path), [])
+    }
+
     func testNewNotesInAnAutoApplyFolderAreWrittenAtOnce() throws {
         let changes = makeChanges()
         var wrote = 0

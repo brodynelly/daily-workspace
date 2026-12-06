@@ -57,6 +57,28 @@ final class FeedParserTests: XCTestCase {
         XCTAssertEqual(entry.published, ISO8601DateFormatter().date(from: "2026-11-30T08:00:00Z"))
     }
 
+    func testAtomSummaryTakesPrecedenceInEitherOrder() throws {
+        let atom = """
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry><title>One</title><content>Body one</content><summary>Summary one</summary></entry>
+              <entry><title>Two</title><summary>Summary two</summary><content>Body two</content></entry>
+              <entry><title>Three</title><summary> </summary><content>Body three</content></entry>
+            </feed>
+            """
+        let entries = try FeedParser.parse(Data(atom.utf8), sourceID: "a").entries
+        XCTAssertEqual(entries.map(\.summary), ["Summary one", "Summary two", "Body three"])
+    }
+
+    func testRSSDescriptionTakesPrecedenceOverEncodedContent() throws {
+        let rss = """
+            <rss xmlns:c="http://purl.org/rss/1.0/modules/content/"><channel><item>
+              <title>One</title><c:encoded>Full body</c:encoded><description>Short description</description>
+            </item></channel></rss>
+            """
+        let entries = try FeedParser.parse(Data(rss.utf8), sourceID: "r").entries
+        XCTAssertEqual(entries.map(\.summary), ["Short description"])
+    }
+
     func testNamespacePrefixesDoNotMatterButForeignElementsAreIgnored() throws {
         let atom = """
             <a:feed xmlns:a="http://www.w3.org/2005/Atom" xmlns:m="http://search.yahoo.com/mrss/">
@@ -186,6 +208,46 @@ final class FeedRankerTests: XCTestCase {
                 entry("abc-copy", "Video", hoursAgo: 3, link: "https://youtube.com/watch?v=abc"),
             ], sources: [news])
         XCTAssertEqual(ranked.map(\.id), ["abc", "xyz"])
+    }
+
+    func testEscapedSeparatorsAndNondefaultPortsKeepStoriesDistinct() {
+        let ranker = FeedRanker(interests: [], now: now)
+        let ranked = ranker.rank(
+            [
+                entry("encoded-query", "Story", hoursAgo: 1, link: "https://example.com/a?topic=a%26page%3D2"),
+                entry("two-query-items", "Story", hoursAgo: 2, link: "https://example.com/a?topic=a&page=2"),
+                entry("encoded-path", "Story", hoursAgo: 3, link: "https://example.com/a%2Fb"),
+                entry("two-path-segments", "Story", hoursAgo: 4, link: "https://example.com/a/b"),
+                entry("other-port", "Story", hoursAgo: 5, link: "https://example.com:8080/a/b"),
+                entry("default-port-copy", "Story", hoursAgo: 6, link: "https://example.com:443/a/b"),
+            ], sources: [news])
+        XCTAssertEqual(
+            ranked.map(\.id), ["encoded-query", "two-query-items", "encoded-path", "two-path-segments", "other-port"])
+    }
+
+    func testQueriesIgnoreTrackingAndKeepRepeatedNameOrder() {
+        let ranker = FeedRanker(interests: [], now: now)
+        let ranked = ranker.rank(
+            [
+                entry("original", "Story", hoursAgo: 1, link: "https://example.com/a?p=3&tag=one&tag=two"),
+                entry("reversed", "Story", hoursAgo: 2, link: "https://example.com/a?p=3&tag=two&tag=one"),
+                entry("copy", "Story", hoursAgo: 3, link: "https://example.com/a?tag=one&tag=two&p=3&%75tm_source=x"),
+            ], sources: [news])
+        XCTAssertEqual(ranked.map(\.id), ["original", "reversed"])
+    }
+
+    func testUnreservedEscapesNormalizeBeforeSortingRepeatedNames() {
+        let ranker = FeedRanker(interests: [], now: now)
+        let ranked = ranker.rank(
+            [
+                entry("original", "Story", hoursAgo: 1, link: "https://example.com/e?tag=one&%74ag=two&q=a"),
+                entry("copy", "Story", hoursAgo: 2, link: "https://example.com/%65?q=%61&tag=one&tag=two"),
+                entry("reversed", "Story", hoursAgo: 3, link: "https://example.com/e?%74ag=two&tag=one&q=a"),
+                entry("raw-plus", "Story", hoursAgo: 4, link: "https://example.com/e?q=a+b"),
+                entry("escaped-plus", "Story", hoursAgo: 5, link: "https://example.com/e?q=a%2Bb"),
+                entry("escape-case-copy", "Story", hoursAgo: 6, link: "https://example.com/e?q=a%2bb"),
+            ], sources: [news])
+        XCTAssertEqual(ranked.map(\.id), ["original", "reversed", "raw-plus", "escaped-plus"])
     }
 
     func testRankingIsDeterministicForTies() {

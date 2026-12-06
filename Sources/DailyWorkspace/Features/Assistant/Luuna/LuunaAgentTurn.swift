@@ -20,6 +20,8 @@ final class LuunaAgentTurn {
     var token = ""
     private var sealKey = Data()
     private(set) var conversationID = ""
+    /// Luuna may have committed the submission even before it sends its accepted reply.
+    private var mayHaveSubmitted = false
     var turnID: String?
     var outcome: AssistantSession.LoopOutcome
     var reconnects = 0
@@ -73,7 +75,9 @@ final class LuunaAgentTurn {
         if opened.active {
             // A turn of this chat outlived its run here (the app quit, or the cancel never arrived), and the app
             // kept nothing from it. A plain cancel makes Luuna drop it from what it replays too (amendment A3).
-            _ = try await client?.request(.cancel(conversationID: conversationID))
+            guard let client else { throw LuunaAgentLinkError.dropped }
+            let reply = try await client.request(.cancel(conversationID: conversationID))
+            guard case .cancelled = reply else { throw LuunaAgentEngine.failure(reply) }
         }
         try Task.checkCancellation()
         try await resilient { try await self.submit() }
@@ -94,7 +98,7 @@ final class LuunaAgentTurn {
     @discardableResult
     func abandon() -> Task<Void, Never>? {
         let keepPartial = outcome.changedSomething
-        let unsettled = !finished && turnID != nil && !conversationID.isEmpty
+        let unsettled = !finished && mayHaveSubmitted && !conversationID.isEmpty
         // Until Luuna confirms it kept the completed part, the change counts as possibly lost on its side.
         if unsettled, keepPartial { engine.expectPartialCancel(self) }
         guard let client else { return nil }
@@ -105,19 +109,36 @@ final class LuunaAgentTurn {
         }
         let conversation = conversationID
         let key = self.key
-        var results: [LuunaAgentOutbound] = []
+        let submittedTurn = turnID
+        let results: [LuunaAgentOutbound]
         if keepPartial {
-            for id in latest.keys.sorted() where !acknowledged.contains(id) {
-                guard let call = latest[id], let result = engine.answer(for: id, in: conversation) else { continue }
-                results.append(toolResultMessage(result, for: call))
+            results = latest.keys.sorted().compactMap { id in
+                guard !acknowledged.contains(id), let call = latest[id],
+                    let result = engine.answer(for: id, in: conversation)
+                else { return nil }
+                return toolResultMessage(result, for: call)
             }
+        } else {
+            results = []
         }
         let engine = self.engine
-        return Task { @MainActor in
-            for message in results { _ = try? await client.send(message) }
-            let reply = try? await client.request(.cancel(conversationID: conversation, keepPartial: keepPartial))
-            if keepPartial, case .cancelled? = reply { engine.confirmPartialCancel(key, in: conversation) }
-            client.close()
+        return engine.scheduleAbandon(for: key) {
+            defer { client.close() }
+            let reply = try? await AgentDeadline.run(seconds: 5) {
+                for message in results { _ = try? await client.send(message) }
+                try Task.checkCancellation()
+                return try await client.request(.cancel(conversationID: conversation, keepPartial: keepPartial))
+            }
+            if case .cancelled("idle", let stoppedTurn, let stoppedState)? = reply,
+                let stoppedTurn, !stoppedTurn.isEmpty, submittedTurn == nil || submittedTurn == stoppedTurn,
+                stoppedState == (keepPartial ? "cancelled_partial" : "cancelled")
+            {
+                if keepPartial { engine.confirmPartialCancel(key, in: conversation) }
+            } else if !keepPartial, engine.luunaConversation(for: key) == conversation {
+                // A cancelled reply with no affected turn can mean the host finished it but the app dropped it.
+                // Rotate the conversation to avoid hidden replay or a late cancel targeting a follow-up.
+                engine.discard(key, preservingNotice: true)
+            }
         }
     }
 
@@ -202,13 +223,25 @@ final class LuunaAgentTurn {
 
     private func submit() async throws {
         guard let client else { throw LuunaAgentLinkError.dropped }
+        try Task.checkCancellation()
         // The same request id on a resubmit after a reconnect: Luuna answers `duplicate` with the same turn.
         // A note about changes a failed earlier answer made goes first, sent to Luuna only (`carriedNotice`). It is
         // kept until a turn carrying it is kept by Luuna: a turn that fails or is cancelled is dropped from replay.
         let note = engine.carriedNotice(for: key).map { [AgentContentBlock.text($0).raw] } ?? []
-        let reply = try await client.request(
-            .submit(conversationID: conversationID, requestID: requestID, content: note + run.opening.content))
-        guard case .accepted(let turnID, let duplicate) = reply else { throw LuunaAgentEngine.failure(reply) }
+        let alreadyUncertain = mayHaveSubmitted
+        mayHaveSubmitted = true
+        let reply: LuunaAgentReply
+        do {
+            reply = try await client.request(
+                .submit(conversationID: conversationID, requestID: requestID, content: note + run.opening.content))
+        } catch LuunaAgentLinkError.messageTooLarge {
+            mayHaveSubmitted = alreadyUncertain
+            throw LuunaAgentLinkError.messageTooLarge
+        }
+        guard case .accepted(let turnID, let duplicate) = reply else {
+            mayHaveSubmitted = alreadyUncertain
+            throw LuunaAgentEngine.failure(reply)
+        }
         self.turnID = turnID
         // A duplicate while the conversation was idle at the reconnect's `open`: the turn ended while away and no
         // event for it will come, so it is read back from `history` instead of waited for.

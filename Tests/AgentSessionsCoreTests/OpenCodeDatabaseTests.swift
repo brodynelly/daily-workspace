@@ -95,6 +95,66 @@ final class OpenCodeDatabaseTests: XCTestCase {
         XCTAssertEqual(session.updatedMs, created + 30, "activity is the newest message, not the scan time")
     }
 
+    func testRescanRevisitsAllMessagesAtThePreviousWatermark() throws {
+        let stamp = created + 10
+        try openCode.message(
+            "m2", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 20))
+        let scanner = LogScanner(store: try workspace.store(), paths: workspace.paths)
+        XCTAssertEqual(scanner.scan(agents: [.opencode]).inserted, 1)
+
+        try openCode.message(
+            "m2", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 50))
+        try openCode.message(
+            "m1", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 30))
+        XCTAssertEqual(scanner.scan(agents: [.opencode]).inserted, 2)
+        XCTAssertEqual(scanner.scan(agents: [.opencode]).inserted, 0)
+        let records = try workspace.reader().usage(fromMs: 0).sorted { $0.responseKey < $1.responseKey }
+        XCTAssertEqual(records.map(\.responseKey), ["msg:m1", "msg:m2"])
+        XCTAssertEqual(records.map(\.usage.output), [35, 55])
+    }
+
+    func testConcurrentReplayCannotOverwriteTheCommitAtTheSameWatermark() throws {
+        let store = try workspace.store()
+        let otherStore = try workspace.store()
+        let stamp = created + 10
+        try openCode.message(
+            "m2", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 20))
+        let scanner = LogScanner(store: store, paths: workspace.paths)
+        XCTAssertEqual(scanner.scan(agents: [.opencode]).inserted, 1)
+
+        let checkpoint = try store.openCodeCheckpoint()
+        let older = try reader.read(after: .init(time: stamp))
+        try openCode.message(
+            "m2", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 50))
+        let newer = try reader.read(after: .init(time: stamp))
+        let committed = try XCTUnwrap(
+            try otherStore.commitOpenCodePage(newer.chunk, endingAt: newer.cursor, expected: checkpoint, nowMs: stamp))
+        XCTAssertEqual(committed.checkpoint.position, checkpoint.position)
+        XCTAssertNotEqual(committed.checkpoint.revision, checkpoint.revision)
+        XCTAssertNil(
+            try store.commitOpenCodePage(older.chunk, endingAt: older.cursor, expected: checkpoint, nowMs: stamp))
+        XCTAssertEqual(try workspace.reader().usage(fromMs: 0).first?.usage.output, 55)
+    }
+
+    func testBoundaryReplayDoesNotMoveAnExistingLegacyWatermarkBackwards() throws {
+        let store = try workspace.store()
+        let stamp = created + 10
+        let watermark = "\(stamp):m2"
+        try store.database.prepare("INSERT INTO db_cursor(source, cursor) VALUES (?, ?)")
+            .run([.text(OpenCodeDatabaseReader.cursorSource), .text(watermark)])
+        let legacy = try store.openCodeCheckpoint()
+        XCTAssertNil(legacy.revision)
+        try openCode.message(
+            "m1", session: "ses_root", created: created, updated: stamp, data: OpenCodeFixture.assistant(output: 20))
+        let page = try reader.read(after: .init(time: stamp), limit: 1)
+
+        let committed = try XCTUnwrap(
+            try store.commitOpenCodePage(page.chunk, endingAt: page.cursor, expected: legacy, nowMs: stamp))
+        XCTAssertEqual(committed.inserted, 1)
+        XCTAssertEqual(try store.cursor(OpenCodeDatabaseReader.cursorSource), watermark)
+        XCTAssertNotNil(try store.openCodeCheckpoint().revision)
+    }
+
     func testMissingDatabaseIsNotAnError() throws {
         let empty = try TempWorkspace()
         let report = LogScanner(store: try empty.store(), paths: empty.paths).scan(agents: [.opencode])

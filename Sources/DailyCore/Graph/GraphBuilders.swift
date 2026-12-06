@@ -6,7 +6,7 @@ import Foundation
 public enum ExpertiseGraphBuilder {
     /// Two records need at least this many shared salient terms to be joined.
     public static let minimumSharedTerms = 2
-    /// Each record keeps at most this many term edges (its strongest), so a large corpus stays readable.
+    /// Each record nominates at most this many of its strongest term edges. Either end can keep an edge.
     public static let maximumTermEdgesPerRecord = 4
     /// Salient terms kept per record.
     public static let termsPerRecord = 8
@@ -150,24 +150,30 @@ public enum ExpertiseGraphBuilder {
     static func termEdges(_ records: [LuunaMemoryRecord]) -> [KnowledgeGraph.Edge] {
         let salient = salientTerms(records)
         var candidates: [KnowledgeGraph.Edge] = []
+        var candidatesByRecord: [String: [Int]] = [:]
         for (index, first) in records.enumerated() {
             let firstTerms = Set(salient[first.id] ?? [])
             for second in records[(index + 1)...] where second.id != first.id {
                 let shared = firstTerms.intersection(salient[second.id] ?? []).sorted()
                 guard shared.count >= minimumSharedTerms else { continue }
+                let candidate = candidates.count
+                candidatesByRecord[first.id, default: []].append(candidate)
+                candidatesByRecord[second.id, default: []].append(candidate)
                 candidates.append(
                     KnowledgeGraph.Edge(
                         from: first.id, to: second.id, kind: .terms, label: shared.joined(separator: ", "),
                         weight: Double(shared.count)))
             }
         }
-        // Keep an edge when it is among the strongest few of either end.
+        // Each endpoint sorts only its own candidates. Their insertion order breaks exact ties.
         var kept = Set<KnowledgeGraph.Edge>()
-        for record in records {
-            let strongest = candidates.filter { $0.touches(record.id) }
-                .sorted { $0.weight != $1.weight ? $0.weight > $1.weight : $0.label < $1.label }
-                .prefix(maximumTermEdgesPerRecord)
-            kept.formUnion(strongest)
+        for indices in candidatesByRecord.values {
+            let strongest = indices.sorted {
+                let lhs = candidates[$0]
+                let rhs = candidates[$1]
+                return lhs.weight != rhs.weight ? lhs.weight > rhs.weight : lhs.label < rhs.label
+            }.prefix(maximumTermEdgesPerRecord)
+            kept.formUnion(strongest.lazy.map { candidates[$0] })
         }
         return candidates.filter(kept.contains)
     }

@@ -346,6 +346,63 @@ extension QuickPanelBoardTicketTests {
 
 /// The new-ticket popup text, and what an edit sends from its text.
 extension QuickPanelBoardTicketTests {
+    func testDelayedReadDoesNotPresentAfterLeavingOrRefilteringBoard() async throws {
+        for key in ["e", "x"] {
+            let work = SnapshotLuuna.workReader()
+            work.set("tickets", Result<[LuunaTicketRecord], LuunaReadFailure>.success([]))
+            let setup = await makePanel(work: work)
+            let panel = setup.panel
+            panel.currentRoute = .board
+            press(panel, "ll")
+
+            let gate = work.hold("showTicket")
+            press(panel, key)
+            try await gate.waitForArrival()
+            if key == "e" {
+                panel.navigate(to: .home)
+            } else {
+                panel.query = "Screen snapshot harness"
+            }
+            gate.open()
+            await panel.board.work?.value
+            XCTAssertTrue(setup.opened.documents.isEmpty, key)
+            XCTAssertNil(panel.board.confirmation, key)
+            XCTAssertTrue(setup.writer.calls.isEmpty, key)
+        }
+    }
+
+    func testConfirmedWriteFinishesWithoutPresentingOnAnotherRoute() async throws {
+        let setup = await makePanel()
+        let panel = setup.panel
+        panel.currentRoute = .board
+        let gate = setup.writer.hold("close")
+        defer { gate.open() }
+        press(panel, "xy")
+        try await gate.waitForArrival()
+        panel.navigate(to: .home)
+        gate.open()
+
+        await panel.board.work?.value
+        XCTAssertEqual(setup.writer.calls.map(\.command), ["close"])
+        XCTAssertEqual(setup.writer.calls.first?.ticketID, "tkt_5d4c3b2a1f0e")
+        XCTAssertNil(panel.toastMessage)
+        XCTAssertNil(panel.board.notice)
+    }
+
+    func testCloseReplyForADifferentTicketIsNotConfirmed() async {
+        let setup = await makePanel()
+        let panel = setup.panel
+        panel.currentRoute = .board
+        setup.writer.script(
+            "close", .success(FakeLuunaTicketWriter.ticket("tkt_wrong0000000", revision: 3, status: "closed")))
+        press(panel, "xy")
+        await panel.board.work?.value
+
+        XCTAssertEqual(setup.writer.calls.first?.ticketID, "tkt_5d4c3b2a1f0e")
+        XCTAssertNil(panel.toastMessage)
+        XCTAssertTrue(panel.board.notice?.contains("Luuna did not confirm it") == true)
+    }
+
     func testNewTicketTextSplitsAtTheLastCriteriaHeadingAndKeepsItemsAsTyped() throws {
         let text = QuickPanelTicketText.compose(intent: "Why\n\n- not a criterion", criteria: ["One", "Two"])
         XCTAssertEqual(text, "Why\n\n- not a criterion\n\n## Acceptance criteria\n\n- One\n- Two\n")

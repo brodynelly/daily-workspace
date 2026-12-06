@@ -35,35 +35,54 @@ enum ChildProcess {
             close(fds[0])
             return nil
         }
-        let (data, complete) = drain(fds[0], pid: pid, deadline: Date().addingTimeInterval(timeout), maxBytes: maxBytes)
+        let deadline = (DispatchTime.now() + max(0, timeout)).uptimeNanoseconds
+        let data = drain(fds[0], deadline: deadline, maxBytes: maxBytes)
         close(fds[0])
-        var status: Int32 = 0
-        while waitpid(pid, &status, 0) < 0, errno == EINTR {}
-        guard complete, status & 0x7F == 0 else { return nil }
+        guard let data else {
+            terminate(pid)
+            return nil
+        }
+        guard let status = reap(pid, deadline: deadline), status & 0x7F == 0 else { return nil }
         return Output(status: (status >> 8) & 0xFF, data: data)
     }
 
-    /// Reads until EOF; on timeout or overflow kills the child and reports the output incomplete.
-    private static func drain(_ descriptor: Int32, pid: pid_t, deadline: Date, maxBytes: Int) -> (Data, Bool) {
+    /// A helper can close stdout before it exits. Reaping shares the read deadline.
+    private static func reap(_ pid: pid_t, deadline: UInt64) -> Int32? {
+        var status: Int32 = 0
+        while true {
+            let waited = waitpid(pid, &status, WNOHANG)
+            if waited == pid { return status }
+            if waited < 0, errno != EINTR { return nil }
+            guard DispatchTime.now().uptimeNanoseconds < deadline else {
+                terminate(pid)
+                return nil
+            }
+            if waited == 0 { usleep(1_000) }
+        }
+    }
+
+    private static func terminate(_ pid: pid_t) {
+        kill(pid, SIGKILL)
+        while waitpid(pid, nil, 0) < 0, errno == EINTR {}
+    }
+
+    private static func drain(_ descriptor: Int32, deadline: UInt64, maxBytes: Int) -> Data? {
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 1 << 16)
         while true {
+            let now = DispatchTime.now().uptimeNanoseconds
+            guard now < deadline else { return nil }
             var poller = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
-            let waitMs = Int32(max(0, min(deadline.timeIntervalSinceNow, 3600)) * 1000)
+            let remaining = min(deadline - now, 3_600_000_000_000)
+            let waitMs = Int32((remaining + 999_999) / 1_000_000)
             let ready = poll(&poller, 1, waitMs)
             if ready < 0, errno == EINTR { continue }
-            guard ready > 0 else {
-                kill(pid, SIGKILL)
-                return (data, false)
-            }
+            guard ready > 0 else { return nil }
             let count = read(descriptor, &buffer, buffer.count)
             if count < 0, errno == EINTR { continue }
-            guard count > 0 else { return (data, count == 0) }
+            guard count > 0 else { return count == 0 ? data : nil }
+            guard count <= maxBytes - data.count else { return nil }
             data.append(contentsOf: buffer[0..<count])
-            if data.count > maxBytes {
-                kill(pid, SIGKILL)
-                return (data, false)
-            }
         }
     }
 }

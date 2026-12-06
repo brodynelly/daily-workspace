@@ -24,7 +24,10 @@ extension QuickPanelController {
     func fileSavedChats(from model: AppModel) {
         // Delete all history also removes the copies this panel holds.
         aiPopup.chats.removeAll { model.conversationArchive.wasDeleted($0) }
+        let filedAt = Dictionary(uniqueKeysWithValues: aiPopup.chats.map { ($0.id, $0.archivedAt) })
         for chat in model.conversationArchive.conversations where chat.id != model.assistant.conversationID {
+            // A failed archive save leaves the old disk version available. Keep any newer in-memory copy.
+            if let newer = filedAt[chat.id], newer >= chat.archivedAt { continue }
             aiPopup.file(chat)
         }
     }
@@ -34,10 +37,15 @@ extension QuickPanelController {
     func fileCurrentChat() -> Bool {
         guard let model, !model.assistant.isStreaming else { return false }
         let assistant = model.assistant
-        if let current = assistant.archivedConversation() { aiPopup.file(current) }
+        let current = assistant.archivedConversation()
+        if let current { aiPopup.file(current) }
         // Routines save while the panel is closed, so pick up what the archive gained since.
         fileSavedChats(from: model)
-        assistant.clear()
+        if current != nil {
+            assistant.leaveConversation()
+        } else {
+            assistant.clear()
+        }
         return true
     }
 

@@ -185,8 +185,8 @@ final class GmailAccount: ObservableObject {
             let listed = try await client.listIDs()
             var loops: [OpenLoop] = []
             var failed = 0
-            for id in listed.ids {
-                guard let message = try? await client.message(id) else {
+            for message in await client.messages(listed.ids) {
+                guard let message else {
                     failed += 1
                     continue
                 }

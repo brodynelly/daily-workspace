@@ -136,15 +136,26 @@ public final class AgentStore {
         try database.transaction { try insertUsageInTransaction(records, replace: replace, logFileID: logFileID) }
     }
 
+    private static let usageColumns = [
+        "session_id", "is_sidechain", "subagent_id", "provider", "model", "ts_ms", "input", "cache_read",
+        "cache_write_short", "cache_write_long", "output", "reasoning", "speed", "tier", "reported_cost_usd",
+        "log_file_id",
+    ]
+    private static let insertUsageSQL = """
+        INSERT INTO usage_event(agent, response_key, \(usageColumns.joined(separator: ", ")))
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(agent, response_key)
+        """
+    // OpenCode rereads the last timestamp. An identical row needs no write or increment to the scan count.
+    private static let replaceUsageSQL: String = {
+        let update = usageColumns.map { "\($0) = excluded.\($0)" }.joined(separator: ", ")
+        let changed = usageColumns.map { "usage_event.\($0) IS NOT excluded.\($0)" }.joined(separator: " OR ")
+        return insertUsageSQL + " DO UPDATE SET \(update) WHERE \(changed)"
+    }()
+
     func insertUsageInTransaction(_ records: [UsageRecord], replace: Bool, logFileID: Int64?) throws -> Int {
         guard !records.isEmpty else { return 0 }
-        let statement = try database.prepare(
-            """
-            INSERT OR \(replace ? "REPLACE" : "IGNORE") INTO usage_event(agent, response_key, session_id,
-                is_sidechain, subagent_id, provider, model, ts_ms, input, cache_read, cache_write_short,
-                cache_write_long, output, reasoning, speed, tier, reported_cost_usd, log_file_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """)
+        let statement = try database.prepare(replace ? Self.replaceUsageSQL : Self.insertUsageSQL + " DO NOTHING")
         var inserted = 0
         for record in records {
             let usage = record.usage
@@ -277,17 +288,47 @@ public final class AgentStore {
         return try statement.step() ? statement.text(0) : nil
     }
 
-    /// Commits rows read from another app's database together with its new cursor; returns rows written.
+    struct OpenCodeCheckpoint: Equatable {
+        let position: String?
+        let revision: String?
+    }
+
+    private static let openCodeRevisionKey = OpenCodeDatabaseReader.cursorSource + ":revision"
+
+    /// Read the position and revision from one SQLite snapshot. Older stores have only the position.
+    func openCodeCheckpoint() throws -> OpenCodeCheckpoint {
+        let statement = try database.prepare(
+            "SELECT cursor, (SELECT cursor FROM db_cursor WHERE source = ?) FROM db_cursor WHERE source = ?")
+        try statement.bind([.text(Self.openCodeRevisionKey), .text(OpenCodeDatabaseReader.cursorSource)])
+        guard try statement.step() else { return OpenCodeCheckpoint(position: nil, revision: nil) }
+        return OpenCodeCheckpoint(position: statement.text(0), revision: statement.text(1))
+    }
+
+    /// Commit rows and advance the scan revision even when replay leaves the durable high-water mark in place.
+    /// A concurrent reader with an old snapshot then cannot overwrite newer data at the same timestamp.
     @discardableResult
-    public func commit(_ chunk: LogChunk, cursorSource: String, cursor: String, nowMs: Int64) throws -> Int {
+    func commitOpenCodePage(
+        _ chunk: LogChunk, endingAt next: OpenCodeDatabaseReader.Cursor, expected checkpoint: OpenCodeCheckpoint,
+        nowMs: Int64
+    ) throws -> (inserted: Int, checkpoint: OpenCodeCheckpoint)? {
         try database.transaction {
+            guard try openCodeCheckpoint() == checkpoint else { return nil }
             for patch in chunk.patches { try applyInTransaction(patch, nowMs: nowMs) }
             let written = try insertUsageInTransaction(chunk.records, replace: chunk.replaceRecords, logFileID: nil)
             for limit in chunk.rateLimits { try upsertRateLimitInTransaction(limit) }
             try touchSessions(for: chunk.records)
-            try database.prepare("INSERT OR REPLACE INTO db_cursor(source, cursor) VALUES (?, ?)")
-                .run([.text(cursorSource), .text(cursor)])
-            return written
+            let update = try database.prepare("INSERT OR REPLACE INTO db_cursor(source, cursor) VALUES (?, ?)")
+            let revision = UUID().uuidString
+            try update.run([.text(Self.openCodeRevisionKey), .text(revision)])
+            let prior = OpenCodeDatabaseReader.Cursor(text: checkpoint.position)
+            let position: String
+            if let previous = checkpoint.position, !next.isAfter(prior) {
+                position = previous
+            } else {
+                position = next.text
+                try update.run([.text(OpenCodeDatabaseReader.cursorSource), .text(position)])
+            }
+            return (written, OpenCodeCheckpoint(position: position, revision: revision))
         }
     }
 

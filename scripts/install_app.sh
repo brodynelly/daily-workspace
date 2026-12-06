@@ -20,6 +20,30 @@ DEST=/Applications/DailyWorkspace.app
 CLI="$HOME/.local/bin/daily"
 step() { printf '\n==> %s\n' "$*"; }
 
+LOCK="${DEST%/*}/.daily-workspace-install.lock"
+if ! mkdir "$LOCK"; then
+  echo "Could not acquire the install lock at $LOCK." >&2
+  exit 1
+fi
+STAGING=""
+cleanup() {
+  if [[ -n "$STAGING" ]]; then
+    if [[ -e "$STAGING/previous.app" || -L "$STAGING/previous.app" ]]; then
+      if [[ ! -e "$DEST" && ! -L "$DEST" ]] && mv "$STAGING/previous.app" "$DEST"; then
+        echo "Restored the previous install." >&2
+      else
+        echo "Previous install retained at $STAGING/previous.app." >&2
+      fi
+    fi
+    rm -rf "$STAGING/new.app"
+    rmdir "$STAGING" 2>/dev/null || true
+  fi
+  rmdir "$LOCK"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 if (( CHECKS )); then
   step "Baseline: build, test, lint"
   swift build
@@ -31,6 +55,11 @@ fi
 step "Bundle release"
 bash scripts/bundle.sh release
 
+STAGING="$(mktemp -d "${DEST%/*}/.daily-workspace-install.XXXXXX")"
+step "Stage and verify the release"
+ditto build/DailyWorkspace.app "$STAGING/new.app"
+codesign --verify --deep --strict "$STAGING/new.app"
+
 if pgrep -x DailyWorkspace >/dev/null; then
   step "Quit running app"
   osascript -e 'tell application id "app.dailyworkspace.mac" to quit' || true
@@ -41,17 +70,26 @@ if pgrep -x DailyWorkspace >/dev/null; then
   fi
 fi
 
-if [[ -e "$DEST" ]]; then
+BACKUP=""
+if [[ -e "$DEST" || -L "$DEST" ]]; then
   BACKUP_DIR="$HOME/.config/daily-workspace/backups"
   mkdir -p "$BACKUP_DIR"
-  BACKUP="$BACKUP_DIR/DailyWorkspace-$(date +%Y%m%d-%H%M%S).app"
-  step "Back up existing install -> $BACKUP"
-  mv "$DEST" "$BACKUP"
+  BACKUP_STEM="$BACKUP_DIR/DailyWorkspace-$(date +%Y%m%d-%H%M%S)"
+  BACKUP="$BACKUP_STEM.app"
+  suffix=1
+  while [[ -e "$BACKUP" || -L "$BACKUP" ]]; do
+    BACKUP="$BACKUP_STEM-$suffix.app"
+    suffix=$((suffix + 1))
+  done
+  mv "$DEST" "$STAGING/previous.app"
 fi
 
 step "Install $DEST"
-ditto build/DailyWorkspace.app "$DEST"
-codesign --verify --deep --strict "$DEST"
+mv "$STAGING/new.app" "$DEST"
+if [[ -n "$BACKUP" ]]; then
+  step "Back up previous install -> $BACKUP"
+  mv "$STAGING/previous.app" "$BACKUP"
+fi
 echo "signature OK"
 
 step "Link daily CLI"

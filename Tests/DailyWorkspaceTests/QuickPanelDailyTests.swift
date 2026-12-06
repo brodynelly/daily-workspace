@@ -84,6 +84,17 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertEqual(daily.entries.filter { $0.kind == .inbox }.map(\.id), ["00-inbox/old-idea.md"])
     }
 
+    func testListsOneRowPerPathWhenDailyDatesAndInboxOverlap() throws {
+        try write(
+            #"{"folder": "00-inbox", "format": "[shared-note]"}"#,
+            to: root.appendingPathComponent(".obsidian/daily-notes.json"))
+        try write("Daily note\n", to: root.appendingPathComponent("00-inbox/shared-note.md"))
+        let daily = QuickPanelDaily()
+        daily.load(model: model)
+        let dailyRows = daily.entries.filter { $0.id == "00-inbox/shared-note.md" }
+        XCTAssertEqual(dailyRows.map(\.kind), [.daily(isToday: true)])
+    }
+
     func testKeysOpenNotesInThePopupEditor() throws {
         let (panel, presented) = try dailyPanel()
         XCTAssertEqual(panel.rows.first?.id, "daily:\(try todayPath)")
@@ -126,6 +137,7 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertEqual(
             try contents(of: root.appendingPathComponent("00-inbox/fresh-idea.md")), document.text)
         XCTAssertEqual(panel.selectedDailyEntry?.id, "00-inbox/fresh-idea.md", "The saved note is listed and selected")
+        await panel.daily.previewTask?.value
         XCTAssertEqual(panel.daily.preview, document.text)
     }
 
@@ -171,13 +183,14 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertTrue(panel.paletteItems.contains { $0.id == "alternate" })
     }
 
-    func testPreviewScrollsCRLFNotesByTheirSourceLines() throws {
+    func testPreviewScrollsCRLFNotesByTheirSourceLines() async throws {
         let lines = (0..<40).map { "- line \($0)" }
         try write(lines.joined(separator: "\r\n") + "\r\n", to: root.appendingPathComponent("00-inbox/crlf.md"))
         let (panel, _) = try dailyPanel()
         let row = try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/crlf.md" })
         panel.select(row)
         panel.loadDailyPreview()
+        await panel.daily.previewTask?.value
         XCTAssertEqual(panel.daily.preview?.hasPrefix("- line 0\r\n"), true)
         XCTAssertTrue(panel.handleKey(keyCode: 2, characters: "d", modifiers: .control))
         XCTAssertEqual(panel.daily.previewScroll, 15)
@@ -204,5 +217,41 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertEqual(presented.last?.kind, .fleetingNote)
         panel.performMenuCommand("note:fleeting")
         XCTAssertEqual(presented.count, 3)
+    }
+
+    func testPreviewUsesAByteLimitAndNewestSelection() async throws {
+        let oversizedPath = "00-inbox/large.md"
+        try write(
+            String(repeating: "é", count: QuickPanelMarkdownFile.maxBytes / 2 + 1),
+            to: root.appendingPathComponent(oversizedPath))
+        let (panel, _) = try dailyPanel()
+        panel.select(try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:\(oversizedPath)" }))
+        panel.loadDailyPreview()
+        await panel.daily.previewTask?.value
+        XCTAssertNil(panel.daily.preview)
+        XCTAssertTrue(panel.daily.previewNote?.hasPrefix("Too large to preview") == true)
+
+        panel.loadDailyPreview()
+        let previous = panel.daily.previewTask
+        panel.select(try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:00-inbox/old-idea.md" }))
+        panel.loadDailyPreview()
+        await panel.daily.previewTask?.value
+        await previous?.value
+        XCTAssertEqual(panel.daily.previewPath, "00-inbox/old-idea.md")
+        XCTAssertEqual(panel.daily.preview, "# Old idea\n")
+    }
+
+    func testOpenEditorWinsOverAPendingDiskPreview() async throws {
+        let (panel, _) = try dailyPanel()
+        let path = "00-inbox/old-idea.md"
+        panel.select(try XCTUnwrap(panel.rows.firstIndex { $0.id == "daily:\(path)" }))
+        panel.loadDailyPreview()
+        let pending = try XCTUnwrap(panel.daily.previewTask)
+        model.openNote(path)
+        model.document.userEdited("# Unsaved idea\n")
+
+        await pending.value
+        XCTAssertEqual(panel.daily.preview, "# Unsaved idea\n")
+        XCTAssertEqual(try contents(of: root.appendingPathComponent(path)), "# Old idea\n")
     }
 }

@@ -72,10 +72,10 @@ public struct AgentSessionsSnapshot: Equatable, Sendable {
                 guard let records = try? reader.usage(fromMs: 0, agent: session.agent, sessionID: session.sessionID),
                     !records.isEmpty
                 else { continue }
-                let summary = UsageSummary.build(records, fromMs: 0, toMs: now)
+                let totals = records.reduce(into: UsageTotals()) { $0.add($1) }
                 usage[session.id] = SessionUsage(
-                    tokens: summary.totals.tokens, knownUSD: summary.totals.knownUSD,
-                    hasEstimate: summary.totals.estimatedUSD > 0, unpricedResponses: summary.totals.unpricedResponses)
+                    tokens: totals.tokens, knownUSD: totals.knownUSD,
+                    hasEstimate: totals.estimatedUSD > 0, unpricedResponses: totals.unpricedResponses)
             }
         }
         return AgentSessionsSnapshot(

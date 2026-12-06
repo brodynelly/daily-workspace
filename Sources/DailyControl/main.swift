@@ -165,20 +165,28 @@ private func send(_ request: [String: String]) throws -> [String: Any] {
             sent += count
         }
     }
-    var response = Data()
-    var byte: UInt8 = 0
-    while true {
-        let count = read(fd, &byte, 1)
-        guard count > 0 else { throw ControlFailure.invalidResponse }
-        if byte == 10 { break }
-        guard response.count < maxBytes else { throw ControlFailure.oversizedResponse }
-        response.append(byte)
-    }
+    let response = try readResponse(from: fd)
     guard let object = try JSONSerialization.jsonObject(with: response) as? [String: Any],
         let success = object["ok"] as? Bool
     else { throw ControlFailure.invalidResponse }
     guard success else { throw ControlFailure.server(object["error"] as? String ?? "Request failed") }
     return object
+}
+
+private func readResponse(from fd: Int32) throws -> Data {
+    var response = Data()
+    var buffer = [UInt8](repeating: 0, count: 4096)
+    while true {
+        let count = buffer.withUnsafeMutableBytes { read(fd, $0.baseAddress, $0.count) }
+        if count < 0 && errno == EINTR { continue }
+        guard count > 0 else { throw ControlFailure.invalidResponse }
+        let chunk = buffer.prefix(count)
+        let newline = chunk.firstIndex(of: 10)
+        let payload = chunk.prefix(upTo: newline ?? chunk.endIndex)
+        guard payload.count <= maxBytes - response.count else { throw ControlFailure.oversizedResponse }
+        response.append(contentsOf: payload)
+        if newline != nil { return response }
+    }
 }
 
 private func launch(config: URL?, action: String?) throws {

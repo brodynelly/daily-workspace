@@ -11,6 +11,7 @@ struct GmailClient: Sendable {
     /// What the Mail screen lists from Gmail: unread messages in the inbox and starred messages anywhere.
     static let query = "(in:inbox is:unread) OR is:starred"
     static let maximumMessages = 50
+    static let maximumConcurrentMetadataRequests = 5
 
     struct Message: Equatable, Sendable {
         let id: String
@@ -53,6 +54,36 @@ struct GmailClient: Sendable {
             URLQueryItem(name: "metadataHeaders", value: "Subject"),
         ]
         return try Self.parseMessage(try await json(components?.url))
+    }
+
+    /// Fetch metadata with a small rolling window, preserving the list order and failed slots.
+    func messages(_ ids: [String]) async -> [Message?] {
+        await Self.fetchMetadata(ids) { try await message($0) }
+    }
+
+    static func fetchMetadata(
+        _ ids: [String], read: @escaping @Sendable (String) async throws -> Message
+    ) async -> [Message?] {
+        await withTaskGroup(of: (Int, Message?).self) { group in
+            let initialCount = min(ids.count, maximumConcurrentMetadataRequests)
+            for index in 0..<initialCount {
+                let id = ids[index]
+                _ = group.addTaskUnlessCancelled { (index, try? await read(id)) }
+            }
+
+            var results = [Message?](repeating: nil, count: ids.count)
+            var next = initialCount
+            for await (index, message) in group {
+                results[index] = message
+                if next < ids.count {
+                    let index = next
+                    let id = ids[index]
+                    _ = group.addTaskUnlessCancelled { (index, try? await read(id)) }
+                    next += 1
+                }
+            }
+            return results
+        }
     }
 
     /// Adds and removes labels on one message (`INBOX`, `UNREAD`, `STARRED`).

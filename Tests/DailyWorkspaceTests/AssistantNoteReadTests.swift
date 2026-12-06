@@ -70,6 +70,20 @@ final class AssistantNoteReadTests: XCTestCase {
         XCTAssertNotNil(partial["reason"] as? String)
     }
 
+    func testAListableVaultWithOnlyAnOversizedNoteReturnsPartialSearchAndBacklinks() async throws {
+        let root = try makeTemporaryVault(self)
+        let path = "01-projects/large.md"
+        try write(String(repeating: "x", count: 2_000_001), to: root.appendingPathComponent(path))
+        let vault = try context(root)
+
+        let search = try await vault.searchNotes(query: "x", limit: 8)
+        XCTAssertTrue(search.hits.isEmpty)
+        XCTAssertTrue(search.incomplete)
+        let backlinks = try await vault.backlinks(path: path, limit: 8)
+        XCTAssertTrue(backlinks.notes.isEmpty)
+        XCTAssertTrue(backlinks.incomplete)
+    }
+
     func testAReadErrorIsNeverAnEmptyNote() throws {
         XCTAssertThrowsError(
             try WorkspaceAssistantContext.note("01-projects/a.md", maxBytes: 100) { _ in

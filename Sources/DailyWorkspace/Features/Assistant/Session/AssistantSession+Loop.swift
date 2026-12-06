@@ -67,9 +67,9 @@ extension AssistantSession {
     ) async throws -> LoopOutcome {
         // One snapshot per run: a Settings change mid-answer applies from the next question, never mid-run.
         let configuration = self.configuration
-        let tools = AssistantTool.enabledDefinitions(configuration.enabledTools)
         var runnerConfiguration = configuration
         if options.readOnly { runnerConfiguration.enabledTools.formIntersection(AssistantTool.readOnly) }
+        let tools = AssistantTool.enabledDefinitions(runnerConfiguration.enabledTools)
         let runner = makeRunner(runnerConfiguration, run: options.run)
         var outcome = LoopOutcome(appended: [opening])
         var rounds = 0

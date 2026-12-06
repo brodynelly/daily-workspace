@@ -8,8 +8,12 @@ import Foundation
 /// through `LuunaWorkStore` to `lu` and are shown only once the runtime has been read again.
 @MainActor
 final class QuickPanelBoard: ObservableObject {
-    @Published var cursor = LuunaBoardCursor()
-    @Published var showsDetail = false
+    @Published var cursor = LuunaBoardCursor() {
+        didSet { if cursor != oldValue { invalidatePresentation() } }
+    }
+    @Published var showsDetail = false {
+        didSet { if showsDetail != oldValue { invalidatePresentation() } }
+    }
     /// A close or reopen asked for with x or o, waiting for y.
     @Published var confirmation: QuickPanelBoardConfirmation?
     /// Why the last ticket key did nothing or a change failed; cleared by the next Board key.
@@ -18,14 +22,21 @@ final class QuickPanelBoard: ObservableObject {
     @Published private(set) var isBusy = false
     /// The running read or change, so a test can wait for it.
     private(set) var work: Task<Void, Never>?
+    private(set) var presentationGeneration = 0
     /// Opens a ticket document in the popup editor; tests replace it.
     var present: @MainActor (QuickPanelNoteDocument) -> Void = { QuickPanelNotePopup.present($0) }
 
     func reset() {
         cursor = LuunaBoardCursor()
         showsDetail = false
-        confirmation = nil
+        invalidatePresentation()
         notice = nil
+    }
+
+    /// A pending read can no longer present UI for the previous Board context.
+    func invalidatePresentation() {
+        presentationGeneration += 1
+        if confirmation != nil { confirmation = nil }
     }
 
     /// Runs one ticket read or change; false (and nothing runs) while another is running.

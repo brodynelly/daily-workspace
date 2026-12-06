@@ -6,6 +6,7 @@ import SwiftUI
 /// header carries the count; a vault that could only be read in part says so instead of looking complete.
 struct SearchResultsSection: View {
     @ObservedObject var search: VaultSearchModel
+    @EnvironmentObject private var vaultSession: VaultSession
     let query: String
     let results: [IndexedNote]
     /// Opens a result (VoiceOver's default action on its row).
@@ -14,10 +15,12 @@ struct SearchResultsSection: View {
 
     var body: some View {
         Section {
-            if let index = search.index {
+            if let status = Self.vaultStatus(vaultSession.state) {
+                BrowserStatusRow(tone: status.tone, text: status.text)
+            } else if let index = search.index, search.root == vaultSession.vault?.root {
                 let status = Self.status(
                     notes: index.notes.count, results: results.count, query: query,
-                    skipped: index.skippedUnreadable)
+                    skipped: index.skippedCount)
                 if let status, results.isEmpty { BrowserStatusRow(tone: status.tone, text: status.text) }
                 ForEach(results) { note in
                     let item = NoteBrowserItem(section: .result, path: note.path)
@@ -41,7 +44,7 @@ struct SearchResultsSection: View {
         HStack(spacing: Space.s2) {
             Text(query.isEmpty ? "All notes" : "Results")
             Spacer(minLength: Space.s2)
-            if let index = search.index, !index.notes.isEmpty {
+            if let index = search.index, search.root == vaultSession.vault?.root, !index.notes.isEmpty {
                 Text(countText(total: index.notes.count))
                     .monospacedDigit()
             }
@@ -52,7 +55,7 @@ struct SearchResultsSection: View {
                     Image(systemName: "arrow.clockwise")
                 }
                 .buttonStyle(.borderless)
-                .disabled(search.isScanning)
+                .disabled(search.isScanning || vaultSession.vault == nil)
                 .help("Read the vault again after changes made outside the app")
                 .accessibilityLabel("Search the vault again")
             }
@@ -63,13 +66,18 @@ struct SearchResultsSection: View {
         query.isEmpty ? "\(total)" : "\(results.count) of \(total)"
     }
 
+    static func vaultStatus(_ state: VaultSession.State) -> (tone: Tone, text: String)? {
+        if case .available = state { return nil }
+        return (state.statusTone, state.statusDetail)
+    }
+
     nonisolated static func incompleteText(_ count: Int) -> String {
-        "\(things(count)) could not be read, so results may be missing notes."
+        "\(skippedText(count)), so results may be missing notes."
     }
 
     /// The one status line beside the results, or nil when the read was complete and found something. An
     /// incomplete read never reads as "no notes" or "no match": it says how much could not be read.
-    /// - Parameter skipped: folders and notes that could not be read (0 for a complete read).
+    /// - Parameter skipped: folders and notes skipped during the read (0 for a complete read).
     static func status(notes: Int, results: Int, query: String, skipped: Int) -> (tone: Tone, text: String)? {
         switch (skipped > 0, notes > 0, results > 0) {
         case (false, false, _):
@@ -79,15 +87,15 @@ struct SearchResultsSection: View {
         case (false, true, true):
             return nil
         case (true, false, _):
-            return (.attention, "\(things(skipped)) could not be read, so no notes could be searched.")
+            return (.attention, "\(skippedText(skipped)), so no notes could be searched.")
         case (true, true, false):
-            return (.attention, "Nothing found, but \(things(skipped)) could not be read, so matches may be missing.")
+            return (.attention, "Nothing found, but \(skippedText(skipped)), so matches may be missing.")
         case (true, true, true):
             return (.attention, incompleteText(skipped))
         }
     }
 
-    nonisolated private static func things(_ count: Int) -> String {
-        count == 1 ? "1 folder or note" : "\(count) folders or notes"
+    nonisolated private static func skippedText(_ count: Int) -> String {
+        count == 1 ? "1 folder or note was skipped" : "\(count) folders or notes were skipped"
     }
 }

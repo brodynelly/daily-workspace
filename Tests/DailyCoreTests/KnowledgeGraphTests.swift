@@ -146,6 +146,32 @@ final class KnowledgeGraphTests: XCTestCase {
         XCTAssertTrue(joined?.label.contains("deterministic") ?? false)
     }
 
+    func testTermEdgeCapKeepsTheStrongestFromEitherEndInCandidateOrder() throws {
+        let linked = ["z", "a", "q", "b", "m", "c", "p", "d"]
+        let documents: [[String: String]] = (0..<16).map { index in
+            let id = index < linked.count ? linked[index] : "isolated-\(index)"
+            let content: String
+            switch index {
+            case 5, 6: content = "graph storage revision"
+            case 0..<linked.count: content = "graph storage"
+            default: content = "isolated-\(index)"
+            }
+            return ["id": id, "scope": "project", "content": content, "provenance": "fixture", "hash": id]
+        }
+        let records = try JSONDecoder().decode([LuunaMemoryRecord].self, from: JSONEncoder().encode(documents))
+        let edges = ExpertiseGraphBuilder.build(records).edges.filter { $0.kind == .terms }
+
+        XCTAssertEqual(
+            edges.map { "\($0.from)-\($0.to)" },
+            [
+                "z-a", "z-q", "z-b", "z-m", "z-c", "z-p", "z-d",
+                "a-q", "a-b", "a-m", "a-c", "a-p", "a-d",
+                "q-b", "q-m", "q-c", "q-p", "q-d",
+                "b-m", "b-d", "c-p",
+            ])
+        XCTAssertEqual(edges.last?.weight, 3)
+    }
+
     func testTermsSkipStopWordsAndShortWords() {
         XCTAssertEqual(
             ExpertiseGraphBuilder.terms(in: "Keep the storage and THE gates, with 2026 tests"),

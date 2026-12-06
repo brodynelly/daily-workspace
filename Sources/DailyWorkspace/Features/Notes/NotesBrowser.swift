@@ -97,7 +97,10 @@ struct NotesBrowser: View {
 
     private var vaultRoot: URL? { vaultSession.vault?.root }
 
-    private var results: [IndexedNote] { searching ? search.results(for: query) : [] }
+    private var results: [IndexedNote] {
+        guard searching, search.root == vaultRoot else { return [] }
+        return search.results(for: query)
+    }
 
     private func endSearch() {
         query = ""

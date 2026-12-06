@@ -55,9 +55,7 @@ public struct FeedPersistence: FeedPersisting {
         do {
             return try Self.decoder.decode(FeedState.self, from: data)
         } catch {
-            let aside = stateURL.deletingLastPathComponent()
-                .appendingPathComponent("feed-state.corrupt-\(Int(Date().timeIntervalSince1970)).json")
-            try FileManager.default.moveItem(at: stateURL, to: aside)
+            try PrivateFile.moveAside(stateURL)
             return FeedState()
         }
     }

@@ -7,6 +7,7 @@ import XCTest
 private final class WorkReaderFake: LuunaWorkReading, @unchecked Sendable {
     private let lock = NSLock()
     private var boardGate: LuunaGate?
+    private var detailGate: LuunaGate?
     private var globalHomeGate: LuunaGate?
     private var boardResponse = Data(#"{"columns":[]}"#.utf8)
     private var ticketResponse = Data("[]".utf8)
@@ -23,6 +24,7 @@ private final class WorkReaderFake: LuunaWorkReading, @unchecked Sendable {
     var calls: [(String, LuunaConnection)] { lock.withLock { seen } }
     func setBoard(_ data: Data) { lock.withLock { boardResponse = data } }
     func setTickets(_ data: Data) { lock.withLock { ticketResponse = data } }
+    func setDetail(_ data: Data) { lock.withLock { detailResponse = data } }
     func setGlobalHome(_ data: Data) { lock.withLock { globalHomeResponse = data } }
     func setRuns(_ data: Data) { lock.withLock { runsResponse = data } }
     func setRun(_ data: Data) { lock.withLock { runResponse = data } }
@@ -36,6 +38,11 @@ private final class WorkReaderFake: LuunaWorkReading, @unchecked Sendable {
     func holdBoard() -> LuunaGate {
         let gate = LuunaGate()
         lock.withLock { boardGate = gate }
+        return gate
+    }
+    func holdNextDetail() -> LuunaGate {
+        let gate = LuunaGate()
+        lock.withLock { detailGate = gate }
         return gate
     }
     func holdGlobalHome() -> LuunaGate {
@@ -63,11 +70,17 @@ private final class WorkReaderFake: LuunaWorkReading, @unchecked Sendable {
             case "run": data = runResponse
             default: data = homeResponse
             }
-            return Response(
-                data: data, failure: failure,
-                gate: command == "board"
-                    ? boardGate
-                    : command == "globalHome" ? globalHomeGate : command == "runs" ? runsGate : nil)
+            let gate: LuunaGate?
+            switch command {
+            case "board": gate = boardGate
+            case "detail":
+                gate = detailGate
+                detailGate = nil
+            case "globalHome": gate = globalHomeGate
+            case "runs": gate = runsGate
+            default: gate = nil
+            }
+            return Response(data: data, failure: failure, gate: gate)
         }
     }
     private func fetch<Value: Decodable>(_ command: String, _ connection: LuunaConnection) async throws -> Value {
@@ -155,6 +168,57 @@ final class LuunaWorkStoreTests: XCTestCase {
         XCTAssertNil(store.tickets.value)
         XCTAssertNil(store.home.value)
         XCTAssertEqual(store.board.state, .unavailable(.notChecked))
+    }
+
+    func testOlderReadCannotReplaceTheSameTicketsNewRevision() async throws {
+        let reader = WorkReaderFake()
+        let gate = reader.holdNextDetail()
+        let store = LuunaWorkStore(reader: reader)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        store.selectTicket("t")
+        let oldRead = Task { await store.refreshSelectedTicket() }
+        defer { gate.open() }
+        try await gate.waitForArrival()
+
+        reader.setDetail(Data(#"{"id":"t","project_id":"p","revision":2,"title":"Updated","status":"open"}"#.utf8))
+        await store.refreshSelectedTicket()
+        XCTAssertEqual(store.selectedTicket.value?.revision, 2)
+        gate.open()
+        await oldRead.value
+        XCTAssertEqual(store.selectedTicket.value?.revision, 2)
+        XCTAssertEqual(store.selectedTicket.value?.title, "Updated")
+    }
+
+    func testPostWriteRefreshWaitsForASecondBoardRead() async throws {
+        let reader = WorkReaderFake()
+        let oldGate = reader.holdBoard()
+        let store = LuunaWorkStore(reader: reader)
+        store.connect(origin: .standard, token: "first", projectID: "p")
+        let oldRead = Task { await store.refresh() }
+        defer { oldGate.open() }
+        try await oldGate.waitForArrival()
+
+        reader.setBoard(Self.nativeBoard)
+        let newGate = reader.holdBoard()
+        defer { newGate.open() }
+        var requested = false
+        var completed = false
+        let postWrite = Task {
+            requested = true
+            await store.refreshAfterWrite(ticketID: nil)
+            completed = true
+        }
+        while !requested { await Task.yield() }
+        XCTAssertFalse(completed, "A read from before the write does not satisfy the post-write refresh")
+        oldRead.cancel()
+        oldGate.open()
+        try await newGate.waitForArrival()
+        XCTAssertFalse(completed, "The post-write refresh has not finished reading the board")
+        newGate.open()
+        await oldRead.value
+        await postWrite.value
+        XCTAssertEqual(store.board.value?.columns.first?.column.id, "future_qa")
+        XCTAssertEqual(reader.calls.filter { $0.0 == "board" }.count, 2)
     }
 
     func testForeignRecordsCannotLeakIntoSelectedProject() async {

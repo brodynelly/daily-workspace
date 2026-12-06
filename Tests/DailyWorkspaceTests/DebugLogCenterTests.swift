@@ -44,6 +44,31 @@ final class DebugLogCenterTests: XCTestCase {
         XCTAssertEqual(buffer.entries, [])
     }
 
+    func testFileKeepsConsecutiveBatchesInOrder() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let buffer = DebugLogBuffer()
+        let file = DebugLogFile(url: folder.appendingPathComponent("logs/debug.log"))
+        let center = DebugLogCenter(buffer: buffer, file: file)
+        center.setWritesFile(true)
+
+        for index in 0..<20 {
+            buffer.append(date: Date(), level: .info, category: "app", message: "ordered-batch-\(index)")
+            center.refresh()
+        }
+        center.setWritesFile(false)
+
+        var lines: [String] = []
+        for _ in 0..<50 where lines.count < 20 {
+            try await Task.sleep(for: .milliseconds(20))
+            let written = (try? String(contentsOf: file.url, encoding: .utf8)) ?? ""
+            lines = written.split(separator: "\n").map(String.init)
+        }
+        XCTAssertEqual(
+            lines.compactMap { $0.components(separatedBy: "ordered-batch-").last },
+            (0..<20).map(String.init))
+    }
+
     func testTheFilterKeepsLevelCategoryAndText() {
         let date = Date()
         let entries = [

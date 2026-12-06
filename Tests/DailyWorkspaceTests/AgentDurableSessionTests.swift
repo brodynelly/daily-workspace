@@ -374,6 +374,9 @@ extension AgentDurableSessionTests {
 
         XCTAssertEqual(workspace.requests, [], "a draft reads; it never writes")
         XCTAssertEqual(session.tools, tools, "the offered tools stay the same, so the cached prefix holds")
+        let expectedTools = AssistantTool.enabledDefinitions(
+            writingLimits.enabledTools.intersection(AssistantTool.readOnly))
+        XCTAssertEqual(transport.requests.map(\.tools), [expectedTools, expectedTools])
         let result = try XCTUnwrap(transport.requests.last?.messages.last?.content.first)
         XCTAssertTrue(utf8Text(result).contains("is_error"))
     }

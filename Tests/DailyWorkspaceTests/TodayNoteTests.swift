@@ -89,6 +89,22 @@ final class TodayNoteTests: XCTestCase {
         XCTAssertEqual(try contents(of: root.appendingPathComponent(try expectedPath)), try expectedBody + "- idea\n")
     }
 
+    func testCaptureDoesNotModifyAnUnopenedDailyNoteInANestedRepository() throws {
+        try writeObsidianSettings()
+        try write("ref: refs/heads/main\n", to: root.appendingPathComponent("250-daily/.git/HEAD"))
+        let note = root.appendingPathComponent(try expectedPath)
+        try write("Existing note\n", to: note)
+        let model = makeModel()
+
+        guard case .rejected(let reason) = model.capture("idea", to: .note) else {
+            return XCTFail("Capture should respect the vault write scope")
+        }
+
+        XCTAssertTrue(reason.contains("nested repository"), reason)
+        XCTAssertNil(model.document.relativePath)
+        XCTAssertEqual(try contents(of: note), "Existing note\n")
+    }
+
     func testAnExistingNoteIsOpenedUnchanged() throws {
         try writeObsidianSettings()
         try write("written in Obsidian\n", to: root.appendingPathComponent(try expectedPath))

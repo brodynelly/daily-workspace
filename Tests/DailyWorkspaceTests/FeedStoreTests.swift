@@ -44,6 +44,19 @@ final class InMemoryFeedPersistence: FeedPersisting, @unchecked Sendable {
     }
 }
 
+private struct CancellingFeedFetcher: FeedFetching {
+    let originalURL: URL
+    let originalData: Data
+    let started: AsyncStream<Void>.Continuation
+
+    func fetch(_ url: URL) async throws -> Data {
+        if url == originalURL { return originalData }
+        started.yield(())
+        try await Task.sleep(for: .seconds(60))
+        throw URLError(.timedOut)
+    }
+}
+
 @MainActor
 final class FeedStoreTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -240,6 +253,31 @@ final class FeedStoreTests: XCTestCase {
         await store.refresh()
         XCTAssertEqual(Array(persistence.state.cache.keys), ["alpha"])
         XCTAssertNil(store.observations["beta"])
+    }
+
+    func testCancelledRefreshKeepsSettingsAndResultsFromTheSameRead() async {
+        let started = AsyncStream<Void>.makeStream()
+        let fetcher = CancellingFeedFetcher(
+            originalURL: alpha.url, originalData: rss(["A"]), started: started.continuation)
+        let persistence = InMemoryFeedPersistence()
+        persistence.settings = FeedSettingsRead(
+            settings: FeedSettings(sources: [alpha], interests: ["swift"]), isUnreadable: false)
+        let store = FeedStore(fetcher: fetcher, persistence: persistence, now: { [now] in now })
+        await store.refresh()
+
+        persistence.settings = FeedSettingsRead(
+            settings: FeedSettings(sources: [beta], interests: ["macOS"]), isUnreadable: true)
+        let refresh = Task { await store.refresh() }
+        var suspended = started.stream.makeAsyncIterator()
+        _ = await suspended.next()
+        refresh.cancel()
+        await refresh.value
+
+        XCTAssertEqual(store.enabledSources, [alpha])
+        XCTAssertFalse(store.settingsUnreadable)
+        XCTAssertEqual(store.interests, ["swift"])
+        XCTAssertEqual(store.ranked.map(\.entry.title), ["A"])
+        XCTAssertEqual(persistence.saveCount, 1)
     }
 }
 

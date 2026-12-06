@@ -74,4 +74,29 @@ final class GmailTests: XCTestCase {
         XCTAssertEqual(items?.first { $0.name == "authuser" }?.value, "me+work@example.com")
         XCTAssertEqual(url?.fragment, "all/18c2abc")
     }
+
+    func testMetadataReadsAreParallelBoundedAndKeepOrderAndFailures() async {
+        let read = MetadataReads()
+        let ids = (0..<12).map(String.init)
+        let messages = await GmailClient.fetchMetadata(ids) { try await read.message($0) }
+        let peak = await read.peak
+
+        XCTAssertGreaterThan(peak, 1)
+        XCTAssertLessThanOrEqual(peak, GmailClient.maximumConcurrentMetadataRequests)
+        XCTAssertEqual(messages.map { $0?.id }, ids.map { $0 == "3" ? nil : $0 })
+    }
+}
+
+private actor MetadataReads {
+    private var active = 0
+    private(set) var peak = 0
+
+    func message(_ id: String) async throws -> GmailClient.Message {
+        active += 1
+        peak = max(peak, active)
+        defer { active -= 1 }
+        try await Task.sleep(for: .milliseconds(10))
+        if id == "3" { throw GmailClient.Failure.http(503) }
+        return GmailClient.Message(id: id, threadID: id, subject: id, labels: [])
+    }
 }

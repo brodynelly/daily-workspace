@@ -100,14 +100,14 @@ final class ConversationArchive: ObservableObject {
     /// Save `conversation`, replacing its earlier version. One with no turns and nothing running is removed.
     func save(_ conversation: AssistantConversation) {
         guard isEnabled(), !wasDeleted(conversation) else { return }
-        conversations.removeAll { $0.id == conversation.id }
         guard !conversation.turns.isEmpty || conversation.interruptedQuestion != nil else {
-            try? FileManager.default.removeItem(at: url(for: conversation.id))
+            delete(conversation.id)
             return
         }
         do {
             let data = try PrivateFile.encoder().encode(StoredConversation(conversation))
             try PrivateFile.write(try cipherForUse(create: true).seal(data), to: url(for: conversation.id))
+            conversations.removeAll { $0.id == conversation.id }
             conversations.insert(conversation, at: 0)
             storageError = nil
         } catch {
