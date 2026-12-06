@@ -26,7 +26,32 @@ extension AppModel {
             .removeDuplicates()
             .sink { [weak self] settings in if !settings.enabled { self?.sentinel.cancelRunning() } }
             .store(in: &assistantSubscriptions)
-        if start { sentinel.start() }
+        guard start else { return }
+        sentinel.start()
+        startSentinelTriggers()
+    }
+
+    /// Watch the vault, the Luuna work store and the calendar; restart when the vault changes.
+    func startSentinelTriggers() {
+        let triggers = SentinelTriggers(
+            vaultRoot: { [weak self] in self?.vaultSession.vault?.root },
+            luunaChanges: SentinelTriggers.luunaChanges(of: luunaWork))
+        triggers.onTrigger = { [weak self] reason in self?.sentinel.requestSweep(reason: reason) }
+        triggers.start()
+        sentinelTriggers = triggers
+        vaultSession.$state
+            .dropFirst()
+            .map { state -> URL? in
+                if case .available(let url) = state { return url.standardizedFileURL }
+                return nil
+            }
+            .removeDuplicates()
+            .sink { [weak self] _ in
+                self?.sentinelTriggers?.stop()
+                self?.sentinelTriggers?.start()
+                self?.sentinel.requestSweep(reason: .vaultChanged)
+            }
+            .store(in: &assistantSubscriptions)
     }
 
     /// A read-only Assistant session for one Sentinel step: the read tools only, no workspace (so no writes or

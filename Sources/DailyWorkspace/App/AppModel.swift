@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
     let sentinel: SentinelScheduler
     /// The Sentinel's Luuna engine: its own token on the read-only `daily-workspace-sentinel` profile.
     let sentinelEngine: LuunaAgentEngine
+    /// Vault, Luuna and calendar changes that ask the Sentinel for a sweep; nil until it is observed.
+    var sentinelTriggers: SentinelTriggers?
     /// The Feed page: public AI news and lessons ranked for the person (`AppModel+Feed.swift`).
     let feed: FeedStore
 
