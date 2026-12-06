@@ -68,7 +68,7 @@ extension PlantedHoles {
 
     static var calendarCases: [PlantedHoleCase] {
         func day(_ events: [SentinelSnapshot.Event]) -> SentinelSnapshot {
-            snapshot([.calendar]) { $0.events = events }
+            snapshot([.calendar, .dailyNote]) { $0.events = events }
         }
         let allDay = SentinelSnapshot.Event(
             id: "holiday", title: "Holiday", start: december(8, 0), end: december(9, 0), isAllDay: true)

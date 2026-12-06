@@ -68,11 +68,14 @@ final class SentinelDetectorsTests: XCTestCase {
     }
 
     func testUnpreparedNeedsLongerEventsWhenTuned() {
-        let snapshot = Holes.snapshot([.calendar]) {
+        var snapshot = Holes.snapshot([.calendar, .dailyNote]) {
             $0.events = [Holes.timed("budget", Holes.december(7, 16), Holes.december(7, 17), notePath: nil)]
         }
         XCTAssertEqual(CalendarUnpreparedDetector().detect(snapshot, tuning: SentinelTuning()).count, 1)
         XCTAssertEqual(CalendarUnpreparedDetector().detect(snapshot, tuning: strict), [], "30 × 3 = 90 minutes")
+        snapshot.sources[.dailyNote] = .unavailable("not read")
+        XCTAssertEqual(
+            CalendarUnpreparedDetector().detect(snapshot, tuning: SentinelTuning()), [], "no notes read, no verdict")
     }
 
     func testNoFreeHourOnlyLooksAtWhatIsLeftOfToday() {
