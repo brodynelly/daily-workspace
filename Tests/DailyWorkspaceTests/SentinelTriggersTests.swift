@@ -40,6 +40,19 @@ final class SentinelTriggersTests: XCTestCase {
         XCTAssertTrue(harness.clock.scheduled.isEmpty)
     }
 
+    func testMovedInScopeFolderFires() {
+        let harness = Harness(root: root)
+        harness.triggers.vaultEventsArrived(
+            paths: [path("04-archive/old"), path(".obsidian/plugins")],
+            movedFolders: [path("04-archive/old"), path(".obsidian/plugins")], mustRescan: false)
+        XCTAssertTrue(harness.clock.scheduled.isEmpty)
+        harness.triggers.vaultEventsArrived(
+            paths: [path("00-inbox/meeting")], movedFolders: [path("00-inbox/meeting")], mustRescan: false)
+        harness.clock.fireAll()
+        XCTAssertEqual(harness.fired, [.vaultChanged])
+        XCTAssertFalse(SentinelTriggers.isInScopeFolder(root.path, root: root))
+    }
+
     func testDroppedEventsFire() {
         let harness = Harness(root: root)
         harness.triggers.vaultEventsArrived(paths: [], mustRescan: true)

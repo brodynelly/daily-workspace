@@ -90,8 +90,8 @@ final class SentinelTriggers {
     private func startVault() {
         guard let root = vaultRoot()?.standardizedFileURL else { return }
         watchedRoot = root
-        let events = SentinelVaultEvents(path: Self.canonicalPath(root)) { [weak self] paths, mustRescan in
-            self?.vaultEventsArrived(paths: paths, mustRescan: mustRescan)
+        let events = SentinelVaultEvents(path: Self.canonicalPath(root)) { [weak self] batch in
+            self?.vaultEventsArrived(paths: batch.paths, movedFolders: batch.movedFolders, mustRescan: batch.mustRescan)
         }
         events.start()
         vaultEvents = events
@@ -118,9 +118,13 @@ final class SentinelTriggers {
 
     // MARK: Events (internal for tests)
 
-    func vaultEventsArrived(paths: [String], mustRescan: Bool) {
+    /// `movedFolders` are folders FSEvents reports as created, removed or renamed: a folder move can bring notes
+    /// into scope or take them out without an event for each note, so an in-scope folder counts as a change.
+    func vaultEventsArrived(paths: [String], movedFolders: [String] = [], mustRescan: Bool) {
         guard isRunning, let root = watchedRoot else { return }
-        if mustRescan || paths.contains(where: { Self.isInScopeNote($0, root: root, scope: scope) }) {
+        if mustRescan || paths.contains(where: { Self.isInScopeNote($0, root: root, scope: scope) })
+            || movedFolders.contains(where: { Self.isInScopeFolder($0, root: root, scope: scope) })
+        {
             schedule(.vaultChanged)
         }
     }
@@ -152,15 +156,26 @@ final class SentinelTriggers {
     /// Whether an FSEvents path is an in-scope Markdown note of the vault at `root`: under the root, ending in
     /// `.md`, not excluded by `scope` and not inside a nested repository.
     nonisolated static func isInScopeNote(_ path: String, root: URL, scope: VaultScope = .standard) -> Bool {
+        guard path.lowercased().hasSuffix(".md") else { return false }
+        return isInScope(path, isDirectory: false, root: root, scope: scope)
+    }
+
+    /// Whether an FSEvents folder path is an in-scope folder of the vault at `root` (not the root itself).
+    nonisolated static func isInScopeFolder(_ path: String, root: URL, scope: VaultScope = .standard) -> Bool {
+        isInScope(path, isDirectory: true, root: root, scope: scope)
+    }
+
+    private nonisolated static func isInScope(_ path: String, isDirectory: Bool, root: URL, scope: VaultScope) -> Bool {
         let filePath = URL(fileURLWithPath: path).standardizedFileURL.path
         let rootPaths = Set([root.standardizedFileURL.path, canonicalPath(root)])
-        guard
-            let rootPath = rootPaths.first(where: { filePath.hasPrefix($0 == "/" ? $0 : $0 + "/") }),
-            filePath.lowercased().hasSuffix(".md")
-        else { return false }
+        guard let rootPath = rootPaths.first(where: { filePath.hasPrefix($0 == "/" ? $0 : $0 + "/") }) else {
+            return false
+        }
         let relative = String(filePath.dropFirst(rootPath == "/" ? 1 : rootPath.count + 1))
-        guard !relative.isEmpty, scope.exclusion(forPath: relative, isDirectory: false) == nil else { return false }
-        return !isInsideNestedRepository(relative, rootPath: rootPath)
+        guard !relative.isEmpty, scope.exclusion(forPath: relative, isDirectory: isDirectory) == nil else {
+            return false
+        }
+        return !isInsideNestedRepository(relative, rootPath: rootPath, includingLast: isDirectory)
     }
 
     /// The real path of `url` (symlinks resolved, `/var` → `/private/var`), or its standardized path when it does
@@ -172,8 +187,11 @@ final class SentinelTriggers {
         return String(cString: resolved)
     }
 
-    private nonisolated static func isInsideNestedRepository(_ relative: String, rootPath: String) -> Bool {
-        let folders = relative.split(separator: "/").dropLast()
+    private nonisolated static func isInsideNestedRepository(
+        _ relative: String, rootPath: String, includingLast: Bool
+    ) -> Bool {
+        let components = relative.split(separator: "/")
+        let folders = includingLast ? components[...] : components.dropLast()
         var current = URL(fileURLWithPath: rootPath, isDirectory: true)
         for folder in folders {
             current.appendPathComponent(String(folder), isDirectory: true)
@@ -254,17 +272,24 @@ private final class SentinelTaskTimer: SentinelTriggerTimer {
 // MARK: Vault events
 
 /// FSEvents on the vault folder with per-file events and their paths, delivered on the main queue. Like
-/// `QuickPanelFileEvents`, but the handler gets the changed paths and whether FSEvents dropped events
-/// (`mustRescan`), so the triggers can apply the vault scope. Never reads file content.
+/// `QuickPanelFileEvents`, but the handler gets the changed paths, the folders created, removed or renamed, and
+/// whether FSEvents dropped events (`mustRescan`), so the triggers can apply the vault scope. Never reads file
+/// content.
 @MainActor
 final class SentinelVaultEvents {
     /// Read in the nonisolated deinit, which runs after every other use has ended.
     nonisolated(unsafe) private var stream: FSEventStreamRef?
     private let path: String
     private let latency: CFTimeInterval
-    private let handler: @MainActor ([String], Bool) -> Void
+    struct Batch: Sendable {
+        var paths: [String]
+        var movedFolders: [String]
+        var mustRescan: Bool
+    }
 
-    init(path: String, latency: CFTimeInterval = 1, handler: @escaping @MainActor ([String], Bool) -> Void) {
+    private let handler: @MainActor (Batch) -> Void
+
+    init(path: String, latency: CFTimeInterval = 1, handler: @escaping @MainActor (Batch) -> Void) {
         self.path = path
         self.latency = latency
         self.handler = handler
@@ -285,8 +310,15 @@ final class SentinelVaultEvents {
             let rescanFlags = FSEventStreamEventFlags(
                 kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
                     | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagRootChanged)
-            let mustRescan = UnsafeBufferPointer(start: eventFlags, count: count).contains { $0 & rescanFlags != 0 }
-            MainActor.assumeIsolated { events.handler(paths, mustRescan) }
+            let flags = Array(UnsafeBufferPointer(start: eventFlags, count: count))
+            let moveFlags = FSEventStreamEventFlags(
+                kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved
+                    | kFSEventStreamEventFlagItemRenamed)
+            let isDirectory = FSEventStreamEventFlags(kFSEventStreamEventFlagItemIsDir)
+            let movedFolders = zip(paths, flags).filter { $1 & isDirectory != 0 && $1 & moveFlags != 0 }.map { $0.0 }
+            let batch = Batch(
+                paths: paths, movedFolders: movedFolders, mustRescan: flags.contains { $0 & rescanFlags != 0 })
+            MainActor.assumeIsolated { events.handler(batch) }
         }
         let flags = FSEventStreamCreateFlags(
             kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagWatchRoot)
