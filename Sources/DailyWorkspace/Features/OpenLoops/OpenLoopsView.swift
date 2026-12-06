@@ -61,7 +61,8 @@ struct OpenLoopsView: View {
             } else {
                 OpenLoopsList(
                     sections: sections, today: model.today, nothingNeedsYou: nothingNeedsYou, actions: rowActions,
-                    lookUp: { id in loops.loops.first { $0.id == id } }, selection: $selection)
+                    lookUp: { id in loops.loops.first { $0.id == id } }, selection: $selection
+                )
                 .cardContainer(fill: Theme.surfaceRaised)
                 .padding(.top, Space.s2)
                 .confirmationDialog(

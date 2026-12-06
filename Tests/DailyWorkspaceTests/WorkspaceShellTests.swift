@@ -143,7 +143,7 @@ final class WorkspaceShellTests: XCTestCase {
         let preferences = Preferences(store: InMemorySettings())
         let router = MainWindowShortcutRouter()
         XCTAssertEqual(router.accept(ShortcutStroke("g"), preferences: preferences, at: 10), .waiting)
-        XCTAssertEqual(router.pendingHint, "Go to: T P O N C A F M R", "Words, not only the accent colour")
+        XCTAssertEqual(router.pendingHint, "Go to: T P O N C A F R", "Words, not only the accent colour")
         XCTAssertNotEqual(router.pendingHint, "Go to…", "Distinct from the idle field")
         router.reset()
         XCTAssertNil(router.pendingHint)
