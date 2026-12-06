@@ -157,4 +157,10 @@ final class AssistantKey: ObservableObject {
     }
 
     func remove() throws { try save("") }
+
+    /// The saved OpenRouter key, read only for the explicit "Use in Luuna" action in Settings → AI, which hands it to
+    /// `lu auth set` and keeps nothing.
+    func savedOpenRouterKey() throws -> String? {
+        try openRouterStore.read()?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
 }
