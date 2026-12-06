@@ -17,6 +17,7 @@ struct KeyboardShortcutsSettingsView: View {
                 HStack(spacing: Space.s2) {
                     SearchField("Search shortcuts", text: $query, accessibilityLabel: "Search keyboard shortcuts")
                     Button("Reset all", action: resetAll)
+                        .buttonStyle(.soft)
                         .disabled(preferences.shortcutOverrides.isEmpty)
                         .accessibilityLabel("Reset all keyboard shortcuts to defaults")
                 }
@@ -82,12 +83,15 @@ struct KeyboardShortcutsSettingsView: View {
             HStack(spacing: Space.s2) {
                 Group {
                     if let current {
-                        Text(verbatim: Self.keysText(current))
+                        keycaps(current)
+                            .accessibilityElement(children: .ignore)
                             .accessibilityLabel(
                                 "Shortcut \(KeyboardShortcutCatalog.label(for: definition.id, preferences: preferences))"
                             )
                     } else {
-                        Text("Not set").foregroundStyle(Theme.inkMuted)
+                        Text("Not set")
+                            .textRole(.caption, lineBox: false)
+                            .foregroundStyle(Theme.inkMuted)
                     }
                 }
                 .padding(.trailing, Space.s2)
@@ -101,15 +105,17 @@ struct KeyboardShortcutsSettingsView: View {
                         message = nil
                     }
                 }
+                .buttonStyle(.workspace(.soft, size: .small))
                 .accessibilityLabel("\(recording ? "Cancel recording" : "Rebind") \(definition.title)")
                 Button("Clear") { apply(nil, to: definition.id) }
+                    .buttonStyle(.workspace(.quiet, size: .small))
                     .disabled(current == nil)
                     .accessibilityLabel("Clear \(definition.title) shortcut")
                 Button("Reset") { reset(definition.id) }
+                    .buttonStyle(.workspace(.quiet, size: .small))
                     .disabled(preferences.shortcutOverrides[definition.id] == nil)
                     .accessibilityLabel("Reset \(definition.title) shortcut to default")
             }
-            .controlSize(.small)
             .fixedSize()
         } label: {
             Text(definition.title)
@@ -130,10 +136,23 @@ struct KeyboardShortcutsSettingsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if let firstStroke {
                 Button("Save one key") { apply(ShortcutBinding(firstStroke), to: definition.id) }
-                    .controlSize(.small)
+                    .buttonStyle(.workspace(.primary, size: .small))
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    private func keycaps(_ binding: ShortcutBinding) -> some View {
+        HStack(spacing: Space.s1) {
+            ForEach(Array(binding.strokes.enumerated()), id: \.offset) { index, stroke in
+                if index > 0 {
+                    Text("then")
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                Kbd(KeyboardShortcutCatalog.label(for: ShortcutBinding(stroke)))
+            }
+        }
     }
 
     private func receive(_ event: NSEvent) {

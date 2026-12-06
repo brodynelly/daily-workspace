@@ -10,7 +10,7 @@ struct TodaySentinelSection: View {
 
     var body: some View {
         let findings = sentinel.visible
-        TodaySection("Holes the Sentinel found", wash: Wash.rose.color) {
+        TodaySection("Holes the Sentinel found") {
             Text(activityText)
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
@@ -44,7 +44,7 @@ struct TodaySentinelSection: View {
                         : "Nothing found in the sources it could read.")
             } else {
                 ForEach(Array(findings.prefix(8).enumerated()), id: \.element.id) { index, finding in
-                    if index > 0 { Divider() }
+                    if index > 0 { Hairline() }
                     SentinelFindingRow(finding: finding)
                 }
             }
@@ -133,7 +133,7 @@ private struct SentinelFindingRow: View {
             .buttonStyle(.quiet)
             .controlSize(.small)
         }
-        .padding(.vertical, Space.s2)
+        .padding(.vertical, Space.s2Half)
         .accessibilityElement(children: .contain)
     }
 

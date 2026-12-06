@@ -30,13 +30,13 @@ struct ProjectRepositoriesPanel: View {
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(references.enumerated()), id: \.offset) { index, reference in
-                        if index > 0 { Divider() }
+                        if index > 0 { Hairline() }
                         PathRow(
                             path: reference.path, label: reference.label,
                             origin: "Linked in the project note, line \(reference.line)")
                     }
                     ForEach(Array(checkouts.enumerated()), id: \.element.path) { index, checkout in
-                        if index > 0 || !references.isEmpty { Divider() }
+                        if index > 0 || !references.isEmpty { Hairline() }
                         PathRow(path: checkout.path, label: checkout.label, origin: "Added on this Mac") {
                             Button("Remove") { message = projects.removeCheckout(path: checkout.path) }
                                 .buttonStyle(.workspace(.quiet, size: .small))

@@ -262,7 +262,7 @@ extension OpenLoopsView {
                 HStack(spacing: Space.s3) {
                     Text("Deleted “\(deleted.title)” from tasks.json")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Button("Undo") { tasks.undoDelete() }.buttonStyle(.secondary)
+                    Button("Undo") { tasks.undoDelete() }.buttonStyle(.soft)
                     Button("Dismiss") { tasks.dismissUndo() }.buttonStyle(.quiet)
                 }
                 .controlSize(.small)
@@ -308,7 +308,7 @@ extension OpenLoopsView {
                 description: summary?.detail, systemImage: screen.symbol, tone: summary?.tone
             ) {
                 if let fix = summary?.fix {
-                    Button(fix.title) { perform(fix) }.buttonStyle(.secondary)
+                    Button(fix.title) { perform(fix) }.buttonStyle(.soft)
                 }
             }
         } else if !unreadSources.isEmpty {

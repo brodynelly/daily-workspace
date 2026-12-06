@@ -35,29 +35,31 @@ struct LoopRelatedInspector: View {
                     }
                 }
                 if let loop {
-                    Text(verbatim: loop.title)
-                        .textRole(.bodyStrong, lineBox: false)
-                        .foregroundStyle(Theme.ink)
-                    Text(
-                        context.terms.isEmpty
-                            ? "This task has no words long enough to match."
-                            : "Items that share at least \(RelatedMatch.required(for: context.terms)) of: "
-                                + context.terms.joined(separator: ", ") + ". Related is a hint, not a status."
-                    )
-                    .textRole(.caption, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Space.s1Half) {
+                        Text(verbatim: loop.title)
+                            .textRole(.bodyStrong, lineBox: false)
+                            .foregroundStyle(Theme.ink)
+                        Text(
+                            context.terms.isEmpty
+                                ? "This task has no words long enough to match."
+                                : "Items that share at least \(RelatedMatch.required(for: context.terms)) of: "
+                                    + context.terms.joined(separator: ", ") + ". Related is a hint, not a status."
+                        )
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Hairline()
                     section("Notes", context.notes(in: vaultRoot)) { note in
-                        Button {
+                        RelatedInspectorRowButton(help: "Open \(note.path) in Notes") {
                             // Paths are relative to the vault they were read from; never open one in another.
                             guard context.notes(in: vaultRoot) != .idle else { return }
                             model.openNote(note.path)
-                        } label: {
+                        } content: {
                             row(note.title, detail: note.path, shared: note.shared, symbol: "doc.text")
                         }
-                        .buttonStyle(.plain)
-                        .help("Open \(note.path) in Notes")
                     }
+                    Hairline()
                     section("Luuna tickets", context.tickets) { ticket in
                         row(
                             ticket.title, detail: "\(ticket.projectID) · \(ticket.ticketID)", shared: ticket.shared,
@@ -76,6 +78,7 @@ struct LoopRelatedInspector: View {
                             }
                         }
                     }
+                    Hairline()
                     section("Events", context.events) { event in
                         row(
                             event.title,
@@ -156,7 +159,7 @@ struct LoopRelatedInspector: View {
             Image(systemName: symbol)
                 .iconRole(.caption)
                 .foregroundStyle(Theme.inkMuted)
-                .frame(width: 16)
+                .frame(width: Metrics.iconSize)
             VStack(alignment: .leading, spacing: Space.sHalf) {
                 Text(verbatim: title)
                     .textRole(.bodySmall, lineBox: false)
@@ -176,5 +179,30 @@ struct LoopRelatedInspector: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Related: a hint, not a status"))
+    }
+}
+
+/// Clickable inspector row with subtle Apps SDK UI hover fill.
+private struct RelatedInspectorRowButton<Content: View>: View {
+    let help: String
+    let action: () -> Void
+    @ViewBuilder var content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            content
+                .padding(.horizontal, Space.s2)
+                .padding(.vertical, Space.s1Half)
+                .surface(hovered ? Theme.softFill : .clear, radius: Radius.md)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -Space.s2)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .help(help)
     }
 }

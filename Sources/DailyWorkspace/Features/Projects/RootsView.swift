@@ -19,7 +19,7 @@ struct RootsView: View {
                 } side: {
                     side(view, graph: built.graph)
                 }
-                Divider()
+                Hairline()
                 LuunaTabFooter(name: "Intent", observation: knowledge.intent)
             }
         } else {
@@ -40,17 +40,9 @@ struct RootsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: Space.s2) {
-                    SearchField("Search intent", text: $query).frame(maxWidth: 280)
-                    Text(Self.counts(view))
-                        .textRole(.caption, lineBox: false)
-                        .foregroundStyle(Theme.inkMuted)
-                    PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
-                        .accessibilityLabel("Layout")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Space.s4)
-                .padding(.vertical, Space.s2)
+                toolbar(view: view)
+                    .padding(.horizontal, Space.s4)
+                    .padding(.vertical, Space.s2)
                 if layout == .cards {
                     IntentCards(view: view, query: query, selection: $selection)
                 } else {
@@ -58,6 +50,34 @@ struct RootsView: View {
                 }
             }
         }
+    }
+
+    private func toolbar(view: LuunaIntentView) -> some View {
+        let countText = Text(Self.counts(view))
+            .textRole(.caption, lineBox: false)
+            .foregroundStyle(Theme.inkMuted)
+            .fixedSize()
+        let tabs = PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
+            .accessibilityLabel("Layout")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s3) {
+                SearchField("Search intent", text: $query)
+                    .frame(maxWidth: 260)
+                countText
+                Spacer(minLength: Space.s2)
+                tabs
+            }
+            VStack(alignment: .leading, spacing: Space.s2) {
+                HStack(spacing: Space.s3) {
+                    SearchField("Search intent", text: $query)
+                        .frame(maxWidth: 260)
+                    Spacer(minLength: 0)
+                    tabs
+                }
+                countText
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func graph(_ built: IntentGraphBuilder.Result) -> some View {
@@ -93,10 +113,10 @@ struct RootsView: View {
             VStack(alignment: .leading, spacing: Space.s5) {
                 if let id = selection, let node = view.nodes.first(where: { $0.id == id }) {
                     nodeDetail(node, view: view)
-                    Divider()
+                    Hairline()
                 }
                 proposals(view)
-                Divider()
+                Hairline()
                 settings(view)
             }
             .padding(Space.s4)
@@ -237,8 +257,9 @@ private struct ProposalCard: View {
                 .foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.s3)
-        .surface(Theme.surfaceRaised, edge: Theme.edge)
+        .padding(Space.s4)
+        .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.card)
+        .elevation(.e200)
         .textSelection(.enabled)
     }
 

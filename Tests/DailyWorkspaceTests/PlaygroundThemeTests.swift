@@ -38,7 +38,7 @@ final class PlaygroundThemeTests: XCTestCase {
     /// danger ink on danger.
     func testPushButtonLabelsMeetAA() {
         for dark in [false, true] {
-            for variant in [WorkspaceButtonStyle.Variant.secondary, .primary, .danger] {
+            for variant in [WorkspaceButtonStyle.Variant.secondary, .soft, .primary, .danger] {
                 let tokens = PlaygroundPushButtonStyle.tokens(variant)
                 assertContrast(tokens.ink, on: tokens.fill, dark: dark, atLeast: 4.5)
             }

@@ -132,7 +132,7 @@ struct FeedView: View {
                 Toggle(isOn: $unreadOnly) { Text("Unread only") }.toggleStyle(.quiet).disabled(filter == .saved)
             }
             if shown.isEmpty {
-                emptyStories.washCard(Theme.surfaceRaised)
+                emptyStories.groupedSurface()
             } else {
                 LazyVStack(alignment: .leading, spacing: Space.s3) {
                     ForEach(shown) { item in
@@ -144,7 +144,7 @@ struct FeedView: View {
                     Button("Show \(min(Self.pageSize, all.count - shown.count)) more") {
                         shownCount += Self.pageSize
                     }
-                    .buttonStyle(.workspace(.secondary, size: .small))
+                    .buttonStyle(.workspace(.soft, size: .small))
                 }
             }
         }
@@ -175,8 +175,7 @@ struct FeedView: View {
 
     private var sources: some View {
         Panel(
-            "Sources", description: "Public RSS and Atom feeds. Nothing about you is sent when they are fetched.",
-            wash: .mint
+            "Sources", description: "Public RSS and Atom feeds. Nothing about you is sent when they are fetched."
         ) {
             Button("Edit sources") { feed.revealSettings(in: model.directory) }
                 .buttonStyle(.text)

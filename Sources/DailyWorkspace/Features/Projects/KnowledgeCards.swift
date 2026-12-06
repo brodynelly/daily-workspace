@@ -11,18 +11,23 @@ enum KnowledgeLayout: String, CaseIterable, Hashable {
     static var columns: [GridItem] { [GridItem(.adaptive(minimum: 240, maximum: 420), spacing: Space.s3)] }
 }
 
-/// A group of knowledge cards under a heading: the group's colour as a small tile, its name and count, then
+/// A group of knowledge cards under a heading: an inline icon badge, its name and count, then
 /// its cards in an adaptive grid.
 struct KnowledgeCardGroup<Content: View>: View {
     let name: String
     let count: Int
-    let wash: Wash
+    var wash: Wash = .lilac
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s2) {
             HStack(spacing: Space.s2) {
-                SidebarTile(symbol: "circle.grid.2x2", fill: wash.color, glyph: Theme.ink)
+                Image(systemName: "circle.grid.2x2")
+                    .iconRole(.inline)
+                    .foregroundStyle(Theme.inkMuted)
+                    .frame(width: Metrics.controlSm, height: Metrics.controlSm)
+                    .surface(Theme.softFill, radius: Radius.sm)
+                    .accessibilityHidden(true)
                 Text(verbatim: name.capitalized)
                     .textRole(.sectionTitle, lineBox: false)
                     .foregroundStyle(Theme.ink)
@@ -30,8 +35,9 @@ struct KnowledgeCardGroup<Content: View>: View {
                     .textRole(.caption, lineBox: false)
                     .monospacedDigit()
                     .foregroundStyle(Theme.inkMuted)
-                    .padding(.horizontal, Space.s1Half)
-                    .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.full)
+                    .padding(.horizontal, Space.s2)
+                    .padding(.vertical, Space.sHalf)
+                    .surface(Theme.softFill, radius: Radius.full)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -40,22 +46,21 @@ struct KnowledgeCardGroup<Content: View>: View {
     }
 }
 
-/// A knowledge record with a colour marker and an outline when selected.
+/// A knowledge record on a clean neutral card with hover and selected states.
 struct KnowledgeCard<Footer: View>: View {
     let title: String
     var detail: String?
-    let wash: Wash
+    var wash: Wash = .lilac
     let selected: Bool
     let action: () -> Void
     @ViewBuilder var footer: Footer
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.s2) {
-                RoundedRectangle(cornerRadius: Radius.sm)
-                    .fill(wash.color)
-                    .frame(width: 28, height: 4)
-                    .accessibilityHidden(true)
                 Text(verbatim: title)
                     .textRole(.bodyStrong, lineBox: false)
                     .foregroundStyle(Theme.ink)
@@ -73,14 +78,23 @@ struct KnowledgeCard<Footer: View>: View {
                 Spacer(minLength: 0)
                 footer
             }
-            .padding(Space.s3)
+            .padding(Space.s4)
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-            .surface(Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge)
+            .surface(Theme.surfaceRaised, edge: cardEdge, radius: Radius.card)
+            .elevation(.e200)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: selected)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var cardEdge: Color {
+        if selected { return Theme.accent }
+        return hovered ? Theme.borderStrong : Theme.edge
     }
 }
 

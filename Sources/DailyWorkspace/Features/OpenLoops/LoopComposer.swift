@@ -27,28 +27,41 @@ struct LoopComposer: View {
     @State private var title = ""
     @State private var dueToday = true
     @State private var saving = false
+    @State private var fieldHovered = false
     @FocusState private var focused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: .leading, spacing: Space.s2Half) {
             if owner == .reminder, reminders.status != .authorized {
                 RemindersAccessState()
-                Button("Cancel", action: close).buttonStyle(.secondary)
+                HStack {
+                    Spacer(minLength: 0)
+                    Button("Cancel", action: close)
+                        .buttonStyle(.soft)
+                        .keyboardShortcut(.cancelAction)
+                }
             } else {
                 HStack(spacing: Space.s2) {
                     TextField(owner.title, text: $title, prompt: Text(owner == .task ? "Task title" : "Reminder title"))
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.plain)
+                        .font(TextRole.body.font)
+                        .foregroundStyle(Theme.ink)
                         .labelsHidden()
+                        .padding(.horizontal, Space.s3)
+                        .padding(.vertical, Space.s1Half)
+                        .frame(minHeight: Metrics.controlMd)
+                        .fieldSurface(focused: focused, hovered: fieldHovered)
+                        .onHover { fieldHovered = $0 }
                         .focused($focused)
                         .onSubmit(add)
                         .accessibilityLabel(owner == .task ? "Task title" : "Reminder title")
-                    Toggle("Due today", isOn: $dueToday).toggleStyle(.checkbox).fixedSize()
+                    Toggle("Due today", isOn: $dueToday).toggleStyle(.quiet)
+                    Button("Cancel", action: close)
+                        .buttonStyle(.soft)
+                        .keyboardShortcut(.cancelAction)
                     Button("Add", action: add)
                         .buttonStyle(.primary)
                         .disabled(saving || trimmed.isEmpty)
-                    Button("Cancel", action: close)
-                        .buttonStyle(.secondary)
-                        .keyboardShortcut(.cancelAction)
                 }
                 Text(owner.destination)
                     .textRole(.caption, lineBox: false)
@@ -56,8 +69,8 @@ struct LoopComposer: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.bottom, Space.s3)
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(Space.s4)
+        .cardSurface(radius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(owner.title)
         .onAppear { focused = true }
@@ -111,7 +124,7 @@ struct RemindersAccessState: View {
                 }
                 .buttonStyle(.primary)
             case .denied, .restricted:
-                Button("Open System Settings") { kind.pane.open() }.buttonStyle(.secondary)
+                Button("Open System Settings") { kind.pane.open() }.buttonStyle(.soft)
             case .authorized, .unavailable:
                 EmptyView()
             }

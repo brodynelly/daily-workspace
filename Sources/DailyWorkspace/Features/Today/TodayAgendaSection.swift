@@ -9,7 +9,7 @@ struct TodayAgendaSection: View {
     @EnvironmentObject private var calendar: CalendarService
 
     var body: some View {
-        TodaySection("Agenda", wash: Wash.sky.color) {
+        TodaySection("Agenda") {
             TodayLink("Calendar", accessibilityLabel: "Open Calendar") { model.navigation.section = .calendar }
         } content: {
             if calendar.status == .authorized {

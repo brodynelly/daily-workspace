@@ -35,16 +35,16 @@ struct OnboardingSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             page
-                .environment(\.onboardingWash, flow.step.wash)
                 .id(flow.step)
                 .transition(.opacity)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.horizontal, Space.s8 + Space.s2)
                 .padding(.top, Space.s8)
                 .padding(.bottom, Space.s4)
+            Hairline()
             OnboardingControls(flow: flow)
                 .padding(.horizontal, Space.s5)
-                .padding(.bottom, Space.s5)
+                .padding(.vertical, Space.s4)
         }
         .frame(width: Self.width)
         .frame(minHeight: Self.minHeight)
@@ -74,39 +74,36 @@ private struct OnboardingControls: View {
         HStack(spacing: Space.s2) {
             if !flow.isLastStep {
                 Button("Skip") { flow.skip() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .keyboardShortcut(.cancelAction)
                     .help("Skip setup and go to Today. You can choose a vault and allow access in Settings (Esc)")
             }
             Spacer(minLength: Space.s4)
             if !flow.isFirstStep {
                 Button("Back") { flow.back() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
             }
             Button(flow.isLastStep ? "Finish" : "Continue") { flow.advance() }
                 .buttonStyle(.primary)
                 .keyboardShortcut(.defaultAction)
                 .help(flow.isLastStep ? "Finish setup and go to Today (Return)" : "Continue (Return)")
         }
-        .controlSize(.regular)
         .overlay { OnboardingPageIndicator(flow: flow) }
     }
 }
 
-/// One outlined dot per page on its own wash; the current page is a longer cobalt pill. Decorative beside
-/// VoiceOver's "Step 2 of 4".
+/// Calm monochrome step pills; the current step is an elongated pill. Decorative beside VoiceOver's "Step 2 of 4".
 private struct OnboardingPageIndicator: View {
     @ObservedObject var flow: OnboardingFlow
 
-    static let dotSize: CGFloat = 9
+    static let dotSize: CGFloat = 6
 
     var body: some View {
-        HStack(spacing: Space.s2) {
+        HStack(spacing: Space.s1Half) {
             ForEach(OnboardingFlow.Step.allCases, id: \.self) { step in
                 let current = step == flow.step
                 Capsule()
-                    .fill(current ? Wash.cobalt : step.wash.color)
-                    .overlay(Capsule().strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
+                    .fill(current ? Theme.ink : Theme.border)
                     .frame(width: current ? Self.dotSize * 3 : Self.dotSize, height: Self.dotSize)
             }
         }
@@ -116,14 +113,13 @@ private struct OnboardingPageIndicator: View {
     }
 }
 
-/// A page's frame: its symbol on a tipped Playroom tile in the page's wash, title and one lead sentence centred at
-/// the top, then the page's own content in a leading-aligned column.
+/// A page's frame: a crisp upright monochrome icon badge, title and one lead sentence centred at the top, then the
+/// page's own content in a leading-aligned column.
 struct OnboardingPage<Content: View>: View {
     let systemImage: String
     let title: String
     let lead: String
     @ViewBuilder var content: Content
-    @Environment(\.onboardingWash) private var wash
 
     init(systemImage: String, title: String, lead: String, @ViewBuilder content: () -> Content) {
         self.systemImage = systemImage
@@ -132,19 +128,17 @@ struct OnboardingPage<Content: View>: View {
         self.content = content()
     }
 
-    static var symbolSize: CGFloat { 30 }
-    static var tileSize: CGFloat { 64 }
+    static var tileSize: CGFloat { 56 }
 
     var body: some View {
         VStack(spacing: Space.s5) {
             VStack(spacing: Space.s2) {
                 Image(systemName: systemImage)
-                    .symbolVariant(.fill)
-                    .font(.system(size: Self.symbolSize, weight: .semibold))
+                    .textRole(.metric, lineBox: false)
                     .foregroundStyle(Theme.ink)
                     .frame(width: Self.tileSize, height: Self.tileSize)
-                    .background { PlaygroundCardShape(radius: Radius.lg, fill: wash.color) }
-                    .rotationEffect(.degrees(-6))
+                    .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.card)
+                    .elevation(.e200)
                     .padding(.bottom, Space.s2)
                     .accessibilityHidden(true)
                 Text(title)
@@ -154,7 +148,7 @@ struct OnboardingPage<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(lead)
                     .textRole(.body, lineBox: false)
-                    .foregroundStyle(Theme.inkBody)
+                    .foregroundStyle(Theme.inkMuted)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -164,17 +158,19 @@ struct OnboardingPage<Content: View>: View {
     }
 }
 
-/// A Playroom box in the page's wash for one source's state: what it is and its status, why, and the control that
-/// changes it.
+/// A calm neutral card for one source's state: what it is and its status, why, and the control that changes it.
 struct OnboardingStatusBox<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.onboardingWash) private var wash
 
     init(@ViewBuilder content: () -> Content) { self.content = content() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s2) { content }
-            .washCard(wash)
+            .padding(Space.s4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.lg)
+            .elevation(.e100)
+            .environment(\.componentGround, .grouped)
             .accessibilityElement(children: .contain)
     }
 }
@@ -190,29 +186,5 @@ struct OnboardingFootnote: View {
             .textRole(.caption, lineBox: false)
             .foregroundStyle(Theme.inkMuted)
             .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-extension OnboardingFlow.Step {
-    /// The page's Playroom wash, the partner of the screen it sets up.
-    var wash: Wash {
-        switch self {
-        case .welcome: return AppSection.today.wash
-        case .vault: return AppSection.notes.wash
-        case .calendar: return AppSection.calendar.wash
-        case .assistant: return AppSection.assistant.wash
-        }
-    }
-}
-
-private struct OnboardingWashKey: EnvironmentKey {
-    static let defaultValue = Wash.butter
-}
-
-extension EnvironmentValues {
-    /// The current setup page's wash, for its tile and status boxes.
-    var onboardingWash: Wash {
-        get { self[OnboardingWashKey.self] }
-        set { self[OnboardingWashKey.self] = newValue }
     }
 }

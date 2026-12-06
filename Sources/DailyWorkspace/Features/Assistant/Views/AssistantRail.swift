@@ -12,16 +12,16 @@ struct AssistantRail: View {
             AssistantDetailsSection("This conversation") { questions }
             let paths = ToolCitation.unique(assistant.turns.flatMap(\.citations)).filter { $0.kind == .path }
             if !paths.isEmpty {
-                Divider()
+                Hairline()
                 AssistantDetailsSection("Read in this conversation") {
                     VStack(alignment: .leading, spacing: Space.s2) {
                         ForEach(paths, id: \.self) { ReadSourceRow(path: $0.value) }
                     }
                 }
             }
-            Divider()
+            Hairline()
             AssistantNativeRuns()
-            Divider()
+            Hairline()
             RestartDraftControl()
         }
     }
@@ -90,9 +90,7 @@ private struct QuestionRow: View {
             .padding(.horizontal, Space.s1Half)
             .padding(.vertical, Space.s1Half)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.sm + 2, style: .continuous).fill(hovered ? Theme.fill : .clear)
-            )
+            .surface(hovered ? Theme.softFill : .clear, radius: Radius.md)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -128,7 +126,7 @@ private struct ReadSourceRow: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: path)
-                    .font(.system(size: TextRole.caption.size, design: .monospaced))
+                    .textRole(.monoCaption, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
@@ -197,6 +195,7 @@ private struct RunRow: View {
     let run: LuunaRunRecord
     let selected: Bool
     let action: () -> Void
+    @State private var hovered = false
 
     var body: some View {
         HStack(alignment: .center, spacing: Space.s2) {
@@ -210,10 +209,8 @@ private struct RunRow: View {
         }
         .padding(Space.s1Half)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.sm + 2, style: .continuous)
-                .fill(selected ? Theme.fill : .clear)
-        )
+        .surface(selected ? Theme.softFillHover : (hovered ? Theme.softFill : .clear), radius: Radius.md)
+        .onHover { hovered = $0 }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

@@ -29,7 +29,7 @@ struct CalendarView: View {
                         // Keep the week inside the shared card outline.
                         weekGrid
                             .clipShape(
-                                RoundedRectangle(cornerRadius: Radius.lg - Metrics.edgeWidth, style: .continuous)
+                                RoundedRectangle(cornerRadius: Radius.card - Metrics.edgeWidth, style: .continuous)
                             )
                             .cardContainer(inset: Metrics.edgeWidth)
                             .padding(.horizontal, Space.s5)
@@ -37,7 +37,7 @@ struct CalendarView: View {
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if inlineMonth {
-                        Divider()
+                        VerticalHairline()
                         CalendarMonthRail().frame(width: Metrics.sidebarWidth)
                     }
                 }
@@ -132,7 +132,7 @@ struct CalendarView: View {
                     HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                         monthTitle
                         Image(systemName: "chevron.down")
-                            .font(.system(size: TextRole.body.size, weight: .semibold))
+                            .iconRole(.inline)
                             .foregroundStyle(Theme.inkMuted)
                             .accessibilityHidden(true)
                     }

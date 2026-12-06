@@ -160,6 +160,7 @@ struct FactRow<Value: View>: View {
     var body: some View {
         FactColumns {
             Text(term)
+                .fontWeight(.medium)
                 .foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(.trailing)
                 .fixedSize(horizontal: false, vertical: true)

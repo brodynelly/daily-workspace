@@ -20,6 +20,12 @@ enum Theme {
     static let sidebar = ColorToken.sidebar.color
     static let sidebarSelected = ColorToken.sidebarSelected.color
     static let sidebarSelectedEdge = ColorToken.sidebarSelectedEdge.color
+    static let softFill = ColorToken.softFill.color
+    static let softFillHover = ColorToken.softFillHover.color
+    static let softFillActive = ColorToken.softFillActive.color
+    static let segmentedTrack = ColorToken.segmentedTrack.color
+    static let segmentedThumb = ColorToken.segmentedThumb.color
+    static let codeBackground = ColorToken.codeBackground.color
 
     // Lines: separator for hairlines, border for decorative edges, borderStrong for 3:1 control edges.
     static let separator = ColorToken.separator.color
@@ -49,6 +55,8 @@ enum Theme {
     static let accentTextNSColor = ColorToken.accentText.nsColor
     /// High-contrast monochrome fill for the one primary button of a view, paired with `inkOnHighlight`.
     static let highlight = ColorToken.highlight.color
+    static let highlightHover = ColorToken.highlightHover.color
+    static let highlightActive = ColorToken.highlightActive.color
     static let inkOnHighlight = ColorToken.inkOnHighlight.color
 
     // Toast, charts and AI output.
@@ -76,13 +84,14 @@ enum Theme {
     static let infoSoft = ColorToken.infoSoft.color
 }
 
-/// Main-window radii. Chips and key caps use `sm` (6), rows, fields and buttons `md` (10), cards and
-/// panels `lg` (14).
+/// Main-window radii (Apps SDK UI scale). Badges use `xs` (4), key caps `sm` (6), rows, fields and rounded
+/// buttons `md` (8), callouts and nested cards `lg` (12), primary cards `card` (16), composers `xl` (24).
 enum Radius {
-    static let xs: CGFloat = 3
+    static let xs: CGFloat = 4
     static let sm: CGFloat = 6
-    static let md: CGFloat = 10
-    static let lg: CGFloat = 14
+    static let md: CGFloat = 8
+    static let lg: CGFloat = 12
+    static let card: CGFloat = 16
     static let xl: CGFloat = 24
     static let full: CGFloat = 9999
 }
@@ -116,6 +125,7 @@ enum Metrics {
     static let controlSm: CGFloat = 22
     static let controlMd: CGFloat = 28
     static let controlLg: CGFloat = 32
+    static let controlXl: CGFloat = 36
 
     /// The sidebar column: its minimum, ideal and maximum widths.
     static let sidebarMinWidth: CGFloat = 196
@@ -162,14 +172,14 @@ enum Metrics {
     /// A sidebar screen tile and its glyph.
     static let tileSize: CGFloat = 26
     static let tileGlyph: CGFloat = 14
-    /// A sidebar row height and legacy shadow offset (zero).
-    static let sidebarRowHeight: CGFloat = 40
+    /// A sidebar row height (`controlXl` = 36 pt) and legacy shadow offset (zero).
+    static let sidebarRowHeight: CGFloat = 36
     static let sidebarRowShadow: CGFloat = 0
     static let ruleWidth: CGFloat = 3
     static let markSize: CGFloat = 8
     static let markStroke: CGFloat = 2
     static let iconSize: CGFloat = 16
-    static let rowHeight: CGFloat = 32
+    static let rowHeight: CGFloat = 36
     static let badgeHeight: CGFloat = 20
     static let kbdSize: CGFloat = 18
     static let factsTerm: CGFloat = 140
@@ -183,19 +193,23 @@ enum Metrics {
     static let settingsDialogHeight: CGFloat = 640
 }
 
-/// Durations and easings (tokens-motion.css). Only functional motion: state colour changes and the
-/// view-change fade. Every animation is instant under Reduce Motion.
+/// Durations and easings (Apps SDK UI motion curves). Only functional motion: state colour changes, sliding
+/// thumbs and the view-change fade. Every animation is instant under Reduce Motion.
 enum Motion {
-    static let micro: Double = 0.14
+    static let micro: Double = 0.15
     static let standard: Double = 0.22
 
     /// `--ease-standard`, for state changes.
     static func standardEase(_ duration: Double) -> Animation { .timingCurve(0.2, 0, 0, 1, duration: duration) }
-    /// `--ease-out`, for entrances.
-    static func easeOut(_ duration: Double) -> Animation { .timingCurve(0.16, 1, 0.3, 1, duration: duration) }
+    /// `--cubic-enter`, for entrances.
+    static func easeOut(_ duration: Double) -> Animation { .timingCurve(0.19, 1, 0.22, 1, duration: duration) }
+    /// `--cubic-move`, for sliding indicators (e.g. `PillTabs` thumb).
+    static func moveEase(_ duration: Double) -> Animation { .timingCurve(0.65, 0, 0.35, 1, duration: duration) }
 
     /// A state change (`--duration-micro`), or nil under Reduce Motion.
     static func stateChange(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : standardEase(micro) }
     /// A view entering (`--duration-standard`, ease-out), or nil under Reduce Motion.
     static func entrance(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : easeOut(standard) }
+    /// A sliding indicator move (`--duration-standard`, cubic-move), or nil under Reduce Motion.
+    static func move(reduceMotion: Bool) -> Animation? { reduceMotion ? nil : moveEase(standard) }
 }

@@ -189,7 +189,7 @@ struct ProjectsView: View {
             if layout.showsList {
                 LuunaProjectList(query: $query)
                     .frame(width: ProjectsLayout.listWidth)
-                Divider()
+                VerticalHairline()
             }
             LuunaProjectDetail()
                 .id(projects.selectedLuuna)
@@ -234,7 +234,7 @@ struct LuunaProjectList: View {
             } else {
                 list
             }
-            Divider()
+            Hairline()
             ObservedSourceLine(status: LuunaStatusWords.connection(luuna))
                 .padding(.horizontal, Space.s3)
                 .padding(.vertical, Space.s2)

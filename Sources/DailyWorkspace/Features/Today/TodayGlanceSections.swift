@@ -1,7 +1,7 @@
 import DailyCore
 import SwiftUI
 
-/// Today's Projects card (Playroom peach): the Luuna runtime's projects by name, each a way into its board. Read
+/// Today's Projects card: the Luuna runtime's projects by name, each a way into its board. Read
 /// from `lu projects` through `LuunaStore`; a failed or missing read says so, never "no projects".
 struct TodayProjectsSection: View {
     @EnvironmentObject private var navigation: AppNavigation
@@ -11,15 +11,19 @@ struct TodayProjectsSection: View {
     static let shownLimit = 5
 
     var body: some View {
-        TodaySection("Projects", wash: Wash.peach.color) {
+        TodaySection("Projects") {
             TodayLink("Projects", accessibilityLabel: "Open Projects") { navigation.section = .projects }
         } content: {
             if let records = luuna.projects.value, !records.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
                     let shown = Array(Self.sorted(records).prefix(Self.shownLimit).enumerated())
                     ForEach(shown, id: \.element.id) { index, record in
-                        if index > 0 { Divider() }
-                        row(record)
+                        if index > 0 { Hairline() }
+                        TodayProjectRow(record: record) {
+                            projects.selectLuuna(LuunaProjectBinding(origin: luuna.origin, projectID: record.id))
+                            navigation.projectTab = .board
+                            navigation.section = .projects
+                        }
                     }
                 }
                 if records.count > Self.shownLimit {
@@ -42,32 +46,6 @@ struct TodayProjectsSection: View {
         }
     }
 
-    private func row(_ record: LuunaProjectRecord) -> some View {
-        Button {
-            projects.selectLuuna(LuunaProjectBinding(origin: luuna.origin, projectID: record.id))
-            navigation.projectTab = .board
-            navigation.section = .projects
-        } label: {
-            HStack(spacing: Space.s2) {
-                ProjectSwatch(id: record.id)
-                Text(verbatim: record.name)
-                    .textRole(.bodyStrong, lineBox: false)
-                    .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
-                Spacer(minLength: Space.s2)
-                Image(systemName: "arrow.up.right")
-                    .iconRole(.caption)
-                    .foregroundStyle(Theme.inkMuted)
-                    .accessibilityHidden(true)
-            }
-            .padding(.vertical, Space.s2)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Open the \(record.name) board")
-        .accessibilityLabel("Open the \(record.name) board")
-    }
-
     private func quiet(_ text: String) -> some View {
         Text(text)
             .textRole(.bodySmall, lineBox: false)
@@ -80,20 +58,55 @@ struct TodayProjectsSection: View {
     }
 }
 
+private struct TodayProjectRow: View {
+    let record: LuunaProjectRecord
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.s2) {
+                ProjectSwatch(id: record.id)
+                Text(verbatim: record.name)
+                    .textRole(.bodyStrong, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: Space.s2)
+                Image(systemName: "arrow.up.right")
+                    .iconRole(.caption)
+                    .foregroundStyle(hovered ? Theme.ink : Theme.inkMuted)
+                    .accessibilityHidden(true)
+            }
+            .padding(.horizontal, Space.s2)
+            .padding(.vertical, Space.s2Half)
+            .surface(hovered ? Theme.softFill : .clear, radius: Radius.md)
+            .padding(.horizontal, -Space.s2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .help("Open the \(record.name) board")
+        .accessibilityLabel("Open the \(record.name) board")
+    }
+}
+
 /// A project's own colour as a small outlined square (the same wash everywhere the project appears).
 struct ProjectSwatch: View {
     let id: String
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.sm / 2, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
         shape.fill(Wash.stable(for: id).color)
-            .overlay(shape.strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
+            .overlay(shape.strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth))
             .frame(width: Metrics.markSize + Space.s1, height: Metrics.markSize + Space.s1)
             .accessibilityHidden(true)
     }
 }
 
-/// Today's Mail card (Playroom rose): how many flagged and unread messages Mail reported, with "+" when the read
+/// Today's Mail card: how many flagged and unread messages Mail reported, with "+" when the read
 /// stopped at its cap or part of Mail could not be read, and the way into Mail. Mail off, unauthorised or unreadable each say so; the count is never
 /// shown as zero for a source that was not read.
 struct TodayMailSection: View {
@@ -101,7 +114,7 @@ struct TodayMailSection: View {
     @EnvironmentObject private var openLoops: OpenLoopsStore
 
     var body: some View {
-        TodaySection("Mail", wash: Wash.rose.color) {
+        TodaySection("Mail") {
             TodayLink("Mail", accessibilityLabel: "Open Mail") { navigation.section = .mail }
         } content: {
             let summary = Self.summary(

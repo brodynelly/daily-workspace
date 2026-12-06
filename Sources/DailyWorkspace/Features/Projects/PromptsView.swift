@@ -16,7 +16,7 @@ struct PromptsView: View {
                 } side: {
                     detail(prompts)
                 }
-                Divider()
+                Hairline()
                 LuunaTabFooter(name: "Prompts", observation: knowledge.prompts)
             }
         } else {
@@ -59,7 +59,7 @@ struct PromptsView: View {
                             ChipFlow(spacing: Space.s1Half) {
                                 ForEach(others) { other in
                                     Button("Version \(other.version)") { selection = other.id }
-                                        .buttonStyle(.secondary)
+                                        .buttonStyle(.soft)
                                         .controlSize(.small)
                                 }
                             }

@@ -64,7 +64,7 @@ struct TabDetailSplit<Main: View, Side: View>: View {
                     .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                     .frame(width: stacked ? geometry.size.width : nil)
                     .clipped()
-                Divider()
+                if stacked { Hairline() } else { VerticalHairline() }
                 side
                     .frame(
                         width: stacked ? geometry.size.width : sideWidth,

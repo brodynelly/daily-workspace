@@ -16,17 +16,17 @@ struct AssistantComposer: View {
     @StateObject private var voice = AssistantVoiceService()
     @State private var dictationDraft = AssistantVoiceService.Draft()
     @State private var lastSeenTurn: UUID?
+    @State private var commandsHovered = false
     var autoFocus = false
 
     /// The field grows to this many lines, then scrolls.
     static let maxLines = 6
-    private static let fieldRadius: CGFloat = 10
     /// The editor's text inset inside the field (the text view adds its own line padding horizontally).
     private static let editorInset = EdgeInsets(
-        top: Space.s2Half, leading: Space.s1Half, bottom: Space.s1Half, trailing: Space.s1Half)
+        top: Space.s3, leading: Space.s2Half, bottom: Space.s1Half, trailing: Space.s2Half)
     /// Where the editor's first glyph sits, for the placeholder and the measuring copy.
     private static let textInset = EdgeInsets(
-        top: Space.s2Half, leading: Space.s1Half + 5, bottom: Space.s1Half, trailing: Space.s1Half + 5)
+        top: Space.s3, leading: Space.s2Half + 5, bottom: Space.s1Half, trailing: Space.s2Half + 5)
 
     var body: some View {
         let submitShortcut = KeyboardShortcutCatalog.binding(for: "assistant.submit", preferences: preferences)
@@ -35,12 +35,13 @@ struct AssistantComposer: View {
                 editor
                 controls(submitShortcut)
             }
-            // The focus edge is the only emphasis around the composer.
-            .background {
-                PlaygroundCardShape(
-                    radius: Self.fieldRadius, fill: assistant.isStreaming ? Theme.surfaceDisabled : Theme.field,
-                    edge: focused ? Theme.focusRing : Theme.edge, shadow: 0)
-            }
+            .surface(
+                assistant.isStreaming ? Theme.surfaceDisabled : Theme.surfaceRaised,
+                edge: focused ? Theme.focusRing : Theme.border,
+                radius: Radius.xl,
+                lineWidth: focused ? 1.5 : Metrics.borderWidth
+            )
+            .elevation(.e200)
             if let command = AssistantCommand.parse(text)?.command {
                 Text("\(command.usage): \(command.summary)")
                     .textRole(.caption, lineBox: false)
@@ -125,10 +126,8 @@ struct AssistantComposer: View {
                 Label(listening ? "Stop dictation" : "Dictate question", systemImage: listening ? "mic.fill" : "mic")
                     .labelStyle(.iconOnly)
                     .foregroundStyle(listening ? Theme.info : Theme.inkMuted)
-                    .frame(width: Metrics.controlSm, height: Metrics.controlSm)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ComposerIconButtonStyle())
             .disabled(assistant.isStreaming || !assistant.isEnabled)
             .help(
                 listening
@@ -163,20 +162,17 @@ struct AssistantComposer: View {
                     Text("Model: \(preferences.assistantProvider.title) \(AssistantComposer.modelName(preferences))"))
             Button(action: send) {
                 Image(systemName: "arrow.up")
-                    .font(TextRole.caption.font.weight(.bold))
-                    .frame(width: 12, height: 12)
+                    .iconRole(.control)
+                    .fontWeight(.semibold)
             }
-            .buttonStyle(.primary)
-            .buttonBorderShape(.circle)
-            .controlSize(.regular)
+            .buttonStyle(ComposerSendButtonStyle())
             .keyboardShortcut(submitShortcut?.menuShortcut)
             .disabled(!canSend)
             .help(submitShortcut.map { "Ask (\(KeyboardShortcutCatalog.label(for: $0)))" } ?? "Ask")
             .accessibilityLabel("Ask")
         }
-        .padding(.leading, Space.s1)
-        .padding(.trailing, Space.s1Half)
-        .padding(.bottom, Space.s1Half)
+        .padding(.horizontal, Space.s2Half)
+        .padding(.bottom, Space.s2)
     }
 
     @ViewBuilder private var voiceStatus: some View {
@@ -237,11 +233,15 @@ struct AssistantComposer: View {
         } label: {
             Label("Commands", systemImage: "slash.circle")
                 .labelStyle(.iconOnly)
-                .foregroundStyle(Theme.inkMuted)
+                .foregroundStyle(commandsHovered ? Theme.ink : Theme.inkMuted)
+                .frame(width: Metrics.controlMd, height: Metrics.controlMd)
+                .background(Circle().fill(commandsHovered && !assistant.isStreaming ? Theme.softFill : .clear))
+                .contentShape(Circle())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
+        .onHover { commandsHovered = $0 }
         .disabled(assistant.isStreaming)
         .help("Vault commands")
         .accessibilityLabel("Vault commands")
@@ -302,17 +302,74 @@ extension AssistantComposer {
 /// Spoken replies as a quiet icon toggle: the speaker when on, the struck-out speaker when off, with its state
 /// for VoiceOver.
 private struct SpeakRepliesToggleStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
     func makeBody(configuration: Configuration) -> some View {
         Button {
             configuration.isOn.toggle()
         } label: {
             configuration.label
                 .labelStyle(.iconOnly)
-                .foregroundStyle(configuration.isOn ? Theme.ink : Theme.inkMuted)
-                .frame(width: Metrics.controlSm, height: Metrics.controlSm)
-                .contentShape(Rectangle())
+                .foregroundStyle(configuration.isOn ? Theme.ink : (hovered ? Theme.ink : Theme.inkMuted))
+                .frame(width: Metrics.controlMd, height: Metrics.controlMd)
+                .background(Circle().fill(hovered && isEnabled ? Theme.softFill : .clear))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .accessibilityValue(Text(configuration.isOn ? "On" : "Off"))
+    }
+}
+
+/// Circular ghost icon button for composer controls (dictation, commands).
+private struct ComposerIconButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && isEnabled
+        configuration.label
+            .frame(width: Metrics.controlMd, height: Metrics.controlMd)
+            .background(
+                Circle().fill(
+                    !isEnabled ? .clear : (pressed ? Theme.softFillHover : (hovered ? Theme.softFill : .clear)))
+            )
+            .contentShape(Circle())
+            .onHover { hovered = $0 }
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+    }
+}
+
+/// High-contrast circular ChatGPT-style send button (`Theme.highlight` / `Theme.inkOnHighlight`).
+private struct ComposerSendButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed && isEnabled
+        let fill: Color =
+            if !isEnabled {
+                Theme.surfaceDisabled
+            } else if pressed {
+                Theme.highlightActive
+            } else if hovered {
+                Theme.highlightHover
+            } else {
+                Theme.highlight
+            }
+        configuration.label
+            .foregroundStyle(isEnabled ? Theme.inkOnHighlight : Theme.inkDisabled)
+            .frame(width: Metrics.controlMd, height: Metrics.controlMd)
+            .background(Circle().fill(fill))
+            .contentShape(Circle())
+            .scaleEffect(pressed && !reduceMotion ? 0.96 : 1)
+            .onHover { hovered = $0 }
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: pressed)
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
     }
 }

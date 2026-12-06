@@ -31,10 +31,10 @@ struct ConflictBanner: View {
                 .accessibilityElement(children: .combine)
                 ChipFlow(spacing: Space.s2) {
                     Button("Reload from disk") { document.resolveConflictByReloading() }
-                        .buttonStyle(.secondary)
+                        .buttonStyle(.workspace(.soft, size: .small))
                         .help("Show the note as it is on disk; your version is saved to the recovery folder")
                     Button("Keep my version") { document.resolveConflictByKeepingMine() }
-                        .buttonStyle(.secondary)
+                        .buttonStyle(.workspace(.soft, size: .small))
                         .help("Save your version over the note; the version on disk is saved to the recovery folder")
                     if let folder = document.recoveryFolder {
                         Button("Show recovery folder") { NSWorkspace.shared.open(folder) }
@@ -42,7 +42,6 @@ struct ConflictBanner: View {
                             .help(folder.path)
                     }
                 }
-                .controlSize(.small)
             }
         }
         .padding(.horizontal, Space.s4)

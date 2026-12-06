@@ -1,23 +1,26 @@
 import SwiftUI
 
-/// The app's push buttons:
-/// - `secondary` (the default): a raised fill inside a hairline control outline.
-/// - `primary`: the same button in the indigo action color with contrasting ink. At most one per view.
-/// - `danger`: the same button in the danger role, for destructive confirmations.
-/// - `quiet`: borderless until hovered (inline and inspector actions), drawn by AppKit.
-/// - `text`: a borderless button in the accent text colour (inline links such as "Open note"), drawn by AppKit.
-/// Pressed, a push button takes its pressed state; disabled, it takes the disabled ground and
-/// ink, never opacity. The size comes from the environment like any native control: write `.controlSize(.small)`
-/// on the button or on a whole row, form or panel. `.workspace(_, size:)` fixes one button's size instead
-/// (`small`, `medium` = regular, `large`), overriding the environment.
+/// The app's push buttons (Apps SDK UI pill language):
+/// - `secondary` (the default): an outline pill (`Theme.surfaceRaised` + `Theme.border` hairline, `Theme.softFill` on hover).
+/// - `soft`: ChatGPT's signature borderless soft secondary pill (`Theme.softFill` -> `softFillHover` -> `softFillActive`).
+/// - `primary`: solid monochrome CTA (`Theme.highlight` / `Theme.inkOnHighlight`). At most one per view.
+/// - `danger`: solid destructive pill (`Theme.danger` / `Theme.inkOnDanger`).
+/// - `quiet`: ghost pill — transparent at rest, `Theme.softFill` on hover, `Theme.softFillHover` on press.
+/// - `text`: borderless inline link in `Theme.accentText` with underline on hover.
+/// Pressed, push buttons shift color and scale to 0.98 (instant under Reduce Motion); disabled uses the disabled
+/// ground and ink, never opacity. The size comes from the environment like any native control: write
+/// `.controlSize(.small)` on the button or on a whole row, form or panel. `.workspace(_, size:)` fixes one button's
+/// size instead (`small`, `medium` = regular, `large`), overriding the environment.
 /// Toolbar items take no style at all: the window toolbar draws them.
 struct WorkspaceButtonStyle: PrimitiveButtonStyle {
-    enum Variant: Sendable { case secondary, primary, quiet, danger, text }
+    enum Variant: Sendable { case secondary, soft, primary, quiet, danger, text }
     enum Size: Sendable { case small, medium, large }
 
     var variant: Variant = .secondary
     /// A fixed size, or nil to take the environment's control size.
     var size: Size?
+    /// Pill (`Capsule`) by default; pass `false` for rounded `Radius.md` corners.
+    var pill = true
 
     @ViewBuilder func makeBody(configuration: Configuration) -> some View {
         if let controlSize {
@@ -29,9 +32,10 @@ struct WorkspaceButtonStyle: PrimitiveButtonStyle {
 
     @ViewBuilder private func styled(_ button: Button<Configuration.Label>) -> some View {
         switch variant {
-        case .secondary, .primary, .danger: button.buttonStyle(PlaygroundPushButtonStyle(variant: variant))
-        case .quiet: button.buttonStyle(.borderless)
-        case .text: button.buttonStyle(.borderless).foregroundStyle(Theme.accentText)
+        case .secondary, .soft, .primary, .danger, .quiet:
+            button.buttonStyle(PlaygroundPushButtonStyle(variant: variant, pill: pill))
+        case .text:
+            button.buttonStyle(TextLinkButtonStyle())
         }
     }
 
@@ -45,12 +49,13 @@ struct WorkspaceButtonStyle: PrimitiveButtonStyle {
     }
 }
 
-/// The Playground push button behind `secondary`, `primary` and `danger`.
+/// The push button behind `secondary`, `soft`, `primary`, `danger` and `quiet`.
 struct PlaygroundPushButtonStyle: ButtonStyle {
     let variant: WorkspaceButtonStyle.Variant
+    var pill = true
 
     func makeBody(configuration: Configuration) -> some View {
-        PlaygroundPushButton(configuration: configuration, variant: variant)
+        PlaygroundPushButton(configuration: configuration, variant: variant, pill: pill)
     }
 
     /// The button's height for a control size: 22, 28 or 32 pt.
@@ -62,20 +67,21 @@ struct PlaygroundPushButtonStyle: ButtonStyle {
         }
     }
 
-    /// The label's inset from the button's sides for a control size.
+    /// The label's horizontal inset for a control size (pill-scaled gutters).
     static func horizontalPadding(_ controlSize: ControlSize) -> CGFloat {
         switch controlSize {
-        case .mini, .small: return Space.s2
+        case .mini, .small: return Space.s2Half
         case .large, .extraLarge: return Space.s4
-        default: return Space.s3
+        default: return Space.s3 + Space.sHalf
         }
     }
 
-    /// The fill and the ink on it, as tokens (for contrast checks).
+    /// The fill and the ink on it, as opaque tokens (for WCAG contrast checks).
     static func tokens(_ variant: WorkspaceButtonStyle.Variant) -> (fill: ColorToken, ink: ColorToken) {
         switch variant {
         case .primary: return (.highlight, .inkOnHighlight)
         case .danger: return (.danger, .inkOnDanger)
+        case .soft: return (.fill, .ink)
         default: return (.surfaceRaised, .ink)
         }
     }
@@ -84,86 +90,138 @@ struct PlaygroundPushButtonStyle: ButtonStyle {
 private struct PlaygroundPushButton: View {
     let configuration: ButtonStyleConfiguration
     let variant: WorkspaceButtonStyle.Variant
+    let pill: Bool
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @State private var hovered = false
 
     var body: some View {
         let pressed = configuration.isPressed && isEnabled
-        let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-        configuration.label
-            .textRole(.label, lineBox: false)
+        let shape = ButtonChromeShape(pill: pill)
+        labelView
             .lineLimit(1)
-            .foregroundStyle(isEnabled ? ink : Theme.inkDisabled)
-            .padding(.horizontal, PlaygroundPushButtonStyle.horizontalPadding(controlSize))
+            .foregroundStyle(isEnabled ? foregroundColor : Theme.inkDisabled)
+            .padding(.horizontal, horizontalPadding)
             .frame(minHeight: PlaygroundPushButtonStyle.height(controlSize))
             .background {
                 ZStack {
-                    shape.fill(backgroundFill)
+                    shape.fill(backgroundFill(pressed: pressed))
                     if variant == .secondary {
-                        shape.strokeBorder(isEnabled ? Theme.border : Theme.separator, lineWidth: Metrics.borderWidth)
-                    } else if !isEnabled {
+                        shape.strokeBorder(
+                            isEnabled ? Theme.border : Theme.separator, lineWidth: Metrics.borderWidth)
+                    } else if !isEnabled && variant != .quiet {
                         shape.strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth)
                     }
                 }
-                .shadow(
-                    color: secondaryShadowColor(pressed: pressed),
-                    radius: 2, y: 1)
             }
             .contentShape(shape)
-            .opacity(pressed ? 0.88 : 1)
             .scaleEffect(pressed && !reduceMotion ? 0.98 : 1)
             .onHover { hovered = $0 }
             .animation(Motion.stateChange(reduceMotion: reduceMotion), value: pressed)
             .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
     }
 
-    private var backgroundFill: Color {
-        guard isEnabled else { return Theme.surfaceDisabled }
-        if variant == .secondary && hovered { return Theme.fill }
-        return fill
-    }
-
-    private func secondaryShadowColor(pressed: Bool) -> Color {
-        guard variant == .secondary, isEnabled, !pressed else { return .clear }
-        return colorScheme == .dark ? Theme.scrim.opacity(0.22) : Theme.ink.opacity(0.06)
-    }
-
-    private var fill: Color {
-        switch variant {
-        case .primary: return Theme.highlight
-        case .danger: return Theme.danger
-        default: return Theme.surfaceRaised
+    @ViewBuilder private var labelView: some View {
+        if controlSize == .mini || controlSize == .small {
+            configuration.label
+                .textRole(.bodySmall, lineBox: false)
+                .fontWeight(.medium)
+        } else {
+            configuration.label
+                .textRole(.label, lineBox: false)
         }
     }
 
-    private var ink: Color {
+    private var horizontalPadding: CGFloat {
+        if variant == .quiet {
+            switch controlSize {
+            case .mini, .small: return Space.s2
+            case .large, .extraLarge: return Space.s3
+            default: return Space.s2Half
+            }
+        }
+        return PlaygroundPushButtonStyle.horizontalPadding(controlSize)
+    }
+
+    private func backgroundFill(pressed: Bool) -> Color {
+        guard isEnabled else { return variant == .quiet ? .clear : Theme.surfaceDisabled }
+        switch variant {
+        case .primary: return stateColor(Theme.highlight, Theme.highlightHover, Theme.highlightActive, pressed: pressed)
+        case .soft: return stateColor(Theme.softFill, Theme.softFillHover, Theme.softFillActive, pressed: pressed)
+        case .secondary: return stateColor(Theme.surfaceRaised, Theme.softFill, Theme.softFillHover, pressed: pressed)
+        case .danger: return Theme.danger
+        case .quiet: return stateColor(.clear, Theme.softFill, Theme.softFillHover, pressed: pressed)
+        case .text: return .clear
+        }
+    }
+
+    private func stateColor(_ rest: Color, _ hover: Color, _ active: Color, pressed: Bool) -> Color {
+        pressed ? active : (hovered ? hover : rest)
+    }
+
+    private var foregroundColor: Color {
         switch variant {
         case .primary: return Theme.inkOnHighlight
         case .danger: return Theme.inkOnDanger
+        case .quiet: return hovered ? Theme.ink : Theme.inkBody
         default: return Theme.ink
         }
     }
 }
 
+private struct ButtonChromeShape: InsettableShape {
+    let pill: Bool
+    var insetAmount: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        if pill {
+            return Capsule(style: .continuous).path(in: insetRect)
+        }
+        return RoundedRectangle(cornerRadius: max(0, Radius.md - insetAmount), style: .continuous).path(in: insetRect)
+    }
+
+    func inset(by amount: CGFloat) -> ButtonChromeShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+}
+
+private struct TextLinkButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .underline(hovered && isEnabled)
+            .foregroundStyle(isEnabled ? Theme.accentText : Theme.inkDisabled)
+            .opacity(configuration.isPressed && isEnabled ? 0.75 : 1)
+            .onHover { hovered = $0 }
+    }
+}
+
 extension PrimitiveButtonStyle where Self == WorkspaceButtonStyle {
-    /// The default button: a Playground push button.
+    /// The default outline pill button.
     static var secondary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .secondary) }
+    /// A borderless soft secondary pill button.
+    static var soft: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .soft) }
     /// The one primary action of a view.
     static var primary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .primary) }
-    /// Borderless.
+    /// A ghost pill button: transparent at rest, soft fill on hover.
     static var quiet: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .quiet) }
     /// A destructive action.
     static var danger: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .danger) }
-    /// An accent link.
+    /// An accent link with underline on hover.
     static var text: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .text) }
 
     /// One button at a fixed size, whatever the environment's control size.
-    static func workspace(_ variant: WorkspaceButtonStyle.Variant, size: WorkspaceButtonStyle.Size) -> Self {
-        WorkspaceButtonStyle(variant: variant, size: size)
+    static func workspace(
+        _ variant: WorkspaceButtonStyle.Variant, size: WorkspaceButtonStyle.Size, pill: Bool = true
+    ) -> Self {
+        WorkspaceButtonStyle(variant: variant, size: size, pill: pill)
     }
 }
 

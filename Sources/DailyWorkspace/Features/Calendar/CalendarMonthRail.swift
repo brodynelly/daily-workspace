@@ -87,15 +87,14 @@ struct CalendarMonthRail: View {
 }
 
 /// A month as macOS draws its small calendars: very short weekday letters, then the weeks. Today's date sits in
-/// an outlined accent circle, the selected day in an outlined raised one, days of the neighbouring months in the
-/// muted ink.
+/// an accent circle, the selected day in a solid highlight circle, hovered days in a soft pill, and days of
+/// neighbouring months in muted ink.
 struct CalendarMonthGrid: View {
     let month: Date
     let selectedDay: Date
     let today: Date
     let select: (Date) -> Void
 
-    private static let cell: CGFloat = Metrics.controlMd
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
     var body: some View {
@@ -107,39 +106,64 @@ struct CalendarMonthGrid: View {
                     .accessibilityHidden(true)
             }
             ForEach(CalendarMonthLayout.days(showing: month), id: \.self) { day in
-                dayCell(day)
+                let system = Calendar.current
+                CalendarMonthDayCell(
+                    day: day,
+                    isToday: system.isDate(day, inSameDayAs: today),
+                    isSelected: system.isDate(day, inSameDayAs: selectedDay),
+                    inMonth: system.isDate(day, equalTo: month, toGranularity: .month)
+                ) { select(day) }
             }
         }
     }
+}
 
-    private func dayCell(_ day: Date) -> some View {
-        let system = Calendar.current
-        let isToday = system.isDate(day, inSameDayAs: today)
-        let isSelected = system.isDate(day, inSameDayAs: selectedDay)
-        let inMonth = system.isDate(day, equalTo: month, toGranularity: .month)
-        return Button {
-            select(day)
-        } label: {
+private struct CalendarMonthDayCell: View {
+    let day: Date
+    let isToday: Bool
+    let isSelected: Bool
+    let inMonth: Bool
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private static let cell: CGFloat = Metrics.controlMd
+
+    var body: some View {
+        Button(action: action) {
             Text(day, format: .dateTime.day())
                 .textRole(.bodySmall, lineBox: false)
                 .fontWeight(isToday || isSelected ? .semibold : .regular)
                 .monospacedDigit()
-                .foregroundStyle(isToday ? Theme.inkOnAccent : inMonth ? Theme.ink : Theme.inkMuted)
+                .foregroundStyle(foregroundColor)
                 .frame(width: Self.cell, height: Self.cell)
                 .background {
-                    if isToday {
-                        Circle().fill(Theme.accent).overlay(Circle().strokeBorder(Theme.edge, lineWidth: 1))
-                    } else if isSelected {
-                        Circle().fill(Theme.surfaceRaised).overlay(Circle().strokeBorder(Theme.edge, lineWidth: 1))
+                    if let fill = backgroundFill {
+                        Circle().fill(fill)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
         .accessibilityValue(isToday ? "Today" : "")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var foregroundColor: Color {
+        if isToday { return Theme.inkOnAccent }
+        if isSelected { return Theme.inkOnHighlight }
+        return inMonth ? Theme.ink : Theme.inkMuted
+    }
+
+    private var backgroundFill: Color? {
+        if isToday { return Theme.accent }
+        if isSelected { return Theme.highlight }
+        return hovered ? Theme.softFill : nil
     }
 }
 

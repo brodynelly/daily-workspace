@@ -20,12 +20,13 @@ struct Callout<Content: View>: View {
             VStack(alignment: .leading, spacing: Space.s2) { content }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .textRole(.bodySmall, lineBox: false)
+        .textRole(.body, lineBox: false)
         .foregroundStyle(tone == nil ? Theme.inkMuted : Theme.inkBody)
         .padding(Space.s4)
         .surface(
             tone?.background ?? Theme.surfaceMuted,
             edge: tone.map { $0.markColor.opacity(0.25) } ?? Theme.separator,
+            radius: Radius.lg,
             lineWidth: Metrics.borderWidth
         )
         .accessibilityElement(children: .combine)
@@ -112,12 +113,16 @@ struct EmptyState<Action: View>: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+        HStack(alignment: .top, spacing: Space.s3) {
             if let systemImage {
                 Image(systemName: systemImage)
                     .iconRole(.leading)
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(width: Metrics.badgeHeight)
+                    .foregroundStyle(tone?.foreground ?? Theme.inkMuted)
+                    .frame(width: Metrics.controlLg, height: Metrics.controlLg)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                            .fill(tone?.background ?? Theme.fill)
+                    )
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Space.s1) {
@@ -137,7 +142,7 @@ struct EmptyState<Action: View>: View {
                 }
                 action
                     .controlSize(.regular)
-                    .padding(.top, Space.s1Half)
+                    .padding(.top, Space.s2)
             }
         }
         .padding(.vertical, Space.s2)

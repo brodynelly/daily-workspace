@@ -109,7 +109,8 @@ struct RestartReviewSheet: View {
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
             }
-            ForEach(draft.sources, id: \.path) { source in
+            ForEach(Array(draft.sources.enumerated()), id: \.element.path) { index, source in
+                if index > 0 { Hairline() }
                 HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                     Text(verbatim: source.path)
                         .font(TextRole.monoCaption.font)
@@ -163,7 +164,7 @@ struct RestartReviewSheet: View {
                     .keyboardShortcut(.defaultAction)
             } else {
                 Button("Cancel") { dismiss() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .keyboardShortcut(.cancelAction)
                     .disabled(phase == .saving)
                 Button("Accept", action: accept)

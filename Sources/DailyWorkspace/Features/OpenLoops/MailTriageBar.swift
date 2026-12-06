@@ -55,7 +55,7 @@ struct MailTriageBar: View {
     }
 
     private var controls: some View {
-        HStack(spacing: Space.s3) {
+        HStack(alignment: .center, spacing: Space.s3) {
             tabs
             search
         }
@@ -73,6 +73,7 @@ struct MailTriageBar: View {
             "Search subjects", text: $filter.query, accessibilityLabel: "Search Mail subjects",
             focusRequest: focusRequest
         )
+        .frame(minHeight: Metrics.controlMd)
         .background {
             Button("Search Mail") { focusRequest += 1 }
                 .keyboardShortcut("f", modifiers: .command)

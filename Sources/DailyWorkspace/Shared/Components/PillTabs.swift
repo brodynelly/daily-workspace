@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// Compact tabs for a screen's own views (Projects' Board, Expertise, Prompts, Roots; Cards and Graph). Left and Right
-/// move between them while the row has focus; each pill is a button with the selected trait.
+/// Compact segmented tabs for a screen's own views (Projects' Board, Expertise, Prompts, Roots; Cards and Graph):
+/// an Apps SDK UI recessed track (`Theme.segmentedTrack`) with an elevated sliding thumb (`Theme.segmentedThumb`).
+/// Left and Right move between options while the row has focus; each option is a button with the selected trait.
 struct PillTabs<Value: Hashable>: View {
     let options: [Value]
     @Binding var selection: Value
@@ -10,14 +11,17 @@ struct PillTabs<Value: Hashable>: View {
 
     @FocusState private var focused: Bool
     @State private var hovered: Value?
+    @Namespace private var thumbNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: Space.s1Half) {
+        HStack(spacing: Space.sHalf) {
             ForEach(options, id: \.self) { option in
                 pill(option)
             }
         }
+        .padding(Space.sHalf)
+        .background(Capsule(style: .continuous).fill(Theme.segmentedTrack))
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -29,6 +33,7 @@ struct PillTabs<Value: Hashable>: View {
             default: break
             }
         }
+        .animation(Motion.move(reduceMotion: reduceMotion), value: selection)
     }
 
     private func pill(_ option: Value) -> some View {
@@ -38,19 +43,27 @@ struct PillTabs<Value: Hashable>: View {
             selection = option
         } label: {
             Text(title(option))
-                .textRole(chosen ? .label : .body, lineBox: false)
+                .textRole(.label, lineBox: false)
+                .fontWeight(chosen ? .semibold : .medium)
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(chosen ? Theme.inkOnHighlight : (isHovered ? Theme.ink : Theme.inkBody))
+                .foregroundStyle(chosen || isHovered ? Theme.ink : Theme.inkMuted)
                 .padding(.horizontal, Space.s3)
-                .frame(minHeight: Metrics.controlMd)
+                .frame(minHeight: Metrics.controlMd - Space.s1)
                 .background {
-                    Capsule(style: .continuous)
-                        .fill(chosen ? Theme.highlight : (isHovered ? Theme.fillStrong : Theme.fill))
+                    if chosen {
+                        Capsule(style: .continuous)
+                            .fill(Theme.segmentedThumb)
+                            .elevation(.e100)
+                            .matchedGeometryEffect(id: "thumb", in: thumbNamespace)
+                    } else if isHovered {
+                        Capsule(style: .continuous)
+                            .fill(Theme.softFill)
+                    }
                 }
                 .overlay {
                     if chosen && focused {
                         Capsule(style: .continuous)
-                            .strokeBorder(Theme.focusRing, lineWidth: Metrics.borderWidth)
+                            .strokeBorder(Theme.focusRing, lineWidth: Metrics.markStroke)
                             .padding(-Space.sHalf)
                     }
                 }
@@ -64,7 +77,6 @@ struct PillTabs<Value: Hashable>: View {
                 hovered = nil
             }
         }
-        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: chosen)
         .animation(Motion.stateChange(reduceMotion: reduceMotion), value: isHovered)
         .help(help(option))
         .accessibilityAddTraits(chosen ? .isSelected : [])

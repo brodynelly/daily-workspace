@@ -34,15 +34,15 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            // Where the six segments do not fit, the same choice is a pop-up menu.
+            // Where the six tabs do not fit, the same choice is a pop-up menu.
             ViewThatFits(in: .horizontal) {
-                tabPicker.pickerStyle(.segmented).fixedSize()
+                PillTabs(options: SettingsTab.allCases, selection: $navigation.settingsTab, title: \.title)
                 tabPicker.pickerStyle(.menu).fixedSize()
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Space.s5)
             .padding(.bottom, Space.s3)
-            Divider()
+            Hairline()
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -63,7 +63,7 @@ struct SettingsView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: Space.s2)
             Button("Done") { navigation.closeSettings() }
-                .buttonStyle(.secondary)
+                .buttonStyle(.soft)
                 .keyboardShortcut(.cancelAction)
                 .help("Close Settings (Esc)")
         }
@@ -163,8 +163,8 @@ extension Text {
     func settingsSubtitle() -> Text { foregroundStyle(Theme.inkMuted) }
 
     /// A field label's title and explanation keep the form's own fonts when the field's text is set in mono.
-    func settingsFieldTitle() -> Text { font(.body) }
-    func settingsFieldSubtitle() -> Text { font(.subheadline).foregroundStyle(Theme.inkMuted) }
+    func settingsFieldTitle() -> Text { font(TextRole.body.font) }
+    func settingsFieldSubtitle() -> Text { font(TextRole.bodySmall.font).foregroundStyle(Theme.inkMuted) }
 }
 
 /// A note inside a settings section, as a row of its own: muted, wrapping, never a box.

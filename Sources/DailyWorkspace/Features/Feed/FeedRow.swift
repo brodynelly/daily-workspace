@@ -9,17 +9,15 @@ struct FeedRow: View {
 
     @EnvironmentObject private var feed: FeedStore
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
 
     private var entry: FeedEntry { item.entry }
     private var isRead: Bool { feed.read.contains(entry.id) }
     private var isSaved: Bool { feed.isSaved(entry) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .fill(Wash.stable(for: entry.sourceID).color)
-                .frame(width: 28, height: 4)
-                .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: Space.s2) {
             title
             if !entry.summary.isEmpty {
                 Text(verbatim: entry.summary)
@@ -28,12 +26,19 @@ struct FeedRow: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            chips
-            actions.frame(maxWidth: .infinity, alignment: .trailing)
+            HStack(alignment: .center, spacing: Space.s2) {
+                chips
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                actions
+            }
+            .padding(.top, Space.s1)
         }
         .padding(Space.s4)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .surface(Theme.surfaceRaised, edge: Theme.edge)
+        .surface(Theme.surfaceRaised, edge: hovered ? Theme.border : Theme.edge, radius: Radius.lg)
+        .elevation(.e100)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .environment(\.componentGround, .grouped)
         .contextMenu { menu }
         .accessibilityElement(children: .contain)

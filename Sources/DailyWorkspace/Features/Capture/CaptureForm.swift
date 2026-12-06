@@ -82,58 +82,29 @@ struct CaptureForm: View {
     @State private var destination = AppModel.CaptureDestination.task
     @State private var captureError: String?
     @State private var showVaultReview = false
-    @FocusState private var focused: Bool
 
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     /// The sheet's width; the Capture window takes the same.
-    static let width: CGFloat = 480
+    static let width: CGFloat = Metrics.sheetFormWidth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s4) {
-            // A sheet has no title bar; the Capture window shows "Capture" in its own.
+        Group {
             if style == .sheet {
-                Text("Quick Capture")
-                    .font(TextRole.bodyStrong.font)
-                    .foregroundStyle(Theme.ink)
-                    .accessibilityAddTraits(.isHeader)
+                FormSheet("Quick Capture", width: .form) { fields }
+            } else {
+                // The Capture window shows "Capture" in its title bar.
+                VStack(alignment: .leading, spacing: Space.s4) { fields }
+                    .padding(Space.s6)
+                    .frame(width: Self.width, alignment: .leading)
+                    .background(Theme.surfaceOverlay)
             }
-            TextField(destination.fieldLabel, text: $text, prompt: Text(destination.fieldPrompt), axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .labelsHidden()
-                .lineLimit(4...8)
-                .focused($focused)
-                .onSubmit(commit)
-                .onKeyPress(keys: [.return], phases: .down) { press in
-                    guard press.modifiers.contains(.command) else { return .ignored }
-                    commit()
-                    return .handled
-                }
-                .accessibilityLabel(destination.fieldLabel)
-            VStack(alignment: .leading, spacing: Space.s1Half) {
-                CaptureDestinationPicker(destination: $destination)
-                Text(destination.hint)
-                    .font(TextRole.bodySmall.font)
-                    .foregroundStyle(Theme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            if let captureError { ReasonNote(captureError, tone: .danger) }
-            HStack(spacing: Space.s2) {
-                Spacer(minLength: 0)
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                Button(destination.commitTitle, action: commit)
-                    .buttonStyle(.primary)
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(isEmpty)
-                    .help(destination.needsReview ? "Review the note before it is saved (Return)" : "Capture (Return)")
-            }
-            .padding(.top, Space.s2)
         }
-        .padding(Space.s5)
-        .frame(width: Self.width)
-        .background(Theme.surfaceOverlay)
-        .onAppear { focused = true }
+        .onKeyPress(keys: [.return], phases: .down) { press in
+            guard press.modifiers.contains(.command), !isEmpty else { return .ignored }
+            commit()
+            return .handled
+        }
         .sheet(isPresented: $showVaultReview) {
             VaultNoteReviewSheet(
                 source: destination == .quickNotes ? .quickNotes : .inbox, draft: text,
@@ -143,6 +114,26 @@ struct CaptureForm: View {
                 captureError = nil
                 dismiss()
             }
+        }
+    }
+
+    @ViewBuilder private var fields: some View {
+        LabeledField(destination.fieldLabel) {
+            TextArea(destination.fieldLabel, text: $text, prompt: destination.fieldPrompt, height: 96)
+        }
+        LabeledField(AppModel.CaptureDestination.pickerLabel, hint: destination.hint) {
+            CaptureDestinationPicker(destination: $destination).labelsHidden()
+        }
+        if let captureError { ReasonNote(captureError, tone: .danger) }
+        FormFooter {
+            Button("Cancel", role: .cancel) { dismiss() }
+                .buttonStyle(.soft)
+                .keyboardShortcut(.cancelAction)
+            Button(destination.commitTitle, action: commit)
+                .buttonStyle(.primary)
+                .keyboardShortcut(.defaultAction)
+                .disabled(isEmpty)
+                .help(destination.needsReview ? "Review the note before it is saved (⌘↩)" : "Capture (⌘↩)")
         }
     }
 

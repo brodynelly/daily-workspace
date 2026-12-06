@@ -61,9 +61,9 @@ struct CommandPaletteView: View {
     var body: some View {
         VStack(spacing: 0) {
             searchField
-            Divider()
+            Hairline()
             results
-            Divider()
+            Hairline()
             hint
         }
         .frame(width: Self.width, height: Self.height)
@@ -82,7 +82,7 @@ struct CommandPaletteView: View {
                 .accessibilityHidden(true)
             TextField("Search commands", text: $query, prompt: Text("Go to a screen or run a command"))
                 .textFieldStyle(.plain)
-                .iconRole(.leading)
+                .textRole(.body, lineBox: false)
                 .foregroundStyle(Theme.ink)
                 .focused($searchFocused)
                 .onSubmit(runSelection)
@@ -120,7 +120,7 @@ struct CommandPaletteView: View {
                         }
                     } header: {
                         Text(group.title)
-                            .font(.subheadline.weight(.semibold))
+                            .textRole(.label, lineBox: false)
                             .foregroundStyle(Theme.inkMuted)
                             .padding(.leading, Space.s2Half)
                             .accessibilityAddTraits(.isHeader)
@@ -158,8 +158,8 @@ struct CommandPaletteView: View {
     }
 
     private func keyHint(_ keys: String, _ action: String) -> some View {
-        HStack(spacing: Space.s1) {
-            Text(verbatim: keys).fontWeight(.semibold)
+        HStack(spacing: Space.s1Half) {
+            Kbd(keys)
             Text(action)
         }
         .accessibilityElement(children: .combine)
@@ -182,8 +182,8 @@ struct CommandPaletteView: View {
     }
 }
 
-/// One command: its symbol, its title, and its shortcut trailing as menus write it. The selected row (by the keys
-/// or the pointer) is filled with the accent, as Spotlight and menus highlight theirs.
+/// One command: its symbol, its title, and its shortcut trailing as a keycap. The selected row (by the keys
+/// or the pointer) uses a soft pill highlight.
 private struct PaletteRow: View {
     @EnvironmentObject private var preferences: Preferences
     let command: AppCommand
@@ -196,26 +196,23 @@ private struct PaletteRow: View {
             HStack(spacing: Space.s3) {
                 Image(systemName: command.symbol)
                     .iconRole(.inline)
-                    .foregroundStyle(selected ? Theme.inkOnAccent : Theme.inkMuted)
+                    .foregroundStyle(selected ? Theme.ink : Theme.inkMuted)
                     .frame(width: Space.s5)
                     .accessibilityHidden(true)
                 Text(rowTitle)
-                    .font(TextRole.body.font)
-                    .foregroundStyle(selected ? Theme.inkOnAccent : Theme.ink)
+                    .textRole(selected ? .label : .body, lineBox: false)
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !shortcut.isEmpty {
-                    Text(verbatim: shortcut)
-                        .font(TextRole.body.font)
-                        .foregroundStyle(selected ? Theme.inkOnAccent.opacity(0.85) : Theme.inkMuted)
-                        .fixedSize()
+                    Kbd(shortcut)
                 }
             }
             .padding(.horizontal, Space.s2Half)
             .frame(minHeight: Metrics.controlLg)
             .background(
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(selected ? Theme.accent : .clear)
+                    .fill(selected ? Theme.softFill : .clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
         }

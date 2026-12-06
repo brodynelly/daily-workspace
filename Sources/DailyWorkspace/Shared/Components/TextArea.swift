@@ -11,6 +11,7 @@ struct TextArea: View {
     var monospaced = false
 
     @FocusState private var focused: Bool
+    @State private var hovered = false
     @Environment(\.isEnabled) private var isEnabled
 
     init(
@@ -31,26 +32,28 @@ struct TextArea: View {
                 .foregroundStyle(isEnabled ? Theme.ink : Theme.inkDisabled)
                 .scrollContentBackground(.hidden)
                 .focused($focused)
-                .padding(Space.s2)
+                .padding(.horizontal, Space.s3)
+                .padding(.vertical, Space.s2)
                 .accessibilityLabel(label)
             if text.isEmpty, let prompt {
                 // TextEditor insets its text by about 5 pt; the placeholder sits on the same first line.
                 Text(prompt)
                     .textRole(.body, lineBox: false)
                     .foregroundStyle(isEnabled ? Theme.inkMuted : Theme.inkDisabled)
-                    .padding(.horizontal, Space.s3 - 1)
+                    .padding(.horizontal, Space.s4 + 1)
                     .padding(.vertical, Space.s2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
         .frame(height: height)
-        .fieldSurface(focused: focused, enabled: isEnabled)
+        .fieldSurface(focused: focused, enabled: isEnabled, hovered: hovered)
+        .onHover { hovered = $0 }
     }
 }
 
 /// Read-only text shown exactly as stored (a file preview, a before/after, a diff line block): monospaced
-/// caption type on the muted ground, selectable, scrolling inside a fixed height.
+/// caption type on `Theme.codeBackground` with a 1 pt `Theme.edge` border, selectable, scrolling inside a fixed height.
 struct CodePreview: View {
     let text: String
     var height: CGFloat = 200
@@ -62,9 +65,9 @@ struct CodePreview: View {
                 .foregroundStyle(Theme.inkBody)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
-                .padding(Space.s3)
+                .padding(Space.s3 + Space.sHalf)
         }
         .frame(height: height)
-        .mutedSurface()
+        .surface(Theme.codeBackground, edge: Theme.edge, radius: Radius.md)
     }
 }

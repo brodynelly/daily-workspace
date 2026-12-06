@@ -2,8 +2,8 @@ import AppKit
 import DailyCore
 import SwiftUI
 
-/// The main window: a native split view. The sidebar is the Playground rail (the nine screens, then Settings and
-/// the vault capsule); the detail column shows the current screen (or Settings) on the lavender page; the AI
+/// The main window: a native split view. The sidebar is the neutral rail (the nine screens, then Settings and
+/// the vault capsule); the detail column shows the current screen (or Settings) on the neutral canvas; the AI
 /// sidebar is the detail column's inspector. The window's unified toolbar carries the title, the Go to… field,
 /// the screen's own actions (`screenToolbar`), Ask AI and Capture, and gives way in a narrow window (`ToolbarFit`).
 /// Screens own their page column (`Page`), so scrolling stays at the window edge.
@@ -44,7 +44,7 @@ struct RootView: View {
                 .environment(\.toolbarFit, toolbarFit)
                 .onPreferenceChange(ScreenDeclaresShellItemsKey.self) { screenDeclaresShellItems = $0 }
                 .toolbar { shellToolbar }
-                // The toolbar sits on the page's lavender, as in the Playground mockup, not on its own glass band.
+                // The toolbar sits directly on the neutral canvas, not on a separate glass band.
                 .toolbarBackground(Theme.surface, for: .windowToolbar)
                 .toolbarBackground(.visible, for: .windowToolbar)
                 .inspector(isPresented: inspectorPresented) {

@@ -41,6 +41,7 @@ struct LuunaAgentTokenRow: View {
                 }
                 Spacer(minLength: Space.s4)
                 Button("Remove", action: remove)
+                    .buttonStyle(.soft)
                     .disabled(!isSaved)
                 Button(isSaved ? "Replace" : "Save", action: save)
                     .buttonStyle(.primary)

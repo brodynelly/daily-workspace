@@ -23,6 +23,7 @@ struct GmailSettingsSection: View {
                     clientID = ""
                     clientSecret = ""
                 }
+                .buttonStyle(.primary)
                 .disabled(clientID.trimmingCharacters(in: .whitespaces).isEmpty || clientSecret.isEmpty)
             }
             HStack(spacing: Space.s2) {
@@ -31,8 +32,10 @@ struct GmailSettingsSection: View {
                     EmptyView()
                 case .signingIn:
                     Button("Cancel sign-in") { gmail.cancelSignIn() }
+                        .buttonStyle(.soft)
                 case _ where gmail.disconnecting, .connected:
                     Button("Disconnect Gmail", role: .destructive) { gmail.disconnect() }
+                        .buttonStyle(.soft)
                 case .signedOut, .failed:
                     Button("Connect Gmail…") { Task { await gmail.connect() } }
                         .buttonStyle(.primary)

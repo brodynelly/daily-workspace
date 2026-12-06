@@ -234,6 +234,9 @@ struct GoToField: View {
     var fit = ToolbarFit.wide
     let action: () -> Void
 
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Group {
             switch fit {
@@ -249,8 +252,8 @@ struct GoToField: View {
 
     private var symbol: String { pendingHint == nil ? "magnifyingglass" : "keyboard" }
 
-    private var tint: AnyShapeStyle {
-        pendingHint == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Theme.accentText)
+    private var tint: Color {
+        pendingHint == nil ? (hovered ? Theme.inkBody : Theme.inkMuted) : Theme.accentText
     }
 
     private func field(width: CGFloat) -> some View {
@@ -259,28 +262,32 @@ struct GoToField: View {
         Button(action: action) {
             HStack(spacing: Space.s1Half) {
                 Image(systemName: symbol)
+                    .iconRole(.inline)
                     .foregroundStyle(tint)
                     .accessibilityHidden(true)
                 Text(pendingHint ?? "Go to…")
                     .foregroundStyle(tint)
                     .lineLimit(1)
             }
-            .padding(.leading, Space.s2)
-            .padding(.trailing, pendingHint == nil ? Space.s8 : Space.s2)
+            .padding(.leading, Space.s2Half)
+            .padding(.trailing, pendingHint == nil ? Space.s8 : Space.s2Half)
             .frame(width: width, height: Metrics.controlMd, alignment: .leading)
             .overlay(alignment: .trailing) {
                 if pendingHint == nil, !keys.isEmpty {
                     Text(keys)
+                        .textRole(.monoCaption, lineBox: false)
                         .foregroundStyle(Theme.inkSubdued)
-                        .padding(.trailing, Space.s2)
+                        .padding(.trailing, Space.s2Half)
                         .accessibilityHidden(true)
                 }
             }
             .font(TextRole.body.font)
-            .background { GoToFieldGround() }
-            .contentShape(Rectangle())
+            .background { GoToFieldGround(hovered: hovered) }
+            .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
     }
 
     /// No room for a field: a toolbar button, with the waiting keys beside it while a chord waits.
@@ -302,9 +309,18 @@ struct GoToField: View {
 /// The Go to… field's clean pill on every macOS: the raised fill inside a subtle hairline border
 /// (on macOS 26 the toolbar's glass around it is hidden, `RootView.goToItem`).
 private struct GoToFieldGround: View {
+    var hovered = false
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
+        let edgeColor: Color =
+            if hovered {
+                colorScheme == .dark ? Theme.border : Theme.borderStrong
+            } else {
+                colorScheme == .dark ? Theme.edge : Theme.border
+            }
         Capsule(style: .continuous)
-            .fill(Theme.surfaceRaised)
-            .overlay(Capsule(style: .continuous).strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
+            .fill(hovered ? Theme.fill : Theme.surfaceRaised)
+            .overlay(Capsule(style: .continuous).strokeBorder(edgeColor, lineWidth: Metrics.borderWidth))
     }
 }

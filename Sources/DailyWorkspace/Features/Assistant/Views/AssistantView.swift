@@ -63,7 +63,7 @@ struct AssistantView: View {
     private var notConnected: some View {
         Page(width: .reading) {
             AssistantConnect()
-            Divider()
+            Hairline()
             AssistantNativeRuns()
         }
     }

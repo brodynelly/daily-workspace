@@ -48,31 +48,44 @@ struct LuunaTicketDetail: View {
     }
 
     private func facts(_ ticket: LuunaTicketRecord) -> some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
-            ProjectFact("Ticket ID") { mono(ticket.id) }
-            ProjectFact("Project ID") { mono(ticket.projectID) }
-            ProjectFact("Revision") { Text(verbatim: "\(ticket.revision)") }
-            ProjectFact("Status") {
-                if let status = ticket.status {
-                    StatusBadge(status.rawValue, tone: LuunaStatusWords.tone(forNative: status))
-                } else {
-                    Text("Not supplied by Luuna")
+        VStack(alignment: .leading, spacing: Space.s4) {
+            VStack(alignment: .leading, spacing: Space.s2) {
+                ProjectFact("Ticket ID") { mono(ticket.id) }
+                ProjectFact("Project ID") { mono(ticket.projectID) }
+                ProjectFact("Revision") { Text(verbatim: "\(ticket.revision)") }
+                ProjectFact("Status") {
+                    if let status = ticket.status {
+                        StatusBadge(status.rawValue, tone: LuunaStatusWords.tone(forNative: status))
+                    } else {
+                        Text("Not supplied by Luuna")
+                            .foregroundStyle(Theme.inkMuted)
+                    }
+                }
+                if let source = ticket.source { ProjectFact("Source") { Text(verbatim: source.rawValue) } }
+                if let created = ticket.createdAt { ProjectFact("Created") { LuunaTimeText(raw: created) } }
+                if let updated = ticket.updatedAt { ProjectFact("Updated") { LuunaTimeText(raw: updated) } }
+                ForEach(Array((ticket.repositoryIDs ?? []).enumerated()), id: \.offset) { _, id in
+                    ProjectFact("Repository ID") { mono(id) }
                 }
             }
-            if let source = ticket.source { ProjectFact("Source") { Text(verbatim: source.rawValue) } }
-            if let intent = ticket.intent { ProjectFact("Intent") { Text(verbatim: intent) } }
-            if let created = ticket.createdAt { ProjectFact("Created") { LuunaTimeText(raw: created) } }
-            if let updated = ticket.updatedAt { ProjectFact("Updated") { LuunaTimeText(raw: updated) } }
-            ForEach(Array((ticket.repositoryIDs ?? []).enumerated()), id: \.offset) { _, id in
-                ProjectFact("Repository ID") { mono(id) }
+            if let intent = ticket.intent, !intent.isEmpty {
+                Hairline()
+                DetailBlock("Intent") {
+                    Text(verbatim: intent)
+                        .textRole(.body, lineBox: false)
+                        .foregroundStyle(Theme.inkBody)
+                }
             }
             if let criteria = ticket.acceptanceCriteria, !criteria.isEmpty {
-                ProjectFact("Acceptance criteria") {
-                    VStack(alignment: .leading, spacing: Space.s1) {
+                Hairline()
+                DetailBlock("Acceptance criteria") {
+                    VStack(alignment: .leading, spacing: Space.s1Half) {
                         ForEach(Array(criteria.enumerated()), id: \.offset) { _, criterion in
                             HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                                 Text(verbatim: "•").foregroundStyle(Theme.inkMuted).accessibilityHidden(true)
-                                Text(verbatim: criterion).fixedSize(horizontal: false, vertical: true)
+                                Text(verbatim: criterion)
+                                    .foregroundStyle(Theme.inkBody)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }

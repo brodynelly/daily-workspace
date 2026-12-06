@@ -141,10 +141,12 @@ private struct PermissionRow: View {
                 case .notRequested:
                     // The source is named beside the button, so the button says only what it does.
                     Button("Allow access…") { Task { await request() } }
+                        .buttonStyle(.soft)
                         .help("Ask macOS for access to \(kind.name)")
                         .accessibilityLabel("Allow \(kind.name) access")
                 case .denied, .restricted:
                     Button("Open System Settings") { kind.pane.open() }
+                        .buttonStyle(.soft)
                         .help("Open Privacy & Security → \(kind.name) in System Settings")
                         .accessibilityLabel("Open System Settings for \(kind.name)")
                 case .authorized, .unavailable:

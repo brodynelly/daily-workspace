@@ -28,11 +28,18 @@ struct AssistantTranscript: View {
                                     "Ask about a project, what is due, or a note. Each answer lists what it read.",
                                 systemImage: "text.bubble")
                         } else {
-                            Text("Ask about your day")
-                                .textRole(.pageTitle)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, Space.s12)
-                                .accessibilityAddTraits(.isHeader)
+                            VStack(spacing: Space.s2) {
+                                Text("Ask about your day")
+                                    .textRole(.pageTitle)
+                                    .foregroundStyle(Theme.ink)
+                                    .accessibilityAddTraits(.isHeader)
+                                Text("Search notes, projects, open loops and your calendar with cited sources.")
+                                    .textRole(.bodySmall, lineBox: false)
+                                    .foregroundStyle(Theme.inkMuted)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Space.s12)
                         }
                         AssistantSuggestions(compact: compact)
                     }
@@ -117,11 +124,9 @@ struct AssistantQuestion: View {
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
-                    .padding(.horizontal, Space.s3)
-                    .padding(.vertical, Space.s2)
-                    .background {
-                        PlaygroundCardShape(radius: Self.bubbleRadius, fill: Theme.surfaceMuted, shadow: 0)
-                    }
+                    .padding(.horizontal, Space.s4)
+                    .padding(.vertical, Space.s2Half)
+                    .surface(Theme.surfaceMuted, radius: Radius.card)
                 if let askedAt {
                     Text(askedAt, format: .dateTime.hour().minute())
                         .textRole(.caption, lineBox: false)
@@ -135,8 +140,6 @@ struct AssistantQuestion: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("You asked: \(text)"))
     }
-
-    private static let bubbleRadius: CGFloat = 12
 }
 
 /// A finished answer as prose: a mark for an uncited status claim and the model that served it when it was a
@@ -254,7 +257,7 @@ struct AssistantLiveTurn: View {
                 MarkdownText(live.completed)
             }
             Text("\(Text(MarkdownBlock.inline(live.partial)))\(Self.caret)")
-                .font(.system(size: MarkdownText.baseSize))
+                .font(TextRole.body.font)
                 .lineSpacing(MarkdownText.extraLeading)
                 .foregroundStyle(Theme.inkBody)
                 .fixedSize(horizontal: false, vertical: true)

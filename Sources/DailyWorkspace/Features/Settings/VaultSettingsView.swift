@@ -13,9 +13,11 @@ struct VaultSettingsView: View {
                 SettingsPathRow("Folder", value: vaultDescription, monospaced: vaultURL != nil) {
                     if let url = vaultURL {
                         Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+                            .buttonStyle(.soft)
                             .help("Show the vault folder in Finder")
                     }
                     Button(AppCommand.chooseVault.title) { model.chooseVault() }
+                        .buttonStyle(.secondary)
                 }
             } header: {
                 Text("Vault")
@@ -26,6 +28,7 @@ struct VaultSettingsView: View {
             Section {
                 SettingsPathRow("Folder", value: model.directory.url.path) {
                     Button("Show in Finder") { NSWorkspace.shared.open(model.directory.url) }
+                        .buttonStyle(.soft)
                         .help("Open the app data folder in Finder")
                 }
             } header: {

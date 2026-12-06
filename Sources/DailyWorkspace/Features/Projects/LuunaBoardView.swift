@@ -32,7 +32,7 @@ struct LuunaBoardView: View {
                 } else {
                     lanes(board)
                 }
-                Divider()
+                Hairline()
                 LuunaTabFooter(name: "Board", observation: luunaWork.board)
             }
         } else {
@@ -82,23 +82,21 @@ struct LuunaBoardView: View {
     }
 }
 
-/// One lane with a stable colour marker (left to right, never a status) and
-/// its title, card count and description (tooltip), then its white cards, scrolling on their own. The colour marks
-/// the lane's place, never a status.
+/// One lane with its title, card count and description (tooltip), then its cards, scrolling on their own.
 struct LuunaBoardLaneView: View {
     let lane: LuunaBoardLane
     let tickets: [String: LuunaTicketRecord]
     var wash: Wash = .lilac
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: .leading, spacing: Space.s2Half) {
             header
             if lane.cards.isEmpty {
                 Text("No cards")
                     .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .frame(maxWidth: .infinity, minHeight: 56)
-                    .surface(Theme.surfaceRaised.opacity(0.45), edge: Theme.edge.opacity(0.35), radius: Radius.md)
+                    .surface(Theme.surfaceRaised.opacity(0.45), edge: Theme.separator, radius: Radius.lg)
             } else {
                 ScrollView(.vertical) {
                     VStack(spacing: Space.s2) {
@@ -111,30 +109,27 @@ struct LuunaBoardLaneView: View {
                 .scrollIndicators(.automatic)
             }
         }
-        .padding(Space.s2)
+        .padding(Space.s2Half)
         .frame(width: LuunaBoardView.laneWidth, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
-        .surface(Theme.surfaceMuted, edge: Theme.edge, radius: Radius.lg)
+        .surface(Theme.surfaceMuted, edge: Theme.separator, radius: Radius.card)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(lane.column.title), \(Self.count(lane.cards.count))"))
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
-            RoundedRectangle(cornerRadius: Radius.sm)
-                .fill(wash.color)
-                .frame(width: 4, height: 16)
-                .accessibilityHidden(true)
             Text(verbatim: lane.column.title)
-                .textRole(.sectionTitle, lineBox: false)
+                .textRole(.bodyStrong, lineBox: false)
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
             Text(verbatim: "\(lane.cards.count)")
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
                 .monospacedDigit()
-                .padding(.horizontal, Space.s1Half)
-                .surface(Theme.surfaceRaised, edge: Theme.edge, radius: Radius.full)
+                .padding(.horizontal, Space.s2)
+                .padding(.vertical, Space.sHalf)
+                .surface(Theme.softFill, radius: Radius.full)
             Spacer(minLength: 0)
             if let description = lane.column.description {
                 Image(systemName: "info.circle")
@@ -159,6 +154,8 @@ struct LuunaBoardCardView: View {
     let ticket: LuunaTicketRecord?
 
     @EnvironmentObject private var luunaWork: LuunaWorkStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
 
     private var selected: Bool { card.ticketID != nil && card.ticketID == luunaWork.selectedTicketID }
 
@@ -169,7 +166,7 @@ struct LuunaBoardCardView: View {
         } label: {
             VStack(alignment: .leading, spacing: Space.s2) {
                 Text(verbatim: card.title)
-                    .textRole(.body, lineBox: false)
+                    .textRole(.bodyStrong, lineBox: false)
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
                     .lineLimit(4)
@@ -197,12 +194,21 @@ struct LuunaBoardCardView: View {
             }
             .padding(Space.s3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .surface(Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge)
+            .surface(Theme.surfaceRaised, edge: cardEdge, radius: Radius.card)
+            .elevation(.e200)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(card.ticketID == nil)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: selected)
         .help(card.ticketID.map { "Show ticket \($0)" } ?? card.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var cardEdge: Color {
+        if selected { return Theme.accent }
+        return (hovered && card.ticketID != nil) ? Theme.borderStrong : Theme.edge
     }
 }

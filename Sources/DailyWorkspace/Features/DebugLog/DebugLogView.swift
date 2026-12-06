@@ -22,7 +22,8 @@ struct DebugLogView: View {
             list
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-                .cardContainer(inset: Metrics.edgeWidth)
+                .surface(Theme.codeBackground, edge: Theme.edge, radius: Radius.lg)
+                .elevation(.e100)
         }
         .padding(Space.s5)
         .background(Theme.surface)
@@ -49,15 +50,26 @@ struct DebugLogView: View {
                 categoryPicker
                 SearchField("Search the log", text: $query)
             }
-            Text(countLine)
-                .textRole(.caption, lineBox: false)
-                .monospacedDigit()
-                .foregroundStyle(Theme.inkMuted)
-            ChipFlow(spacing: Space.s3) {
-                actions
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s3) {
+                    countView
+                    Spacer(minLength: Space.s2)
+                    actions
+                }
+                VStack(alignment: .leading, spacing: Space.s2) {
+                    countView
+                    ChipFlow(spacing: Space.s3) { actions }
+                }
             }
         }
-        .controlSize(.small)
+    }
+
+    private var countView: some View {
+        Text(countLine)
+            .textRole(.caption, lineBox: false)
+            .monospacedDigit()
+            .foregroundStyle(Theme.inkMuted)
+            .fixedSize()
     }
 
     private var countLine: String {
@@ -78,6 +90,7 @@ struct DebugLogView: View {
 
     @ViewBuilder private var actions: some View {
         Toggle("Follow", isOn: $followsEnd)
+            .controlSize(.small)
             .help("Keep the newest line in view")
         Toggle(
             "Write to file",
@@ -88,10 +101,13 @@ struct DebugLogView: View {
                     log.setWritesFile($0)
                 })
         )
+        .controlSize(.small)
         .help("Also keep the log in ~/.config/daily-workspace/logs/debug.log (rotated at 5 MB)")
         Button("Copy", action: copy)
+            .buttonStyle(.workspace(.soft, size: .small))
             .disabled(visible.isEmpty)
         Button("Clear", action: log.clear)
+            .buttonStyle(.workspace(.soft, size: .small))
             .disabled(log.entries.isEmpty)
     }
 
@@ -106,9 +122,12 @@ struct DebugLogView: View {
         } else {
             ScrollViewReader { proxy in
                 List(rows) { entry in
-                    DebugLogRow(entry: entry).id(entry.id)
+                    DebugLogRow(entry: entry)
+                        .id(entry.id)
+                        .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
                 .onChange(of: rows.last?.id) { _, last in
                     guard followsEnd, let last else { return }
                     proxy.scrollTo(last, anchor: .bottom)

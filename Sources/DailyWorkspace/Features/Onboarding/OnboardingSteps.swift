@@ -71,16 +71,16 @@ private struct OnboardingPoint: View {
         HStack(alignment: .top, spacing: Space.s3) {
             Image(systemName: systemImage)
                 .iconRole(.leading)
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Theme.inkMuted)
-                .frame(width: 24)
+                .foregroundStyle(Theme.ink)
+                .frame(width: Metrics.controlLg, height: Metrics.controlLg)
+                .background(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).fill(Theme.softFill))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.sHalf) {
                 Text(title)
                     .textRole(.bodyStrong, lineBox: false)
                     .foregroundStyle(Theme.ink)
                 Text(text)
-                    .textRole(.body, lineBox: false)
+                    .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -112,7 +112,7 @@ struct OnboardingVaultStep: View {
                 .accessibilityElement(children: .combine)
                 detail
                 Button(AppCommand.chooseVault.title) { flow.chooseVault() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .padding(.top, Space.s1)
             }
             OnboardingFootnote(OnboardingCopy.vaultFootnote(vaultSession.state))
@@ -164,7 +164,7 @@ struct OnboardingCalendarStep: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if let action = CalendarAccess.banner(for: calendar.status)?.action {
                     Button(action.title) { perform(action) }
-                        .buttonStyle(.secondary)
+                        .buttonStyle(.soft)
                         .disabled(flow.isRequestingCalendar)
                         .padding(.top, Space.s1)
                 }
@@ -207,7 +207,7 @@ struct OnboardingAssistantStep: View {
                     .foregroundStyle(Theme.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Open AI settings") { flow.openAISettings() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .help("Finish setup and open Settings → AI")
                     .padding(.top, Space.s1)
             }

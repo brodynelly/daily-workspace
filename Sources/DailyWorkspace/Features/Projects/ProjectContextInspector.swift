@@ -49,11 +49,11 @@ struct ProjectContextInspector: View {
                 .accessibilityValue(Text(verbatim: detail.hub.path))
             HStack(spacing: Space.s2) {
                 Button("Open in Notes") { model.openNote(detail.hub.path) }
-                    .buttonStyle(.workspace(.secondary, size: .small))
+                    .buttonStyle(.workspace(.soft, size: .small))
                     .help("Open \(detail.hub.path) in Notes")
                 if projects.selectedLuuna != nil, detail.association?.luuna != nil {
                     Button("Unlink") { message = projects.unbindLuuna() }
-                        .buttonStyle(.workspace(.text, size: .small))
+                        .buttonStyle(.workspace(.quiet, size: .small))
                         .disabled(!projects.canEditAssociations)
                         .help("Remove the link from associations.json. Nothing changes in the note or in Luuna.")
                 }

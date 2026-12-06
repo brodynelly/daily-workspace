@@ -25,12 +25,15 @@ struct TodayContent: View {
 
     var body: some View {
         let day = model.today
-        TodayHeader(title: Self.title(for: day), stats: stats(day: day)) { model.navigation.section = $0 }
-            .padding(.top, Space.s8)
+        TodayHeader(
+            title: Self.title(for: day),
+            stats: stats(day: day),
+            open: { model.navigation.section = $0 },
+            onAskAI: { model.navigation.section = .assistant }
+        )
+        .padding(.top, Space.s4)
         TodayCaptureSection { noteRevision += 1 }
-        TodayLink("Ask AI", accessibilityLabel: "Open Assistant") { model.navigation.section = .assistant }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-            .padding(.bottom, Space.s4)
+            .padding(.bottom, Space.s2)
         TodayDueSection(day: day)
         TodayNotePanel(
             location: hasVault ? TodayNoteLocation.current(in: model) : nil, vaultState: vaultSession.state,

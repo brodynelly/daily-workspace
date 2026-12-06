@@ -11,12 +11,7 @@ struct AgentChangesView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s4) {
-            SectionHeading("Vault changes") {
-                Button("Done") { dismiss() }
-                    .buttonStyle(.secondary)
-                    .keyboardShortcut(.cancelAction)
-            }
+        FormSheet("Vault changes", width: .comparison, spacing: Space.s4) {
             if let storageError = changes.storageError { ReasonNote(storageError, tone: .danger) }
             if let error { ReasonNote(error, tone: .danger) }
             HStack(alignment: .top, spacing: Space.s4) {
@@ -24,10 +19,15 @@ struct AgentChangesView: View {
                 VerticalHairline()
                 detail.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
+            .frame(maxHeight: .infinity)
+            Hairline()
+            FormFooter {
+                Button("Done") { dismiss() }
+                    .buttonStyle(.soft)
+                    .keyboardShortcut(.cancelAction)
+            }
         }
-        .padding(Space.s5)
-        .frame(width: Metrics.sheetComparisonWidth, height: 520)
-        .background(Theme.surfaceOverlay)
+        .frame(height: 540)
         .onAppear {
             // A change written just before a quit shows as applied, not waiting, whenever this list opens.
             changes.reconcile()
@@ -44,38 +44,29 @@ struct AgentChangesView: View {
                 if changes.pending.isEmpty {
                     Text("Nothing is waiting.").textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
                 }
-                ForEach(changes.pending) { row($0) }
-                Text("History").textRole(.label, lineBox: false).foregroundStyle(Theme.ink).padding(.top, Space.s3)
-                ForEach(changes.history) { row($0) }
-            }
-        }
-    }
-
-    private func row(_ change: VaultChange) -> some View {
-        Button {
-            selection = change.id
-            error = nil
-        } label: {
-            VStack(alignment: .leading, spacing: Space.s1) {
-                HStack(spacing: Space.s2) {
-                    if changes.needsRecovery[change.id] != nil {
-                        StatusBadge("Check note", tone: .attention)
-                    } else {
-                        StatusBadge(Self.statusText(change), tone: Self.tone(change))
+                ForEach(changes.pending) { change in
+                    ChangeListRow(
+                        change: change,
+                        selected: selection == change.id,
+                        needsRecovery: changes.needsRecovery[change.id] != nil
+                    ) {
+                        selection = change.id
+                        error = nil
                     }
-                    Text(verbatim: Self.counts(change)).textRole(.caption, lineBox: false)
                 }
-                Text(verbatim: change.path).textRole(.bodySmall, lineBox: false).lineLimit(2)
+                Text("History").textRole(.label, lineBox: false).foregroundStyle(Theme.ink).padding(.top, Space.s3)
+                ForEach(changes.history) { change in
+                    ChangeListRow(
+                        change: change,
+                        selected: selection == change.id,
+                        needsRecovery: changes.needsRecovery[change.id] != nil
+                    ) {
+                        selection = change.id
+                        error = nil
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Space.s2)
-            .surface(
-                selection == change.id ? Theme.controlSelected : .clear,
-                edge: selection == change.id ? Theme.borderStrong : nil
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder private var detail: some View {
@@ -103,20 +94,20 @@ struct AgentChangesView: View {
     }
 
     @ViewBuilder private func actions(_ change: VaultChange) -> some View {
-        HStack {
-            Button("Open note") { openNote(change.path) }.buttonStyle(.secondary)
+        HStack(spacing: Space.s2) {
+            Button("Open note") { openNote(change.path) }.buttonStyle(.soft)
                 .disabled(change.status != .applied && change.before == nil && changes.needsRecovery[change.id] == nil)
             Spacer()
             switch change.status {
             case .pending where changes.needsRecovery[change.id] != nil:
                 // Applying would fail on a note that changed; the person decides once they have compared it.
-                Button("Reject") { changes.reject(change.id) }.buttonStyle(.secondary)
+                Button("Reject") { changes.reject(change.id) }.buttonStyle(.soft)
                 Button("Check again") { changes.reconcile() }.buttonStyle(.secondary)
             case .pending:
-                Button("Reject") { changes.reject(change.id) }.buttonStyle(.secondary)
+                Button("Reject") { changes.reject(change.id) }.buttonStyle(.soft)
                 Button("Apply to vault") { act { try changes.apply(change.id) } }.buttonStyle(.primary)
             case .applied where change.canUndo:
-                Button("Undo") { act { try changes.undo(change.id) } }.buttonStyle(.secondary)
+                Button("Undo") { act { try changes.undo(change.id) } }.buttonStyle(.soft)
             case .applied:
                 Text("A new note can't be undone here; remove it in Obsidian if you don't want it.")
                     .textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted)
@@ -172,6 +163,47 @@ struct AgentChangesView: View {
     }
 }
 
+/// One vault change in the review list, with calm pill selection and hover feedback.
+private struct ChangeListRow: View {
+    let change: VaultChange
+    let selected: Bool
+    let needsRecovery: Bool
+    let action: () -> Void
+
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: Space.s1) {
+                HStack(spacing: Space.s2) {
+                    if needsRecovery {
+                        StatusBadge("Check note", tone: .attention)
+                    } else {
+                        StatusBadge(AgentChangesView.statusText(change), tone: AgentChangesView.tone(change))
+                    }
+                    Text(verbatim: AgentChangesView.counts(change))
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                Text(verbatim: change.path)
+                    .textRole(.bodySmall, lineBox: false)
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Space.s2)
+            .surface(
+                selected ? Theme.softFillHover : (hovered ? Theme.softFill : .clear),
+                edge: selected ? Theme.separator : nil,
+                radius: Radius.md
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+    }
+}
+
 /// A unified line diff: removed lines on the danger ground, added on the success ground, unchanged dimmed.
 struct AgentDiffView: View {
     let diff: LineDiff
@@ -184,10 +216,10 @@ struct AgentDiffView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(Space.s2)
+            .padding(Space.s3)
         }
-        .frame(minHeight: 240, maxHeight: .infinity)
-        .surface(Theme.surfaceRaised, edge: Theme.separator)
+        .frame(minHeight: 220, maxHeight: .infinity)
+        .surface(Theme.codeBackground, edge: Theme.edge, radius: Radius.md)
         .accessibilityLabel("Changes: \(diff.added) lines added, \(diff.removed) removed")
     }
 

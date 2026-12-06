@@ -97,11 +97,14 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertEqual(ColorToken.surface.light, RGBA(hex: "#f9f9f9"))
         XCTAssertEqual(ColorToken.surface.dark, RGBA(hex: "#212121"))
         XCTAssertEqual(ColorToken.surfaceRaised.light, RGBA(hex: "#ffffff"))
-        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#0066cc"))
-        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#60a5fa"))
-        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#0d0d0d"))
-        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#e5e5e5"))
-        XCTAssertEqual(ColorToken.scrim.dark.alpha, 0.55)
+        XCTAssertEqual(ColorToken.surfaceRaised.dark, RGBA(hex: "#303030"))
+        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#0169cc"))
+        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#0285ff"))
+        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#181818"))
+        XCTAssertEqual(ColorToken.highlight.dark, RGBA(hex: "#f3f3f3"))
+        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#0d0d0d", alpha: 0.10))
+        XCTAssertEqual(ColorToken.edge.dark, RGBA(hex: "#ffffff", alpha: 0.12))
+        XCTAssertEqual(ColorToken.scrim.dark.alpha, 0.50)
         XCTAssertEqual(Set(ColorToken.all.map(\.name)).count, ColorToken.all.count, "role names are unique")
     }
 
@@ -197,24 +200,24 @@ final class DesignSystemTests: XCTestCase {
 
     // MARK: Type and identities
 
-    /// The Playground scale: Bricolage Grotesque (display) for titles, counts and the wordmark, DM Sans (text) for
-    /// everything read, DM Mono for identities.
+    /// The OpenAI Apps SDK UI scale in SF Pro (text) and SF Mono (identities).
     func testTypeRolesFollowThePlaygroundScale() {
         let sizes: [TextRole: CGFloat] = [
-            .body: 13, .bodyStrong: 13, .bodySmall: 12, .label: 13, .caption: 11, .overline: 11, .mono: 12,
-            .sectionTitle: 16, .metric: 28, .pageTitle: 26, .wordmark: 15,
+            .body: 14, .bodyStrong: 14, .bodySmall: 12, .label: 14, .caption: 11, .overline: 11, .mono: 12,
+            .sectionTitle: 16, .metric: 28, .pageTitle: 24, .wordmark: 15,
         ]
         let weights: [TextRole: Font.Weight] = [
-            .body: .regular, .bodyStrong: .semibold, .bodySmall: .regular, .label: .semibold, .caption: .regular,
-            .overline: .bold, .mono: .regular, .sectionTitle: .semibold, .metric: .semibold, .pageTitle: .semibold,
+            .body: .regular, .bodyStrong: .semibold, .bodySmall: .regular, .label: .medium, .caption: .regular,
+            .overline: .semibold, .mono: .regular, .sectionTitle: .semibold, .metric: .semibold, .pageTitle: .semibold,
             .wordmark: .semibold,
         ]
         for (role, size) in sizes {
             XCTAssertEqual(role.size, size, "\(role)")
             XCTAssertEqual(role.weight, weights[role], "\(role)")
         }
-        XCTAssertEqual(TextRole.body.lineHeightPoints, 17)
-        XCTAssertEqual(TextRole.pageTitle.lineHeightPoints, 30)
+        XCTAssertEqual(TextRole.body.lineHeightPoints, 20)
+        XCTAssertEqual(TextRole.pageTitle.lineHeightPoints, 28)
+        XCTAssertEqual(TextRole.sectionTitle.lineHeightPoints, 24)
         for role in TextRole.allCases {
             let expected: TextRole.Family =
                 (role == .mono || role == .monoCaption) ? .mono : .text
@@ -285,8 +288,10 @@ final class DesignSystemTests: XCTestCase {
         }
         XCTAssertEqual(offenders, [], "Use Theme, TextRole, IconRole and .surface(...) instead of literals")
     }
+}
 
-    private func assertContrast(
+extension DesignSystemTests {
+    fileprivate func assertContrast(
         _ text: ColorToken, on ground: ColorToken, dark: Bool, increased: Bool = false, atLeast minimum: Double,
         file: StaticString = #filePath, line: UInt = #line
     ) {

@@ -96,8 +96,7 @@ struct TodayNotePanel: View {
     /// The vault-relative path, whole: monospaced, selectable, wrapped rather than cut.
     private func pathLine(_ path: String) -> some View {
         Text(verbatim: path)
-            .textRole(.caption, lineBox: false)
-            .fontDesign(.monospaced)
+            .textRole(.monoCaption, lineBox: false)
             .foregroundStyle(Theme.inkMuted)
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)

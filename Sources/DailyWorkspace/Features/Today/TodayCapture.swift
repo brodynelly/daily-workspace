@@ -43,6 +43,7 @@ struct TodayCaptureSection: View {
     @EnvironmentObject private var model: AppModel
     @State private var state = TodayCaptureState()
     @State private var showVaultReview = false
+    @State private var fieldHovered = false
     @FocusState private var focused: Bool
 
     /// Called after a durable save, so Today can re-read what changed.
@@ -83,8 +84,9 @@ struct TodayCaptureSection: View {
         .controlSize(.large)
         .textRole(.body, lineBox: false)
         .padding(.horizontal, Space.s3)
-        .padding(.vertical, Space.s4)
-        .background(RoundedRectangle(cornerRadius: Radius.md).fill(Theme.surface))
+        .padding(.vertical, Space.s3)
+        .fieldSurface(focused: focused, hovered: fieldHovered)
+        .onHover { fieldHovered = $0 }
         .focused($focused)
         .onSubmit(commit)
         .accessibilityLabel(state.destination.fieldLabel)

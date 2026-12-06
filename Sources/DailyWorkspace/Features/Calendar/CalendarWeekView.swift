@@ -32,9 +32,9 @@ struct CalendarWeekView: View {
     var body: some View {
         VStack(spacing: 0) {
             header.alignedToGrid(gridWidth)
-            Divider()
+            Hairline()
             allDayRow.alignedToGrid(gridWidth).opacity(gridOpacity)
-            Divider()
+            Hairline()
             hours.opacity(gridOpacity)
         }
         .task {
@@ -206,10 +206,15 @@ private struct CalendarDayHeader: View {
     var selectable = true
     let select: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
     var body: some View {
         if selectable {
             Button(action: select) { label }
                 .buttonStyle(.plain)
+                .onHover { hovered = $0 }
+                .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
                 .accessibilityLabel(day.formatted(date: .complete, time: .omitted))
                 .accessibilityValue(isToday ? "Today" : "")
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -231,19 +236,29 @@ private struct CalendarDayHeader: View {
                 .textRole(.label, lineBox: false)
                 .fontWeight(isToday || isSelected ? .semibold : .regular)
                 .monospacedDigit()
-                .foregroundStyle(isToday ? Theme.inkOnAccent : Theme.ink)
+                .foregroundStyle(dayForeground)
                 .frame(minWidth: Metrics.controlSm, minHeight: Metrics.controlSm)
                 .padding(.horizontal, Space.sHalf)
                 .background {
-                    if isToday {
-                        Capsule().fill(Theme.accent)
-                    } else if isSelected {
-                        Capsule().fill(Theme.fillStrong)
+                    if let fill = dayBackground {
+                        Capsule().fill(fill)
                     }
                 }
         }
         .frame(maxWidth: .infinity, minHeight: Space.s8 + Space.s1)
         .contentShape(Rectangle())
+    }
+
+    private var dayForeground: Color {
+        if isToday { return Theme.inkOnAccent }
+        if isSelected { return Theme.inkOnHighlight }
+        return Theme.ink
+    }
+
+    private var dayBackground: Color? {
+        if isToday { return Theme.accent }
+        if isSelected { return Theme.highlight }
+        return (hovered && selectable) ? Theme.softFill : nil
     }
 }
 
@@ -253,6 +268,8 @@ private struct CalendarEventBlock: View {
     let event: AgendaEvent
     let lines: Int
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -272,14 +289,21 @@ private struct CalendarEventBlock: View {
         .padding(.trailing, Space.s1)
         .padding(.vertical, Space.sHalf)
         .frame(maxWidth: .infinity, maxHeight: lines == 1 && event.isAllDay ? nil : .infinity, alignment: .topLeading)
-        .background(event.color.opacity(colorScheme == .dark ? 0.2 : 0.12))
+        .background(event.color.opacity(tintOpacity))
         .overlay(alignment: .leading) { event.color.frame(width: Metrics.ruleWidth) }
         .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .help(AgendaTime.tooltip(event, editable: true))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(AgendaTime.spoken(event))
         .editsEvent(event)
+    }
+
+    private var tintOpacity: Double {
+        if colorScheme == .dark { return hovered ? 0.28 : 0.20 }
+        return hovered ? 0.18 : 0.12
     }
 }
 

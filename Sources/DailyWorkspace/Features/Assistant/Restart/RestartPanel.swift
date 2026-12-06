@@ -50,7 +50,7 @@ struct RestartPanelContent: View {
     var body: some View {
         Panel(Self.title, variant: embedded ? .subpanel : .card) {
             Button("Draft a new one") { flow.start(project: slug, assistant: assistant) }
-                .buttonStyle(.workspace(.secondary, size: .small))
+                .buttonStyle(.workspace(.soft, size: .small))
                 .disabled(draftBlocker != nil || assistant.isStreaming || flow.isDrafting)
                 .help(draftBlocker ?? "Draft where you left off on \(slug), and review it before anything is saved")
         } content: {
@@ -137,7 +137,8 @@ struct RestartRecordView: View {
                         .textRole(.bodySmall, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                 }
-                ForEach(record.sources, id: \.path) { source in
+                ForEach(Array(record.sources.enumerated()), id: \.element.path) { index, source in
+                    if index > 0 { Hairline() }
                     SourceRow(source: source, check: checks[source.path])
                 }
             }

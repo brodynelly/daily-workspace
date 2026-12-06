@@ -110,7 +110,7 @@ struct SourceChip: View {
         HStack(spacing: Space.s1) {
             Image(systemName: "doc.text")
                 .iconRole(.caption)
-                .foregroundStyle(Theme.inkMuted)
+                .foregroundStyle(hovered ? Theme.accentText : Theme.inkMuted)
                 .accessibilityHidden(true)
             Text(verbatim: chip.name)
                 .textRole(.caption, lineBox: false)
@@ -118,10 +118,10 @@ struct SourceChip: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
-        .padding(.horizontal, Space.s1Half)
-        .padding(.vertical, Space.sHalf)
-        .background(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).fill(Theme.fill))
-        .contentShape(Rectangle())
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s1)
+        .background(Capsule(style: .continuous).fill(hovered ? Theme.softFillHover : Theme.softFill))
+        .contentShape(Capsule(style: .continuous))
     }
 }
 

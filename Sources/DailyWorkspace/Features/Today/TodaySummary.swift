@@ -6,13 +6,21 @@ struct TodayHeader: View {
     let stats: [TodayStat]
     /// Opens the screen a count tile points at.
     var open: (AppSection) -> Void = { _ in }
+    /// Optional shortcut to the Assistant, shown trailing on the heading row.
+    var onAskAI: (() -> Void)?
 
     var body: some View {
-        VStack(alignment: .center, spacing: Space.s4) {
-            heading
+        VStack(alignment: .leading, spacing: Space.s4) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
+                heading
+                Spacer(minLength: 0)
+                if let onAskAI {
+                    TodayLink("Ask AI", accessibilityLabel: "Open Assistant", action: onAskAI)
+                }
+            }
             TodaySummary(stats: stats, open: open)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var heading: some View {
@@ -20,7 +28,6 @@ struct TodayHeader: View {
             .textRole(.pageTitle, lineBox: false)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
-            .multilineTextAlignment(.center)
     }
 }
 
@@ -91,19 +98,20 @@ struct TodaySummary: View {
 /// A count tile as a button: no chrome, a quiet fill on hover and a dimmer label while pressed, so the row still
 /// reads as a summary.
 private struct SummaryTileStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .padding(.horizontal, Space.s1Half)
-            .padding(.vertical, Space.s1)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                    .fill(hovered ? Theme.fill : Color.clear)
+            .padding(.horizontal, Space.s2)
+            .padding(.vertical, Space.s1Half)
+            .surface(
+                configuration.isPressed ? Theme.softFillHover : (hovered ? Theme.softFill : .clear),
+                radius: Radius.md
             )
-            .padding(.horizontal, -Space.s1Half)
-            .padding(.vertical, -Space.s1)
-            .opacity(configuration.isPressed ? 0.6 : 1)
+            .padding(.horizontal, -Space.s2)
+            .padding(.vertical, -Space.s1Half)
             .onHover { hovered = $0 }
+            .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
     }
 }

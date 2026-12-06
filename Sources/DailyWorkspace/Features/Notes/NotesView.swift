@@ -65,7 +65,7 @@ struct NotesPage: View {
                     NotesBrowser()
                         .frame(width: NotesLayout.browserWidth)
                         .frame(maxHeight: .infinity)
-                    Divider()
+                    VerticalHairline()
                 }
                 editorArea
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)

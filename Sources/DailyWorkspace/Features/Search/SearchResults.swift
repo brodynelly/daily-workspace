@@ -43,21 +43,21 @@ struct SearchResultsSection: View {
     private var header: some View {
         HStack(spacing: Space.s2) {
             Text(query.isEmpty ? "All notes" : "Results")
+                .textRole(.overline, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
             Spacer(minLength: Space.s2)
             if let index = search.index, search.root == vaultSession.vault?.root, !index.notes.isEmpty {
                 Text(countText(total: index.notes.count))
+                    .textRole(.caption, lineBox: false)
+                    .foregroundStyle(Theme.inkMuted)
                     .monospacedDigit()
             }
             if search.isScanning && search.index != nil {
                 ProgressView().controlSize(.mini)
             } else {
-                Button(action: rescan) {
-                    Image(systemName: "arrow.clockwise")
-                }
-                .buttonStyle(.borderless)
-                .disabled(search.isScanning || vaultSession.vault == nil)
-                .help("Read the vault again after changes made outside the app")
-                .accessibilityLabel("Search the vault again")
+                RowIconButton(symbol: "arrow.clockwise", label: "Search the vault again", action: rescan)
+                    .disabled(search.isScanning || vaultSession.vault == nil)
+                    .help("Read the vault again after changes made outside the app")
             }
         }
     }

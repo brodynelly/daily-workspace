@@ -34,6 +34,7 @@ struct NotesBrowser: View {
     var body: some View {
         VStack(spacing: 0) {
             searchBar
+            Hairline()
             List(selection: selection) {
                 if searching {
                     SearchResultsSection(
@@ -90,9 +91,9 @@ struct NotesBrowser: View {
             }
         }
         .controlSize(.regular)
-        .padding(.horizontal, Space.s4)
-        .padding(.top, Space.s4)
-        .padding(.bottom, Space.s3)
+        .padding(.horizontal, Space.s3)
+        .padding(.top, Space.s3)
+        .padding(.bottom, Space.s2)
     }
 
     private var vaultRoot: URL? { vaultSession.vault?.root }
@@ -129,7 +130,7 @@ struct NotesBrowser: View {
                         )
                         if !exists {
                             Button("Create") { perform(item, .primary) }
-                                .controlSize(.small)
+                                .buttonStyle(.workspace(.soft, size: .small))
                                 .help("Create today's note at \(path)")
                                 .accessibilityLabel("Create today's note")
                         }
@@ -327,17 +328,19 @@ struct NoteBrowserRow: View {
         Label {
             VStack(alignment: .leading, spacing: Space.s1) {
                 Text(title)
+                    .textRole(.body, lineBox: false)
+                    .foregroundStyle(Theme.ink)
                     .lineLimit(2)
                 if let detail {
                     Text(detail)
-                        .font(TextRole.caption.font)
+                        .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                         .lineLimit(nil)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let excerpt, !excerpt.isEmpty {
                     Text(excerpt)
-                        .font(TextRole.bodySmall.font)
+                        .textRole(.bodySmall, lineBox: false)
                         .foregroundStyle(Theme.inkBody)
                         .lineLimit(2)
                         .padding(.top, 1)
@@ -347,6 +350,8 @@ struct NoteBrowserRow: View {
             .padding(.vertical, Space.s1)
         } icon: {
             Image(systemName: systemImage)
+                .iconRole(.inline)
+                .foregroundStyle(Theme.inkMuted)
         }
         .help(path)
         .accessibilityElement(children: .ignore)

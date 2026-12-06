@@ -19,7 +19,7 @@ struct TodaySection<Accessory: View, Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
+        VStack(alignment: .leading, spacing: Space.s4) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                 Text(title)
                     .textRole(.sectionTitle, lineBox: false)
@@ -81,7 +81,7 @@ struct TodayLink: View {
             HStack(spacing: Space.sHalf) {
                 Text(title)
                 Image(systemName: "chevron.forward")
-                    .font(.system(size: TextRole.caption.size, weight: .semibold))
+                    .iconRole(.disclosure)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Theme.inkMuted)

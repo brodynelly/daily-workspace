@@ -18,22 +18,10 @@ struct AssistantSuggestions: View {
             ChipFlow(spacing: Space.s2) {
                 let shown = compact ? Array(questions.prefix(2)) : questions
                 ForEach(shown, id: \.self) { question in
-                    Button {
+                    SuggestionChip(question: question) {
                         navigation.assistantDraft = question
                         navigation.assistantComposerFocus += 1
-                    } label: {
-                        Text(verbatim: question)
-                            .textRole(.bodySmall, lineBox: false)
-                            .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, Space.s3)
-                            .padding(.vertical, Space.s2)
-                            .background(Capsule().fill(Theme.surfaceMuted))
-                            .overlay(Capsule().strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
-                            .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
-                    .help("Put this question in the field. Nothing is sent until you ask.")
-                    .accessibilityHint("Puts this question in the question field")
                 }
             }
         }
@@ -61,5 +49,38 @@ struct AssistantSuggestions: View {
     /// The title with the latest date; undated titles never win.
     static func mostRecent(_ items: [(title: String, date: Date?)]) -> String? {
         items.compactMap { item in item.date.map { (item.title, $0) } }.max { $0.1 < $1.1 }?.0
+    }
+}
+
+/// One starter question pill with crisp hover feedback.
+struct SuggestionChip: View {
+    let question: String
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(verbatim: question)
+                .textRole(.bodySmall, lineBox: false)
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, Space.s3)
+                .padding(.vertical, Space.s2)
+                .background(
+                    Capsule(style: .continuous)
+                        .fill(hovered ? Theme.softFillHover : Theme.surfaceRaised)
+                )
+                .overlay(
+                    Capsule(style: .continuous)
+                        .strokeBorder(hovered ? Theme.border : Theme.edge, lineWidth: Metrics.borderWidth)
+                )
+                .contentShape(Capsule(style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
+        .help("Put this question in the field. Nothing is sent until you ask.")
+        .accessibilityHint("Puts this question in the question field")
     }
 }

@@ -8,6 +8,7 @@ struct ToolCallsDisclosure<Accessory: View>: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var expanded: Bool
+    @State private var hovered = false
 
     init(calls: [AssistantToolCall], expanded: Bool = false, @ViewBuilder accessory: () -> Accessory) {
         self.calls = calls
@@ -28,10 +29,16 @@ struct ToolCallsDisclosure<Accessory: View>: View {
                             .accessibilityHidden(true)
                         Text(summary).textRole(.caption, lineBox: false)
                     }
-                    .foregroundStyle(Theme.inkMuted)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(hovered ? Theme.ink : Theme.inkMuted)
+                    .padding(.horizontal, Space.s2)
+                    .padding(.vertical, Space.s1)
+                    .background(Capsule(style: .continuous).fill(hovered ? Theme.softFill : .clear))
+                    .padding(.leading, -Space.s2)
+                    .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
+                .onHover { hovered = $0 }
+                .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
                 .help(expanded ? "Hide the lookups behind this answer" : "Show the lookups behind this answer")
                 .accessibilityLabel(Text(summary))
                 .accessibilityValue(Text(expanded ? "Expanded" : "Collapsed"))
@@ -69,7 +76,7 @@ struct ToolCallList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(calls.enumerated()), id: \.element.id) { index, call in
-                if index > 0 { Divider() }
+                if index > 0 { Hairline() }
                 ToolCallRow(call: call, live: live)
             }
         }

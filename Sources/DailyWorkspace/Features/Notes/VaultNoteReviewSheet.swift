@@ -66,10 +66,10 @@ struct VaultNoteReviewSheet: View {
             if let error { ReasonNote(error, tone: .danger) }
             FormFooter {
                 Button("Cancel", role: .cancel) { dismiss() }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .keyboardShortcut(.cancelAction)
                 if review != nil {
-                    Button("Edit draft", action: invalidate).buttonStyle(.secondary)
+                    Button("Edit draft", action: invalidate).buttonStyle(.soft)
                     Button("Confirm save", action: commit)
                         .buttonStyle(.primary)
                         .keyboardShortcut(.defaultAction)

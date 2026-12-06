@@ -18,18 +18,9 @@ struct ExpertiseView: View {
             VStack(spacing: 0) {
                 TabDetailSplit {
                     VStack(spacing: 0) {
-                        VStack(alignment: .leading, spacing: Space.s2) {
-                            SearchField("Search memory", text: $query)
-                                .frame(maxWidth: 280)
-                            Text(Self.counts(records, graph: graph))
-                                .textRole(.caption, lineBox: false)
-                                .foregroundStyle(Theme.inkMuted)
-                            PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
-                                .accessibilityLabel("Layout")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, Space.s4)
-                        .padding(.vertical, Space.s2)
+                        toolbar(records: records, graph: graph)
+                            .padding(.horizontal, Space.s4)
+                            .padding(.vertical, Space.s2)
                         if layout == .cards {
                             ExpertiseCards(records: records, query: query, selection: $selection)
                         } else {
@@ -44,7 +35,7 @@ struct ExpertiseView: View {
                 } side: {
                     ExpertiseDetail(records: records, graph: graph, selection: $selection)
                 }
-                Divider()
+                Hairline()
                 LuunaTabFooter(name: "Memory", observation: knowledge.memory)
             }
         } else {
@@ -52,6 +43,34 @@ struct ExpertiseView: View {
                 name: "Memory", observation: knowledge.memory, emptyTitle: "No project memory yet",
                 emptyDescription: "Atlas holds no project or process memory for this project.", symbol: "brain")
         }
+    }
+
+    private func toolbar(records: [LuunaMemoryRecord], graph: KnowledgeGraph) -> some View {
+        let countText = Text(Self.counts(records, graph: graph))
+            .textRole(.caption, lineBox: false)
+            .foregroundStyle(Theme.inkMuted)
+            .fixedSize()
+        let tabs = PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
+            .accessibilityLabel("Layout")
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s3) {
+                SearchField("Search memory", text: $query)
+                    .frame(maxWidth: 260)
+                countText
+                Spacer(minLength: Space.s2)
+                tabs
+            }
+            VStack(alignment: .leading, spacing: Space.s2) {
+                HStack(spacing: Space.s3) {
+                    SearchField("Search memory", text: $query)
+                        .frame(maxWidth: 260)
+                    Spacer(minLength: 0)
+                    tabs
+                }
+                countText
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     static func counts(_ records: [LuunaMemoryRecord], graph: KnowledgeGraph) -> String {

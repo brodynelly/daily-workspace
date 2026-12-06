@@ -39,12 +39,13 @@ struct FeedCatchUpPanel: View {
                     }
                 }
             }
+            Hairline()
             lesson(FeedLesson.lesson(for: model.dayTick))
         }
     }
 
     private func lesson(_ lesson: FeedLesson) -> some View {
-        Tray {
+        VStack(alignment: .leading, spacing: Space.s2) {
             HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                 Image(systemName: "lightbulb")
                     .iconRole(.inline)
@@ -61,6 +62,9 @@ struct FeedCatchUpPanel: View {
                 .foregroundStyle(Theme.inkBody)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(Space.s3)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .mutedSurface(radius: Radius.md)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Today's habit: \(lesson.title)")
     }

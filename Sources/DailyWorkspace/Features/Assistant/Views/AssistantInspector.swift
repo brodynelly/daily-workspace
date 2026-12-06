@@ -20,16 +20,18 @@ struct AssistantInspector: View {
                 .padding(.horizontal, Space.s4)
                 .padding(.top, Space.s3)
                 .padding(.bottom, Space.s2)
-            Divider()
+            Hairline()
             if isConnected {
                 AssistantTranscript(reveal: $reveal, compact: true)
                     .padding(.horizontal, Space.s4)
                     .frame(maxHeight: .infinity)
                 VStack(alignment: .leading, spacing: Space.s2) {
                     if assistant.turns.isEmpty && !assistant.isStreaming && navigation.assistantDraft.isEmpty {
-                        Button(suggestedQuestion) { navigation.assistantDraft = suggestedQuestion }
-                            .buttonStyle(.text)
-                            .help("Fill the question without sending it")
+                        SuggestionChip(question: suggestedQuestion) {
+                            navigation.assistantDraft = suggestedQuestion
+                            navigation.assistantComposerFocus += 1
+                        }
+                        .help("Fill the question without sending it")
                     }
                     if let error = assistant.error { AssistantErrorNote(message: error) }
                     AssistantComposer(text: $navigation.assistantDraft, autoFocus: true)

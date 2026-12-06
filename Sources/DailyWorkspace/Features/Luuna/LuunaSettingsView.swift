@@ -37,6 +37,7 @@ struct LuunaSettingsView: View {
                     if let message { ReasonNote(message, tone: .danger) }
                     Spacer(minLength: Space.s4)
                     Button("Remove token", action: removeToken)
+                        .buttonStyle(.soft)
                         .disabled(!luuna.hasToken)
                     Button("Connect", action: connect).buttonStyle(.primary)
                 }

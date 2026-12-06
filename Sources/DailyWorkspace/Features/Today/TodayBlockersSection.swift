@@ -9,7 +9,7 @@ struct TodayBlockersSection: View {
     @EnvironmentObject private var luuna: LuunaStore
 
     var body: some View {
-        TodaySection("Project blockers", wash: Wash.mint.color) {
+        TodaySection("Project blockers") {
             Text("From Luuna")
                 .textRole(.caption, lineBox: false)
                 .foregroundStyle(Theme.inkMuted)
@@ -30,7 +30,7 @@ struct TodayBlockersSection: View {
                     } else {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(home.blockers.enumerated()), id: \.offset) { index, blocker in
-                                if index > 0 { Divider() }
+                                if index > 0 { Hairline() }
                                 BlockerRow(blocker: blocker)
                             }
                         }
@@ -80,7 +80,7 @@ private struct BlockerRow: View {
                 VStack(alignment: .leading, spacing: Space.s1) { identities }
             }
         }
-        .padding(.vertical, Space.s2)
+        .padding(.vertical, Space.s2Half)
         .accessibilityElement(children: .contain)
     }
 

@@ -14,14 +14,14 @@ struct NoteEditorPane: View {
         VStack(spacing: 0) {
             if document.isConflict {
                 ConflictBanner()
-                Divider()
+                Hairline()
             } else if let message = document.message {
                 NoteMessageBar(message: message)
-                Divider()
+                Hairline()
             }
             if let reason = document.readOnlyReason {
                 NoteMessageBar(message: reason, systemImage: "lock")
-                Divider()
+                Hairline()
             }
             // An HStack, not an HSplitView: a split view at the top edge is extended under the toolbar, which would
             // hide the note's first lines behind it.
@@ -37,13 +37,13 @@ struct NoteEditorPane: View {
                     .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if preferences.showNotePreview {
-                    if splitPreview { Divider() }
+                    if splitPreview { VerticalHairline() }
                     NotePreviewView(text: document.text)
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
+            Hairline()
             NoteStatusBar(
                 path: document.relativePath ?? "", characters: document.text.count, state: document.saveState,
                 readOnly: document.isReadOnly)
@@ -60,6 +60,7 @@ struct NoteMessageBar: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             Image(systemName: systemImage)
+                .iconRole(.inline)
                 .foregroundStyle(Theme.inkMuted)
                 .accessibilityHidden(true)
             Text(message)
@@ -104,11 +105,12 @@ struct NoteStatusBar: View {
         .padding(.horizontal, Space.s4)
         .padding(.vertical, Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface)
     }
 
     private var pathText: some View {
         Text(verbatim: path)
-            .font(.system(size: TextRole.caption.size, design: .monospaced))
+            .textRole(.monoCaption, lineBox: false)
             .textSelection(.enabled)
             .help(path)
             .accessibilityLabel("Path")

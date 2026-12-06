@@ -220,7 +220,7 @@ private struct SidebarRow: View {
                         .monospacedDigit()
                         .foregroundStyle(Theme.surface)
                         .padding(.horizontal, Space.s1Half)
-                        .frame(minWidth: Metrics.badgeHeight, minHeight: StatusBadge.height)
+                        .frame(minWidth: Metrics.badgeHeight, minHeight: Metrics.kbdSize)
                         .background(Capsule(style: .continuous).fill(Theme.ink))
                         .accessibilityLabel("\(count) need you")
                 }
@@ -252,11 +252,11 @@ private struct SidebarRow: View {
                 .fill(Theme.sidebarSelected)
                 .overlay(shape.strokeBorder(Theme.separator, lineWidth: Metrics.borderWidth))
                 .shadow(
-                    color: colorScheme == .dark ? Theme.scrim.opacity(0.2) : Theme.ink.opacity(0.05),
-                    radius: 3, y: 1)
+                    color: colorScheme == .dark ? .clear : Theme.ink.opacity(0.06),
+                    radius: 2, y: 1)
         } else if hovered {
             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .fill(Theme.fill)
+                .fill(Theme.softFill)
         }
     }
 }
@@ -296,7 +296,7 @@ struct StatusLine: View {
         .padding(.horizontal, Space.s3)
         .frame(minHeight: Metrics.controlMd)
         .background(Capsule(style: .continuous).fill(Theme.surfaceRaised))
-        .overlay(Capsule(style: .continuous).strokeBorder(Theme.border, lineWidth: Metrics.borderWidth))
+        .overlay(Capsule(style: .continuous).strokeBorder(Theme.edge, lineWidth: Metrics.borderWidth))
         .help(detail ?? label)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)

@@ -29,6 +29,7 @@ struct OpenLoopRow: View {
     let today: LocalDay
     let actions: OpenLoopRowActions
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     /// The column for the checkbox, the envelope or a mail group's chevron, so every row's title lines up.
@@ -57,9 +58,12 @@ struct OpenLoopRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if hovered, !rowActions.isEmpty { hoverActions }
         }
-        .padding(.vertical, Space.s2)
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s2Half)
+        .surface(hovered ? Theme.softFill : .clear, radius: Radius.md)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .accessibilityElement(children: .contain)
         .accessibilityActions {
             if rowActions.contains(.edit) { Button("Edit") { actions.edit(loop) } }
@@ -86,7 +90,7 @@ struct OpenLoopRow: View {
             .accessibilityLabel(label)
         } else if loop.authority.isMail {
             Image(systemName: "envelope")
-                .font(.system(size: TextRole.bodySmall.size))
+                .iconRole(.inline)
                 .foregroundStyle(Theme.inkMuted)
                 .accessibilityHidden(true)
         }
@@ -135,24 +139,15 @@ struct OpenLoopRow: View {
     private var hoverActions: some View {
         HStack(spacing: Space.s1) {
             if rowActions.contains(.edit) {
-                Button {
+                RowIconButton(symbol: "pencil", label: "Edit \(loop.title)") {
                     actions.edit(loop)
-                } label: {
-                    Label("Edit", systemImage: "pencil")
                 }
-                .help("Edit \(loop.title)")
             }
             if rowActions.contains(.delete) {
-                Button {
+                RowIconButton(symbol: "trash", label: "Delete \(loop.title) from tasks.json") {
                     actions.delete(loop)
-                } label: {
-                    Label("Delete", systemImage: "trash")
                 }
-                .help("Delete \(loop.title) from tasks.json")
             }
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .controlSize(.small)
     }
 }

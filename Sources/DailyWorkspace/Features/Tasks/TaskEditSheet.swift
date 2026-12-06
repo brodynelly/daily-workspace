@@ -15,36 +15,43 @@ struct TaskEditSheet: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    TextField("Title", text: $form.title)
-                    Toggle("Due date", isOn: $form.hasDue)
+        FormSheet("Edit task", description: "Saved to tasks.json in ~/.config/daily-workspace on this Mac.") {
+            LabeledField("Title") {
+                BoxedTextField("Task title", text: $form.title, onSubmit: save)
+            }
+            LabeledField("Due date") {
+                HStack(spacing: Space.s3) {
+                    Toggle("Set due date", isOn: $form.hasDue).toggleStyle(.quiet)
                     if form.hasDue {
                         DatePicker("Due", selection: $form.dueDate, displayedComponents: .date)
+                            .labelsHidden()
+                            .fixedSize()
                     }
-                    TextField("Linked note", text: $form.link, prompt: Text("Vault-relative path, optional"))
-                        .help(form.link.isEmpty ? "A note in the vault, by its vault-relative path" : form.link)
-                } header: {
-                    Text("Edit task")
                 }
             }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            HStack(spacing: Space.s2) {
-                if let error = form.error { ReasonNote(error, tone: .danger) }
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
-                    if form.save(task.id, to: tasks) { dismiss() }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(!form.canSave)
+            LabeledField(
+                "Linked note",
+                hint: form.link.isEmpty ? "Optional vault-relative path to a note in the vault." : form.link
+            ) {
+                BoxedTextField("Vault-relative path, optional", text: $form.link, monospaced: true, onSubmit: save)
             }
-            .padding([.horizontal, .bottom], Space.s5)
+            if let error = form.error { ReasonNote(error, tone: .danger) }
+            FormFooter {
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .buttonStyle(.soft)
+                    .keyboardShortcut(.cancelAction)
+                Button("Save", action: save)
+                    .buttonStyle(.primary)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(!form.canSave)
+            }
         }
-        .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func save() {
+        guard form.canSave else { return }
+        if form.save(task.id, to: tasks) { dismiss() }
     }
 }
 

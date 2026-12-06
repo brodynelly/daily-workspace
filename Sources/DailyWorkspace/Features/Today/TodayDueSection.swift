@@ -14,7 +14,7 @@ struct TodayDueSection: View {
     var body: some View {
         let items = TodayDue.items(from: openLoops, on: day)
         let notices = TodayDue.notices(from: openLoops)
-        TodaySection("Due today", wash: Wash.butter.color) {
+        TodaySection("Due today") {
             TodayLink("Open Loops", accessibilityLabel: "Show every open loop") {
                 model.navigation.section = .openLoops
             }
@@ -52,6 +52,7 @@ struct TodayDueSection: View {
 private struct DueRow: View {
     @EnvironmentObject private var openLoops: OpenLoopsStore
     @EnvironmentObject private var tasks: TaskStore
+    @State private var checkboxHovered = false
 
     let item: TodayDueItem
     let day: LocalDay
@@ -78,7 +79,7 @@ private struct DueRow: View {
                 .fixedSize()
             StatusBadge(loop.nativeStatus, tone: TodayDue.tone(for: loop))
         }
-        .padding(.vertical, Space.s2)
+        .padding(.vertical, Space.s2Half)
         .accessibilityElement(children: .contain)
     }
 
@@ -92,10 +93,13 @@ private struct DueRow: View {
             } label: {
                 Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                     .iconRole(.control)
-                    .foregroundStyle(task.isCompleted ? Theme.inkMuted : Theme.inkBody)
-                    .contentShape(Rectangle())
+                    .foregroundStyle(task.isCompleted ? Theme.inkMuted : (checkboxHovered ? Theme.ink : Theme.inkBody))
+                    .frame(width: Metrics.controlSm, height: Metrics.controlSm)
+                    .background(Circle().fill(checkboxHovered ? Theme.softFill : .clear))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .onHover { checkboxHovered = $0 }
             .help(label)
             .accessibilityLabel(label)
         } else {

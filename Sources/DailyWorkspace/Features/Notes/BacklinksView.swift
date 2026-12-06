@@ -19,10 +19,14 @@ struct BacklinksView: View {
                 // The count follows the title, as Open Loops' section counts do, clear of the window edge.
                 HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
                     Text("Backlinks")
+                        .textRole(.overline, lineBox: false)
                     if let result, !result.links.isEmpty {
-                        Text("\(result.links.count)").monospacedDigit()
+                        Text("\(result.links.count)")
+                            .textRole(.caption, lineBox: false)
+                            .monospacedDigit()
                     }
                 }
+                .foregroundStyle(Theme.inkMuted)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(headerLabel)
                 .accessibilityAddTraits(.isHeader)
@@ -42,16 +46,7 @@ struct BacklinksView: View {
                 BrowserStatusRow(tone: .neutral, text: "No note links to this one.")
             }
             ForEach(result.links) { note in
-                Button {
-                    model.openNote(note.path)
-                } label: {
-                    NoteBrowserRow(
-                        title: note.title, detail: NotePath.folder(note.path) ?? "Vault root", path: note.path,
-                        open: { model.openNote(note.path) }
-                    )
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                BacklinkNoteButton(note: note) { model.openNote(note.path) }
             }
             if result.skippedCount > 0 {
                 BrowserStatusRow(tone: .attention, text: result.incompleteText)
@@ -82,6 +77,31 @@ struct BacklinksView: View {
     private struct BacklinkKey: Hashable {
         let root: URL?
         let path: String?
+    }
+}
+
+private struct BacklinkNoteButton: View {
+    let note: IndexedNote
+    let action: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            NoteBrowserRow(
+                title: note.title, detail: NotePath.folder(note.path) ?? "Vault root", path: note.path, open: action
+            )
+            .padding(.horizontal, Space.s2)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                    .fill(hovered ? Theme.softFill : .clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
     }
 }
 

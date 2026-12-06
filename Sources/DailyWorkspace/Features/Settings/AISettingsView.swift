@@ -104,6 +104,7 @@ struct AISettingsView: View {
                 }
                 Spacer(minLength: Space.s4)
                 Button("Remove", action: removeKey)
+                    .buttonStyle(.soft)
                     .disabled(!key.isSaved)
                 Button(key.isSaved ? "Replace" : "Save", action: saveKey)
                     .buttonStyle(.primary)
@@ -129,6 +130,7 @@ struct AISettingsView: View {
                 }
                 Spacer(minLength: Space.s4)
                 Button(isSharing ? "Saving in Luuna…" : "Use this key in Luuna", action: shareKeyWithLuuna)
+                    .buttonStyle(.soft)
                     .disabled(!key.isSaved || isSharing)
             }
         } header: {

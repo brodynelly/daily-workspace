@@ -13,7 +13,7 @@ struct OpenLoopsSourceStrip: View {
             HStack(spacing: Space.s4) {
                 ForEach(summaries) { summary in
                     if summary.id != summaries.first?.id {
-                        Divider().frame(height: Metrics.controlSm)
+                        VerticalHairline().frame(height: Metrics.controlSm)
                     }
                     SourceStripItem(summary: summary, perform: perform).fixedSize()
                 }
@@ -39,10 +39,11 @@ private struct SourceStripItem: View {
             HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
                 ToneMark(tone: summary.tone).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                 Text(summary.name)
-                    .textRole(.label, lineBox: false)
+                    .textRole(.bodySmall, lineBox: false)
+                    .fontWeight(.semibold)
                     .foregroundStyle(Theme.ink)
                 Text(summary.state)
-                    .textRole(.body, lineBox: false)
+                    .textRole(.bodySmall, lineBox: false)
                     .foregroundStyle(summary.tone == .neutral ? Theme.inkMuted : summary.tone.foreground)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
@@ -53,7 +54,7 @@ private struct SourceStripItem: View {
             .accessibilityValue(summary.detail)
             if let fix = summary.fix {
                 Button(fix.title) { perform(fix) }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.soft)
                     .help(fix.help)
             }
         }

@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// A new event or one occurrence of an existing event, as a native macOS sheet: a label-aligned form, the hint
-/// and any error under it, then Delete (when editing) on the leading edge and Cancel and Save, the one primary,
-/// on the trailing edge. Delete asks again before it removes anything.
+/// A new event or one occurrence of an existing event, in the shared `FormSheet` chrome: labeled fields,
+/// error callout when needed, and a `FormFooter` with Delete (when editing), Cancel and Save. Delete asks
+/// again before it removes anything.
 struct EventEditorView: View {
     @EnvironmentObject private var service: CalendarService
     @Environment(\.dismiss) private var dismiss
@@ -15,34 +15,17 @@ struct EventEditorView: View {
     @State private var location = ""
     @State private var error: String?
     @State private var confirmDelete = false
-    @FocusState private var focus: Field?
-
-    private enum Field { case title, location }
-
-    private static let width: CGFloat = 460
 
     private var canSave: Bool {
         !title.trimmingCharacters(in: .whitespaces).isEmpty && end > start && !calendarID.isEmpty
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s4) {
-            Text(event == nil ? "New event" : "Edit event")
-                .textRole(.sectionTitle, lineBox: false)
-                .foregroundStyle(Theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            form
-            VStack(alignment: .leading, spacing: Space.s2) {
-                Text(hint)
-                    .textRole(.bodySmall, lineBox: false)
-                    .foregroundStyle(Theme.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let error { ReasonNote(error, tone: .danger) }
-            }
+        FormSheet(event == nil ? "New event" : "Edit event", width: .form) {
+            fields
+            if let error { ReasonNote(error, tone: .danger) }
             footer
         }
-        .padding(Space.s5)
-        .frame(width: Self.width)
         .onAppear(perform: load)
         .confirmationDialog("Delete this event occurrence?", isPresented: $confirmDelete) {
             Button("Delete event", role: .destructive, action: delete)
@@ -51,40 +34,50 @@ struct EventEditorView: View {
         }
     }
 
-    private var form: some View {
-        Form {
-            TextField("Title", text: $title, prompt: Text("Event title"))
-                .focused($focus, equals: .title)
-            Picker("Calendar", selection: $calendarID) {
-                ForEach(service.writableCalendars) { Text($0.title).tag($0.id) }
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: Space.s3) {
+            LabeledField("Title") {
+                BoxedTextField("Event title", text: $title)
             }
-            .pickerStyle(.menu)
-            .fixedSize()
+            LabeledField("Calendar") {
+                Picker("Calendar", selection: $calendarID) {
+                    ForEach(service.writableCalendars) { Text($0.title).tag($0.id) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .fixedSize()
+            }
             Toggle("All day", isOn: $allDay)
-                .toggleStyle(.checkbox)
-            DatePicker("Starts", selection: $start, displayedComponents: components)
-                .datePickerStyle(.compact)
-            DatePicker("Ends", selection: $end, displayedComponents: components)
-                .datePickerStyle(.compact)
-            TextField("Location", text: $location, prompt: Text("Optional"))
-                .focused($focus, equals: .location)
+                .toggleStyle(.quiet)
+            HStack(alignment: .top, spacing: Space.s4) {
+                LabeledField("Starts") {
+                    DatePicker("Starts", selection: $start, displayedComponents: components)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
+                }
+                LabeledField("Ends") {
+                    DatePicker("Ends", selection: $end, displayedComponents: components)
+                        .labelsHidden()
+                        .datePickerStyle(.compact)
+                }
+            }
+            LabeledField("Location") {
+                BoxedTextField("Optional", text: $location)
+            }
         }
-        .formStyle(.columns)
-        .textFieldStyle(.roundedBorder)
     }
 
     private var components: DatePickerComponents { allDay ? [.date] : [.date, .hourAndMinute] }
 
     private var footer: some View {
-        HStack(spacing: Space.s2) {
+        FormFooter(hint: hint) {
             if event != nil {
                 Button("Delete…", role: .destructive) { confirmDelete = true }
-                    .buttonStyle(.secondary)
+                    .buttonStyle(.quiet)
                     .help("Remove this occurrence from Apple Calendar")
             }
-            Spacer(minLength: Space.s4)
             Button("Cancel", role: .cancel) { dismiss() }
-                .buttonStyle(.secondary)
+                .buttonStyle(.soft)
                 .keyboardShortcut(.cancelAction)
             Button("Save", action: save)
                 .buttonStyle(.primary)
@@ -111,8 +104,6 @@ struct EventEditorView: View {
             end = event.end
             allDay = event.isAllDay
             location = event.location ?? ""
-        } else {
-            focus = .title
         }
     }
 

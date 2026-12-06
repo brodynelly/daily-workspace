@@ -236,10 +236,19 @@ private struct SectionLabel: View {
     }
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.s1Half) {
-            Text(title).textRole(.overline, lineBox: false).foregroundStyle(Theme.inkBody)
-            Text(verbatim: count).textRole(.caption, lineBox: false).foregroundStyle(Theme.inkMuted).monospacedDigit()
+        HStack(alignment: .center, spacing: Space.s2) {
+            Text(title)
+                .textRole(.overline, lineBox: false)
+                .foregroundStyle(Theme.inkBody)
+            Text(verbatim: count)
+                .textRole(.caption, lineBox: false)
+                .foregroundStyle(Theme.inkMuted)
+                .monospacedDigit()
+                .padding(.horizontal, Space.s1Half)
+                .padding(.vertical, Space.sHalf)
+                .background(Capsule(style: .continuous).fill(Theme.softFill))
         }
+        .padding(.vertical, Space.sHalf)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }
@@ -280,6 +289,9 @@ private struct MailGroupRow: View {
     let expanded: Bool
     let toggle: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
             Button(action: toggle) {
@@ -298,14 +310,16 @@ private struct MailGroupRow: View {
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: "\(group.loops.count) messages")
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
+            Tag("\(group.loops.count) messages")
                 .monospacedDigit()
                 .fixedSize()
         }
-        .padding(.vertical, Space.s1)
+        .padding(.horizontal, Space.s2)
+        .padding(.vertical, Space.s2)
+        .surface(hovered ? Theme.softFill : .clear, radius: Radius.md)
         .contentShape(Rectangle())
+        .onHover { hovered = $0 }
+        .animation(Motion.stateChange(reduceMotion: reduceMotion), value: hovered)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(group.title), \(group.loops.count) messages"))
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
