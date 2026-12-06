@@ -26,7 +26,8 @@ struct Callout<Content: View>: View {
         .surface(
             tone?.background ?? Theme.surfaceMuted,
             edge: tone.map { $0.markColor.opacity(0.25) } ?? Theme.separator,
-            lineWidth: Metrics.borderWidth)
+            lineWidth: Metrics.borderWidth
+        )
         .accessibilityElement(children: .combine)
     }
 }
