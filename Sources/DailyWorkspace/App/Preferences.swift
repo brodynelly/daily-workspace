@@ -64,7 +64,6 @@ final class Preferences: ObservableObject {
             persist()
         }
     }
-    @Published var mailEnabled: Bool { didSet { persist() } }
     @Published var quickPanelClipboardEnabled: Bool { didSet { persist() } }
     @Published var quickPanelTerminalBorderEnabled: Bool { didSet { persist() } }
     @Published var quickPanelZoom: [String: Double] { didSet { persist() } }
@@ -117,7 +116,6 @@ final class Preferences: ObservableObject {
         assistantRuntime = settings.assistantRuntime.validated
         agent = settings.agent.validated
         sentinel = settings.sentinel.validated
-        mailEnabled = settings.mailEnabled
         quickPanelClipboardEnabled = settings.quickPanelClipboardEnabled
         quickPanelTerminalBorderEnabled = settings.quickPanelTerminalBorderEnabled
         quickPanelZoom = settings.quickPanelZoom
@@ -178,7 +176,6 @@ final class Preferences: ObservableObject {
             assistantProvider: assistantProvider,
             assistantModel: assistantModel,
             openRouterModel: openRouterModel,
-            mailEnabled: mailEnabled,
             quickPanelClipboardEnabled: quickPanelClipboardEnabled,
             quickPanelTerminalBorderEnabled: quickPanelTerminalBorderEnabled,
             quickPanelZoom: quickPanelZoom,

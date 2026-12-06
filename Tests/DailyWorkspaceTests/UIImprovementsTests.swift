@@ -61,7 +61,7 @@ final class UIImprovementsTests: XCTestCase {
     func testEveryCountTileOpensTheScreenThatListsIt() {
         let stats = TodayDue.stats(
             counts: OpenLoopCounts(open: 4, dueToday: 2, overdue: 1, bySource: [:]), needsYou: nil,
-            needsYouGap: "Mail read capped at 100",
+            needsYouGap: "Reminders not read yet",
             events: nil)
 
         XCTAssertEqual(stats.map(\.destination), [.calendar, .openLoops, .openLoops, .openLoops])
@@ -81,9 +81,6 @@ final class UIImprovementsTests: XCTestCase {
         let today = LocalDay(year: 2026, month: 11, day: 26)
         let loops = [
             task("later", due: LocalDay(year: 2026, month: 11, day: 29)),
-            OpenLoop(
-                authority: .mail, nativeID: "invoice", title: "invoice", kind: "message",
-                nativeStatus: MailOpenLoopReader.flaggedStatus, isDoneInSource: false, observedAt: now),
             task("undated", due: nil),
             task("dueToday", due: today, authority: .reminders),
             task("late", due: LocalDay(year: 2026, month: 11, day: 24)),
@@ -92,9 +89,9 @@ final class UIImprovementsTests: XCTestCase {
 
         let groups = NeedsYouGroup.groups(loops, today: today)
 
-        XCTAssertEqual(groups.map(\.bucket), [.overdue, .today, .upcoming, .noDate, .flaggedMail])
+        XCTAssertEqual(groups.map(\.bucket), [.overdue, .today, .upcoming, .noDate])
         XCTAssertEqual(groups.first?.loops.map(\.title), ["late", "alsoLate"], "Order inside a bucket is kept")
-        XCTAssertEqual(groups.map(\.bucket.title), ["Overdue", "Today", "Upcoming", "No date", "Flagged mail"])
+        XCTAssertEqual(groups.map(\.bucket.title), ["Overdue", "Today", "Upcoming", "No date"])
         XCTAssertEqual(groups.flatMap(\.loops).count, loops.count, "Every item lands in exactly one bucket")
     }
 

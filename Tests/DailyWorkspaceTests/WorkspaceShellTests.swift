@@ -192,37 +192,21 @@ final class WorkspaceShellTests: XCTestCase {
 /// The Open Loops sidebar badge counts only what needs you, and only when the count is exact.
 @MainActor
 extension OpenLoopsStoreTests {
-    private static let flaggedAndUnread: [[String]] = [
-        ["<flagged@mail.example>", "Invoice", MailOpenLoopReader.appleScriptFlagged],
-        ["<unread@mail.example>", "Newsletter", MailOpenLoopReader.appleScriptUnread],
-    ]
-
     func testBadgeCountsOnlyOpenLocalTasks() async throws {
-        let mail = FakeMailResponseSource(.data(rows: Self.flaggedAndUnread, incomplete: false))
-        let store = makeStore(root: nil, mailEnabled: true, mail: mail)
+        let store = makeStore(root: nil)
 
         await store.refresh()
 
-        // Two open local tasks; the completed one, the reminders and the flagged message are not counted, because
-        // Open Loops lists local tasks only (Mail and Reminders have their own screens).
-        XCTAssertEqual(store.needsYouCount, 2)
-    }
-
-    func testACappedOrUnreadMailReadNoLongerHidesTheOpenLoopsBadge() async throws {
-        let capped = FakeMailResponseSource(.data(rows: Self.flaggedAndUnread, incomplete: true))
-        let store = makeStore(root: nil, mailEnabled: true, mail: capped)
-        XCTAssertEqual(store.needsYouCount, 2, "Mail not read yet is Mail's concern, on its own screen")
-
-        await store.refresh()
+        // Two open local tasks; the completed one and the reminders are not counted, because Open Loops lists
+        // local tasks only (Reminders has its own screen).
         XCTAssertEqual(store.needsYouCount, 2)
     }
 
     func testBadgeCountsOnlyTheSourcesOpenLoopsLists() {
-        // The store still reads all three; the badge counts what the Open Loops screen lists. If Open Loops lists
+        // The store reads both; the badge counts what the Open Loops screen lists. If Open Loops lists
         // more sources, add them to `AppSection.loopAuthorities` and update this list.
-        XCTAssertEqual(OpenLoopsStore.authorities, [.local, .reminders, .mail, .gmail])
+        XCTAssertEqual(OpenLoopsStore.authorities, [.local, .reminders])
         XCTAssertEqual(OpenLoopsStore.badgeAuthorities, [.local])
-        XCTAssertEqual(AppSection.mail.loopAuthorities, [.mail, .gmail])
         XCTAssertEqual(AppSection.reminders.loopAuthorities, [.reminders])
     }
 }

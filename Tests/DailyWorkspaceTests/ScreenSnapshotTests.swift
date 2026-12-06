@@ -72,12 +72,7 @@ final class ScreenSnapshotTests: XCTestCase {
             workspace.go(.projects)
             workspace.selectProject("daily-workspace", bindLuuna: true)
         },
-        SnapshotScene(screen: "openLoops", state: "populated", options: mail(SnapshotMail.couple)) {
-            $0.go(.openLoops)
-        },
-        SnapshotScene(screen: "openLoops", state: "mailHeavy", options: mail(SnapshotMail.heavy, incomplete: true)) {
-            $0.go(.openLoops)
-        },
+        SnapshotScene(screen: "openLoops", state: "populated") { $0.go(.openLoops) },
         // Open Loops lists local tasks only; the inspector shows what shares the selected task's words.
         SnapshotScene(screen: "openLoops", state: "related") { workspace in
             workspace.selectLuunaProject("daily-workspace", tab: .board, linkHub: SnapshotVault.hubPath)
@@ -89,11 +84,6 @@ final class ScreenSnapshotTests: XCTestCase {
             workspace.model.navigation.screenInspector = .loopContext
             RunLoopSpin.spin(for: 0.6)
         },
-        SnapshotScene(screen: "mail", state: "populated", options: mail(SnapshotMail.couple)) { $0.go(.mail) },
-        SnapshotScene(screen: "mail", state: "capped", options: mail(SnapshotMail.heavy, incomplete: true)) {
-            $0.go(.mail)
-        },
-        SnapshotScene(screen: "mail", state: "off") { $0.go(.mail) },
         SnapshotScene(
             screen: "reminders", state: "allowed",
             options: SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)
@@ -224,12 +214,10 @@ final class ScreenSnapshotTests: XCTestCase {
         // Reminders allowed: reminders join "Needs you" with their checkbox, and New reminder is in the toolbar.
         SnapshotScene(
             screen: "openLoops", state: "remindersAllowed",
-            options: SnapshotOptions(
-                remindersAuthorized: true, mailRows: SnapshotMail.couple, reminderEntries: SnapshotReminders.some)
+            options: SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)
         ) { $0.go(.openLoops) },
         SnapshotScene(
-            screen: "openLoops", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
-            sizes: [SnapshotRenderer.minimumSize]
+            screen: "openLoops", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]
         ) { $0.go(.openLoops) },
         // The smallest window the app allows (760×540): the composer stays pinned under the answers, and the
         // note's editor keeps its status bar.
@@ -252,8 +240,7 @@ final class ScreenSnapshotTests: XCTestCase {
         // The narrowest window: Today's columns stack, the counts go under the date, and every due row keeps its
         // date line, owner, status and action.
         SnapshotScene(
-            screen: "today", state: "minimumWidth", options: mail(SnapshotMail.heavy, incomplete: true),
-            sizes: [SnapshotRenderer.minimumSize]),
+            screen: "today", state: "minimumWidth", sizes: [SnapshotRenderer.minimumSize]),
         // First launch: the setup sheet over the main window, through the real hook (no vault, setup not done),
         // down to the smallest window the app allows.
         SnapshotScene(
@@ -335,11 +322,6 @@ extension ScreenSnapshotTests {
     fileprivate static func settingUp(vault: Bool, calendarAuthorized: Bool = false) -> SnapshotOptions {
         SnapshotOptions(vault: vault, calendarAuthorized: calendarAuthorized, luunaConnected: false, tasks: false)
     }
-
-    fileprivate static func mail(_ rows: [[String]], incomplete: Bool = false) -> SnapshotOptions {
-        SnapshotOptions(mailRows: rows, mailIncomplete: incomplete)
-    }
-
 }
 
 /// Registers the repository's bundled fonts for this process, as the .app does at launch (the main window uses the

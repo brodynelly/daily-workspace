@@ -40,8 +40,6 @@ public struct WorkspaceSettings: Codable, Equatable {
     public var agent: AgentSettings
     /// The Sentinel's sweep, digest, quiet-hour and token limits. Only a person changes them. See `SentinelSettings`.
     public var sentinel: SentinelSettings
-    /// External Mail access requires explicit opt-in.
-    public var mailEnabled: Bool
     /// Quick Panel clipboard access requires explicit opt-in.
     public var quickPanelClipboardEnabled: Bool
     /// Quick Panel terminal border integration requires explicit opt-in.
@@ -75,7 +73,6 @@ public struct WorkspaceSettings: Codable, Equatable {
         assistantProvider: AssistantProvider = .openRouter,
         assistantModel: String = WorkspaceSettings.defaultAssistantModel,
         openRouterModel: String = WorkspaceSettings.defaultOpenRouterModel,
-        mailEnabled: Bool = false,
         quickPanelClipboardEnabled: Bool = false,
         quickPanelTerminalBorderEnabled: Bool = false,
         quickPanelZoom: [String: Double] = [:],
@@ -99,7 +96,6 @@ public struct WorkspaceSettings: Codable, Equatable {
         self.assistantProvider = assistantProvider
         self.assistantModel = assistantModel
         self.openRouterModel = openRouterModel
-        self.mailEnabled = mailEnabled
         self.quickPanelClipboardEnabled = quickPanelClipboardEnabled
         self.quickPanelTerminalBorderEnabled = quickPanelTerminalBorderEnabled
         self.quickPanelZoom = quickPanelZoom
@@ -140,7 +136,6 @@ public struct WorkspaceSettings: Codable, Equatable {
         agent = (try? c.decodeIfPresent(AgentSettings.self, forKey: .agent)) ?? fallback.agent
         sentinel = (try? c.decodeIfPresent(SentinelSettings.self, forKey: .sentinel)) ?? fallback.sentinel
         // Malformed consent values cannot opt into external sources or integrations.
-        mailEnabled = (try? c.decodeIfPresent(Bool.self, forKey: .mailEnabled)) ?? fallback.mailEnabled
         quickPanelClipboardEnabled =
             (try? c.decodeIfPresent(Bool.self, forKey: .quickPanelClipboardEnabled))
             ?? fallback.quickPanelClipboardEnabled

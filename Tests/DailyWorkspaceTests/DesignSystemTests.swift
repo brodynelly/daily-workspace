@@ -12,7 +12,7 @@ final class DesignSystemTests: XCTestCase {
     func testSectionsAreTheNineScreensInOrder() {
         XCTAssertEqual(
             AppSection.allCases.map(\.title),
-            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed", "Mail", "Reminders"])
+            ["Today", "Projects", "Open Loops", "Notes", "Calendar", "Assistant", "Feed", "Reminders"])
     }
 
     @MainActor

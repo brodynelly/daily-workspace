@@ -13,16 +13,11 @@ struct OpenLoopRowActions {
     var delete: (OpenLoop) -> Void
     /// Open a local task's linked note by its vault-relative path.
     var openNote: (String) -> Void
-    /// Run a Mail action on a message (`MailMessageAction`), only from a key press or a menu choice.
-    var mail: (MailMessageAction, OpenLoop) -> Void = { _, _ in }
-    /// Snooze a message here (`MailSnoozeStore`); Mail and Gmail are unchanged.
-    var snooze: (OpenLoop) -> Void = { _ in }
 }
 
-/// One open loop as a list row: a checkbox only when its owner accepts completion here (Mail rows show
-/// the envelope instead, never a checkbox), the title, the owner's own dates (and a reminder's list or a task's
-/// linked note), then the native source and the owner's status, verbatim and quiet. Only a date that is today or
-/// past is toned, in the date line (`LoopMetaLine`).
+/// One open loop as a list row: a checkbox only when its owner accepts completion here, the title, the owner's own
+/// dates (and a reminder's list or a task's linked note), then the native source and the owner's status, verbatim
+/// and quiet. Only a date that is today or past is toned, in the date line (`LoopMetaLine`).
 struct OpenLoopRow: View {
     let loop: OpenLoop
     /// The day the owner's dates are read against ("Due Nov 24 · overdue").
@@ -32,7 +27,7 @@ struct OpenLoopRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered = false
 
-    /// The column for the checkbox, the envelope or a mail group's chevron, so every row's title lines up.
+    /// The column for the checkbox, so every row's title lines up.
     static let leadingColumn = Metrics.iconSize + Space.s1
 
     var body: some View {
@@ -88,11 +83,6 @@ struct OpenLoopRow: View {
             .buttonStyle(.plain)
             .help(label)
             .accessibilityLabel(label)
-        } else if loop.authority.isMail {
-            Image(systemName: "envelope")
-                .iconRole(.inline)
-                .foregroundStyle(Theme.inkMuted)
-                .accessibilityHidden(true)
         }
     }
 

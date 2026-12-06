@@ -35,20 +35,17 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertTrue(items.allSatisfy { $0.loop.authority == .local })
     }
 
-    func testDueTodayDropsUndatedAndLuunaAndMailEvenWhenHandedThem() {
+    func testDueTodayDropsUndatedAndLuunaEvenWhenHandedThem() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let date = LoopDate(year: 2026, month: 11, day: 12, raw: "2026-11-12")
         let run = OpenLoop(
             authority: .luuna, nativeID: "run-1", title: "Completed run", kind: "run",
             nativeStatus: "completed", isDoneInSource: true, scheduled: date, observedAt: now)
-        let mail = OpenLoop(
-            authority: .mail, nativeID: "message-1", title: "Unread message", kind: "message",
-            nativeStatus: "unread", isDoneInSource: false, deadline: date, observedAt: now)
         let undated = OpenLoop(
             authority: .local, nativeID: "x", title: "Undated", kind: "task", nativeStatus: "open",
             isDoneInSource: false, observedAt: now)
 
-        XCTAssertTrue(TodayDue.items(dueToday: [run, mail, undated], overdue: [run, mail], on: today).isEmpty)
+        XCTAssertTrue(TodayDue.items(dueToday: [run, undated], overdue: [run], on: today).isEmpty)
     }
 
     func testOpenAndDoneStatusesAreQuietAndTimingCarriesOverdueNeverSuccess() async throws {
@@ -72,7 +69,7 @@ final class TodayScreenTests: XCTestCase {
         let stats = TodayDue.stats(from: store, on: today, events: 3)
 
         XCTAssertEqual(stats.map(\.term), ["Events today", "Due today", "Overdue", "Needs you"])
-        let needsYou = try XCTUnwrap(store.needsYouCount, "Local tasks read, Reminders not allowed, Mail off")
+        let needsYou = try XCTUnwrap(store.needsYouCount, "Local tasks read, Reminders not allowed")
         XCTAssertEqual(
             stats.map(\.value), ["3", counts.dueToday.formatted(), counts.overdue.formatted(), needsYou.formatted()])
         XCTAssertEqual(counts.dueToday, items.filter { !$0.isOverdue && !$0.loop.isDoneInSource }.count)
@@ -87,8 +84,7 @@ final class TodayScreenTests: XCTestCase {
     func testNeedsYouMatchesTheSidebarBadgeInTheSnapshotFixtures() throws {
         let fixtures: [(String, SnapshotOptions)] = [
             ("populated", SnapshotOptions()),
-            ("mailHeavy", SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true)),
-            ("mailCouple", SnapshotOptions(mailRows: SnapshotMail.couple)),
+            ("remindersAllowed", SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)),
         ]
         for (name, options) in fixtures {
             let workspace = try SnapshotWorkspace(options: options, testCase: self)
@@ -99,10 +95,6 @@ final class TodayScreenTests: XCTestCase {
             XCTAssertEqual(tile.value, store.needsYouCount.map { $0.formatted() } ?? "—", name)
             XCTAssertEqual(tile.comparison, store.needsYouGap, name)
         }
-        let heavy = try SnapshotWorkspace(
-            options: SnapshotOptions(mailRows: SnapshotMail.heavy, mailIncomplete: true), testCase: self)
-        XCTAssertNotNil(heavy.model.openLoops.needsYouCount, "Capped Mail no longer hides the local-task count")
-        XCTAssertNil(heavy.model.openLoops.needsYouGap)
     }
 
     func testTodayNoteLocationRefusesWithoutAFolderAndReportsExistence() throws {
@@ -180,10 +172,10 @@ final class TodayScreenTests: XCTestCase {
     func testSummaryCountsSayWhyACountIsMissing() {
         let counts = TodayDue.stats(
             counts: OpenLoopCounts(open: 5, dueToday: 2, overdue: 1, bySource: [:]), needsYou: nil,
-            needsYouGap: "Mail read capped at 100", events: nil)
+            needsYouGap: "Reminders not read yet", events: nil)
         XCTAssertEqual(TodaySummary.spoken(counts[1]), "Due today, 2")
         XCTAssertEqual(TodaySummary.spoken(counts[0]), "Events today, not available: Calendar isn't connected yet")
-        XCTAssertEqual(TodaySummary.spoken(counts[3]), "Needs you, not available: Mail read capped at 100")
+        XCTAssertEqual(TodaySummary.spoken(counts[3]), "Needs you, not available: Reminders not read yet")
     }
 
     func testCompactSectionsSitSideBySideOnlyWhenBothFit() throws {

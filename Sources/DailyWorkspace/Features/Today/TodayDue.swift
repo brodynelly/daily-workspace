@@ -11,8 +11,8 @@ struct TodayDueItem: Identifiable, Equatable {
 
 /// What Today shows from Open Loops. Pure, so it can be tested without a view.
 ///
-/// Only local tasks and reminders with their own due dates are listed. Luuna and Mail items
-/// are never listed: Today does not invent daily attention for them.
+/// Only local tasks and reminders with their own due dates are listed. Luuna items are
+/// never listed: Today does not invent daily attention for them.
 @MainActor
 enum TodayDue {
     /// The owners whose items may appear in "Due today".

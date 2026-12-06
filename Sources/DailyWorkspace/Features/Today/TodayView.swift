@@ -39,11 +39,8 @@ struct TodayContent: View {
             location: hasVault ? TodayNoteLocation.current(in: model) : nil, vaultState: vaultSession.state,
             revision: noteRevision)
         TodayAgendaSection()
-        TodayColumns {
-            TodayProjectsSection()
-            TodayMailSection()
-        }
-        .padding(.top, Space.s2)
+        TodayProjectsSection()
+            .padding(.top, Space.s2)
         TodaySentinelSection()
             .padding(.top, Space.s2)
         TodayBlockersSection()

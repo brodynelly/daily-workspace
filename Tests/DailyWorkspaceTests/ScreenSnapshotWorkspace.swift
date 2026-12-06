@@ -4,17 +4,14 @@ import XCTest
 
 @testable import DailyWorkspace
 
-/// Which sources a snapshot state starts with. Everything is a fake: no EventKit, Keychain, network, Mail
-/// automation, `lu` process or real vault is touched.
+/// Which sources a snapshot state starts with. Everything is a fake: no EventKit, Keychain, network,
+/// `lu` process or real vault is touched.
 struct SnapshotOptions {
     var feedLoading = false
     var vault = true
     var calendarAuthorized = true
     /// Reminders stays "not allowed" by default, as the owner runs the app (decision 2026-11-15).
     var remindersAuthorized = false
-    /// Opted-in Mail metadata rows `[message id, subject, status marker]`; nil leaves Mail off.
-    var mailRows: [[String]]?
-    var mailIncomplete = false
     var assistantConnected = false
     var luunaConnected = true
     var tasks = true
@@ -68,14 +65,11 @@ final class SnapshotWorkspace {
             $0.shortcutOverrides["globalCapture"] = ShortcutOverride(nil)
             $0.assistantEnabled = options.assistantConnected
             if options.assistantConnected { $0.assistantProvider = .anthropic }
-            $0.mailEnabled = options.mailRows != nil
             $0.onboardingCompleted = options.onboardingCompleted
         }
         dependencies.feedFetcher = options.feedLoading ? SnapshotLoadingFeed() : FakeFeedFetcher()
         dependencies.openRouterTransport = FakeAgentTransport()
         dependencies.openRouterKeyStore = FakeKeyStore()
-        let mail = FakeMailResponseSource(.data(rows: options.mailRows ?? [], incomplete: options.mailIncomplete))
-        dependencies.makeMail = { MailOpenLoopReader(enabled: $0, responseSource: mail) }
         model = AppModel(dependencies: dependencies)
 
         seedCalendar()
@@ -212,38 +206,6 @@ final class SnapshotWorkspace {
                         path: SnapshotVault.hubPath, sha256: try RestartLedger.sha256(ofFileAt: hub),
                         observedAt: accepted)
                 ]))
-    }
-}
-
-/// Mail rows shaped like the AppleScript source's output: [message id, subject, status marker].
-enum SnapshotMail {
-    static let couple: [[String]] = [
-        ["<snap-1@mail.example>", "Invoice 2026-118 for the counters", MailOpenLoopReader.appleScriptFlagged],
-        ["<snap-2@mail.example>", "Plumber: confirming Thursday 8:00", MailOpenLoopReader.appleScriptUnread],
-    ]
-
-    /// More than the reader's 100-row cap, mostly automated tracker mail with repeated subject prefixes.
-    static var heavy: [[String]] {
-        let trackers = (1...64).map { index -> [String] in
-            let project = ["ATLAS", "DW", "GARDEN"][index % 3]
-            return [
-                "<tracker-\(index)@mail.example>", "[\(project)] Issue \(project)-\(100 + index) status updated",
-                MailOpenLoopReader.appleScriptUnread,
-            ]
-        }
-        let digests = (1...30).map { index in
-            [
-                "<digest-\(index)@mail.example>", "Weekly digest #\(index): what changed in your workspace",
-                MailOpenLoopReader.appleScriptUnread,
-            ]
-        }
-        let reviews = (1...8).map { index in
-            [
-                "<review-\(index)@mail.example>", "Review requested: harness part \(index)",
-                MailOpenLoopReader.appleScriptFlagged,
-            ]
-        }
-        return couple + trackers + digests + reviews
     }
 }
 

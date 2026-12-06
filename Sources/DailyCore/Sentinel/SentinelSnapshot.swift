@@ -1,8 +1,8 @@
 import Foundation
 
 /// Everything detectors may look at, built by the app from its adapters before each sweep
-/// (`SentinelSnapshotBuilder`). Plain values only, so detectors are pure and testable. Mail, Gmail and Org are never
-/// part of it. The Assistant also never reads Mail or Gmail.
+/// (`SentinelSnapshotBuilder`). Plain values only, so detectors are pure and testable. Org is never part of
+/// it.
 public struct SentinelSnapshot: Sendable {
     /// Whether a source could be read. A source that is not `.available` produces no candidates and is never read as
     /// "nothing to do" (AGENTS.md: distinct source states).
@@ -199,7 +199,7 @@ public struct SentinelSnapshot: Sendable {
     public func isAvailable(_ area: SentinelArea) -> Bool { sources[area] == .available }
 }
 
-/// Where an open loop lives: the app's local task list or Reminders. Mail is never a Sentinel source.
+/// Where an open loop lives: the app's local task list or Reminders.
 public enum SentinelLoopSource: String, Sendable {
     case task, reminder
 }

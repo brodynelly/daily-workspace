@@ -22,7 +22,6 @@ final class FeedStoreCatchUpTests: XCTestCase {
         ]
         let store = OpenLoopsStore(
             tasks: TaskStore(makePersistence: { persistence }), reminders: RemindersService(store: reminderStore),
-            makeMail: { MailOpenLoopReader(enabled: $0, responseSource: FakeMailResponseSource(.unsupported)) },
             now: { nextDay })
         await store.refresh()
 

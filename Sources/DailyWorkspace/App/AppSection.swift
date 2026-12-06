@@ -5,7 +5,7 @@ import SwiftUI
 /// The window title is the screen's `title`; `description` says what it is for in the palette, Help and VoiceOver,
 /// never as a sentence under the title.
 enum AppSection: String, CaseIterable, Identifiable {
-    case today, projects, openLoops, notes, calendar, assistant, feed, mail, reminders
+    case today, projects, openLoops, notes, calendar, assistant, feed, reminders
 
     var id: String { rawValue }
 
@@ -18,7 +18,6 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .calendar: return "Calendar"
         case .assistant: return "Assistant"
         case .feed: return "Feed"
-        case .mail: return "Mail"
         case .reminders: return "Reminders"
         }
     }
@@ -40,8 +39,6 @@ enum AppSection: String, CaseIterable, Identifiable {
             return "Ask about your workspace and see the records behind each answer."
         case .feed:
             return "AI news, lessons and catch-up items ranked for your projects and interests."
-        case .mail:
-            return "Flagged and unread messages from Apple Mail and Gmail, read only when you opt in or connect."
         case .reminders:
             return "Your Apple Reminders, completed only in Reminders and only when you confirm."
         }
@@ -56,17 +53,15 @@ enum AppSection: String, CaseIterable, Identifiable {
         case .calendar: return "calendar"
         case .assistant: return "bubble.left.and.bubble.right"
         case .feed: return "newspaper"
-        case .mail: return "envelope"
         case .reminders: return "checklist"
         }
     }
 
     /// The Open Loops sources a list screen shows, or nil for screens that are not loop lists. Open Loops lists
-    /// only local tasks; Mail and Reminders each have their own screen.
+    /// only local tasks; Reminders has its own screen.
     var loopAuthorities: [LoopAuthority]? {
         switch self {
         case .openLoops: return [.local]
-        case .mail: return [.mail, .gmail]
         case .reminders: return [.reminders]
         default: return nil
         }

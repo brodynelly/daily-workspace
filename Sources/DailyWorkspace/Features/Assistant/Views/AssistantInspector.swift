@@ -124,7 +124,6 @@ struct AssistantInspector: View {
         case .calendar: return "What is on my calendar for the selected day?"
         case .assistant: return "What changed since my last project session?"
         case .feed: return "Which of these headlines matter for my projects?"
-        case .mail: return "Which flagged messages need a reply?"
         case .reminders: return "Which reminders are due this week?"
         }
     }

@@ -4,8 +4,7 @@ import Foundation
 /// One source in the Open Loops source strip: its state in a few words with the tone's mark, the whole story for
 /// the tooltip and VoiceOver, and at most one action that fixes it.
 ///
-/// A source that cannot be read always says so ("Not allowed", "Off", "Not read yet"); it never reads as "Nothing
-/// open". A capped Mail read says "100+" and that it was capped: its counts are lower bounds.
+/// A source that cannot be read always says so ("Not allowed", "Not read yet"); it never reads as "Nothing open".
 struct LoopSourceSummary: Equatable, Identifiable {
     /// The one control that fixes a source.
     enum Fix: Equatable, Sendable {
@@ -13,16 +12,11 @@ struct LoopSourceSummary: Equatable, Identifiable {
         case allowReminders
         /// Reminders access was turned off: System Settings → Privacy & Security → Reminders.
         case openRemindersPrivacy
-        /// Mail is off in this app: Settings → Permissions, where the Mail opt-in lives.
-        case openMailSettings
-        /// macOS did not allow Mail Automation: System Settings → Privacy & Security → Automation.
-        case openAutomationPrivacy
 
         var title: String {
             switch self {
             case .allowReminders: return "Allow access…"
-            case .openRemindersPrivacy, .openAutomationPrivacy: return "Open System Settings"
-            case .openMailSettings: return "Open Settings"
+            case .openRemindersPrivacy: return "Open System Settings"
             }
         }
 
@@ -30,15 +24,13 @@ struct LoopSourceSummary: Equatable, Identifiable {
             switch self {
             case .allowReminders: return "Ask macOS for access to Apple Reminders"
             case .openRemindersPrivacy: return "Open Privacy & Security → Reminders in System Settings"
-            case .openMailSettings: return "Open Settings → Permissions to turn on Mail access"
-            case .openAutomationPrivacy: return "Open Privacy & Security → Automation in System Settings"
             }
         }
     }
 
     let authority: LoopAuthority
     let tone: Tone
-    /// A few words after the source's name: "5 open", "Not allowed", "100+ messages, capped".
+    /// A few words after the source's name: "5 open", "Not allowed".
     let state: String
     /// What was read and when, or why it was not and what fixes it, in sentences.
     let detail: String
@@ -58,39 +50,13 @@ struct LoopSourceSummary: Equatable, Identifiable {
     /// - Parameters:
     ///   - observation: the source's latest observation, or nil when it has not been read.
     ///   - reminders: Apple Reminders' permission, which decides whether Reminders is read at all.
-    ///   - mailEnabled: the Mail opt-in.
     ///   - isRefreshing: a read is under way, so "not read yet" is "Reading…".
     init(
         _ authority: LoopAuthority, observation: SourceObservation<[OpenLoop]>?, reminders: PermissionStatus,
-        mailEnabled: Bool, isRefreshing: Bool = false, now: Date = Date()
+        isRefreshing: Bool = false, now: Date = Date()
     ) {
         if authority == .reminders, reminders != .authorized {
             self = Self.remindersNotConnected(reminders)
-            return
-        }
-        if authority == .mail {
-            if !mailEnabled {
-                self.init(
-                    authority, tone: .neutral, state: "Off",
-                    detail: "Mail is off, so flagged and unread messages are not listed. Turn on Mail "
-                        + "access in Settings → Permissions.",
-                    fix: .openMailSettings)
-                return
-            }
-            if observation?.state == .unauthorized {
-                self.init(
-                    authority, tone: .attention, state: "Not allowed",
-                    detail: "macOS has not allowed this app to read Mail. Allow it in System Settings → Privacy & "
-                        + "Security → Automation.",
-                    fix: .openAutomationPrivacy)
-                return
-            }
-        }
-        if authority == .gmail, observation?.state == .unauthorized {
-            self.init(
-                authority, tone: .neutral, state: "Not connected",
-                detail: "No Gmail account is connected. Connect one in Settings → Permissions → Gmail.",
-                fix: .openMailSettings)
             return
         }
         guard let observation else {
@@ -153,35 +119,15 @@ struct LoopSourceSummary: Equatable, Identifiable {
                 detail: "\(name): \(failure.reason) Showing the last read, from \(time).")
         }
         let open = observation.value.filter { !$0.isDoneInSource }
-        if authority == .mail, MailOpenLoopReader.isCapped(observation) {
-            return LoopSourceSummary(
-                authority, tone: .attention, state: "\(MailOpenLoopReader.maximumRows)+ messages, capped",
-                detail: [MailOpenLoopReader.cappedIssue.description, readAt].compactMap { $0 }.joined(separator: " "))
-        }
-        let held = authority.isMail ? mailWords(open) : (open.isEmpty ? "Nothing open" : "\(open.count) open")
+        let held = open.isEmpty ? "Nothing open" : "\(open.count) open"
         if case .partial(let issues) = observation.state {
-            let shown =
-                authority.isMail
-                ? (open.count == 1 ? "1 message" : "\(open.count) messages") : "\(open.count) open"
             return LoopSourceSummary(
-                authority, tone: .attention, state: "\(shown), some unreadable",
+                authority, tone: .attention, state: "\(open.count) open, some unreadable",
                 detail: (issues.map(\.description) + [readAt].compactMap { $0 }).joined(separator: " "))
         }
         return LoopSourceSummary(
             authority, tone: .neutral, state: held,
             detail: [held + ".", readAt].compactMap { $0 }.joined(separator: " "))
-    }
-
-    /// "2 flagged, 5 unread" (Mail) or "1 starred, 5 unread" (Gmail), or "Nothing flagged or unread".
-    private static func mailWords(_ messages: [OpenLoop]) -> String {
-        let flagged = messages.filter { $0.nativeStatus == MailOpenLoopReader.flaggedStatus }.count
-        let starred = messages.filter { $0.authority == .gmail && MailMessageAction.isFlagged($0) }.count
-        let unread = messages.filter(MailMessageAction.isUnread).count
-        let parts = [
-            flagged > 0 ? "\(flagged) flagged" : nil, starred > 0 ? "\(starred) starred" : nil,
-            unread > 0 ? "\(unread) unread" : nil,
-        ].compactMap { $0 }
-        return parts.isEmpty ? "Nothing flagged or unread" : parts.joined(separator: ", ")
     }
 
     /// Why a read failed: the tone, a few words for the strip, and the reason in a sentence.

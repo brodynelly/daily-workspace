@@ -21,9 +21,6 @@ struct AssistantPageFocus {
         case .openLoops:
             detail = nil
             hint = "Explore local tasks through available read-only sources."
-        case .mail:
-            detail = nil
-            hint = "Explore opted-in Mail through available read-only sources."
         case .reminders:
             detail = nil
             hint = "Explore Apple Reminders through available read-only sources."
