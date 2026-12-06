@@ -25,6 +25,8 @@ swiftlint --strict
 
 Report the real exit status of `swift test`, not filtered output.
 
+There is no CI (GitHub Actions were removed on 2026-12-06). Run these on Brody's Mac; a change made in the cloud, which has no Swift toolchain, is unverified until they pass there.
+
 ## Rules a newcomer would break by accident
 
 **Ownership: the app is an interface, not a task store**

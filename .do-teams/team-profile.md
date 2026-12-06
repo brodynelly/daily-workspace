@@ -28,14 +28,14 @@ roles are `lu-scout`, `lu-build` and `lu-review`.
 | Luuna | DailyCore/{Luuna,Projects,Graph} and Features/{Luuna,Projects} |
 | App and UI | DailyWorkspace/App, other DailyWorkspace features and shared code, other DailyCore folders |
 | Agent sessions | AgentSessionsCore, AgentControl and their test targets |
-| Tooling | DailyControl, scripts, CI and packaging |
+| Tooling | DailyControl, scripts and packaging |
 
 Paths are under `Sources/`, with `Features/` and `Shared/` under
 `DailyWorkspace/`. Assign matching test files by exact path. Changes spanning domains, including shared test helpers, need a single named owner.
 
 ## Shared files
 
-The lead owns package and CI configuration, Info.plist, root instructions,
+The lead owns package configuration, Info.plist, root instructions,
 the decisions log, and the agent and Luuna setup. Give app wiring, settings
 schemas and shared test fakes one writer per run. The lead coordinates any
 edits across domain boundaries.
@@ -51,8 +51,8 @@ hooks during setup.
 ## Checks
 
 Use the per-domain filters in Beacon and run `just check` for integration.
-The app build, Swift test suite, Swift format, and SwiftLint are required;
-CI runs on macOS 15. On Linux, report those native checks as unavailable and
+The app build, Swift test suite, Swift format, and SwiftLint are required.
+There is no CI: run them on the owner's Mac (macOS 15). On Linux, report those native checks as unavailable and
 run portable checks where applicable, including `bash -n` on scripts and
 `git diff --check`. Report which tests actually ran. Fake-backed tests do
 not verify live system integrations.

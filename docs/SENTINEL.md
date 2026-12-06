@@ -66,7 +66,7 @@ A completed Luuna run is never a closed ticket, ticket status words are shown ve
 
 ## Parallel build (2026-12-06)
 
-Each piece branches from this branch and opens its PR with base `claude/project-thread-cdq0a9`, not `main`. Swift is verified only by the PR's GitHub macOS CI (no Swift toolchain in the cloud).
+Each piece branches from this branch and opens its PR with base `claude/project-thread-cdq0a9`, not `main`. There is no CI and no Swift toolchain in the cloud, so Swift changes are verified by building and testing on Brody's Mac.
 
 1. **Detectors.** The catalog above as pure types in `Sources/DailyCore/Sentinel/Detectors/` (one per file), registered in `SentinelDetectors.all`, unit tests in `Tests/DailyCoreTests/Sentinel/`. Plus `AppModel+SentinelSnapshot.swift`: `@MainActor func makeSentinelSnapshot() async -> SentinelSnapshot`, mapping the daily note resolver, a `VaultScope.standard` listing of `00-inbox`, `CalendarStore`, the Luuna work store, `OpenLoopsStore` (local tasks and Reminders only), agent sessions and `VaultChanges.pending`, and setting `sources` per area.
 2. **Triggers.** `SentinelTriggers` (`@MainActor`, `Sources/DailyWorkspace/Features/Agent/`) with `start()`, `stop()` and `onTrigger`, firing `.vaultChanged` on in-scope `.md` changes, `.luunaChanged` on board or ticket changes and `.calendarChanged` on `EKEventStoreChanged`, each debounced 2 minutes, with tests. Not wired into `AppModel`.
