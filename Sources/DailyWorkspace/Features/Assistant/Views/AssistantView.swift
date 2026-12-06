@@ -39,7 +39,7 @@ struct AssistantView: View {
         }
     }
 
-    private var isConnected: Bool { preferences.assistantEnabled && key.isSaved }
+    private var isConnected: Bool { preferences.assistantEnabled && key.canAsk }
 
     private var chat: some View {
         VStack(spacing: 0) {
@@ -114,8 +114,8 @@ private struct ChangesButton: View {
     }
 }
 
-/// Shown while the Assistant is off or has no key: what is missing, what would be sent, and the one control
-/// that fixes it.
+/// Shown while the Assistant is off or has no key (the Luuna agent token, with the Luuna engine): what is missing,
+/// what would be sent, and the one control that fixes it.
 struct AssistantConnect: View {
     @EnvironmentObject private var key: AssistantKey
     @EnvironmentObject private var preferences: Preferences
@@ -135,6 +135,11 @@ struct AssistantConnect: View {
     }
 
     private var disclosure: String {
+        if key.engine == .luuna {
+            return "Questions and the notes, tasks and events the Assistant reads are sent to Luuna's agent host, "
+                + "which asks Anthropic with its own key. Nothing is sent until you turn it on and save the Luuna "
+                + "agent token."
+        }
         let route =
             preferences.assistantProvider == .openRouter
             ? "OpenRouter and its selected model provider" : "Anthropic"
@@ -144,6 +149,7 @@ struct AssistantConnect: View {
 
     private var title: String {
         if !preferences.assistantEnabled { return "The Assistant is off" }
+        if key.engine == .luuna { return "Add the Luuna agent token" }
         if key.isChecking { return "Checking the Keychain" }
         return key.readError == nil
             ? "Add a \(preferences.assistantProvider.title) API key" : "The API key could not be read"

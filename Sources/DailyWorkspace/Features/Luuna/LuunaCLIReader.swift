@@ -123,6 +123,12 @@ struct LuunaCLIReader: LuunaRuntimeReading {
         ],
     ]
 
+    /// `lu agent socket --json`: where Luuna's agent host listens, for the Assistant's opt-in Luuna engine. It only
+    /// prints a path; like every read here it runs with `LUUNA_NO_AUTO_START=1`.
+    func agentSocket(_ connection: LuunaConnection) async throws -> LuunaAgentSocket {
+        try await read(["agent", "socket", "--json"], connection)
+    }
+
     func showTicket(_ ticketID: String, _ connection: LuunaConnection) async throws -> LuunaTicketRecord {
         try await read(["show-ticket", ticketID, "--json"], connection)
     }
