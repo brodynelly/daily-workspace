@@ -10,31 +10,31 @@ enum PascalInk {
 
     // Surfaces & grounds, back to front.
     /// Panel base tint over the `.hudWindow` glass: dark and translucent so the blur shows through.
-    static let overlay = rgba(28, 28, 32, 0.74)
+    static let overlay = rgba(25, 27, 32, 0.82)
     /// Opaque panel base when glass is off or Reduce Transparency is on.
-    static let overlayOpaque = rgba(30, 30, 34)
+    static let overlayOpaque = rgba(25, 27, 32)
     /// Footer action bar band, a shade off the panel base.
     static let footerBar = rgba(255, 255, 255, 0.03)
     /// Floating confirmation/error toast pill.
-    static let toast = rgba(40, 40, 46, 0.96)
+    static let toast = rgba(37, 40, 46, 0.96)
     /// Translucent inner card surface.
-    static let pane = rgba(255, 255, 255, 0.04)
+    static let pane = rgba(245, 243, 239, 0.05)
     /// Key cap & badge fill.
-    static let header = rgba(255, 255, 255, 0.08)
+    static let header = rgba(245, 243, 239, 0.09)
     /// Elevated popover surface for the ⌘K action panel and AI lists.
-    static let titleBox = rgba(36, 36, 41, 0.97)
+    static let titleBox = rgba(37, 40, 46, 0.97)
     /// Selected row highlight.
-    static let selection = rgba(255, 255, 255, 0.10)
+    static let selection = rgba(156, 156, 229, 0.18)
     /// Hover surface for buttons & interactive rows (always weaker than `selection`).
-    static let hover = rgba(255, 255, 255, 0.06)
+    static let hover = rgba(245, 243, 239, 0.07)
     /// Active pill fill in tabs & segmented controls.
-    static let activePill = rgba(255, 255, 255, 0.12)
+    static let activePill = rgba(156, 156, 229, 0.22)
     /// Scrim behind modal overlays (light, so the panel stays readable behind a popover).
     static let scrim = Color.black.opacity(0.28)
 
     // Hairline borders & rules.
     /// Focused field or active card border.
-    static let activeRule = rgba(255, 255, 255, 0.20)
+    static let activeRule = rgba(156, 156, 229, 0.40)
     /// Outer panel inner hairline.
     static let idleRule = rgba(255, 255, 255, 0.10)
     /// Subtle card & divider hairline.
@@ -45,13 +45,13 @@ enum PascalInk {
     // Text hierarchy. Prefer the four tiers `title`, `primary`, `secondary`, `tertiary`; the older names
     // below them are kept for existing call sites and sit between those tiers.
     /// Headings and selected or emphasised text.
-    static let title = rgba(255, 255, 255)
+    static let title = rgba(250, 249, 246)
     /// Row titles, field text, body copy.
-    static let primary = rgba(255, 255, 255, 0.92)
+    static let primary = rgba(250, 249, 246, 0.94)
     /// Row subtitles, accessories, section labels, footer text.
-    static let secondary = rgba(255, 255, 255, 0.55)
+    static let secondary = rgba(245, 243, 239, 0.67)
     /// Counts, placeholders' quieter neighbours, disabled text, axis labels.
-    static let tertiary = rgba(255, 255, 255, 0.38)
+    static let tertiary = rgba(245, 243, 239, 0.46)
     /// Key cap glyphs and badge text.
     static let footer = rgba(255, 255, 255, 0.72)
     /// Inactive tab labels & the search glyph.
@@ -60,8 +60,8 @@ enum PascalInk {
     static let meta = rgba(255, 255, 255, 0.46)
 
     // Semantic signals.
-    /// Running / active blue (`#64a8ff`).
-    static let cyan = rgba(100, 168, 255)
+    /// Running / active blue (`#8ea8ed`).
+    static let cyan = rgba(142, 168, 237)
     /// Warm amber for stale / caution / highlights (`#febc2e`).
     static let gold = rgba(254, 188, 46)
     /// Attention / alert coral (`#ff6b6b`).
@@ -71,7 +71,7 @@ enum PascalInk {
     /// Idle / unknown status dot fill.
     static let dotIdle = rgba(255, 255, 255, 0.35)
     /// Tag grounds for the signals (text in the signal colour on these).
-    static let cyanSoft = rgba(100, 168, 255, 0.15)
+    static let cyanSoft = rgba(142, 168, 237, 0.16)
     static let goldSoft = rgba(254, 188, 46, 0.15)
     static let coralSoft = rgba(255, 107, 107, 0.15)
 }

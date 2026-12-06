@@ -13,6 +13,10 @@ enum NotesLayout {
     /// panes (960 pt).
     static let browserAutoWidthWithPreview: CGFloat = browserWidth + 2 * paneMinWidth
 
+    static func showsSplitPreview(pageWidth: CGFloat, browserShown: Bool) -> Bool {
+        pageWidth == 0 || pageWidth - (browserShown ? browserWidth : 0) >= 2 * paneMinWidth
+    }
+
     /// Whether the browser shows: always while searching (its results live there), else the person's choice, else
     /// whether the page is wide enough for it and the editor (and the preview, while it shows). A width of 0
     /// (before the first layout) counts as wide.

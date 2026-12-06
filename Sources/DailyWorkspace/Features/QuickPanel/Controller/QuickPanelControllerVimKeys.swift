@@ -9,14 +9,14 @@ extension QuickPanelController {
         let alert = NSAlert()
         alert.messageText = "Daily Workspace quick panel"
         alert.informativeText =
-            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–0 jump to panels, n opens the Daily note screen (a today's note, f fleeting note, Return edits in the note editor), b the Luuna board (h/l lanes, j/k cards, Return ticket, [ ] project, n new ticket, e edits title and description, x close, o reopen; y confirms), [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Music: h/l switch panes, Space plays, n/p next/previous, -/+ volume, s shuffles, S plays one at random, x stops. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
+            "Vim keys: j/k move, gg/G top/end, ⌃d/⌃u half page, ⌃f/⌃b page, l or Return opens, h goes back, a shows workspace actions, dd dismisses. / searches; ? opens the AI pane (Return asks, Escape closes). 1–9 jump to panels, n opens the Daily note screen (a today's note, f fleeting note, Return edits in the note editor), b the Luuna board (h/l lanes, j/k cards, Return ticket, [ ] project, n new ticket, e edits title and description, x close, o reopen; y confirms), [ and ] cycle them. r refreshes, z zooms, m opens the menu, q hides. Tab / ⇧Tab changes panes. Escape clears search, hides search, unzooms, hides preview, goes back, then hides. Configure ⌘ shortcuts in Settings → Keyboard."
         alert.runModal()
     }
 
     /// Routes reached with the number row, in the same order as ⌘1…⌘0.
     static let vimNumberRoutes: [Character: QuickPanelRoute] = [
         "1": .home, "2": .agents, "3": .sessions, "4": .files, "5": .projects,
-        "6": .workspaces, "7": .ssh, "8": .tmux, "9": .shortcuts, "0": .music,
+        "6": .workspaces, "7": .ssh, "8": .tmux, "9": .shortcuts,
     ]
 
     /// Letter routes, checked after Music's own keys (where `n` is next track).
@@ -44,7 +44,7 @@ extension QuickPanelController {
             ]
             : [
                 ("j/k", "Move"), ("l", "Open"), ("h", "Back"), ("/", "Find"), ("?", "AI"), ("⌘J", "Chat"),
-                ("1-0", "Panels"),
+                ("1-9", "Panels"),
                 ("[ ]", "Prev/Next"), ("r", "Refresh"), ("⌘K", "Commands"), ("q", "Hide"),
             ]
     }
@@ -202,7 +202,7 @@ extension QuickPanelController {
 
     /// [ / ] walk the routes in order; Board is reached with `b` instead, because on Board [ and ] switch project.
     private func cycleRoute(reverse: Bool) {
-        let routes = QuickPanelRoute.allCases.filter { $0 != .board }
+        let routes = QuickPanelRoute.visibleRoutes.filter { $0 != .board }
         let position = routes.firstIndex(of: currentRoute) ?? 0
         navigate(to: routes[(position + (reverse ? routes.count - 1 : 1)) % routes.count])
     }

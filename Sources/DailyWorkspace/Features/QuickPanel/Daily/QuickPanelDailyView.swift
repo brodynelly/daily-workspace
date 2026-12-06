@@ -11,7 +11,7 @@ struct QuickPanelDailyView: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: PascalMetrics.edgeInset) {
             header
             if let reason = daily.unavailable, daily.entries.isEmpty {
                 QuickPanelDailyMessage(symbol: "calendar.badge.exclamationmark", text: reason, tint: Ink.coral)
@@ -36,7 +36,7 @@ struct QuickPanelDailyView: View {
 
     /// The note list's share of the row: wide enough for a title and its path, the rest for the note.
     static func listWidth(_ available: CGFloat) -> CGFloat {
-        min(max(240, available * 0.34), 380)
+        min(max(240, available * 0.32), 360)
     }
 
     private var selectionKey: String {
@@ -48,7 +48,7 @@ struct QuickPanelDailyView: View {
     private var previewTitle: String { controller.selectedDailyEntry?.title ?? "Note" }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: PascalMetrics.rowSpacing) {
             Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
                 .panelText(.title)
                 .foregroundStyle(Ink.title)
@@ -107,8 +107,8 @@ struct QuickPanelDailyView: View {
     }
 
     private var preview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        VStack(alignment: .leading, spacing: PascalMetrics.cardSpacing) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(previewTitle)
                     .panelText(.headline)
                     .foregroundStyle(Ink.title)
@@ -119,7 +119,6 @@ struct QuickPanelDailyView: View {
                         .foregroundStyle(Ink.tertiary)
                         .truncationMode(.middle)
                 }
-                Spacer(minLength: 0)
             }
             .lineLimit(1)
             .padding(.top, 10)

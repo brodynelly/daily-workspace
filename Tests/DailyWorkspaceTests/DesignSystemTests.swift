@@ -93,14 +93,14 @@ final class DesignSystemTests: XCTestCase {
 
     // MARK: Colour
 
-    func testTokensMatchPlayground() {
-        XCTAssertEqual(ColorToken.surface.light, RGBA(hex: "#f1eeff"))
-        XCTAssertEqual(ColorToken.surface.dark, RGBA(hex: "#14112a"))
+    func testTokensMatchCurrentPalette() {
+        XCTAssertEqual(ColorToken.surface.light, RGBA(hex: "#faf9f6"))
+        XCTAssertEqual(ColorToken.surface.dark, RGBA(hex: "#191b20"))
         XCTAssertEqual(ColorToken.surfaceRaised.light, RGBA(hex: "#ffffff"))
-        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#2b59ff"))
-        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#4263ff"))
-        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#ffd23f"))
-        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#17142b"))
+        XCTAssertEqual(ColorToken.accent.light, RGBA(hex: "#4a4a8a"))
+        XCTAssertEqual(ColorToken.accent.dark, RGBA(hex: "#9c9ce5"))
+        XCTAssertEqual(ColorToken.highlight.light, RGBA(hex: "#dcd7ee"))
+        XCTAssertEqual(ColorToken.edge.light, RGBA(hex: "#d2cec6"))
         XCTAssertEqual(ColorToken.scrim.dark.alpha, 0.55)
         XCTAssertEqual(Set(ColorToken.all.map(\.name)).count, ColorToken.all.count, "role names are unique")
     }
@@ -148,7 +148,7 @@ final class DesignSystemTests: XCTestCase {
             }
         }
         // Values from other Playground roles, not new colours.
-        XCTAssertEqual(ColorToken.separator.increasedContrast?.light, ColorToken.inkMuted.light)
+        XCTAssertEqual(ColorToken.separator.increasedContrast?.light, RGBA(hex: "#454b55"))
         XCTAssertEqual(ColorToken.separator.increasedContrast?.dark, ColorToken.borderStrong.dark)
         XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.light, ColorToken.inkBody.light)
         XCTAssertEqual(ColorToken.inkMuted.increasedContrast?.dark, ColorToken.inkBody.dark)
@@ -171,7 +171,7 @@ final class DesignSystemTests: XCTestCase {
         contrast.performAsCurrentDrawingAppearance {
             red = ColorToken.separator.nsColor.usingColorSpace(.sRGB)?.redComponent ?? -1
         }
-        XCTAssertEqual(red, 0x4a / 255, accuracy: 0.001, "the separator takes its Increase Contrast value")
+        XCTAssertEqual(red, 0x45 / 255, accuracy: 0.001, "the separator takes its Increase Contrast value")
     }
 
     func testContrastFormula() {
@@ -191,8 +191,8 @@ final class DesignSystemTests: XCTestCase {
                 resolved.append(color?.redComponent ?? -1)
             }
         }
-        XCTAssertEqual(resolved[0], 0xf1 / 255, accuracy: 0.001)
-        XCTAssertEqual(resolved[1], 0x14 / 255, accuracy: 0.001)
+        XCTAssertEqual(resolved[0], 0xfa / 255, accuracy: 0.001)
+        XCTAssertEqual(resolved[1], 0x19 / 255, accuracy: 0.001)
     }
 
     // MARK: Type and identities
@@ -206,8 +206,8 @@ final class DesignSystemTests: XCTestCase {
         ]
         let weights: [TextRole: Font.Weight] = [
             .body: .regular, .bodyStrong: .semibold, .bodySmall: .regular, .label: .semibold, .caption: .regular,
-            .overline: .bold, .mono: .regular, .sectionTitle: .bold, .metric: .heavy, .pageTitle: .heavy,
-            .wordmark: .heavy,
+            .overline: .bold, .mono: .regular, .sectionTitle: .semibold, .metric: .semibold, .pageTitle: .semibold,
+            .wordmark: .semibold,
         ]
         for (role, size) in sizes {
             XCTAssertEqual(role.size, size, "\(role)")
@@ -215,10 +215,9 @@ final class DesignSystemTests: XCTestCase {
         }
         XCTAssertEqual(TextRole.body.lineHeightPoints, 17)
         XCTAssertEqual(TextRole.pageTitle.lineHeightPoints, 30)
-        let display: Set<TextRole> = [.pageTitle, .sectionTitle, .metric, .wordmark]
         for role in TextRole.allCases {
             let expected: TextRole.Family =
-                display.contains(role) ? .display : (role == .mono || role == .monoCaption) ? .mono : .text
+                (role == .mono || role == .monoCaption) ? .mono : .text
             XCTAssertEqual(role.family, expected, "\(role)")
             XCTAssertGreaterThanOrEqual(role.leading, 0)
             XCTAssertEqual(role.lineHeight, role.lineHeightPoints / role.size, accuracy: 0.0001)

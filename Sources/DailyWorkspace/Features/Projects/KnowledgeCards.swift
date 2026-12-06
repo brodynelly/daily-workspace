@@ -1,7 +1,7 @@
 import DailyCore
 import SwiftUI
 
-/// How Expertise and Roots show their records: Playroom cards (the default) or the force-directed graph.
+/// How Expertise and Roots show their records: cards (the default) or the force-directed graph.
 enum KnowledgeLayout: String, CaseIterable, Hashable {
     case cards, graph
 
@@ -11,7 +11,7 @@ enum KnowledgeLayout: String, CaseIterable, Hashable {
     static var columns: [GridItem] { [GridItem(.adaptive(minimum: 240, maximum: 420), spacing: Space.s3)] }
 }
 
-/// A group of knowledge cards under a coloured heading: the group's wash as a small tile, its name and count, then
+/// A group of knowledge cards under a heading: the group's colour as a small tile, its name and count, then
 /// its cards in an adaptive grid.
 struct KnowledgeCardGroup<Content: View>: View {
     let name: String
@@ -40,8 +40,7 @@ struct KnowledgeCardGroup<Content: View>: View {
     }
 }
 
-/// One knowledge card: a title, an optional body, a footer line, on a wash, lifted with the accent outline when
-/// selected. A button that selects the record for the detail column.
+/// A knowledge record with a colour marker and an outline when selected.
 struct KnowledgeCard<Footer: View>: View {
     let title: String
     var detail: String?
@@ -50,11 +49,13 @@ struct KnowledgeCard<Footer: View>: View {
     let action: () -> Void
     @ViewBuilder var footer: Footer
 
-    @State private var hovered = false
-
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: Space.s2) {
+                RoundedRectangle(cornerRadius: Radius.sm)
+                    .fill(wash.color)
+                    .frame(width: 28, height: 4)
+                    .accessibilityHidden(true)
                 Text(verbatim: title)
                     .textRole(.bodyStrong, lineBox: false)
                     .foregroundStyle(Theme.ink)
@@ -74,24 +75,17 @@ struct KnowledgeCard<Footer: View>: View {
             }
             .padding(Space.s3)
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-            .background {
-                PlaygroundCardShape(
-                    radius: Radius.md, fill: wash.color, edge: selected ? Theme.accent : Theme.edge,
-                    shadow: selected || hovered ? Metrics.shadowOffset : Metrics.shadowOffsetSmall)
-            }
-            .padding(.trailing, Metrics.shadowOffset)
-            .padding(.bottom, Metrics.shadowOffset)
+            .surface(Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovered = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
-/// Expertise as cards: Atlas memories grouped by scope, each on its scope's wash, filtered by the search. A card's
-/// title is the memory's first line; its footer the provenance (a file or a source) in DM Mono.
+/// Expertise as cards: Atlas memories grouped by scope, filtered by the search. A card's
+/// title is the memory's first line; its footer the provenance (a file or a source) in the monospaced system face.
 struct ExpertiseCards: View {
     let records: [LuunaMemoryRecord]
     let query: String
@@ -160,7 +154,7 @@ struct ExpertiseCards: View {
     }
 }
 
-/// Roots as cards: the accepted intent's nodes grouped by kind, each on its kind's wash, with Luuna's status and
+/// Roots as cards: the accepted intent's nodes grouped by kind, with Luuna's status and
 /// how many relations touch it. Filtered by the search on slug, kind and status.
 struct IntentCards: View {
     let view: LuunaIntentView

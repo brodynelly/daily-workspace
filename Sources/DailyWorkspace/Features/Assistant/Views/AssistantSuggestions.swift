@@ -1,9 +1,7 @@
 import DailyCore
 import SwiftUI
 
-/// Questions to start from while the conversation is empty, as chat assistants offer starters under an empty
-/// thread, each an outlined Playroom pill on its own wash. Choosing one only fills the question field and focuses it: nothing is sent until the person asks, so
-/// the provider disclosure under the field still comes first.
+/// Starters fill and focus the question field. The person still chooses when to send.
 struct AssistantSuggestions: View {
     @EnvironmentObject private var navigation: AppNavigation
     @EnvironmentObject private var projects: ProjectsStore
@@ -11,7 +9,7 @@ struct AssistantSuggestions: View {
 
     var body: some View {
         let questions = Self.questions(recentProject: Self.recentProject(projects.hubs?.value ?? []))
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: compact ? .leading : .center, spacing: Space.s2) {
             Text("Try asking")
                 .textRole(.caption, lineBox: false)
                 .fontWeight(.semibold)
@@ -19,7 +17,7 @@ struct AssistantSuggestions: View {
                 .accessibilityAddTraits(.isHeader)
             ChipFlow(spacing: Space.s2) {
                 let shown = compact ? Array(questions.prefix(2)) : questions
-                ForEach(Array(shown.enumerated()), id: \.element) { index, question in
+                ForEach(shown, id: \.self) { question in
                     Button {
                         navigation.assistantDraft = question
                         navigation.assistantComposerFocus += 1
@@ -27,9 +25,9 @@ struct AssistantSuggestions: View {
                         Text(verbatim: question)
                             .textRole(.bodySmall, lineBox: false)
                             .foregroundStyle(Theme.ink)
-                            .padding(.horizontal, Space.s2Half)
-                            .padding(.vertical, Space.s1Half)
-                            .background(Capsule().fill(Wash.ordered(index).color))
+                            .padding(.horizontal, Space.s3)
+                            .padding(.vertical, Space.s2)
+                            .background(Capsule().fill(Theme.surfaceMuted))
                             .overlay(Capsule().strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth / 2))
                             .contentShape(Capsule())
                     }
@@ -39,7 +37,7 @@ struct AssistantSuggestions: View {
                 }
             }
         }
-        .padding(.leading, compact ? 0 : Metrics.iconSize + Space.s3)
+        .frame(maxWidth: .infinity, alignment: compact ? .leading : .center)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Suggested questions")
     }

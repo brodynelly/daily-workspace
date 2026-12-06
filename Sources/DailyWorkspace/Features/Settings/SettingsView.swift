@@ -41,7 +41,8 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.horizontal, Space.s5)
-            .padding(.bottom, Space.s1)
+            .padding(.bottom, Space.s3)
+            Divider()
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -67,7 +68,7 @@ struct SettingsView: View {
         }
         .padding(.horizontal, Space.s5)
         .padding(.top, Space.s4)
-        .padding(.bottom, Space.s3)
+        .padding(.bottom, Space.s4)
     }
 
     private var tabPicker: some View {

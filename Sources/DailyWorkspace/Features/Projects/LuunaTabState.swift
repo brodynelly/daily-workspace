@@ -48,17 +48,20 @@ struct LuunaTabFooter<Value>: View {
     }
 }
 
-/// A two-column tab: content beside a fixed-width detail column, ruled off.
+/// A two-column tab with a detail column that yields space at narrow widths.
 struct TabDetailSplit<Main: View, Side: View>: View {
     var sideWidth: CGFloat = 320
     @ViewBuilder var main: Main
     @ViewBuilder var side: Side
 
     var body: some View {
-        HStack(spacing: 0) {
-            main.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            side.frame(width: sideWidth).frame(maxHeight: .infinity, alignment: .top)
+        GeometryReader { geometry in
+            HStack(spacing: 0) {
+                main.frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                Divider()
+                side.frame(width: min(sideWidth, max(180, geometry.size.width * 0.33)))
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
         }
     }
 }

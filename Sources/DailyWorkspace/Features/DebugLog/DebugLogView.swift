@@ -17,13 +17,13 @@ struct DebugLogView: View {
     static let allCategories = "All categories"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
+        VStack(alignment: .leading, spacing: Space.s4) {
             controls
             list
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .cardContainer(inset: Metrics.edgeWidth)
         }
-        .padding(Space.s4)
+        .padding(Space.s5)
         .background(Theme.surface)
         .onAppear {
             log.setWritesFile(preferences.debugLogToFile)
@@ -37,10 +37,10 @@ struct DebugLogView: View {
             .apply(log.entries)
     }
 
-    /// Two rows: the severity pills, category and search; then the line count and what the window does with them.
+    /// Filters, line count and actions wrap independently when the window narrows.
     private var controls: some View {
         VStack(alignment: .leading, spacing: Space.s2) {
-            HStack(spacing: Space.s3) {
+            ChipFlow(spacing: Space.s3) {
                 PillTabs(
                     options: DebugLogEntry.Level.allCases, selection: $minimum,
                     title: { $0 == .debug ? "All" : "\($0.title)+" },
@@ -48,12 +48,11 @@ struct DebugLogView: View {
                 categoryPicker
                 SearchField("Search the log", text: $query)
             }
-            HStack(spacing: Space.s3) {
-                Text(countLine)
-                    .textRole(.caption, lineBox: false)
-                    .monospacedDigit()
-                    .foregroundStyle(Theme.inkMuted)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            Text(countLine)
+                .textRole(.caption, lineBox: false)
+                .monospacedDigit()
+                .foregroundStyle(Theme.inkMuted)
+            ChipFlow(spacing: Space.s3) {
                 actions
             }
         }

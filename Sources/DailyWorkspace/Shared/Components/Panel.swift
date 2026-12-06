@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A section heading row: the section title (`TextRole.sectionTitle`, the display face), then descriptor chips,
+/// A section heading row: the section title (`TextRole.sectionTitle`), then descriptor chips,
 /// badges or actions on the trailing side, with an optional one-line description under it.
 struct SectionHeading<Accessory: View>: View {
     let title: String
@@ -42,9 +42,8 @@ extension SectionHeading where Accessory == EmptyView {
 }
 
 /// A titled section of a screen.
-/// - `card`: a Playground card (raised fill, 2 pt ink outline, hard offset shadow, 16 pt radius and inset) with
-///   the heading inside it, above the content. No hover, no dimming. With a `wash`, the card is a Playroom card on
-///   that wash instead of the raised fill.
+/// - `card`: a raised, softly outlined card with the heading inside it, above the content. With a `wash`,
+///   the card uses that source tint instead of the raised fill.
 /// - `subpanel`: ruled off with a top hairline (inside a card or a detail column), 12 pt gap.
 /// - `plain`: no chrome, 8 pt gap.
 struct Panel<Accessory: View, Content: View>: View {
@@ -145,8 +144,8 @@ struct VerticalHairline: View {
 
 // MARK: Grounds
 
-/// What a component is drawn on: the lavender page surface, or the card of a `.card` panel or a `Tray`. Quiet
-/// fills drawn on top (a hovered row, an id chip, a key cap) use the strong lavender fill, which stands clear of
+/// What a component is drawn on: the page surface, or the card of a `.card` panel or a `Tray`. Quiet
+/// fills drawn on top (a hovered row, an id chip, a key cap) use the stronger fill, which stands clear of
 /// both grounds in both appearances.
 enum ComponentGround: Sendable {
     case surface, grouped
@@ -184,11 +183,10 @@ extension EnvironmentValues {
     }
 }
 
-/// The grouped ground: a Playground card. The raised fill inside a 2 pt ink outline on a hard 4 pt offset
-/// shadow of the same ink, the lg radius and a 16 pt inset, in both appearances.
+/// The grouped ground: a raised card with a subtle outline and a 20 pt inset.
 struct GroupedSurface: ViewModifier {
     nonisolated static let fillToken = ColorToken.surfaceRaised
-    static let inset = Space.s4
+    static let inset = Space.s5
     /// The gap a record row's highlight keeps from the section's edge.
     static let rowHighlightMargin = Space.s1Half
 

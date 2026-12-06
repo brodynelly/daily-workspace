@@ -76,7 +76,7 @@ struct RecordRow<Content: View>: View {
 
     /// The text's inset from the row's edges.
     static var inset: CGFloat { Space.s2 }
-    static var highlightRadius: CGFloat { 6 }
+    static var highlightRadius: CGFloat { Radius.md }
 
     init(action: (() -> Void)? = nil, @ViewBuilder content: () -> Content) {
         self.action = action

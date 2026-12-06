@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The date as Today's in-content title, with the day's counts beside it when there is room and under it when
-/// there is not. The window title stays "Today".
+/// The date and the day's counts at the top of the reading column. The window title stays "Today".
 struct TodayHeader: View {
     let title: String
     let stats: [TodayStat]
@@ -9,18 +8,11 @@ struct TodayHeader: View {
     var open: (AppSection) -> Void = { _ in }
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            // The date's baseline on the counts' values, so a count with a reason under it hangs below.
-            HStack(alignment: .firstTextBaseline, spacing: Space.s6) {
-                heading.fixedSize()
-                Spacer(minLength: 0)
-                TodaySummary(stats: stats, open: open).fixedSize()
-            }
-            VStack(alignment: .leading, spacing: Space.s3) {
-                heading
-                TodaySummary(stats: stats, open: open)
-            }
+        VStack(alignment: .center, spacing: Space.s6) {
+            heading
+            TodaySummary(stats: stats, open: open)
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var heading: some View {
@@ -28,6 +20,7 @@ struct TodayHeader: View {
             .textRole(.pageTitle, lineBox: false)
             .foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
+            .multilineTextAlignment(.center)
     }
 }
 
@@ -40,16 +33,13 @@ struct TodaySummary: View {
     var open: (AppSection) -> Void = { _ in }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(stats.enumerated()), id: \.element.id) { index, stat in
-                if index > 0 {
-                    Divider().frame(height: Space.s8)
-                }
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Space.s4) {
+            ForEach(stats) { stat in
                 tile(stat)
-                    .padding(.leading, index == 0 ? 0 : Space.s4)
-                    .padding(.trailing, index == stats.count - 1 ? 0 : Space.s4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Today summary counts")
     }

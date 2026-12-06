@@ -7,6 +7,8 @@ enum QuickPanelRoute: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
+    static var visibleRoutes: [Self] { allCases.filter { $0 != .music } }
+
     var title: String {
         switch self {
         case .home: "Home"

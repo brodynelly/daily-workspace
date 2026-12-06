@@ -1,32 +1,31 @@
 import SwiftUI
 
-/// The month to pick a day from, then the selected day's agenda, each on its own Playroom card (the month in the
-/// Calendar wash, the day in sky, as on Today). Beside the week at wide widths, in a popover from the month title at
+/// The month to pick a day from, then the selected day's agenda. Beside the week at wide widths, in a popover from the month title at
 /// narrow ones. It owns no calendar data and offers no control it cannot honour.
 struct CalendarMonthRail: View {
     @EnvironmentObject private var calendar: CalendarService
     @State private var displayedMonth = Date()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s3) {
-            VStack(alignment: .leading, spacing: Space.s3) {
+        VStack(alignment: .leading, spacing: Space.s5) {
+            VStack(alignment: .leading, spacing: Space.s4) {
                 header
                 CalendarMonthGrid(month: displayedMonth, selectedDay: calendar.selectedDay, today: Date()) {
                     calendar.show(day: $0)
                 }
             }
-            .washCard(AppSection.calendar.wash, inset: Space.s3)
-            VStack(alignment: .leading, spacing: Space.s2) {
+            .cardContainer(inset: Space.s4)
+            VStack(alignment: .leading, spacing: Space.s3) {
                 Text(calendar.selectedDay, format: .dateTime.weekday(.wide).month(.wide).day())
                     .textRole(.sectionTitle, lineBox: false)
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 dayAgenda
             }
-            .washCard(.sky, inset: Space.s3)
+            .cardContainer(inset: Space.s4)
             Spacer(minLength: 0)
         }
-        .padding(Space.s4)
+        .padding(Space.s5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.surface)
         .onAppear { displayedMonth = calendar.selectedDay }

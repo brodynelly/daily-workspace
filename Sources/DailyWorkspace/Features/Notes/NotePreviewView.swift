@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// A live reading view beside the editor, at the editor's text size and in a readable column, on the Notes wash so
-/// it reads as the published copy, not a second editor: Obsidian links, embeds, callouts and comments read as they
-/// would when published (`MarkdownReading`), in the Playground faces. It only draws the note's text (the shared
-/// `MarkdownBlocksView`, with the editor's heading sizes and the note's front matter); it never edits it.
+/// A live reading view beside the editor, at the editor's text size and in a readable column. Obsidian links,
+/// embeds, callouts and comments read as they would when published (`MarkdownReading`). It only draws the note's
+/// text through `MarkdownBlocksView`, with the editor's heading sizes and the note's front matter; it never edits it.
 /// While typing, the preview follows the text after a short pause instead of re-rendering on every keystroke.
 struct NotePreviewView: View {
     let text: String
@@ -11,16 +10,21 @@ struct NotePreviewView: View {
 
     var body: some View {
         ScrollView {
-            MarkdownBlocksView(
-                MarkdownReading.readable(shown ?? text), baseSize: MarkdownStyler.baseSize, headings: .document,
-                frontMatter: true, lineSpacing: 3, typeface: .playground
-            )
+            VStack(alignment: .leading, spacing: Space.s4) {
+                Text("Preview")
+                    .textRole(.caption)
+                    .foregroundStyle(Theme.inkMuted)
+                MarkdownBlocksView(
+                    MarkdownReading.readable(shown ?? text), baseSize: MarkdownStyler.baseSize, headings: .document,
+                    frontMatter: true, lineSpacing: 3, typeface: .playground
+                )
+            }
             .frame(maxWidth: ReadableColumn.lineWidth, alignment: .leading)
             .padding(.horizontal, ReadableColumn.minimumInset)
             .padding(.vertical, ReadableColumn.verticalInset)
             .frame(maxWidth: .infinity)
         }
-        .background(AppSection.notes.wash.color)
+        .background(Theme.surfaceRaised)
         .accessibilityLabel("Markdown preview")
         .task(id: text) {
             if shown != nil {

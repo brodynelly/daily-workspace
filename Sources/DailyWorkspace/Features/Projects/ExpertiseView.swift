@@ -18,13 +18,12 @@ struct ExpertiseView: View {
             VStack(spacing: 0) {
                 TabDetailSplit {
                     VStack(spacing: 0) {
-                        HStack(spacing: Space.s3) {
+                        VStack(alignment: .leading, spacing: Space.s2) {
                             SearchField("Search memory", text: $query)
                                 .frame(maxWidth: 280)
                             Text(Self.counts(records, graph: graph))
                                 .textRole(.caption, lineBox: false)
                                 .foregroundStyle(Theme.inkMuted)
-                            Spacer(minLength: 0)
                             PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
                                 .accessibilityLabel("Layout")
                         }

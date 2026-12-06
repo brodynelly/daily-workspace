@@ -233,7 +233,6 @@ private struct SidebarRow: View {
                         .padding(-Space.s1)
                 }
             }
-            .offset(x: selected ? -1 : 0, y: selected ? -1 : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -277,7 +276,6 @@ struct SidebarTile: View {
             .frame(width: Metrics.tileSize, height: Metrics.tileSize)
             .background(shape.fill(fill))
             .overlay(shape.strokeBorder(Theme.edge, lineWidth: Metrics.edgeWidth))
-            .rotationEffect(.degrees(tilted ? -6 : 0))
             .accessibilityHidden(true)
     }
 }

@@ -45,21 +45,39 @@ struct MailTriageBar: View {
     @State private var focusRequest = 0
 
     var body: some View {
-        HStack(spacing: Space.s3) {
-            PillTabs(
-                options: MailSplit.allCases, selection: $filter.mailSplit,
-                title: { split in counts[split].map { "\(split.title) \($0)" } ?? split.title },
-                help: \.help)
-            SearchField(
-                "Search subjects", text: $filter.query, accessibilityLabel: "Search Mail subjects",
-                focusRequest: focusRequest
-            )
-            .background {
-                Button("Search Mail") { focusRequest += 1 }
-                    .keyboardShortcut("f", modifiers: .command)
-                    .hidden()
-                    .accessibilityHidden(true)
+        ViewThatFits(in: .horizontal) {
+            controls
+            VStack(alignment: .leading, spacing: Space.s3) {
+                tabs
+                search
             }
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: Space.s3) {
+            tabs
+            search
+        }
+    }
+
+    private var tabs: some View {
+        PillTabs(
+            options: MailSplit.allCases, selection: $filter.mailSplit,
+            title: { split in counts[split].map { "\(split.title) \($0)" } ?? split.title },
+            help: \.help)
+    }
+
+    private var search: some View {
+        SearchField(
+            "Search subjects", text: $filter.query, accessibilityLabel: "Search Mail subjects",
+            focusRequest: focusRequest
+        )
+        .background {
+            Button("Search Mail") { focusRequest += 1 }
+                .keyboardShortcut("f", modifiers: .command)
+                .hidden()
+                .accessibilityHidden(true)
         }
     }
 

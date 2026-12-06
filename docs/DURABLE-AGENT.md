@@ -1,6 +1,6 @@
 # Durable Assistant
 
-What lets the Assistant keep working across questions, quits and days: vault writes with review and undo, long-term memory, saved conversations and routines. Approved by the owner on 2026-11-26 ([DECISIONS.md](DECISIONS.md)). The loop itself is in [AGENT-RUNTIME.md](AGENT-RUNTIME.md).
+What lets the Assistant keep working across questions, quits and days: vault writes with review and undo, long-term memory, saved conversations and routines. Approved by the owner on 2026-11-26. The loop itself is in [AGENT-RUNTIME.md](AGENT-RUNTIME.md).
 
 ## Files
 

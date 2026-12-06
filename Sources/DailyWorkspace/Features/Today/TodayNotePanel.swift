@@ -44,7 +44,7 @@ struct TodayNotePreview: Equatable {
     }
 }
 
-/// Today's note: a rendered, read-only preview of its first lines, its resolved path whole in a quiet status line
+/// Today's note: a short, read-only home preview, its resolved path whole in a quiet status line
 /// (and the tooltip), and Open (or Create when it does not exist yet, through `AppModel.openToday(create:)`). With
 /// no usable vault it says what is missing and offers the one control that adds it; a refusal from the resolver
 /// says why and where to fix it.
@@ -108,7 +108,7 @@ struct TodayNotePanel: View {
 
     @ViewBuilder private func preview(path: String) -> some View {
         if document.relativePath == path {
-            TodayNotePreviewView(preview: TodayNotePreview(text: document.text))
+            TodayNotePreviewView(preview: TodayNotePreview(text: document.text, limit: TodayNotePreviewView.lineLimit))
         } else {
             switch diskPreview {
             case .success(let preview): TodayNotePreviewView(preview: preview)
@@ -134,7 +134,7 @@ struct TodayNotePanel: View {
         }
         do {
             let text = try vault.load(try vault.resolve(relativePath: path)).text
-            diskPreview = .success(TodayNotePreview(text: text))
+            diskPreview = .success(TodayNotePreview(text: text, limit: TodayNotePreviewView.lineLimit))
         } catch {
             diskPreview = .failure(error as? VaultError ?? .io(error.localizedDescription))
         }
@@ -146,6 +146,7 @@ struct TodayNotePanel: View {
 /// `MarkdownBlocksView` in the Playground faces with document-sized headings. Checkbox lines are static glyphs,
 /// never tasks, and only web links stay clickable. A note when only the first lines are shown.
 private struct TodayNotePreviewView: View {
+    static let lineLimit = 8
     let preview: TodayNotePreview
 
     var body: some View {
@@ -159,7 +160,7 @@ private struct TodayNotePreviewView: View {
                     MarkdownReading.readable(preview.lines.joined(separator: "\n")), baseSize: TextRole.body.size + 1,
                     headings: .document, lineSpacing: Space.s1, webLinksOnly: true, typeface: .playground)
                 if preview.isTruncated {
-                    Text("Showing the first \(TodayNotePreview.lineLimit) lines")
+                    Text("Showing the first \(Self.lineLimit) lines")
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
                 }

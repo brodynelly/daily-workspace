@@ -186,7 +186,7 @@ final class TodayScreenTests: XCTestCase {
         XCTAssertEqual(TodaySummary.spoken(counts[3]), "Needs you, not available: Mail read capped at 100")
     }
 
-    func testAgendaAndDueSitSideBySideOnlyWhenBothFit() throws {
+    func testCompactSectionsSitSideBySideOnlyWhenBothFit() throws {
         XCTAssertNil(TodayColumns.widths(TodayColumns.minimumSideBySide - 1))
         let (left, right) = try XCTUnwrap(TodayColumns.widths(1080))
         XCTAssertEqual(left + right + TodayColumns.gap, 1080)

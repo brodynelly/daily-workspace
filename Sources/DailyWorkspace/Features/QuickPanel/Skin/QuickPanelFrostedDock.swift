@@ -12,7 +12,6 @@ extension QuickPanelPascalSkin {
         (.daily, "Daily"),
         (.board, "Board"),
         (.monitor, "Monitor"),
-        (.music, "Music"),
     ]
 
     /// One bar along the bottom (the Claude palette's footer): route tabs on the left, the selected row's actions

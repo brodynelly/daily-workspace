@@ -15,7 +15,7 @@ struct FeedCatchUpPanel: View {
         let items = FeedCatchUp.items(
             projects: model.projectActivity, pendingReviews: changes.pending.count,
             overdue: loops.counts.overdueBySource, now: Date())
-        Panel("Catch up", description: "From your own workspace, then one habit for today.", wash: .butter) {
+        Panel("Catch up", description: "From your own workspace, then one habit for today.") {
             if !items.isEmpty { StatusBadge("\(items.count)", tone: .attention) }
         } content: {
             if items.isEmpty {
@@ -44,7 +44,7 @@ struct FeedCatchUpPanel: View {
     }
 
     private func lesson(_ lesson: FeedLesson) -> some View {
-        Tray(wash: .lilac) {
+        Tray {
             HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
                 Image(systemName: "lightbulb")
                     .iconRole(.inline)

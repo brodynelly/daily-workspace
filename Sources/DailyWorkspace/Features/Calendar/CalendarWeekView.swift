@@ -247,7 +247,7 @@ private struct CalendarDayHeader: View {
     }
 }
 
-/// One event: tinted in its calendar's colour with a leading bar in the full colour, the title, and its start
+/// One event: lightly tinted in its calendar's colour with a leading bar in the full colour, the title, and its start
 /// time when the block has room for a second line.
 private struct CalendarEventBlock: View {
     let event: AgendaEvent
@@ -257,7 +257,8 @@ private struct CalendarEventBlock: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(verbatim: event.title)
-                .font(.system(size: TextRole.caption.size, weight: .semibold))
+                .textRole(.caption, lineBox: false)
+                .fontWeight(.semibold)
                 .lineLimit(max(1, lines - (lines > 1 ? 1 : 0)))
             if lines > 1, !event.isAllDay {
                 Text(verbatim: AgendaTime.start(of: event))
@@ -271,7 +272,7 @@ private struct CalendarEventBlock: View {
         .padding(.trailing, Space.s1)
         .padding(.vertical, Space.sHalf)
         .frame(maxWidth: .infinity, maxHeight: lines == 1 && event.isAllDay ? nil : .infinity, alignment: .topLeading)
-        .background(event.color.opacity(colorScheme == .dark ? 0.32 : 0.2))
+        .background(event.color.opacity(colorScheme == .dark ? 0.2 : 0.12))
         .overlay(alignment: .leading) { event.color.frame(width: Metrics.ruleWidth) }
         .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
         .contentShape(Rectangle())

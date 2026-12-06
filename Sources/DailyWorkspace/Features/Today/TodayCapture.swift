@@ -36,7 +36,7 @@ struct TodayCaptureState: Equatable {
     }
 }
 
-/// Capture without leaving Today: a native text field, an explicit destination and the view's one primary action.
+/// Capture without leaving Today: a prominent text entry, an explicit destination and a primary action.
 /// Quick Notes and Inbox open the exact-path review sheet first. A task goes to tasks.json, and Today's note is
 /// appended directly, as before.
 struct TodayCaptureSection: View {
@@ -49,20 +49,19 @@ struct TodayCaptureSection: View {
     var onCaptured: () -> Void = {}
 
     var body: some View {
-        TodaySection("Capture", wash: Wash.lilac.color) {
-            VStack(alignment: .leading, spacing: Space.s3) {
-                field
-                HStack(alignment: .center, spacing: Space.s3) {
-                    CaptureDestinationPicker(destination: $state.destination)
-                    Spacer(minLength: 0)
-                    Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
-                        .buttonStyle(.primary)
-                        .disabled(!state.canCapture)
-                }
-                statusLine
+        VStack(alignment: .leading, spacing: Space.s4) {
+            field
+            HStack(alignment: .center, spacing: Space.s3) {
+                CaptureDestinationPicker(destination: $state.destination)
+                Spacer(minLength: 0)
+                Button(state.requiresVaultReview ? "Review…" : "Capture", action: commit)
+                    .buttonStyle(.primary)
+                    .disabled(!state.canCapture)
             }
-            .padding(.top, Space.s1)
+            statusLine
         }
+        .padding(Space.s5)
+        .cardSurface(fill: Theme.surfaceRaised)
         .onChange(of: state.draft) { state.edited() }
         .sheet(isPresented: $showVaultReview) {
             VaultNoteReviewSheet(
@@ -80,8 +79,12 @@ struct TodayCaptureSection: View {
         TextField(
             state.destination.fieldLabel, text: $state.draft, prompt: Text(state.destination.fieldPrompt)
         )
-        .textFieldStyle(.roundedBorder)
+        .textFieldStyle(.plain)
         .controlSize(.large)
+        .textRole(.body, lineBox: false)
+        .padding(.horizontal, Space.s3)
+        .padding(.vertical, Space.s4)
+        .background(RoundedRectangle(cornerRadius: Radius.md).fill(Theme.surface))
         .focused($focused)
         .onSubmit(commit)
         .accessibilityLabel(state.destination.fieldLabel)

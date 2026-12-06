@@ -177,7 +177,7 @@ private struct QuickPanelContextChip: View {
     }
 }
 
-/// Live accessories at the right of the top bar: agents waiting, an answer streaming, and what is playing.
+/// Live accessories at the right of the top bar: agents waiting and an answer streaming.
 /// Each is shown only while it is true and opens its page.
 @MainActor
 struct QuickPanelStatsBar: View {
@@ -190,25 +190,6 @@ struct QuickPanelStatsBar: View {
     var body: some View {
         let waitingCount = controller.waitingCount
         HStack(spacing: 8) {
-            if let track = controller.music.status?.track, !track.name.isEmpty, route != .music {
-                accessoryButton(help: "Open Music") {
-                    if controller.aiPopup.isVisible { controller.toggleAIPopup() }
-                    controller.navigate(to: .music)
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "music.note")
-                            .panelIcon(.small)
-                            .foregroundStyle(Ink.cyan)
-                        Text(track.artist.isEmpty ? track.name : "\(track.name) — \(track.artist)")
-                            .panelText(.callout)
-                            .foregroundStyle(Ink.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    .frame(maxWidth: 200, alignment: .trailing)
-                }
-            }
-
             if controller.model?.assistant.isStreaming == true && !controller.aiPopup.isVisible {
                 accessoryButton(help: "Open AI Chat") {
                     controller.toggleAIPopup()

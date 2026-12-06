@@ -13,7 +13,6 @@ This file holds the commands and the rules every change keeps. Read the doc for 
 - [docs/DURABLE-AGENT.md](docs/DURABLE-AGENT.md): Assistant vault writes, memory, saved conversations and routines.
 - [docs/VAULT-COMMANDS.md](docs/VAULT-COMMANDS.md): the Assistant's slash commands and the vault tools behind them.
 - [docs/AGENT-SESSIONS.md](docs/AGENT-SESSIONS.md): agent sessions, usage and `agentctl`.
-- [docs/DECISIONS.md](docs/DECISIONS.md): the owner's dated decisions; search it before changing an area.
 
 ## Commands
 
@@ -69,10 +68,6 @@ Report the real exit status of `swift test`, not filtered output.
 **Working alongside other agents**
 - Run `git status` before starting. If another agent's changes are staged or in progress, don't edit the same files and don't commit their work.
 - Commit only when asked. Never sweep someone else's staged files into your commit.
-
-## Decisions log
-
-The owner's dated decisions are in [docs/DECISIONS.md](docs/DECISIONS.md). They override older rules here and in other docs. Before you start, search it for the feature, file or setting you are changing (`grep -n -i '<term>' docs/DECISIONS.md`). Add one dated line at the top of it per session for any decision a future agent would otherwise re-litigate.
 
 ## Luuna Project Onboarding
 

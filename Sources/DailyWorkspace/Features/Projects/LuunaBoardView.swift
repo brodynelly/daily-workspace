@@ -82,7 +82,7 @@ struct LuunaBoardView: View {
     }
 }
 
-/// One lane: a Playroom card on its own wash (left to right, so neighbouring stages never share a colour) with
+/// One lane with a stable colour marker (left to right, never a status) and
 /// its title, card count and description (tooltip), then its white cards, scrolling on their own. The colour marks
 /// the lane's place, never a status.
 struct LuunaBoardLaneView: View {
@@ -114,15 +114,17 @@ struct LuunaBoardLaneView: View {
         .padding(Space.s2)
         .frame(width: LuunaBoardView.laneWidth, alignment: .top)
         .frame(maxHeight: .infinity, alignment: .top)
-        .cardSurface(fill: wash.color, shadow: Metrics.shadowOffsetSmall)
-        .padding(.trailing, Metrics.shadowOffsetSmall)
-        .padding(.bottom, Metrics.shadowOffsetSmall)
+        .surface(Theme.surfaceMuted, edge: Theme.edge, radius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: "\(lane.column.title), \(Self.count(lane.cards.count))"))
     }
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            RoundedRectangle(cornerRadius: Radius.sm)
+                .fill(wash.color)
+                .frame(width: 4, height: 16)
+                .accessibilityHidden(true)
             Text(verbatim: lane.column.title)
                 .textRole(.sectionTitle, lineBox: false)
                 .foregroundStyle(Theme.ink)
@@ -157,7 +159,6 @@ struct LuunaBoardCardView: View {
     let ticket: LuunaTicketRecord?
 
     @EnvironmentObject private var luunaWork: LuunaWorkStore
-    @State private var hovered = false
 
     private var selected: Bool { card.ticketID != nil && card.ticketID == luunaWork.selectedTicketID }
 
@@ -196,17 +197,10 @@ struct LuunaBoardCardView: View {
             }
             .padding(Space.s3)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                PlaygroundCardShape(
-                    radius: Radius.md, fill: Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge,
-                    shadow: hovered || selected ? Metrics.sidebarRowShadow : Metrics.shadowOffsetSmall)
-            }
-            .padding(.trailing, Metrics.sidebarRowShadow)
-            .padding(.bottom, Metrics.sidebarRowShadow)
+            .surface(Theme.surfaceRaised, edge: selected ? Theme.accent : Theme.edge)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { hovered = $0 }
         .disabled(card.ticketID == nil)
         .help(card.ticketID.map { "Show ticket \($0)" } ?? card.title)
         .accessibilityAddTraits(selected ? .isSelected : [])

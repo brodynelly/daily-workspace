@@ -52,13 +52,13 @@ extension QuickPanelController {
                     ("Volume down", "volumeDown"), ("Volume up", "volumeUp"),
                 ]
             } else {
-                choices = QuickPanelRoute.allCases.map { ($0.title, "route:\($0.rawValue)") }
+                choices = QuickPanelRoute.visibleRoutes.map { ($0.title, "route:\($0.rawValue)") }
             }
         case "Shuffle":
             choices =
                 currentRoute == .music
                 ? [("Shuffle", "shuffle"), ("End Shuffle", "endShuffle")]
-                : QuickPanelRoute.allCases.map { ($0.title, "route:\($0.rawValue)") }
+                : QuickPanelRoute.visibleRoutes.map { ($0.title, "route:\($0.rawValue)") }
         case "View":
             choices = [
                 ("Find in panel", "find"), (zoomed ? "Unzoom" : "Zoom", "zoom"), ("Command palette…", "palette"),
@@ -66,7 +66,7 @@ extension QuickPanelController {
         case "Help":
             choices = [("Quick panel help", "help")]
         default:
-            choices = QuickPanelRoute.allCases.map { ($0.title, "route:\($0.rawValue)") }
+            choices = QuickPanelRoute.visibleRoutes.map { ($0.title, "route:\($0.rawValue)") }
         }
         return choices
     }
@@ -90,7 +90,7 @@ extension QuickPanelController {
             performPanelMusicMenu(action)
         default:
             guard action.hasPrefix("route:"),
-                let route = QuickPanelRoute(rawValue: String(action.dropFirst(6)))
+                let route = QuickPanelRoute(rawValue: String(action.dropFirst(6))), route != .music
             else { return }
             navigate(to: route)
         }

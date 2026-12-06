@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// A titled block of Today: a Playroom card on its wash with the heading (and optional trailing controls) on one
-/// line, then the content. Side by side, both cards of a row take the taller one's height (`TodayColumns`).
+/// A quiet block of Today's source-backed content, with a small colour marker beside its heading.
 struct TodaySection<Accessory: View, Content: View>: View {
     let title: String
-    /// The card's ground: one wash per section, so each keeps its colour as a landmark.
+    /// The heading marker's colour distinguishes sections without filling the reading column.
     var wash: Color
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var content: Content
@@ -20,8 +19,12 @@ struct TodaySection<Accessory: View, Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: .leading, spacing: Space.s3) {
             HStack(alignment: .center, spacing: Space.s2) {
+                RoundedRectangle(cornerRadius: Radius.xs)
+                    .fill(wash)
+                    .frame(width: 3, height: 18)
+                    .accessibilityHidden(true)
                 Text(title)
                     .textRole(.sectionTitle, lineBox: false)
                     .foregroundStyle(Theme.ink)
@@ -32,8 +35,8 @@ struct TodaySection<Accessory: View, Content: View>: View {
             .frame(minHeight: Metrics.controlMd)
             content
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .washCard(wash)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .washCard(Theme.surfaceRaised)
         .accessibilityElement(children: .contain)
     }
 }

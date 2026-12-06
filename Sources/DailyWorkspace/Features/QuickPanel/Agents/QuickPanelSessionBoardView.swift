@@ -46,7 +46,7 @@ struct QuickPanelSessionBoardView<Table: View>: View {
 
     private func board(_ data: QuickPanelSessionBoardData) -> some View {
         let statistics = data.statistics
-        return VStack(alignment: .leading, spacing: PascalMetrics.cardSpacing) {
+        return VStack(alignment: .leading, spacing: PascalMetrics.edgeInset) {
             QuickPanelBoardHeader(data: data)
                 .padding(.bottom, 2)
             QuickPanelBoardTiles(statistics: statistics, now: data.takenMs)
@@ -59,7 +59,8 @@ struct QuickPanelSessionBoardView<Table: View>: View {
             QuickPanelBoardDetails(data: data)
             table.frame(minHeight: min(tableHeight, 320))
         }
-        .padding(.trailing, 4)
+        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func activity(_ statistics: SessionStatistics) -> some View {

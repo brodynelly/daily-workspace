@@ -28,7 +28,8 @@ struct SnapshotScene {
 /// Writes `<screen>-<state>-<light|dark>-<width>.png` for every scene below at 1440×900 and 860×620 (or the
 /// scene's own `sizes`, such as the 760×620 minimum window).
 /// `DW_SNAPSHOT_FILTER=notes` renders only scenes whose name contains the text; `DW_SNAPSHOT_SCALE=2` draws
-/// at Retina density. To add a state, append a `SnapshotScene` to `scenes`.
+/// at Retina density. `DW_SNAPSHOT_DISPLAY_SIZE=1` renders at the current Mac display size.
+/// To add a state, append a `SnapshotScene` to `scenes`.
 @MainActor
 final class ScreenSnapshotTests: XCTestCase {
     static let scenes: [SnapshotScene] = [
@@ -97,6 +98,7 @@ final class ScreenSnapshotTests: XCTestCase {
             options: SnapshotOptions(remindersAuthorized: true, reminderEntries: SnapshotReminders.some)
         ) { $0.go(.reminders) },
         SnapshotScene(screen: "reminders", state: "notAllowed") { $0.go(.reminders) },
+        SnapshotScene(screen: "feed", state: "populated") { $0.go(.feed) },
         SnapshotScene(screen: "notes", state: "editor") { $0.openNote(SnapshotVault.longNotePath) },
         SnapshotScene(screen: "notes", state: "backlinks") { workspace in
             workspace.openNote(SnapshotVault.longNotePath)
@@ -282,7 +284,11 @@ final class ScreenSnapshotTests: XCTestCase {
             let workspace = try SnapshotWorkspace(options: scene.options, testCase: self)
             scene.prepare(workspace)
             for appearance in SnapshotAppearance.allCases {
-                for size in scene.sizes ?? SnapshotRenderer.sizes {
+                let sizes =
+                    environment["DW_SNAPSHOT_DISPLAY_SIZE"] == "1"
+                    ? [NSScreen.main?.frame.size ?? SnapshotRenderer.sizes[0]]
+                    : scene.sizes ?? SnapshotRenderer.sizes
+                for size in sizes {
                     let name = "\(scene.name)-\(appearance.rawValue)-\(Int(size.width))"
                     let window = scene.onboarding.map(workspace.onboardingWindow(at:)) ?? AnyView(workspace.mainWindow)
                     try renderer.render(window, name: name, appearance: appearance, size: size)

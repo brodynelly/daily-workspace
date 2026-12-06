@@ -40,12 +40,11 @@ struct RootsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
-                HStack(spacing: Space.s3) {
+                VStack(alignment: .leading, spacing: Space.s2) {
                     SearchField("Search intent", text: $query).frame(maxWidth: 280)
                     Text(Self.counts(view))
                         .textRole(.caption, lineBox: false)
                         .foregroundStyle(Theme.inkMuted)
-                    Spacer(minLength: 0)
                     PillTabs(options: KnowledgeLayout.allCases, selection: $layout, title: \.title)
                         .accessibilityLabel("Layout")
                 }
@@ -237,7 +236,8 @@ private struct ProposalCard: View {
                 .foregroundStyle(Theme.inkMuted)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .washCard(.butter, inset: Space.s3)
+        .padding(Space.s3)
+        .surface(Theme.surfaceRaised, edge: Theme.edge)
         .textSelection(.enabled)
     }
 

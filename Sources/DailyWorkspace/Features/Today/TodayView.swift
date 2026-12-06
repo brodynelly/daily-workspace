@@ -1,13 +1,10 @@
 import DailyCore
 import SwiftUI
 
-/// Today, the home: the date as the title with the day's counts beside it, then Playroom-coloured cards: the agenda
-/// beside what is due, today's note (rendered for reading) beside quick capture, the Luuna projects beside Mail,
-/// and the project blockers Luuna reports. Every row keeps its owner's status
-/// and source; an unreadable source is said, never shown as "nothing due".
+/// Today's reading column keeps capture close to the date and native source states beside the day's work.
 struct TodayView: View {
     var body: some View {
-        Page { TodayContent() }
+        Page(width: .reading) { TodayContent() }
             .screenTitle(AppSection.today.title)
             .screenToolbar()
     }
@@ -29,25 +26,21 @@ struct TodayContent: View {
     var body: some View {
         let day = model.today
         TodayHeader(title: Self.title(for: day), stats: stats(day: day)) { model.navigation.section = $0 }
-        TodayColumns {
-            TodayAgendaSection()
-            TodayDueSection(day: day)
-        }
-        .padding(.top, Space.s2)
-        TodayColumns {
-            TodayNotePanel(
-                location: hasVault ? TodayNoteLocation.current(in: model) : nil, vaultState: vaultSession.state,
-                revision: noteRevision)
-            TodayCaptureSection { noteRevision += 1 }
-        }
-        .padding(.top, Space.s2)
+            .padding(.top, Space.s8)
+        TodayCaptureSection { noteRevision += 1 }
+        TodayLink("Ask AI", accessibilityLabel: "Open Assistant") { model.navigation.section = .assistant }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.bottom, Space.s4)
+        TodayDueSection(day: day)
+        TodayNotePanel(
+            location: hasVault ? TodayNoteLocation.current(in: model) : nil, vaultState: vaultSession.state,
+            revision: noteRevision)
+        TodayAgendaSection()
         TodayColumns {
             TodayProjectsSection()
             TodayMailSection()
         }
-        .padding(.top, Space.s2)
         TodayBlockersSection()
-            .padding(.top, Space.s2)
             .task(id: day) { calendar.show(day: Date()) }
     }
 

@@ -49,8 +49,6 @@ final class QuickPanelSnapshotTests: XCTestCase {
             stage.go(.board)
         },
         PanelScene(name: "monitor") { $0.showMonitor() },
-        // Music is never automated from tests, so its library stays unread.
-        PanelScene(name: "music") { $0.go(.music) },
         PanelScene(name: "calendar") { $0.go(.calendar) },
         PanelScene(name: "system") { $0.go(.system) },
         PanelScene(name: "palette") { $0.controller.toggleCommandPalette() },

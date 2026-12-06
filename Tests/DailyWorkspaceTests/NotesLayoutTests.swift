@@ -67,6 +67,13 @@ final class NotesLayoutTests: XCTestCase {
         XCTAssertTrue(NotesLayout.showsBrowser(pageWidth: 0, choice: nil, searching: false, previewShown: true))
     }
 
+    func testNarrowPreviewUsesOnePane() {
+        XCTAssertFalse(NotesLayout.showsSplitPreview(pageWidth: 700, browserShown: false))
+        XCTAssertTrue(NotesLayout.showsSplitPreview(pageWidth: 720, browserShown: false))
+        XCTAssertFalse(NotesLayout.showsSplitPreview(pageWidth: 860, browserShown: true))
+        XCTAssertTrue(NotesLayout.showsSplitPreview(pageWidth: 960, browserShown: true))
+    }
+
     func testSelectionFollowsTheOpenNoteAndKeepsTheChosenRow() {
         let today = NoteBrowserItem(section: .today, path: "03-daily/2026-11-26.md")
         let recent = NoteBrowserItem(section: .recent, path: "notes/a.md")

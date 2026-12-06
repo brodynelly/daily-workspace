@@ -21,11 +21,19 @@ struct AssistantTranscript: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: compact ? Space.s5 : Space.s6) {
                     if assistant.turns.isEmpty, !assistant.isStreaming {
-                        EmptyState(
-                            "No questions yet",
-                            description:
-                                "Ask about a project, what is due, or a note. Each answer lists what it read.",
-                            systemImage: "text.bubble")
+                        if compact {
+                            EmptyState(
+                                "No questions yet",
+                                description:
+                                    "Ask about a project, what is due, or a note. Each answer lists what it read.",
+                                systemImage: "text.bubble")
+                        } else {
+                            Text("Ask about your day")
+                                .textRole(.pageTitle)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, Space.s12)
+                                .accessibilityAddTraits(.isHeader)
+                        }
                         AssistantSuggestions(compact: compact)
                     }
                     ForEach(assistant.turns) { turn in
@@ -94,7 +102,7 @@ struct AssistantTurnView: View {
     }
 }
 
-/// The question as asked: a Playroom bubble in the Assistant's wash on the trailing side, the time under it.
+/// The question as asked, on the trailing side with its time below.
 struct AssistantQuestion: View {
     let text: String
     var askedAt: Date?
@@ -112,12 +120,8 @@ struct AssistantQuestion: View {
                     .padding(.horizontal, Space.s3)
                     .padding(.vertical, Space.s2)
                     .background {
-                        PlaygroundCardShape(
-                            radius: Self.bubbleRadius, fill: AppSection.assistant.wash.color,
-                            shadow: Metrics.shadowOffsetSmall)
+                        PlaygroundCardShape(radius: Self.bubbleRadius, fill: Theme.surfaceMuted, shadow: 0)
                     }
-                    .padding(.trailing, Metrics.shadowOffsetSmall)
-                    .padding(.bottom, Metrics.shadowOffsetSmall)
                 if let askedAt {
                     Text(askedAt, format: .dateTime.hour().minute())
                         .textRole(.caption, lineBox: false)

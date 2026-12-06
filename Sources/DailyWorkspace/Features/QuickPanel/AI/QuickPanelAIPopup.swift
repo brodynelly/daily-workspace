@@ -133,7 +133,7 @@ extension QuickPanelController {
             },
         ]
         // ⌘K is still the way to the other panel views from the AI page.
-        actions += QuickPanelRoute.allCases.map { route in
+        actions += QuickPanelRoute.visibleRoutes.map { route in
             QuickPanelAIAction(
                 id: "route:\(route.rawValue)", title: "Go to \(route.title)", symbol: route.symbol
             ) { [weak self] in

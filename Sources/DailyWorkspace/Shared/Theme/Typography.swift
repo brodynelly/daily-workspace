@@ -2,11 +2,7 @@ import AppKit
 import CoreText
 import SwiftUI
 
-/// The main window's type roles in the Playground faces: Bricolage Grotesque for titles and counts (`display`),
-/// DM Sans for text (`text`) and DM Mono for identities (`mono`), all bundled under `Resources/Fonts` (SIL OFL 1.1).
-/// Where a face is not registered (`swift run`, most tests) the role falls back to the system font at the same
-/// size and weight, so layout never depends on the bundle. Variable faces take their optical size from the role's
-/// size, as the web mockup does.
+/// The main window's type roles use Apple's system face for reading and its monospaced system face for identities.
 enum TextRole: CaseIterable {
     /// 26 / 30 extra bold, display. An in-content title, only where it adds information the window title lacks
     /// (Today's greeting, a selected record's name). The screen's name belongs in the window title.
@@ -66,8 +62,8 @@ enum TextRole: CaseIterable {
 
     var weight: Font.Weight {
         switch self {
-        case .pageTitle, .metric, .wordmark: return .heavy
-        case .sectionTitle, .overline: return .bold
+        case .pageTitle, .metric, .wordmark, .sectionTitle: return .semibold
+        case .overline: return .bold
         case .bodyStrong, .label: return .semibold
         case .body, .bodySmall, .caption, .mono, .monoCaption: return .regular
         }
@@ -75,7 +71,7 @@ enum TextRole: CaseIterable {
 
     var family: Family {
         switch self {
-        case .pageTitle, .sectionTitle, .metric, .wordmark: return .display
+        case .pageTitle, .sectionTitle, .metric, .wordmark: return .text
         case .mono, .monoCaption: return .mono
         default: return .text
         }
@@ -99,7 +95,7 @@ enum TextRole: CaseIterable {
             return (role, Resolved(font: Font(nsFont as CTFont), leading: max(0, role.lineHeightPoints - natural)))
         })
 
-    private func makeNSFont() -> NSFont {
+    func makeNSFont() -> NSFont {
         let nsWeight: NSFont.Weight
         switch weight {
         case .heavy: nsWeight = .heavy
@@ -108,68 +104,11 @@ enum TextRole: CaseIterable {
         case .medium: nsWeight = .medium
         default: nsWeight = .regular
         }
-        if let bundled = PlaygroundFonts.font(family, size: size, weight: nsWeight) { return bundled }
         switch family {
         case .display, .text: return .systemFont(ofSize: size, weight: nsWeight)
         case .mono: return .monospacedSystemFont(ofSize: size, weight: nsWeight)
         }
     }
-}
-
-/// The bundled Playground faces, looked up by family. Returns nil when a face is not registered for the process,
-/// so the caller can fall back to the system font.
-enum PlaygroundFonts {
-    static func familyName(_ family: TextRole.Family) -> String {
-        switch family {
-        case .display: return "Bricolage Grotesque"
-        case .text: return "DM Sans"
-        case .mono: return "DM Mono"
-        }
-    }
-
-    /// The face at this size and weight: a variable face gets its `wght` axis from the weight and its `opsz` axis
-    /// from the size (each clamped to the axis); a static face (DM Mono) is matched by weight.
-    static func font(_ family: TextRole.Family, size: CGFloat, weight: NSFont.Weight) -> NSFont? {
-        let name = familyName(family)
-        let descriptor = NSFontDescriptor(fontAttributes: [
-            .family: name, .traits: [NSFontDescriptor.TraitKey.weight: weight],
-        ])
-        guard let font = NSFont(descriptor: descriptor, size: size), font.familyName == name else { return nil }
-        let axes = (CTFontCopyVariationAxes(font) as? [[String: Any]]) ?? []
-        guard !axes.isEmpty else { return font }
-        var variation: [NSNumber: NSNumber] = [:]
-        for axis in axes {
-            guard let id = axis[kCTFontVariationAxisIdentifierKey as String] as? Int,
-                let low = axis[kCTFontVariationAxisMinimumValueKey as String] as? Double,
-                let high = axis[kCTFontVariationAxisMaximumValueKey as String] as? Double
-            else { continue }
-            let value: Double
-            switch id {
-            case weightAxis: value = cssWeight(weight)
-            case opticalSizeAxis: value = Double(size)
-            default: continue
-            }
-            variation[NSNumber(value: id)] = NSNumber(value: min(max(value, low), high))
-        }
-        let varied = font.fontDescriptor.addingAttributes([
-            NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): variation
-        ])
-        return NSFont(descriptor: varied, size: size) ?? font
-    }
-
-    /// The CSS weight (100…900) for an AppKit weight.
-    static func cssWeight(_ weight: NSFont.Weight) -> Double {
-        switch weight {
-        case .heavy, .black: return 800
-        case .bold: return 700
-        case .semibold: return 600
-        case .medium: return 500
-        default: return 400
-        }
-    }
-
-    private static let weightAxis = 0x7767_6874  // 'wght'
-    private static let opticalSizeAxis = 0x6F70_737A  // 'opsz'
 }
 
 /// Applies a type role: font and line height (half the extra leading above and below the box). Colour stays

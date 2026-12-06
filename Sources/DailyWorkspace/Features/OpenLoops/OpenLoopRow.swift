@@ -39,24 +39,25 @@ struct OpenLoopRow: View {
             leading
                 .frame(width: Self.leadingColumn)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
-            VStack(alignment: .leading, spacing: Space.sHalf) {
+            VStack(alignment: .leading, spacing: Space.s1) {
                 Text(verbatim: loop.title)
                     .textRole(.body, lineBox: false)
                     .foregroundStyle(loop.isDoneInSource ? Theme.inkMuted : Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 if !meta.isEmpty || linkedNote != nil { metaLine }
+                HStack(spacing: Space.s2) {
+                    Text(loop.authority.ownerName)
+                        .textRole(.caption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                    if !loop.nativeStatus.isEmpty {
+                        StatusBadge(loop.nativeStatus, tone: LoopTone.tone(for: loop))
+                    }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if hovered, !rowActions.isEmpty { hoverActions }
-            Text(loop.authority.ownerName)
-                .textRole(.caption, lineBox: false)
-                .foregroundStyle(Theme.inkMuted)
-                .fixedSize()
-            if !loop.nativeStatus.isEmpty {
-                StatusBadge(loop.nativeStatus, tone: LoopTone.tone(for: loop))
-            }
         }
-        .padding(.vertical, Space.s1)
+        .padding(.vertical, Space.s2)
         .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .accessibilityElement(children: .contain)

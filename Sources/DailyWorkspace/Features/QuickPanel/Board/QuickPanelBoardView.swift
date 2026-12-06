@@ -27,7 +27,7 @@ struct QuickPanelBoardView: View {
             let layout = LaneLayout(
                 available: geometry.size.width - detailWidth - (detail ? 12 : 0),
                 count: value?.columns.count ?? 0, cursor: board.cursor.lane, remembered: firstLane)
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: PascalMetrics.edgeInset) {
                 header(layout)
                 QuickPanelBoardChangeLine(controller: controller, board: board)
                 if let value {
@@ -102,26 +102,29 @@ struct QuickPanelBoardView: View {
     }
 
     private func header(_ layout: LaneLayout) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(projectName ?? "No Luuna project")
-                .panelText(.title)
-                .foregroundStyle(Ink.title)
-                .layoutPriority(1)
-            if let id = projects.selectedLuuna?.projectID {
-                Text(verbatim: id)
-                    .panelText(.codeSmall)
-                    .foregroundStyle(Ink.tertiary)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: PascalMetrics.rowSpacing) {
+                Text(projectName ?? "No Luuna project")
+                    .panelText(.title)
+                    .foregroundStyle(Ink.title)
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
+                if layout.overflows {
+                    lanePager(layout)
+                }
             }
-            Spacer(minLength: 8)
-            Text(Self.observedText(work.board, origin: luuna.origin, readOnly: controller.boardReadOnlyReason))
-                .panelText(.callout)
-                .foregroundStyle(work.board.isShowingRetainedValue ? Ink.gold : Ink.tertiary)
-            if layout.overflows {
-                lanePager(layout)
+            HStack(spacing: PascalMetrics.rowSpacing) {
+                if let id = projects.selectedLuuna?.projectID {
+                    Text(verbatim: id)
+                        .panelText(.codeSmall)
+                        .foregroundStyle(Ink.tertiary)
+                }
+                Text(Self.observedText(work.board, origin: luuna.origin, readOnly: controller.boardReadOnlyReason))
+                    .panelText(.callout)
+                    .foregroundStyle(work.board.isShowingRetainedValue ? Ink.gold : Ink.tertiary)
             }
         }
-        .lineLimit(1)
-        .truncationMode(.middle)
+        .lineLimit(1).truncationMode(.middle)
     }
 
     /// The ticket detail's share of the row beside the lanes.

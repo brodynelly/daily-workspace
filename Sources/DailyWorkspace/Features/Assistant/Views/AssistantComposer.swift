@@ -35,14 +35,12 @@ struct AssistantComposer: View {
                 editor
                 controls(submitShortcut)
             }
-            // A Playground card: ink outline (the focus ring while typing) and a small hard shadow.
+            // The focus edge is the only emphasis around the composer.
             .background {
                 PlaygroundCardShape(
                     radius: Self.fieldRadius, fill: assistant.isStreaming ? Theme.surfaceDisabled : Theme.field,
-                    edge: focused ? Theme.focusRing : Theme.edge, shadow: Metrics.shadowOffsetSmall)
+                    edge: focused ? Theme.focusRing : Theme.edge, shadow: 0)
             }
-            .padding(.trailing, Metrics.shadowOffsetSmall)
-            .padding(.bottom, Metrics.shadowOffsetSmall)
             if let command = AssistantCommand.parse(text)?.command {
                 Text("\(command.usage): \(command.summary)")
                     .textRole(.caption, lineBox: false)

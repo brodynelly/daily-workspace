@@ -191,7 +191,7 @@ extension QuickPanelController {
         case "panel.help": showHelp()
         case "panel.contextMenu": showMenu("Context")
         default:
-            guard let route = QuickPanelRoute(rawValue: String(id.dropFirst("panel.".count))) else {
+            guard let route = QuickPanelRoute(rawValue: String(id.dropFirst("panel.".count))), route != .music else {
                 return false
             }
             navigate(to: route)

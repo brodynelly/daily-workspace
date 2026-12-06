@@ -1,7 +1,7 @@
 # UI research and improvements
 
 Date: 2026-11-26. Status: the first set is implemented on `main`'s working tree (uncommitted); the rest is
-proposed. Builds on the native UI overhaul; every meaning rule in its 2026-11-26 entry in [DECISIONS.md](../DECISIONS.md) still holds.
+proposed. Builds on the native UI overhaul while preserving source and status meanings.
 
 ## How the screens were reviewed
 

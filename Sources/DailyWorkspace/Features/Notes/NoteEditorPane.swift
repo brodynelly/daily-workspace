@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// The open note. The editor is the page: it fills the width and height, its text in a centred readable column
-/// (`ReadableColumn`), with the preview beside it when shown. Above it, the conflict banner or a status message, and
+/// (`ReadableColumn`), with the preview beside it when room allows. Above it, the conflict banner or a status message, and
 /// why a note opens read-only; below it, a quiet status bar with the note's whole vault-relative path, its length
 /// and its save status.
 struct NoteEditorPane: View {
+    let splitPreview: Bool
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var document: NoteDocument
@@ -25,16 +26,18 @@ struct NoteEditorPane: View {
             // An HStack, not an HSplitView: a split view at the top edge is extended under the toolbar, which would
             // hide the note's first lines behind it.
             HStack(spacing: 0) {
-                MarkdownEditor(
-                    text: Binding(get: { document.text }, set: { document.userEdited($0) }),
-                    documentID: document.url,
-                    isEditable: !document.isReadOnly,
-                    preset: preferences.caretPreset,
-                    reduceMotion: model.systemReduceMotion
-                )
-                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                if !preferences.showNotePreview || splitPreview {
+                    MarkdownEditor(
+                        text: Binding(get: { document.text }, set: { document.userEdited($0) }),
+                        documentID: document.url,
+                        isEditable: !document.isReadOnly,
+                        preset: preferences.caretPreset,
+                        reduceMotion: model.systemReduceMotion
+                    )
+                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+                }
                 if preferences.showNotePreview {
-                    Divider()
+                    if splitPreview { Divider() }
                     NotePreviewView(text: document.text)
                         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -98,8 +101,8 @@ struct NoteStatusBar: View {
         }
         .textRole(.caption, lineBox: false)
         .foregroundStyle(Theme.inkMuted)
-        .padding(.horizontal, Space.s3)
-        .padding(.vertical, Space.s1Half)
+        .padding(.horizontal, Space.s4)
+        .padding(.vertical, Space.s2)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

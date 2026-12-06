@@ -63,7 +63,7 @@ struct FeedView: View {
     private static let pageSize = 12
 
     var body: some View {
-        Page {
+        Page(width: .reading) {
             feedback
             FeedCatchUpPanel(changes: model.vaultChanges)
             stories
@@ -127,14 +127,14 @@ struct FeedView: View {
                 Button("Mark all read") { feed.markAllRead(all.map(\.entry)) }.buttonStyle(.text)
             }
         } content: {
-            ChipFlow(spacing: Space.s3) {
+            ChipFlow(spacing: Space.s4) {
                 PillTabs(options: FeedFilter.allCases, selection: $filter, title: \.title, help: \.help)
                 Toggle(isOn: $unreadOnly) { Text("Unread only") }.toggleStyle(.quiet).disabled(filter == .saved)
             }
             if shown.isEmpty {
-                emptyStories.washCard(.sky)
+                emptyStories.washCard(Theme.surfaceRaised)
             } else {
-                LazyVGrid(columns: KnowledgeLayout.columns, alignment: .leading, spacing: Space.s3) {
+                LazyVStack(alignment: .leading, spacing: Space.s3) {
                     ForEach(shown) { item in
                         FeedRow(item: item, sourceTitle: feed.source(for: item.entry)?.title, ask: ask)
                     }

@@ -1,3 +1,4 @@
+import AppKit
 import DailyCore
 import XCTest
 
@@ -174,14 +175,15 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertNotNil(binding?.menuShortcut, "View › Hide Sidebar carries it, so it works in text views too")
     }
 
-    /// Where the Playground faces are not registered (`swift run`, most tests), every role still resolves to a
-    /// font at its own size, so layout never depends on the bundle.
-    func testTypeRolesResolveWithOrWithoutTheBundledFaces() {
+    func testTypeRolesUseAppleSystemFaces() {
         for role in TextRole.allCases {
-            if let face = PlaygroundFonts.font(role.family, size: role.size, weight: .regular) {
-                XCTAssertEqual(face.pointSize, role.size, accuracy: 0.01, "\(role)")
-                XCTAssertEqual(face.familyName, PlaygroundFonts.familyName(role.family), "\(role)")
-            }
+            let face = role.makeNSFont()
+            let system =
+                role.family == .mono
+                ? NSFont.monospacedSystemFont(ofSize: role.size, weight: .regular)
+                : NSFont.systemFont(ofSize: role.size)
+            XCTAssertEqual(face.pointSize, role.size, accuracy: 0.01, "\(role)")
+            XCTAssertEqual(face.familyName, system.familyName, "\(role)")
             XCTAssertGreaterThanOrEqual(role.leading, 0, "\(role)")
         }
     }

@@ -93,7 +93,7 @@ struct NotesPage: View {
         // inspector is open, so it can always be closed the way it was opened.
         if vaultAvailable, noteOpen {
             Toggle(isOn: $preferences.showNotePreview) { Label("Preview", systemImage: "eye") }
-                .help("Show or hide a live Markdown preview beside the note")
+                .help("Show or hide a live Markdown preview")
         }
         if vaultAvailable, noteOpen || navigation.screenInspector == .backlinks {
             Toggle(isOn: navigation.inspectorToggle(.backlinks)) { Label("Backlinks", systemImage: "link") }
@@ -123,7 +123,8 @@ struct NotesPage: View {
         if document.url == nil {
             noNoteOpen
         } else {
-            NoteEditorPane()
+            NoteEditorPane(
+                splitPreview: NotesLayout.showsSplitPreview(pageWidth: pageWidth, browserShown: showsBrowser))
         }
     }
 
@@ -141,8 +142,9 @@ struct NotesPage: View {
                     .help(openTodayHelp)
             }
         }
-        .frame(maxWidth: Metrics.contentMaxWidth, alignment: .leading)
+        .frame(maxWidth: Metrics.readingWidth, alignment: .leading)
         .padding(Metrics.pagePadding)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 }
 

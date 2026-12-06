@@ -65,7 +65,7 @@ struct Tag: View {
     }
 }
 
-/// A key cap: the key glyphs in 11 pt DM Mono on the raised fill, a control outline with a 2 pt hard shadow under
+/// A key cap: the key glyphs in the 11 pt monospaced system face on the raised fill, a control outline with a 2 pt hard shadow under
 /// it, and the small radius.
 struct Kbd: View {
     let keys: String

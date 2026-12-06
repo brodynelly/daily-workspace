@@ -53,7 +53,7 @@ final class QuickPanelCommandPalette: ObservableObject {
 
 extension QuickPanelController {
     var paletteItems: [QuickPanelPaletteItem] {
-        var items = QuickPanelRoute.allCases.map { route in
+        var items = QuickPanelRoute.visibleRoutes.map { route in
             QuickPanelPaletteItem(
                 id: "route:\(route.rawValue)", title: route.title, symbol: route.symbol,
                 keys: Self.vimNumberRoutes.first { $0.value == route }.map { String($0.key) } ?? "", group: "Go to"

@@ -93,7 +93,7 @@ struct Breadcrumbs: View {
     }
 }
 
-/// The content column of one screen, inside the detail column: the page padding, then the blocks 20 pt apart.
+/// The content column of one screen, inside the detail column: the page padding, then the blocks 24 pt apart.
 ///
 /// - `regular` (the default): a centred column up to `Metrics.contentMaxWidth`. Dashboards and forms (Today,
 ///   Open Loops, Settings).
@@ -128,7 +128,7 @@ struct Page<Content: View>: View {
     /// Both width bounds are always given, so the column is never wider than offered (content that reports a
     /// larger width, such as an editor, is laid out to the column instead of pushing it off-centre).
     private var column: some View {
-        VStack(alignment: .leading, spacing: Space.s5) { content }
+        VStack(alignment: .leading, spacing: Space.s6) { content }
             .frame(
                 minWidth: 0, maxWidth: maxWidth, minHeight: scrolls ? nil : 0, maxHeight: scrolls ? nil : .infinity,
                 alignment: .topLeading

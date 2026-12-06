@@ -58,7 +58,7 @@ enum CalendarAccess {
 }
 
 /// A compact bar across the top of the Calendar screen while access is not allowed: the access tone's mark, one
-/// sentence (what is missing), and the one control that fixes it, on a butter Playroom card above the week.
+/// sentence (what is missing), and the one control that fixes it above the week.
 struct CalendarAccessBanner: View {
     let banner: CalendarAccess.Banner
     let request: () async -> Void
@@ -80,7 +80,7 @@ struct CalendarAccessBanner: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: Metrics.controlLg)
-        .washCard(.butter, inset: Space.s3)
+        .cardContainer(inset: Space.s3)
         .padding(.horizontal, Space.s4)
         .padding(.top, Space.s3)
         .accessibilityElement(children: .contain)

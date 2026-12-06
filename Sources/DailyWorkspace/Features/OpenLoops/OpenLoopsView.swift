@@ -57,7 +57,7 @@ struct OpenLoopsView: View {
 
     var body: some View {
         let sections = OpenLoopsSections(filter.apply(to: shown))
-        Page(scrolls: false) {
+        Page(width: .reading, scrolls: false) {
             if let composer {
                 LoopComposer(owner: composer) { self.composer = nil }
             }
@@ -77,7 +77,8 @@ struct OpenLoopsView: View {
                     actions: rowActions, lookUp: { id in loops.loops.first { $0.id == id } },
                     selection: $selection, showsUnreadMail: $showsUnreadMail, expandedGroups: $expandedGroups
                 )
-                .cardContainer(fill: screen.wash.color)
+                .cardContainer(fill: Theme.surfaceRaised)
+                .padding(.top, Space.s2)
                 .confirmationDialog(
                     "Complete “\(completing?.title ?? "")” in Apple Reminders?",
                     isPresented: Binding(get: { completing != nil }, set: { if !$0 { completing = nil } })
@@ -234,6 +235,10 @@ struct OpenLoopsView: View {
     private var nothingNeedsYou: String {
         unreadSources.isEmpty ? "Nothing needs you." : "Nothing open in the sources that were read."
     }
+
+    static func unreadableEmptyTitle(unreadSourceCount: Int, sourceCount: Int) -> String {
+        unreadSourceCount == sourceCount ? "Sources not read" : "No items from sources that were read"
+    }
 }
 
 // MARK: Feedback from the app's own stores
@@ -266,6 +271,9 @@ extension OpenLoopsView {
     }
 
     private var mailTriageBar: some View {
+        guard everyMailSourceReadInFull else {
+            return MailTriageBar(filter: $filter, counts: [:])
+        }
         var unsplit = filter
         unsplit.mailSplit = .all
         let mail = loops.loops.filter { authorities.contains($0.authority) }
@@ -303,6 +311,11 @@ extension OpenLoopsView {
                     Button(fix.title) { perform(fix) }.buttonStyle(.secondary)
                 }
             }
+        } else if !unreadSources.isEmpty {
+            EmptyState(
+                Self.unreadableEmptyTitle(unreadSourceCount: unreadSources.count, sourceCount: authorities.count),
+                description: "Check the source states above for what is available.", systemImage: screen.symbol,
+                tone: .attention)
         } else if screen == .mail, everyMailSourceReadInFull, filter.isDefault, filter.query.isEmpty,
             filter.mailSplit == .all
         {

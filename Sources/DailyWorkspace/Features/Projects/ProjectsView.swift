@@ -26,13 +26,8 @@ enum ProjectTab: String, CaseIterable, Identifiable {
     }
 }
 
-/// Projects: the Luuna runtime's projects (`lu projects --json`) beside the selected project's Board, Expertise,
-/// Prompts and Roots, all read-only. A project's vault hub, where you left off, repositories and runtime facts are
-/// in the window inspector's Notes & context (toolbar toggle), shown when an association links a hub. The app
-/// changes only its own associations.json, when a project note is linked or unlinked.
-///
-/// The window title is the selected project. When the window is too narrow for both columns, the list folds away
-/// while a project is shown and a toolbar toggle brings it back (`ProjectsLayout`).
+/// Luuna projects beside Board, Expertise, Prompts and Roots. Linked vault context lives in the inspector.
+/// At narrow widths the project list folds away; the toolbar toggle brings it back.
 struct ProjectsView: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var navigation: AppNavigation
@@ -173,7 +168,7 @@ struct ProjectsView: View {
         }
     }
 
-    /// The runtime could not be read: never shown as "no projects".
+    /// An unreadable runtime cannot be shown as an empty project list.
     @ViewBuilder private var notConnected: some View {
         let status = LuunaStatusWords.connection(luuna)
         if luuna.connectionState == .unavailable(.notChecked) && luuna.hasToken {
@@ -203,9 +198,7 @@ struct ProjectsView: View {
     }
 }
 
-/// Whether the project list shows beside the detail. Both fit from `listWidth + detailMinWidth` of room. Below
-/// that, the list shows only while nothing is selected or the person asked for it with the toolbar toggle, so
-/// the detail keeps the whole width at 860 and 760 pt windows.
+/// Fold the list below the combined list and detail width, while preserving the toolbar toggle.
 struct ProjectsLayout: Equatable {
     static let listWidth: CGFloat = Metrics.sidebarWidth
     static let detailMinWidth: CGFloat = 440
@@ -222,8 +215,7 @@ struct ProjectsLayout: Equatable {
     var offersListToggle: Bool { !listFits && hasSelection }
 }
 
-/// The list column: a filter field, the runtime's projects as colourful cards by name (the id in the tooltip and
-/// accessibility value, and below the name when it differs), and the connection's state at its foot.
+/// Filtered projects with their runtime connection state at the foot.
 struct LuunaProjectList: View {
     @Binding var query: String
     @EnvironmentObject private var projects: ProjectsStore
@@ -250,12 +242,11 @@ struct LuunaProjectList: View {
         }
     }
 
-    /// The projects as Playroom cards, each on its own wash (the same colour as on Today), the selected one lifted
-    /// with the accent outline. Up and Down move the selection while the list has focus.
+    /// Up and Down move the selection while the list has focus.
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Space.s2) {
+                LazyVStack(alignment: .leading, spacing: Space.s1) {
                     ForEach(shown) { record in
                         LuunaProjectCard(
                             record: record,
@@ -342,7 +333,7 @@ enum ProjectList {
     }
 }
 
-/// The selected Luuna project: Playroom pill tabs over Board, Expertise, Prompts and Roots. A project note
+/// The selected Luuna project: tabs over Board, Expertise, Prompts and Roots. A project note
 /// selected without a Luuna project (from Feed) shows its Notes & context instead.
 struct LuunaProjectDetail: View {
     @EnvironmentObject private var navigation: AppNavigation
@@ -352,12 +343,24 @@ struct LuunaProjectDetail: View {
     var body: some View {
         if let binding = projects.selectedLuuna {
             VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: Space.s1) {
+                    Text(luuna.projects.value?.first { $0.id == binding.projectID }?.name ?? binding.projectID)
+                        .textRole(.pageTitle, lineBox: false)
+                        .foregroundStyle(Theme.ink)
+                    Text("Luuna · \(binding.projectID)")
+                        .textRole(.monoCaption, lineBox: false)
+                        .foregroundStyle(Theme.inkMuted)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Space.s5)
+                .padding(.top, Space.s5)
+                .padding(.bottom, Space.s2)
                 PillTabs(
                     options: ProjectTab.allCases, selection: $navigation.projectTab, title: \.title, help: \.help
                 )
                 .accessibilityLabel("View")
-                .padding(.horizontal, Space.s4)
-                .padding(.vertical, Space.s3)
+                .padding(.horizontal, Space.s5)
+                .padding(.vertical, Space.s2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if binding.origin != luuna.origin {
                     Page(width: .fill) {

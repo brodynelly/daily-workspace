@@ -26,14 +26,14 @@ struct CalendarView: View {
                 HStack(spacing: 0) {
                     VStack(alignment: .leading, spacing: 0) {
                         monthHeader(inlineMonth: inlineMonth)
-                        // The week on a Playground card, clipped inside its outline.
+                        // Keep the week inside the shared card outline.
                         weekGrid
                             .clipShape(
                                 RoundedRectangle(cornerRadius: Radius.lg - Metrics.edgeWidth, style: .continuous)
                             )
                             .cardContainer(inset: Metrics.edgeWidth)
-                            .padding(.horizontal, Space.s4)
-                            .padding(.bottom, Space.s3)
+                            .padding(.horizontal, Space.s5)
+                            .padding(.bottom, Space.s4)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     if inlineMonth {

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Playroom tabs: a row of outlined pills, the chosen one filled cobalt with white text and lifted on a small hard
-/// shadow. For a screen's own views (Projects' Board, Expertise, Prompts, Roots; Cards and Graph). Left and Right
+/// Compact tabs for a screen's own views (Projects' Board, Expertise, Prompts, Roots; Cards and Graph). Left and Right
 /// move between them while the row has focus; each pill is a button with the selected trait.
 struct PillTabs<Value: Hashable>: View {
     let options: [Value]
@@ -17,8 +16,6 @@ struct PillTabs<Value: Hashable>: View {
                 pill(option)
             }
         }
-        .padding(.trailing, Metrics.shadowOffsetSmall)
-        .padding(.bottom, Metrics.shadowOffsetSmall)
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -43,16 +40,14 @@ struct PillTabs<Value: Hashable>: View {
                 .padding(.horizontal, Space.s3)
                 .frame(minHeight: Metrics.controlMd)
                 .background {
-                    ZStack {
-                        if chosen {
-                            Capsule(style: .continuous).fill(Theme.edge)
-                                .offset(x: Metrics.shadowOffsetSmall, y: Metrics.shadowOffsetSmall)
+                    Capsule(style: .continuous)
+                        .fill(chosen ? Theme.accent : Theme.surfaceRaised)
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .strokeBorder(
+                                    chosen && focused ? Theme.focusRing : Theme.controlEdge,
+                                    lineWidth: Metrics.edgeWidth)
                         }
-                        Capsule(style: .continuous).fill(chosen ? Wash.cobalt : Theme.surfaceRaised)
-                        Capsule(style: .continuous)
-                            .strokeBorder(
-                                chosen && focused ? Theme.focusRing : Theme.edge, lineWidth: Metrics.edgeWidth)
-                    }
                 }
                 .contentShape(Capsule())
         }

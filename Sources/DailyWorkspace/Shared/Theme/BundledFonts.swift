@@ -1,9 +1,8 @@
 import AppKit
 import CoreText
 
-/// Bundled fonts: the main window's Playground faces (Bricolage Grotesque, DM Sans, DM Mono; SIL OFL 1.1, see
-/// `TextRole`), Outfit (SIL OFL 1.1) as a choosable Quick Panel font and optional VGA
-/// (CC BY-SA 4.0).
+/// Bundled faces support the Quick Panel's optional font selection and VGA mode.
+/// The main window uses Apple system fonts through `TextRole`.
 /// The .app carries `Contents/Resources/Fonts` (Info.plist `ATSApplicationFontsPath`), and launch also
 /// registers that folder for the process. Under `swift run` and in tests the folder is absent, silently.
 enum BundledFonts {

@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// The app's push buttons:
-/// - `secondary` (the default): a Playground push button, the raised fill inside a 2 pt control outline on a
-///   2 pt hard shadow.
-/// - `primary`: the same button in the yellow highlight with ink on it. At most one per view: yellow means you act.
+/// - `secondary` (the default): a raised fill inside a hairline control outline.
+/// - `primary`: the same button in the indigo action color with contrasting ink. At most one per view.
 /// - `danger`: the same button in the danger role, for destructive confirmations.
 /// - `quiet`: borderless until hovered (inline and inspector actions), drawn by AppKit.
 /// - `text`: a borderless button in the accent text colour (inline links such as "Open note"), drawn by AppKit.
-/// Pressed, a push button drops onto its shadow; disabled, it loses the shadow and takes the disabled ground and
+/// Pressed, a push button takes its pressed state; disabled, it takes the disabled ground and
 /// ink, never opacity. The size comes from the environment like any native control: write `.controlSize(.small)`
 /// on the button or on a whole row, form or panel. `.workspace(_, size:)` fixes one button's size instead
 /// (`small`, `medium` = regular, `large`), overriding the environment.
@@ -134,7 +133,7 @@ private struct PlaygroundPushButton: View {
 extension PrimitiveButtonStyle where Self == WorkspaceButtonStyle {
     /// The default button: a Playground push button.
     static var secondary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .secondary) }
-    /// The one primary action of a view: the yellow highlight.
+    /// The one primary action of a view.
     static var primary: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .primary) }
     /// Borderless.
     static var quiet: WorkspaceButtonStyle { WorkspaceButtonStyle(variant: .quiet) }

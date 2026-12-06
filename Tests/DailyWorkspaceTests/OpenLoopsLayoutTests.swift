@@ -137,6 +137,13 @@ final class OpenLoopsLayoutTests: XCTestCase {
 
     // MARK: Source strip
 
+    func testMultipleUnreadableSourcesNeverClaimNothingOpen() {
+        XCTAssertEqual(OpenLoopsView.unreadableEmptyTitle(unreadSourceCount: 2, sourceCount: 2), "Sources not read")
+        XCTAssertEqual(
+            OpenLoopsView.unreadableEmptyTitle(unreadSourceCount: 1, sourceCount: 2),
+            "No items from sources that were read")
+    }
+
     private func observation(
         _ state: SourceState, _ loops: [OpenLoop] = [], lastSuccess: Date? = nil
     ) -> SourceObservation<[OpenLoop]> {

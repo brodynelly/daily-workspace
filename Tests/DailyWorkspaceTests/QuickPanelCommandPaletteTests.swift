@@ -5,6 +5,15 @@ import XCTest
 
 @MainActor
 final class QuickPanelCommandPaletteTests: XCTestCase {
+    func testMusicIsAbsentFromPanelNavigation() {
+        let panel = QuickPanelController()
+        XCTAssertFalse(QuickPanelRoute.visibleRoutes.contains(.music))
+        XCTAssertFalse(panel.paletteItems.contains { $0.id == "route:music" })
+        XCTAssertFalse(panel.menuChoices(named: "Window").contains { $0.command == "route:music" })
+        XCTAssertNil(QuickPanelController.vimNumberRoutes["0"])
+        XCTAssertNil(KeyboardShortcutCatalog.definitions.first { $0.id == "panel.music" })
+    }
+
     func testCommandPaletteShortcutStaysInsidePanel() {
         let panel = QuickPanelController()
         var opened: AppSection?

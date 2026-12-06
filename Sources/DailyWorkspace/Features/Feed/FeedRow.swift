@@ -1,9 +1,7 @@
 import DailyCore
 import SwiftUI
 
-/// One story as a Playroom card: its title (opens the link and marks it read), a three-line summary, the matched
-/// interests, source and age, and save and ask actions. Unread stories sit on their source's wash (the same colour
-/// for every story from that source); read ones fall back to the plain card in muted ink.
+/// One story with its source marker, summary, matched interests, and save and ask actions.
 struct FeedRow: View {
     let item: RankedFeedEntry
     let sourceTitle: String?
@@ -16,10 +14,12 @@ struct FeedRow: View {
     private var isRead: Bool { feed.read.contains(entry.id) }
     private var isSaved: Bool { feed.isSaved(entry) }
 
-    @State private var hovered = false
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.s2) {
+        VStack(alignment: .leading, spacing: Space.s3) {
+            RoundedRectangle(cornerRadius: Radius.sm)
+                .fill(Wash.stable(for: entry.sourceID).color)
+                .frame(width: 28, height: 4)
+                .accessibilityHidden(true)
             title
             if !entry.summary.isEmpty {
                 Text(verbatim: entry.summary)
@@ -28,23 +28,13 @@ struct FeedRow: View {
                     .lineLimit(3)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
-            HStack(alignment: .center, spacing: Space.s2) {
-                chips.frame(maxWidth: .infinity, alignment: .leading)
-                actions
-            }
+            chips
+            actions.frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(Space.s3)
-        .frame(maxWidth: .infinity, minHeight: 136, alignment: .topLeading)
-        .background {
-            PlaygroundCardShape(
-                radius: Radius.md, fill: isRead ? Theme.surfaceRaised : Wash.stable(for: entry.sourceID).color,
-                shadow: hovered ? Metrics.shadowOffset : Metrics.shadowOffsetSmall)
-        }
-        .padding(.trailing, Metrics.shadowOffset)
-        .padding(.bottom, Metrics.shadowOffset)
+        .padding(Space.s4)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .surface(Theme.surfaceRaised, edge: Theme.edge)
         .environment(\.componentGround, .grouped)
-        .onHover { hovered = $0 }
         .contextMenu { menu }
         .accessibilityElement(children: .contain)
     }
@@ -68,7 +58,7 @@ struct FeedRow: View {
     }
 
     private var chips: some View {
-        HStack(spacing: Space.s2) {
+        ChipFlow(spacing: Space.s2) {
             if item.kind == .lesson { Tag("lesson") }
             Text(verbatim: meta)
                 .textRole(.caption, lineBox: false)

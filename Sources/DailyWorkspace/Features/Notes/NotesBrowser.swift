@@ -90,9 +90,9 @@ struct NotesBrowser: View {
             }
         }
         .controlSize(.regular)
-        .padding(.horizontal, Space.s3)
-        .padding(.top, Space.s3)
-        .padding(.bottom, Space.s1)
+        .padding(.horizontal, Space.s4)
+        .padding(.top, Space.s4)
+        .padding(.bottom, Space.s3)
     }
 
     private var vaultRoot: URL? { vaultSession.vault?.root }
@@ -322,7 +322,7 @@ struct NoteBrowserRow: View {
 
     var body: some View {
         Label {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Space.s1) {
                 Text(title)
                     .lineLimit(2)
                 if let detail {
@@ -341,7 +341,7 @@ struct NoteBrowserRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 1)
+            .padding(.vertical, Space.s1)
         } icon: {
             Image(systemName: systemImage)
         }

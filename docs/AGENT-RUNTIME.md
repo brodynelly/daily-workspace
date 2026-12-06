@@ -45,7 +45,7 @@ Changes apply from the next question; a running answer keeps the limits it start
 
 ## Luuna engine (opt-in)
 
-`engine: "luuna"` (**Settings → AI → Runtime → Engine**) hands chat turns and routines to Luuna's shared agent host instead of `runLocalLoop`. The owner chose this on 2026-12-05 (option A in DECISIONS.md): one durable agent layer in Luuna that several apps use, each through its own profile. `local` stays the default and is unchanged.
+`engine: "luuna"` (**Settings → AI → Runtime → Engine**) hands chat turns and routines to Luuna's shared agent host instead of `runLocalLoop`. The owner chose this on 2026-12-05: one durable agent layer in Luuna that several apps use, each through its own profile. `local` stays the default and is unchanged.
 
 ```
 AssistantSession.runLoop ─ engine(for:)            (AssistantRunEngine.swift)

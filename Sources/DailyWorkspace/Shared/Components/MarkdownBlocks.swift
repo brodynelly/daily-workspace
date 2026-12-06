@@ -173,7 +173,7 @@ struct MarkdownBlocksView: View {
     enum Typeface {
         /// The system font (Assistant answers, Notes' preview).
         case system
-        /// The Playground faces: Bricolage Grotesque headings over DM Sans text, for a reading view.
+        /// The reading view's type scale in Apple's system face.
         case playground
     }
 
@@ -223,20 +223,17 @@ private struct MarkdownBlockStyle {
     let webLinksOnly: Bool
     let typeface: MarkdownBlocksView.Typeface
 
-    /// Body text at `size`, in the system face or DM Sans.
+    /// Body text at `size` in Apple's system face.
     func text(size: CGFloat, weight: NSFont.Weight = .regular) -> Font {
-        face(.text, size: size, weight: weight)
+        face(size: size, weight: weight)
     }
 
-    /// A heading: the system face, or Bricolage Grotesque in the Playground reading view.
+    /// A heading in the same face as the rest of the reading view.
     func heading(level: Int) -> Font {
-        face(.display, size: headingSize(level), weight: level <= 2 ? .bold : .semibold)
+        face(size: headingSize(level), weight: level <= 2 ? .bold : .semibold)
     }
 
-    private func face(_ family: TextRole.Family, size: CGFloat, weight: NSFont.Weight) -> Font {
-        if typeface == .playground, let font = PlaygroundFonts.font(family, size: size, weight: weight) {
-            return Font(font as CTFont)
-        }
+    private func face(size: CGFloat, weight: NSFont.Weight) -> Font {
         switch weight {
         case .bold: return .system(size: size, weight: .bold)
         case .semibold: return .system(size: size, weight: .semibold)

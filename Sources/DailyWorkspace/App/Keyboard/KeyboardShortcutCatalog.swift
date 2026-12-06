@@ -103,7 +103,6 @@ enum KeyboardShortcutCatalog {
         define("panel.ssh", "Panel: SSH", "Quick Panel", .quickPanel, one("7", .command)),
         define("panel.tmux", "Panel: tmux", "Quick Panel", .quickPanel, one("8", .command)),
         define("panel.shortcuts", "Panel: Shortcuts", "Quick Panel", .quickPanel, one("9", .command)),
-        define("panel.music", "Panel: Music", "Quick Panel", .quickPanel, one("0", .command)),
         define("panel.system", "Panel: System", "Quick Panel", .quickPanel, one("s", [.command, .shift])),
         define("panel.attention", "Panel: Attention", "Quick Panel", .quickPanel, one("a", [.command, .shift])),
         define("panel.monitor", "Panel: Monitor", "Quick Panel", .quickPanel, one("m", [.command, .shift])),
