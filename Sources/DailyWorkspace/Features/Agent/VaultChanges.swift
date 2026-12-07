@@ -184,6 +184,7 @@ final class VaultChanges: ObservableObject {
             throw VaultError.io("Only an applied change to an existing note can be undone.")
         }
         let (vault, allowed) = try target(change.path, for: change)
+        if settleUndo(change, in: vault, actor: "user") { return }
         do {
             try write(before, replacing: change.after, at: allowed, in: vault)
         } catch VaultError.conflict {
@@ -339,12 +340,37 @@ extension VaultChanges {
     /// Settle the selected vault's waiting changes against their notes, for a quit between writing a note and
     /// saving the queue: a note that already holds a change's `after` text marks it applied, one still at `before`
     /// keeps it waiting, and anything else is listed in `needsRecovery`, never resolved here. Only the selected
-    /// vault's changes are listed; another vault's are checked again once it is selected.
+    /// vault's changes are listed; another vault's are checked again once it is selected. Applied changes to
+    /// existing notes already restored to `before` are settled as undone without writing their notes.
     func reconcile() {
         needsRecovery = [:]
         guard !needsHistoryReload, let vault = vault(), Self.isFolder(vault.root) else { return }
         let vaultID = Self.identity(of: vault)
-        for change in pending where change.vault == vaultID { settle(change, in: vault) }
+        for change in changes where change.vault == vaultID {
+            if change.status == .pending {
+                settle(change, in: vault)
+            } else if change.canUndo {
+                settleUndo(change, in: vault)
+            }
+        }
+    }
+
+    /// A restored existing note needs only bookkeeping, never another note write. Preserve applied metadata
+    /// and reuse the surviving audit line when the quit happened between journaling and saving the queue.
+    @discardableResult
+    private func settleUndo(_ change: VaultChange, in vault: NoteVault, actor: String = "recovery") -> Bool {
+        guard change.canUndo,
+            let allowed = try? target(change.path, for: change).1,
+            let state = try? Self.noteState(of: change, at: allowed, in: vault), state == .before
+        else { return false }
+        let journaled = store.undoneEntry(for: change)
+        var undone = change
+        undone.status = .undone
+        undone.updatedAt = journaled?.at ?? now()
+        upsert(undone)
+        if journaled == nil { record(undone, .undone, actor: actor) }
+        persist()
+        return true
     }
 
     /// True when the note already holds `change`, which is then recorded as applied, with the journal's time and

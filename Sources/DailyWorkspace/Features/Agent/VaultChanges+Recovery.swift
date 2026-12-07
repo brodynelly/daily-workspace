@@ -1,8 +1,8 @@
 import DailyCore
 import Foundation
 
-// Recovery rules for waiting changes after a quit: which side of a change its note is on, by hash, and the
-// journal's `applied` line for it. The journal holds paths and hashes only; nothing here reads or logs note text
+// Recovery rules after a quit: which side of a change its note is on, by hash, and the
+// journal's matching applied or undone line for it. The journal holds paths and hashes only; nothing here reads or logs note text
 // beyond hashing it.
 extension VaultChanges {
     /// Where a note stands against a waiting change.
@@ -24,8 +24,14 @@ extension VaultChanges {
     static func noteState(of change: VaultChange, at allowed: VaultReadPolicy.Allowed, in vault: NoteVault) throws
         -> NoteState
     {
-        let hash =
-            try vault.exists(allowed.url) ? RestartLedger.sha256(of: Data(vault.load(allowed.url).text.utf8)) : nil
+        let hash: String?
+        if vault.exists(allowed.url) {
+            let bytes = try Data(contentsOf: allowed.url)
+            guard String(data: bytes, encoding: .utf8) != nil else { throw VaultError.notUTF8 }
+            hash = RestartLedger.sha256(of: bytes)
+        } else {
+            hash = nil
+        }
         // Before first: a merge that undid itself (`after` equal to `before`) was never approved, so it keeps waiting.
         if hash == change.beforeHash { return .before }
         if hash == change.afterHash { return .after }
@@ -42,10 +48,22 @@ extension VaultChangeStore {
     /// The journal's last `applied` line for `change` as it is now (same after hash), if any. A journal that can't
     /// be read, or a torn or unreadable line, counts as no line.
     func appliedEntry(for change: VaultChange) -> VaultJournalEntry? {
+        entry(for: change, event: .applied)
+    }
+
+    /// An undo belongs to this exact change, not an earlier revision of either side.
+    func undoneEntry(for change: VaultChange) -> VaultJournalEntry? {
+        entry(for: change, event: .undone)
+    }
+
+    private func entry(for change: VaultChange, event: VaultJournalEntry.Event) -> VaultJournalEntry? {
         guard let data = try? PrivateFile.read(journalURL) else { return nil }
         let decoder = PrivateFile.decoder()
         return data.split(separator: 0x0A).reversed().lazy
             .compactMap { try? decoder.decode(VaultJournalEntry.self, from: Data($0)) }
-            .first { $0.changeID == change.id && $0.event == .applied && $0.afterHash == change.afterHash }
+            .first {
+                $0.changeID == change.id && $0.event == event && $0.path == change.path
+                    && $0.beforeHash == change.beforeHash && $0.afterHash == change.afterHash
+            }
     }
 }
