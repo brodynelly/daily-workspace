@@ -63,8 +63,10 @@ final class AgentVaultChangesRecoveryTests: XCTestCase {
             let again = makeChanges()
             again.reconcile()
             XCTAssertEqual(again.history.first { $0.id == id }?.status, .undone)
+            XCTAssertEqual(again.history.first { $0.id == id }?.appliedAt, applied.appliedAt)
+            if journalSurvived { XCTAssertEqual(again.history.first { $0.id == id }?.updatedAt, undoEntry.at) }
             XCTAssertEqual(try Data(contentsOf: store.journalURL), journal)
-            let lines = String(decoding: journal, as: UTF8.self)
+            let lines = try XCTUnwrap(String(bytes: journal, encoding: .utf8))
             let undoLines = lines.split(separator: "\n").filter {
                 $0.contains(id.uuidString) && $0.contains(#""event":"undone""#)
             }

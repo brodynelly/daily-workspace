@@ -6,12 +6,8 @@ extension ToolFailure: LocalizedError {
 }
 
 /// The Assistant's vault changes: computed against the note on disk, applied at once or queued for review per
-/// Settings → AI → Agent, saved with their before and after text (`vault-changes.json`), audited by hash
-/// (`vault-journal.jsonl`) and undoable while the note still holds what the Assistant wrote.
-///
-/// Every write keeps the vault invariants: an exact, visible, in-scope Markdown path in an existing folder (never
-/// the vault root), atomic saves that refuse a note changed since it was read, no deletes, renames or moves, and
-/// the open editor's unsaved edits are never overwritten.
+/// Settings → AI → Agent, saved with before/after text and audited by hash. Writes are atomic, in scope,
+/// never at the vault root, and never overwrite independent or unsaved edits; no deletes, renames or moves.
 @MainActor
 final class VaultChanges: ObservableObject {
     @Published private(set) var changes: [VaultChange] = []
@@ -23,7 +19,6 @@ final class VaultChanges: ObservableObject {
 
     /// Called after a change reaches disk (applied or undone), e.g. to refresh the note index.
     var onWrite: (() -> Void)?
-
     private let store: VaultChangeStore
     private var needsHistoryReload = false
     private let vault: () -> NoteVault?
@@ -33,7 +28,6 @@ final class VaultChanges: ObservableObject {
     private let now: () -> Date
     /// Changes applied without review per run, against `maxAutoWritesPerRun`.
     private(set) var autoApplied: [UUID: Int] = [:]
-
     init(
         store: VaultChangeStore, vault: @escaping () -> NoteVault?, editor: (any OpenNoteEditing)?,
         settings: @escaping () -> AgentSettings, scope: VaultScope = .standard, now: @escaping () -> Date = { Date() }
@@ -46,7 +40,6 @@ final class VaultChanges: ObservableObject {
         self.now = now
         loadHistory()
     }
-
     private func loadHistory() {
         do {
             changes = try store.load()
@@ -59,18 +52,14 @@ final class VaultChanges: ObservableObject {
             storageError = "The Assistant's change history could not be read."
         }
     }
-
     /// Changes waiting for review, oldest first.
     var pending: [VaultChange] { changes.filter { $0.status == .pending }.sorted { $0.createdAt < $1.createdAt } }
     /// Finished changes, newest first.
     var history: [VaultChange] { changes.filter { $0.status != .pending }.sorted { $0.updatedAt > $1.updatedAt } }
 
     // MARK: Proposals
-
-    /// Compute `request` against the note and apply or queue it. A second change to a note that already has one
-    /// waiting is folded into it, so review always shows one before/after per note.
-    /// `createsFolder` names the one missing folder (the note's own) that applying it may create; only Luuna
-    /// snapshots pass it, and their run origin (`snapshotOrigin`) always waits for review.
+    /// Compute and apply or queue `request`, folding it into any waiting change to the same note.
+    /// Only reviewed Luuna snapshots may pass `createsFolder` to create the note's own missing folder.
     func propose(
         _ request: VaultChangeRequest, summary: String, run: AgentRunContext, createsFolder: String? = nil
     ) throws -> VaultChangeOutcome {
@@ -139,7 +128,6 @@ final class VaultChanges: ObservableObject {
     }
 
     // MARK: Review actions
-
     /// Write a pending change. Refused, and marked failed, when the note no longer matches what it was computed
     /// against. Refused and left waiting while its vault is not the selected, reachable one. `actor` is `user` for
     /// a review click and `policy` for an automatic apply.
@@ -168,7 +156,6 @@ final class VaultChanges: ObservableObject {
         persist()
         onWrite?()
     }
-
     func reject(_ id: UUID) {
         guard var change = changes.first(where: { $0.id == id }), change.status == .pending else { return }
         change.status = .rejected
@@ -177,7 +164,6 @@ final class VaultChanges: ObservableObject {
         record(change, .rejected, actor: "user")
         persist()
     }
-
     /// Put the note back as it was before an applied change, only if it still holds exactly what was written.
     func undo(_ id: UUID) throws {
         guard var change = changes.first(where: { $0.id == id }), change.canUndo, let before = change.before else {
@@ -199,7 +185,6 @@ final class VaultChanges: ObservableObject {
     }
 
     // MARK: Writing
-
     private func load(_ vault: NoteVault, _ url: URL) throws -> String {
         do {
             return try vault.load(url).text
@@ -207,7 +192,6 @@ final class VaultChanges: ObservableObject {
             throw ToolFailure("That note is not UTF-8 text, so it is left untouched.")
         }
     }
-
     /// Replace the note's text, or create it when `expected` is nil, through the editor when it is open there.
     private func write(
         _ text: String, replacing expected: String?, at allowed: VaultReadPolicy.Allowed, in vault: NoteVault,
@@ -235,7 +219,6 @@ final class VaultChanges: ObservableObject {
     }
 
     // MARK: Bookkeeping
-
     private func upsert(_ change: VaultChange) {
         if change.status != .pending { needsRecovery[change.id] = nil }
         if let index = changes.firstIndex(where: { $0.id == change.id }) {
@@ -244,7 +227,6 @@ final class VaultChanges: ObservableObject {
             changes.append(change)
         }
     }
-
     private func fail(_ id: UUID, reason: String) {
         guard var change = changes.first(where: { $0.id == id }) else { return }
         change.status = .failed
@@ -254,7 +236,6 @@ final class VaultChanges: ObservableObject {
         record(change, .failed, actor: "policy")
         persist()
     }
-
     /// Journal `event` and save the queue with `change`, or change nothing and throw: used before a write, so a
     /// change never reaches the vault without its audit line and its before/after text.
     private func recordDurably(_ change: VaultChange, _ event: VaultJournalEntry.Event) throws {
@@ -273,7 +254,6 @@ final class VaultChanges: ObservableObject {
             throw ToolFailure("The change could not be recorded in the app's audit journal, so nothing was written.")
         }
     }
-
     private func record(_ change: VaultChange, _ event: VaultJournalEntry.Event, actor: String) {
         let entry = VaultJournalEntry(
             at: now(), changeID: change.id, event: event, path: change.path, actor: actor,
@@ -285,7 +265,6 @@ final class VaultChanges: ObservableObject {
             storageError = "The Assistant's change journal could not be written."
         }
     }
-
     private func persist() {
         do {
             try store.save(changes)
@@ -300,7 +279,6 @@ final class VaultChanges: ObservableObject {
 
 extension VaultChanges {
     // MARK: Targets
-
     /// An exact, visible, in-scope Markdown path whose folder exists and is not the vault root, or, for a change
     /// carrying `createsFolder`, whose missing folder has that name inside an existing folder that is not the root.
     /// With `change`, the selected vault must be the one it was proposed in.
@@ -336,7 +314,6 @@ extension VaultChanges {
     }
 
     // MARK: Recovery
-
     /// Settle the selected vault's waiting changes against their notes, for a quit between writing a note and
     /// saving the queue: a note that already holds a change's `after` text marks it applied, one still at `before`
     /// keeps it waiting, and anything else is listed in `needsRecovery`, never resolved here. Only the selected
@@ -354,7 +331,6 @@ extension VaultChanges {
             }
         }
     }
-
     /// A restored existing note needs only bookkeeping, never another note write. Preserve applied metadata
     /// and reuse the surviving audit line when the quit happened between journaling and saving the queue.
     @discardableResult
@@ -372,7 +348,6 @@ extension VaultChanges {
         persist()
         return true
     }
-
     /// True when the note already holds `change`, which is then recorded as applied, with the journal's time and
     /// actor when its `applied` line was written before the quit, otherwise journaled by `actor`: `recovery` when
     /// found while reconciling, or whoever applies it now. A note that can't be read leaves it as it is.
@@ -394,7 +369,6 @@ extension VaultChanges {
         persist()
         return true
     }
-
     /// The change already waiting for the note at `path`, unless the note shows it was applied before a quit, or
     /// changed since it was proposed (that change is marked failed).
     private func waiting(at path: String, in vault: NoteVault, onDisk: String?) -> VaultChange? {
@@ -407,7 +381,6 @@ extension VaultChanges {
         }
         return queued
     }
-
     /// The selected vault when it is reachable and is the one `change` was proposed in; otherwise the error names
     /// the vault to select, and the change is left as it is.
     private func selectedVault(for change: VaultChange) throws -> NoteVault {
