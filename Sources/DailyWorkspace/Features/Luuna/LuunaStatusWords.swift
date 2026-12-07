@@ -7,9 +7,13 @@ enum LuunaStatusWords {
     /// The connection as a whole: success "Connected" only when health and the protected project list both
     /// succeeded in this session.
     @MainActor
-    static func connection(_ luuna: LuunaStore) -> ObservedSource {
+    static func connection(_ luuna: LuunaStore, cliInstalled: Bool = isCLIInstalled) -> ObservedSource {
         if luuna.isConnected {
             return ObservedSource(tone: .success, text: "Connected to \(luuna.origin)")
+        }
+        // Every read goes through `lu`; without it a failed read would only show a process error code.
+        if !cliInstalled {
+            return ObservedSource(tone: .attention, text: "Not connected: \(cliMissing)")
         }
         if !luuna.hasToken, luuna.connectionState == .unavailable(.notChecked) {
             return ObservedSource(tone: .attention, text: "Not connected: no token is saved for \(luuna.origin)")
@@ -17,6 +21,17 @@ enum LuunaStatusWords {
         let words = describe(luuna.connectionState, origin: luuna.origin)
         return ObservedSource(tone: words.tone, text: "Not connected: \(words.text)")
     }
+
+    /// Whether the `lu` command every Luuna read and write runs (`~/.local/bin/lu`) is installed and executable.
+    static var isCLIInstalled: Bool {
+        FileManager.default.isExecutableFile(
+            atPath: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin/lu").path)
+    }
+
+    /// What to do when `lu` is missing.
+    static let cliMissing =
+        "Luuna's lu command isn't installed at ~/.local/bin/lu. Install Luuna, then choose Connect in "
+        + "Settings › Luuna."
 
     /// The tone shown beside a native workflow value (a ticket status, an agent run state, a component status),
     /// whose own text is always shown with it unchanged. Presentation only: it never changes, infers or derives a

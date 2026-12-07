@@ -197,11 +197,12 @@ struct AssistantComposer: View {
 
     /// Where questions go, in one quiet line (the whole sentence on hover), and the Ask shortcut.
     private func disclosure(_ submitShortcut: ShortcutBinding?) -> some View {
-        let full = Self.disclosure(for: preferences.assistantProvider)
+        let engine = preferences.assistantRuntime.engine
+        let full = Self.disclosure(for: preferences.assistantProvider, engine: engine)
         return HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
             ViewThatFits(in: .horizontal) {
                 Text(full).fixedSize()
-                Text(Self.shortDisclosure(for: preferences.assistantProvider))
+                Text(Self.shortDisclosure(for: preferences.assistantProvider, engine: engine))
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -263,9 +264,10 @@ struct AssistantComposer: View {
 extension AssistantComposer {
     // MARK: Text
 
-    /// The full disclosure: what is sent, and to whom.
-    static func disclosure(for provider: AssistantProvider) -> String {
+    /// The full disclosure: what is sent, and to whom. The Luuna engine sends through Luuna's agent host.
+    static func disclosure(for provider: AssistantProvider, engine: AssistantEngine = .local) -> String {
         "Questions and the sources read to answer them are sent to "
+            + (engine == .luuna ? "Luuna's agent host, then to " : "")
             + (provider == .openRouter ? "OpenRouter and its selected model provider." : "Anthropic.")
     }
 
@@ -274,8 +276,9 @@ extension AssistantComposer {
         "Vault changes follow Settings → AI → Agent; anything not auto-applied waits for your review."
 
     /// The disclosure when the full sentence does not fit on one line.
-    static func shortDisclosure(for provider: AssistantProvider) -> String {
-        provider == .openRouter ? "Sent to OpenRouter and its model provider" : "Sent to Anthropic"
+    static func shortDisclosure(for provider: AssistantProvider, engine: AssistantEngine = .local) -> String {
+        let via = engine == .luuna ? " through Luuna" : ""
+        return provider == .openRouter ? "Sent to OpenRouter\(via) and its model provider" : "Sent to Anthropic\(via)"
     }
 
     /// The model questions go to: the one chosen in Settings, or the provider's default.

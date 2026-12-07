@@ -8,6 +8,7 @@ struct AIAgentSettingsSection: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var model: AppModel
     @State private var folders = ""
+    @FocusState private var foldersFocused: Bool
 
     var body: some View {
         Section {
@@ -33,6 +34,8 @@ struct AIAgentSettingsSection: View {
                     + "change starts a new conversation.")
         }
         .onAppear { folders = preferences.agent.autoApplyFolders.joined(separator: ", ") }
+        // Typed folders are kept when focus moves on or Settings closes, not only on Return.
+        .onDisappear(perform: saveFolders)
     }
 
     @ViewBuilder private var vaultRows: some View {
@@ -59,7 +62,11 @@ struct AIAgentSettingsSection: View {
         ) {
             TextField("00-inbox", text: $folders)
                 .frame(width: 260)
+                .focused($foldersFocused)
                 .onSubmit(saveFolders)
+                .onChange(of: foldersFocused) { _, focused in
+                    if !focused { saveFolders() }
+                }
                 .disabled(preferences.agent.writeApproval != .autoApplyFolders || !preferences.agent.vaultWrites)
         }
         SettingsRow("Automatic changes per run", description: "Later changes in the same run wait for review.") {
@@ -87,6 +94,8 @@ struct AIAgentSettingsSection: View {
     }
 
     private func saveFolders() {
+        // Unchanged text is not saved again: a folder change starts a new conversation.
+        guard folders != preferences.agent.autoApplyFolders.joined(separator: ", ") else { return }
         preferences.agent.autoApplyFolders = folders.split(separator: ",").map(String.init)
         folders = preferences.agent.autoApplyFolders.joined(separator: ", ")
     }
@@ -123,6 +132,7 @@ struct AgentRoutinesSettings: View {
     @State private var name = ""
     @State private var prompt = ""
     @State private var schedule = RoutineSchedule()
+    @State private var deleting: AgentRoutine?
 
     var body: some View {
         SettingsRow(
@@ -134,18 +144,31 @@ struct AgentRoutinesSettings: View {
         ) {
             VStack(alignment: .leading, spacing: Space.s3) {
                 Toggle("Run routines", isOn: $preferences.agent.routines)
+                if !preferences.assistantEnabled {
+                    SettingsNote(
+                        "Routines run only once the Assistant is on (Assistant, above).", systemImage: "info.circle")
+                }
                 if let error = scheduler.storageError { ReasonNote(error, tone: .danger) }
                 ForEach(scheduler.routines) { routine in row(routine) }
                 editor
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .confirmationDialog(
+                "Delete the routine “\(deleting?.name ?? "")”?",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                presenting: deleting
+            ) { routine in
+                Button("Delete routine", role: .destructive) { scheduler.delete(routine.id) }
+            } message: { _ in
+                Text("Its schedule and question are removed. Conversations it already saved are kept.")
+            }
         }
     }
 
     private func row(_ routine: AgentRoutine) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s3) {
             Toggle(
-                "",
+                "Run “\(routine.name)” on its schedule",
                 isOn: Binding(
                     get: { routine.enabled },
                     set: { enabled in
@@ -163,7 +186,9 @@ struct AgentRoutinesSettings: View {
             Button(scheduler.running == routine.id ? "Running…" : "Run now") { scheduler.run(routine.id) }
                 .buttonStyle(.secondary)
                 .disabled(scheduler.running != nil)
-            Button("Delete", role: .destructive) { scheduler.delete(routine.id) }.buttonStyle(.text)
+            Button("Delete…", role: .destructive) { deleting = routine }
+                .buttonStyle(.text)
+                .accessibilityLabel("Delete the routine \(routine.name)")
         }
     }
 
@@ -184,9 +209,18 @@ struct AgentRoutinesSettings: View {
                         Text("every \(schedule.intervalHours) h").font(TextRole.mono.font)
                     }
                 } else {
-                    Stepper(value: $schedule.hour, in: 0...23) {
-                        Text(String(format: "%02d:%02d", schedule.hour, schedule.minute)).font(TextRole.mono.font)
+                    if schedule.kind == .weekly {
+                        Picker("Day", selection: $schedule.weekday) {
+                            ForEach(1...7, id: \.self) { day in
+                                Text(Calendar.current.weekdaySymbols[day - 1]).tag(day)
+                            }
+                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
+                    DatePicker("Time", selection: timeOfDay, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .fixedSize()
                 }
                 Spacer()
                 Button("Add routine") {
@@ -198,6 +232,21 @@ struct AgentRoutinesSettings: View {
                 .disabled(prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
+    }
+
+    /// The schedule's hour and minute as a time picker's date (today, in the current calendar).
+    private var timeOfDay: Binding<Date> {
+        Binding(
+            get: { Self.date(hour: schedule.hour, minute: schedule.minute) },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                schedule.hour = parts.hour ?? schedule.hour
+                schedule.minute = parts.minute ?? schedule.minute
+            })
+    }
+
+    static func date(hour: Int, minute: Int, calendar: Calendar = .current, on day: Date = Date()) -> Date {
+        calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
     }
 
     static func status(_ routine: AgentRoutine) -> String {
