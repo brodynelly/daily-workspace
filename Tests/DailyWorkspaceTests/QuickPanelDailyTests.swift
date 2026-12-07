@@ -183,6 +183,9 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertTrue(panel.paletteItems.contains { $0.id == "alternate" })
     }
 
+}
+
+extension QuickPanelDailyTests {
     func testTheViewsSelectionTaskNeverRestartsAReadAlreadyUnderway() async throws {
         try write("# Kept\n", to: root.appendingPathComponent("00-inbox/kept.md"))
         let (panel, _) = try dailyPanel()
