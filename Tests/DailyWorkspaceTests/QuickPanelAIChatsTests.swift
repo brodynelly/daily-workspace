@@ -168,7 +168,9 @@ final class QuickPanelAIChatsTests: XCTestCase {
         XCTAssertEqual(panel.aiPopup.notice, error, "the chat does not just disappear")
         XCTAssertTrue(model.assistant.turns.isEmpty, "a deleted chat is never reopened")
     }
+}
 
+extension QuickPanelAIChatsTests {
     func testUnsavedOriginalRemainsReachableAfterCrossContextFollowUp() async throws {
         for changeVault in [false, true] {
             let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))

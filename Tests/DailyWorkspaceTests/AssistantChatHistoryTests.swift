@@ -211,9 +211,11 @@ final class AssistantChatHistoryTests: XCTestCase {
         XCTAssertTrue(session.restore(fork))
         XCTAssertEqual(session.conversationStartedAt, continuationStart)
     }
+}
 
-    // MARK: Delete
+// MARK: Delete
 
+extension AssistantChatHistoryTests {
     func testAReplacementThatCannotBeSavedKeepsThePreviouslySavedChatListed() throws {
         let folder = try makeTemporaryVault(self)
         let archive = makeArchive(folder, keys: FakeKeyStore())
