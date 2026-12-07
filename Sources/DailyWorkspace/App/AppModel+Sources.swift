@@ -186,7 +186,7 @@ struct LuunaSettings {
 
     /// Shown while the token kept before tokens were keyed by origin has no saved runtime URL to belong to.
     static let unmatchedTokenNotice = "The saved Luuna token could not be matched to a runtime URL. Enter it again."
-    /// Where an unmatched old token is kept on the next save. Never read, never an origin's account.
+    /// Quarantine for an unmatched old token until a successful save or removal. Never used as a runtime token.
     static let unmatchedAccount = "unmatched"
 
     let host: LuunaHostAccessStore
@@ -250,6 +250,9 @@ struct LuunaSettings {
 
     /// Saves `origin`'s token (nil keeps the one saved for that origin, empty removes it), and only then makes
     /// `origin` the saved host, so a refused token never leaves `origin` paired with another origin's token.
+    /// After host persistence succeeds, clears quarantined legacy credentials, including for nil-token
+    /// keep/connect operations (which do not themselves write a per-origin token). Cleanup refusal is a failure:
+    /// persistence may already have succeeded, but callers must not reconnect or report completed removal.
     /// Returns the token now in effect.
     func save(origin: LuunaOrigin, token: String?) -> Result<String?, Failure> {
         let effective: String?
@@ -276,12 +279,19 @@ struct LuunaSettings {
             )
             return .failure(Failure(message: "The runtime URL could not be saved: \(error.localizedDescription)"))
         }
+        do {
+            try keys.account(Self.unmatchedAccount).save("")
+        } catch {
+            Log.luuna.error("Unmatched Luuna token could not be removed: \(Log.code(error), privacy: .public)")
+            return .failure(
+                Failure(message: "The unmatched Luuna token could not be removed from the Keychain. Try again."))
+        }
         return .success(effective)
     }
 
     /// Moves the token kept before tokens were keyed by origin out of the service's own account, before the host
     /// can change: to the account of the origin saved in `luuna-host.json` (unless it already holds a newer one),
-    /// or, with no saved origin to match, to `unmatchedAccount`, kept but never read.
+    /// or, with no saved origin to match, to `unmatchedAccount`, quarantined until a save fully succeeds.
     private func moveLegacyToken() throws {
         guard let legacy = try keys.read() else { return }
         let owner = (try? host.load())?.value?.origin

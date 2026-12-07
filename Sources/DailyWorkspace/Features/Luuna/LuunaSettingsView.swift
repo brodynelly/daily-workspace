@@ -36,9 +36,10 @@ struct LuunaSettingsView: View {
                 HStack(spacing: Space.s2) {
                     if let message { ReasonNote(message, tone: .danger) }
                     Spacer(minLength: Space.s4)
+                    // Keep removal available even without an active token: an unmatched legacy
+                    // credential may still need clearing from the Keychain.
                     Button("Remove token", action: removeToken)
                         .buttonStyle(.soft)
-                        .disabled(!luuna.hasToken)
                     Button("Connect", action: connect).buttonStyle(.primary)
                 }
             } header: {
