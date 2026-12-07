@@ -1,8 +1,60 @@
 import DailyCore
 import SwiftUI
 
-/// Settings → AI: selected provider, its Keychain-only API key and its model ID.
+/// Settings → AI's pages: one short form each instead of one long page.
+enum AISettingsPage: String, CaseIterable, Hashable {
+    case assistant, agent, sentinel, advanced
+
+    var title: String {
+        switch self {
+        case .assistant: return "Assistant"
+        case .agent: return "Agent"
+        case .sentinel: return "Sentinel"
+        case .advanced: return "Advanced"
+        }
+    }
+
+    var help: String {
+        switch self {
+        case .assistant: return "Turn the Assistant on, and choose its provider, key and model"
+        case .agent: return "Vault changes, saved chats, memory and routines"
+        case .sentinel: return "The background check for holes in your day, and its limits"
+        case .advanced: return "Engine, lookup limits, effort, retries and which lookups are offered"
+        }
+    }
+}
+
+/// Settings → AI: the page picker over the chosen page. Assistant holds the provider, its Keychain-only API key
+/// and its model ID.
 struct AISettingsView: View {
+    /// Starts on Assistant each time Settings opens: most links here are about turning it on or adding a key.
+    @State private var selection = AISettingsPage.assistant
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PillTabs(
+                options: AISettingsPage.allCases, selection: $selection, title: \.title,
+                help: \.help
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.top, Space.s3)
+            .accessibilityLabel("AI settings page")
+            page
+        }
+    }
+
+    @ViewBuilder private var page: some View {
+        switch selection {
+        case .assistant: AIAssistantSettingsPage()
+        case .agent: SettingsForm { AIAgentSettingsSection() }
+        case .sentinel: SettingsForm { AISentinelSettingsSection() }
+        case .advanced: SettingsForm { AIRuntimeSettingsSection() }
+        }
+    }
+}
+
+/// Settings → AI → Assistant: on or off, provider, key and model.
+struct AIAssistantSettingsPage: View {
     @EnvironmentObject private var preferences: Preferences
     @EnvironmentObject private var key: AssistantKey
 
@@ -44,9 +96,6 @@ struct AISettingsView: View {
                 SectionFooter(
                     "The \(preferences.assistantProvider.title) model ID. Changing it starts a new conversation.")
             }
-            AIRuntimeSettingsSection()
-            AIAgentSettingsSection()
-            AISentinelSettingsSection()
         }
         .onAppear { key.refresh() }
         .onChange(of: preferences.assistantProvider) { _, _ in
@@ -153,7 +202,7 @@ struct AISettingsView: View {
                 }
                 try await LuunaCredentialSharer().shareOpenRouterKey(saved)
                 shareFailed = false
-                shareMessage = "Saved in Luuna. Restart Luuna to use it."
+                shareMessage = "Saved in Luuna. Luuna uses it once its runtime restarts."
             } catch let failure as LuunaCredentialShareFailure {
                 shareFailed = true
                 shareMessage = failure.message
