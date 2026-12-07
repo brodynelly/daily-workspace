@@ -84,6 +84,51 @@ final class AssistantNoteReadTests: XCTestCase {
         XCTAssertTrue(backlinks.incomplete)
     }
 
+    func testOversizedOmissionsReachAssistantPayloadsWithAndWithoutHits() async throws {
+        for readable in [false, true] {
+            let root = try makeTemporaryVault(self)
+            try write(String(repeating: "x", count: 2_000_001), to: root.appendingPathComponent("large.md"))
+            if readable {
+                try write("A needle and [[large]].", to: root.appendingPathComponent("readable.md"))
+            }
+            let vault = try context(root)
+            for query in ["needle", "absent"] {
+                let result = await search(vault, query)
+                XCTAssertFalse(result.call.isError, result.call.errorMessage ?? "")
+                let body = try payload(result)
+                XCTAssertEqual((body["hits"] as? [Any])?.count, readable && query == "needle" ? 1 : 0)
+                XCTAssertEqual(body["incomplete"] as? Bool, true)
+                XCTAssertNotNil(body["reason"] as? String)
+            }
+            let runner = AssistantToolRunner(
+                context: vault, enabledTools: Set(AssistantTool.readOnly), workspace: nil,
+                now: { AssistantTestClock.now }, timeZone: { AssistantTestClock.zone })
+            for path in ["large.md", "absent.md"] {
+                let input = #"{"path":"\#(path)","limit":8}"#
+                let result = await runner.run(
+                    AgentToolUse(id: "t1", name: "get_backlinks", input: Data(input.utf8)))
+                XCTAssertFalse(result.call.isError, result.call.errorMessage ?? "")
+                let body = try payload(result)
+                XCTAssertEqual((body["notes"] as? [Any])?.count, readable && path == "large.md" ? 1 : 0)
+                XCTAssertEqual(body["incomplete"] as? Bool, true)
+            }
+        }
+    }
+
+    func testWhollyUnreadableVaultRemainsUnknownNotEmpty() async throws {
+        let root = try makeTemporaryVault(self)
+        try Data([0xFF]).write(to: root.appendingPathComponent("unreadable.md"))
+        let vault = try context(root)
+        let result = await search(vault, "needle")
+        XCTAssertTrue(result.call.isError)
+        do {
+            _ = try await vault.backlinks(path: "unreadable.md", limit: 8)
+            XCTFail("An unreadable vault must not return empty backlinks")
+        } catch let failure as ToolFailure {
+            XCTAssertTrue(failure.message.contains("unknown, not empty"))
+        }
+    }
+
     func testAReadErrorIsNeverAnEmptyNote() throws {
         XCTAssertThrowsError(
             try WorkspaceAssistantContext.note("01-projects/a.md", maxBytes: 100) { _ in
