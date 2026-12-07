@@ -258,10 +258,11 @@ extension QuickPanelAIChatsTests {
         assistant.leaveConversation()
         let ids = [UUID(), UUID(), UUID()].sorted { $0.uuidString < $1.uuidString }
         for id in ids {
-            panel.aiPopup.file(AssistantConversation(
-                id: id, turns: source.turns, transcript: source.transcript, provider: source.provider,
-                model: source.model, contextFingerprint: source.contextFingerprint,
-                startedAt: source.startedAt, archivedAt: source.archivedAt))
+            panel.aiPopup.file(
+                AssistantConversation(
+                    id: id, turns: source.turns, transcript: source.transcript, provider: source.provider,
+                    model: source.model, contextFingerprint: source.contextFingerprint,
+                    startedAt: source.startedAt, archivedAt: source.archivedAt))
         }
         XCTAssertEqual(panel.aiPopup.chats.map(\.id), Array(ids.reversed()))
         for id in ids.reversed() {

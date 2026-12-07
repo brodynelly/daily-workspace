@@ -148,9 +148,10 @@ final class AssistantChatHistoryTests: XCTestCase {
     }
 
     func testForkStartSurvivesFailureRetryFilingAndArchiveReload() async throws {
-        let originalSession = makeSession(FakeAgentTransport([
-            .success(agentResponse([.text("Original answer.")], stop: "end_turn"))
-        ]))
+        let originalSession = makeSession(
+            FakeAgentTransport([
+                .success(agentResponse([.text("Original answer.")], stop: "end_turn"))
+            ]))
         originalSession.send("Opening question")
         await originalSession.waitForCompletion()
         let original = try XCTUnwrap(originalSession.archivedConversation())
