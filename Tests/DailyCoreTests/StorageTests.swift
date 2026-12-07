@@ -90,7 +90,7 @@ final class SettingsPersistenceTests: XCTestCase {
         let settings = WorkspaceSettings(
             vaultBookmark: Data([1, 2, 3]), vaultPath: "/Users/me/vault", dailyFolder: "250-daily",
             dailyFilename: "YYYY-MM-DD", caretPreset: .comet, showNotePreview: true,
-            recentNotes: ["a.md", "b.md"], mailEnabled: true, quickPanelClipboardEnabled: true,
+            recentNotes: ["a.md", "b.md"], quickPanelClipboardEnabled: true,
             quickPanelTerminalBorderEnabled: true)
 
         try persistence.save(settings)
@@ -102,7 +102,8 @@ final class SettingsPersistenceTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let retiredKey = "legacyChatModel"
         let json = """
-            {"dailyFolder": "250-daily", "caretPreset": "warp", "\(retiredKey)": "old/model", "fromTheFuture": 1}
+            {"dailyFolder": "250-daily", "caretPreset": "warp", "\(retiredKey)": "old/model", "fromTheFuture": 1,
+             "mailEnabled": true}
             """
         try Data(json.utf8).write(to: persistence.url)
 
@@ -115,12 +116,12 @@ final class SettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.assistantModel, WorkspaceSettings.defaultAssistantModel)
         XCTAssertEqual(loaded.assistantProvider, .openRouter)
         XCTAssertEqual(loaded.openRouterModel, WorkspaceSettings.defaultOpenRouterModel)
-        XCTAssertFalse(loaded.mailEnabled)
         XCTAssertFalse(loaded.quickPanelClipboardEnabled)
         XCTAssertFalse(loaded.quickPanelTerminalBorderEnabled)
         try persistence.save(loaded)
         let saved = try String(contentsOf: persistence.url, encoding: .utf8)
         XCTAssertFalse(saved.contains(retiredKey))
+        XCTAssertFalse(saved.contains("mailEnabled"), "Mail was removed (2026-12-06); its old opt-in is dropped")
     }
 
     func testMalformedConsentValuesStayDisabledWithoutDiscardingOtherSettings() throws {
@@ -133,7 +134,6 @@ final class SettingsPersistenceTests: XCTestCase {
 
         let loaded = try XCTUnwrap(try persistence.load())
         XCTAssertEqual(loaded.dailyFolder, "250-daily")
-        XCTAssertFalse(loaded.mailEnabled)
         XCTAssertFalse(loaded.quickPanelClipboardEnabled)
         XCTAssertFalse(loaded.quickPanelTerminalBorderEnabled)
         try persistence.save(loaded)

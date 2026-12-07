@@ -6,7 +6,7 @@ The Sentinel is the manager's background hole-hunt (Luuna ADR 0107 and 0108): it
 
 ```
 SentinelScheduler (app, every 30 min + requestSweep(reason:))
-  ├─ SentinelSnapshotBuilder  adapters → SentinelSnapshot (DailyCore, plain values; Mail, Gmail and Org never included)
+  ├─ SentinelSnapshotBuilder  adapters → SentinelSnapshot (DailyCore, plain values; Org never included)
   ├─ SentinelDetectors.all    pure checks → [SentinelCandidate] (cited records, app-written titles)
   ├─ SentinelFindings         dedupe by identity/fingerprint, resolve what disappeared, feedback → SentinelTuning
   ├─ triage                   read-only model pass on new candidates only (daily-workspace-sentinel profile or local loop with read tools)

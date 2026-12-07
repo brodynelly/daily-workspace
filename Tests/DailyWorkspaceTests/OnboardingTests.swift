@@ -4,7 +4,7 @@ import XCTest
 @testable import DailyWorkspace
 
 /// First-launch setup: when it shows, how its pages move, what finishing records, and that it never asks for
-/// Reminders or Mail (owner decision 2026-11-15).
+/// Reminders (owner decision 2026-11-15).
 @MainActor
 final class OnboardingTests: XCTestCase {
 
@@ -189,14 +189,12 @@ final class OnboardingTests: XCTestCase {
 
     // MARK: Sources setup may touch
 
-    func testSetupNeverRequestsRemindersOrMailAndAsksCalendarOnlyWhenAsked() async throws {
+    func testSetupNeverRequestsRemindersAndAsksCalendarOnlyWhenAsked() async throws {
         let reminders = FakeReminderStore()
         reminders.authorization = .notRequested
         let calendar = FakeCalendarStore()
         calendar.authorization = .notRequested
-        let mail = FakeMailResponseSource(.data(rows: [], incomplete: false))
-        var dependencies = AppModel.Dependencies.test(reminderStore: reminders, calendarStore: calendar)
-        dependencies.makeMail = { MailOpenLoopReader(enabled: $0, responseSource: mail) }
+        let dependencies = AppModel.Dependencies.test(reminderStore: reminders, calendarStore: calendar)
         let model = AppModel(dependencies: dependencies)
         let vault = try makeTemporaryVault(self)
         let flow = OnboardingFlow(actions: .workspace(model, chooseVault: { model.useVault(at: vault) }))
@@ -215,9 +213,6 @@ final class OnboardingTests: XCTestCase {
         XCTAssertEqual(model.calendar.status, .authorized)
         XCTAssertEqual(reminders.authorization, .notRequested)
         XCTAssertEqual(model.reminders.status, .notRequested)
-        XCTAssertFalse(model.preferences.mailEnabled)
-        XCTAssertFalse(model.openLoops.mailEnabled)
-        XCTAssertEqual(mail.reads, 0)
         XCTAssertTrue(model.preferences.onboardingCompleted)
         guard case .available(let chosen) = model.vaultSession.state else {
             return XCTFail("The vault chosen in setup should be open: \(model.vaultSession.state)")

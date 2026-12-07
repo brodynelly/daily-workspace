@@ -24,7 +24,7 @@ extension AppModel {
         }
     }
 
-    /// Re-read Reminders and opted-in Mail open loops, project hubs and Luuna.
+    /// Re-read Reminders open loops, project hubs and Luuna.
     func refreshSources() {
         Task { await openLoops.refresh() }
         Task { await projects.refresh() }
@@ -35,11 +35,9 @@ extension AppModel {
         Task { await luunaKnowledge.refresh() }
     }
 
-    /// Point the vault readers at the current vault and track Mail consent. Preference publishers emit before the
-    /// stored property changes, so use the value they deliver to clear private rows synchronously on opt-out.
+    /// Point the vault readers at the current vault, and follow later vault changes.
     func observeVault(refreshNow: Bool) {
         applyVaultRoot(vaultSession.vault?.root)
-        openLoops.setMailEnabled(preferences.mailEnabled)
         if refreshNow { refreshSources() }
         luunaWorkSubscription = projects.$selectedLuuna
             .removeDuplicates()
@@ -52,22 +50,13 @@ extension AppModel {
                 if case .available(let url) = state { return url }
                 return nil
             }
-            .combineLatest(preferences.$mailEnabled)
             .dropFirst()
-            .removeDuplicates { earlier, later in
-                earlier.0?.standardizedFileURL == later.0?.standardizedFileURL && earlier.1 == later.1
-            }
-            .sink { [weak self] root, mailEnabled in
+            .removeDuplicates { $0?.standardizedFileURL == $1?.standardizedFileURL }
+            .sink { [weak self] root in
                 guard let self else { return }
                 let vaultChanged = root?.standardizedFileURL != openLoops.vaultRoot?.standardizedFileURL
                 applyVaultRoot(root)
-                let consentChanged = openLoops.mailEnabled != mailEnabled
-                openLoops.setMailEnabled(mailEnabled)
-                if vaultChanged {
-                    refreshSources()
-                } else if consentChanged && mailEnabled {
-                    Task { await self.openLoops.refreshMail() }
-                }
+                if vaultChanged { refreshSources() }
             }
     }
 

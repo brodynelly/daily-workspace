@@ -351,7 +351,7 @@ final class FeedPresentationTests: XCTestCase {
     @MainActor
     func testFeedIsTheSeventhScreenWithGThenF() {
         let preferences = Preferences(store: InMemorySettings())
-        XCTAssertEqual(AppSection.allCases.firstIndex(of: .feed), 6, "Mail and Reminders come after Feed")
+        XCTAssertEqual(AppSection.allCases.firstIndex(of: .feed), 6, "Reminders comes after Feed")
         XCTAssertEqual(
             KeyboardShortcutCatalog.binding(for: "goChord.feed", preferences: preferences),
             ShortcutBinding(ShortcutStroke("g"), ShortcutStroke("f")))

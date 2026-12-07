@@ -60,16 +60,9 @@ final class OpenLoopsStoreTests: XCTestCase {
     }
 
     func makeStore(
-        root: URL?,
-        mailEnabled: Bool = false, mail: FakeMailResponseSource? = nil,
-        beforeMailRead: (@Sendable () -> Void)? = nil,
-        now: @escaping () -> Date = Date.init
+        root: URL?, now: @escaping () -> Date = Date.init
     ) -> OpenLoopsStore {
-        OpenLoopsStore(
-            tasks: tasks, reminders: reminders, vaultRoot: root,
-            mailEnabled: mailEnabled,
-            makeMail: { MailOpenLoopReader(enabled: $0, responseSource: mail ?? FakeMailResponseSource(.unsupported)) },
-            beforeMailRead: beforeMailRead, now: now)
+        OpenLoopsStore(tasks: tasks, reminders: reminders, vaultRoot: root, now: now)
     }
 
     func testEveryOpenLoopOwnerAppearsWithItsNativeStatusVerbatim() async throws {

@@ -31,7 +31,6 @@ final class ShortcutSettingsTests: XCTestCase {
         let settings = try JSONDecoder().decode(WorkspaceSettings.self, from: Data(json.utf8))
 
         XCTAssertEqual(settings.dailyFolder, "safe")
-        XCTAssertTrue(settings.mailEnabled)
         XCTAssertEqual(
             settings.shortcutOverrides["saveNote"]?.binding?.strokes, [ShortcutStroke("j", modifiers: .command)])
         XCTAssertNil(settings.shortcutOverrides["broken"])

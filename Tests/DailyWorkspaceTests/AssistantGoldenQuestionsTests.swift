@@ -124,7 +124,6 @@ extension AssistantGoldenSetTests {
     private func assertOpenLoopFixture(_ context: WorkspaceAssistantContext) async throws {
         let unreadable = await context.unreadableLoopSources()
         XCTAssertNil(unreadable["org"])
-        XCTAssertNil(unreadable["mail"])
         let allLoops = try await context.openLoops(source: nil, project: nil, status: nil)
         XCTAssertFalse(allLoops.contains { $0.title == "published index" }, "Historical checkboxes are not tasks")
         XCTAssertFalse(allLoops.contains { $0.source == "org" })

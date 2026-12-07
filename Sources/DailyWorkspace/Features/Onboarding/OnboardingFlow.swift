@@ -19,7 +19,7 @@ extension Preferences {
     }
 }
 
-/// Everything setup can do. There is deliberately no Reminders or Mail member: setup never asks for them (owner
+/// Everything setup can do. There is deliberately no Reminders member: setup never asks for them (owner
 /// decision 2026-11-15); they stay user-initiated in Settings › Permissions.
 struct OnboardingActions {
     /// The existing security-scoped bookmark chooser (`AppModel.chooseVault`).

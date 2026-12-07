@@ -75,7 +75,6 @@ extension AppSection {
         case .calendar: return .tileCalendar
         case .assistant: return .tileAssistant
         case .feed: return .tileFeed
-        case .mail: return .tileMail
         case .reminders: return .tileReminders
         }
     }

@@ -291,7 +291,8 @@ final class AppModelLuunaTests: XCTestCase {
         await model.openLoops.refresh()
         await model.projects.refresh()
         XCTAssertEqual(model.openLoops.observations[.local]?.state, .empty)
-        XCTAssertEqual(model.projects.hubs?.value.count, 2)
+        // The vault change also starts its own projects refresh, which can supersede the one awaited above.
+        try await waitUntil { model.projects.hubs?.value.count == 2 }
     }
 
     func testGlobalHomeRefreshesWithoutVaultOrSelectedHub() async throws {

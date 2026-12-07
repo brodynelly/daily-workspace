@@ -210,7 +210,6 @@ extension ColorToken {
     static let tileCalendar = ColorToken("tile-calendar", light: "#ededed", dark: "#2b2b2b")
     static let tileAssistant = ColorToken("tile-assistant", light: "#ebebeb", dark: "#303030")
     static let tileFeed = ColorToken("tile-feed", light: "#eaeaea", dark: "#2f2f2f")
-    static let tileMail = ColorToken("tile-mail", light: "#e9e9e9", dark: "#313131")
     static let tileReminders = ColorToken("tile-reminders", light: "#e8e8e8", dark: "#323232")
 
     // Neutralized architectural washes: barely-there near-neutral tints so cards stay calm and never compete with
@@ -233,7 +232,7 @@ extension ColorToken {
         .highlightActive, .inkOnHighlight, .toast, .inkOnToast, .toastAction, .chart1, .chart2, .chart3, .chart4,
         .chart5, .ai, .chartMuted, .chartGrid, .success, .successSoft, .danger, .inkOnDanger, .dangerSoft, .warning,
         .warningSoft, .info, .infoSoft, .tileToday, .tileProjects, .tileOpenLoops, .tileNotes, .tileCalendar,
-        .tileAssistant, .tileFeed, .tileMail, .tileReminders, .washPeach, .washButter, .washLilac, .washMint,
+        .tileAssistant, .tileFeed, .tileReminders, .washPeach, .washButter, .washLilac, .washMint,
         .washSky, .washRose, .washCobalt,
     ]
 }

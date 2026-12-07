@@ -44,7 +44,6 @@ extension AppSection {
         case .calendar: return .peach
         case .assistant: return .lilac
         case .feed: return .sky
-        case .mail: return .peach
         case .reminders: return .mint
         }
     }

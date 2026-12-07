@@ -21,9 +21,6 @@ final class AppModel: ObservableObject {
     let luunaWork: LuunaWorkStore
     let luunaKnowledge: LuunaKnowledgeStore  // Projects › Expertise, Prompts and Roots
     let openLoops: OpenLoopsStore
-    /// The connected Gmail account, a Mail source beside Apple Mail.
-    let gmail: GmailAccount
-    let mailSnoozes: MailSnoozeStore
     let projects: ProjectsStore
     let assistant: AssistantSession
     /// Whether the selected provider's key is saved, for Settings and the Assistant screen.
@@ -95,10 +92,7 @@ final class AppModel: ObservableObject {
         luunaKnowledge.connect(origin: saved.origin, token: saved.token, projectID: nil)
         luunaSettingsNotice = saved.notice
         luunaCredentialLoading = dependencies.observesSystem
-        openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders, makeMail: dependencies.makeMail)
-        gmail = GmailAccount()
-        mailSnoozes = MailSnoozeStore(directory: dependencies.directory)
-        if dependencies.observesSystem { Self.connect(gmail, to: openLoops) }
+        openLoops = OpenLoopsStore(tasks: tasks, reminders: reminders)
         projects = ProjectsStore(registry: AssociationRegistry(directory: dependencies.directory), luuna: luuna)
         let session = vaultSession
         let vaultRoot = { session.vault?.root }
@@ -299,7 +293,7 @@ extension AppModel {
         observe(.default, NSApplication.didBecomeActiveNotification) { model in
             model.document.checkExternalChange()
             model.calendar.reload()
-            // Refresh Reminders, opted-in Mail and native Luuna observations on activation.
+            // Refresh Reminders and native Luuna observations on activation.
             model.refreshSources()
             model.assistantContext.invalidateNotes()
             model.syncAssistantVaultAgents()
