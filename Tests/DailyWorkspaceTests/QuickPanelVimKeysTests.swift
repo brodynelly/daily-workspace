@@ -114,6 +114,55 @@ final class QuickPanelVimKeysTests: XCTestCase {
         }
     }
 
+    func testCommandDeletionEventsRespectSearchOwnershipAndSuppressResultRepeats() throws {
+        for query in ["fixture", ""] {
+            for code: UInt16 in [51, 117] {
+                let panel = QuickPanelController()
+                panel.query = query
+                panel.rows = [
+                    QuickPanelDataRow(id: "fixture", title: "Fixture", detail: "", group: "Test")
+                ]
+                panel.focusedPane = "command"
+                for repeating in [false, true] {
+                    let event = try XCTUnwrap(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                            windowNumber: 0, context: nil, characters: "\u{7f}", charactersIgnoringModifiers: "\u{7f}",
+                            isARepeat: repeating, keyCode: code))
+                    XCTAssertFalse(panel.handleKey(event), "Search owns initial and repeated deletion, even when empty")
+                    XCTAssertEqual(panel.query, query)
+                    XCTAssertEqual(panel.focusedPane, "command")
+                    XCTAssertEqual(panel.rows.first?.id, "fixture")
+
+                    panel.focusedPane = "document"
+                    XCTAssertTrue(panel.handleKey(event), "Results consume initial removal and suppress held repeats")
+                    panel.focusedPane = "command"
+                }
+            }
+        }
+    }
+
+    func testSearchCommandBackspacePassesThroughToNativeEditor() throws {
+        let panel = QuickPanelController()
+        panel.query = "alpha beta tail"
+        panel.rows = [QuickPanelDataRow(id: "fixture", title: "Fixture", detail: "", group: "Test")]
+        panel.focusedPane = "command"
+        let editor = NSTextView(frame: NSRect(x: 0, y: 0, width: 400, height: 40))
+        editor.string = panel.query
+        editor.setSelectedRange(NSRange(location: 10, length: 0))
+        let event = try XCTUnwrap(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: 0, context: nil, characters: "\u{7f}", charactersIgnoringModifiers: "\u{7f}",
+                isARepeat: false, keyCode: 51))
+        let handled = panel.handleKey(event)
+        XCTAssertFalse(handled)
+        if !handled { editor.interpretKeyEvents([event]) }
+        XCTAssertEqual(editor.string, " tail", "Native Command-Backspace deletes from the caret to line start")
+        XCTAssertEqual(panel.rows.first?.id, "fixture")
+        XCTAssertEqual(panel.focusedPane, "command")
+    }
+
     func testPlainLettersCannotBeBoundAsPanelShortcuts() {
         let letter = ShortcutBinding(ShortcutStroke("j"))
         XCTAssertEqual(KeyboardShortcutCatalog.validate(letter, context: .quickPanel), .reservedStroke)

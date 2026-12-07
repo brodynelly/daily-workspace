@@ -21,38 +21,40 @@ extension QuickPanelController {
                     keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
                     modifiers: event.modifierFlags)
         }
-        if event.isARepeat {
-            let modifiers = event.modifierFlags
-            if focusedPane == "command", modifiers.contains(.command), [51, 117].contains(event.keyCode) {
-                return false
-            }
-            if let handled = handleBoardRepeat(event) { return handled }
-            if isRepeatableVimKey(event) {
-                return handleVimKey(characters: event.charactersIgnoringModifiers ?? "", modifiers: modifiers)
-            }
-            if !modifiers.contains(.command), !modifiers.contains(.option), !modifiers.contains(.control) {
-                if [125, 126, 116, 121, 115, 119].contains(event.keyCode) {
-                    return handleSelectionKey(event.keyCode, command: false, shift: modifiers.contains(.shift))
-                }
-                if currentRoute == .music, [123, 124].contains(event.keyCode) {
-                    return handleMusicKey(event.keyCode, character: "", command: false)
-                }
-                if focusedPane == "command", [123, 124].contains(event.keyCode) { return false }
-            }
-            // Let the focused search field repeat text/editing keys, not panel actions.
-            return
-                !(focusedPane == "command"
-                && !modifiers.contains(.command)
-                && (event.keyCode == 51 || event.keyCode == 117
-                    || (!modifiers.contains(.option) && !modifiers.contains(.control)
-                        && event.characters?.isEmpty == false
-                        && event.characters?.unicodeScalars.allSatisfy {
-                            $0.value >= 32 && $0.value < 0xF700
-                        } == true)))
-        }
+        if event.isARepeat { return handleRepeatedPanelKey(event) }
         return handleKey(
             keyCode: event.keyCode, characters: event.charactersIgnoringModifiers ?? "",
             modifiers: event.modifierFlags, typedCharacters: event.characters)
+    }
+
+    private func handleRepeatedPanelKey(_ event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags
+        if focusedPane == "command", modifiers.contains(.command), [51, 117].contains(event.keyCode) {
+            return false
+        }
+        if let handled = handleBoardRepeat(event) { return handled }
+        if isRepeatableVimKey(event) {
+            return handleVimKey(characters: event.charactersIgnoringModifiers ?? "", modifiers: modifiers)
+        }
+        if !modifiers.contains(.command), !modifiers.contains(.option), !modifiers.contains(.control) {
+            if [125, 126, 116, 121, 115, 119].contains(event.keyCode) {
+                return handleSelectionKey(event.keyCode, command: false, shift: modifiers.contains(.shift))
+            }
+            if currentRoute == .music, [123, 124].contains(event.keyCode) {
+                return handleMusicKey(event.keyCode, character: "", command: false)
+            }
+            if focusedPane == "command", [123, 124].contains(event.keyCode) { return false }
+        }
+        // Let the focused search field repeat text/editing keys, not panel actions.
+        return
+            !(focusedPane == "command"
+            && !modifiers.contains(.command)
+            && (event.keyCode == 51 || event.keyCode == 117
+                || (!modifiers.contains(.option) && !modifiers.contains(.control)
+                    && event.characters?.isEmpty == false
+                    && event.characters?.unicodeScalars.allSatisfy {
+                        $0.value >= 32 && $0.value < 0xF700
+                    } == true)))
     }
 
     @discardableResult
