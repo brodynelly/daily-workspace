@@ -55,6 +55,7 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     var panelFont: String { configuration.font }
     @Published var menuRevision: Int = 0
     @Published var toastMessage: String?
+    @Published var toastIsInformational = false
     private(set) var error: String?
     private var toastTask: Task<Void, Never>?
     private var toastGeneration = 0
@@ -93,6 +94,11 @@ final class QuickPanelController: NSObject, ObservableObject, NSWindowDelegate {
     nonisolated(unsafe) private var accessibilityObserver: NSObjectProtocol?
     nonisolated(unsafe) private var outsideClickMonitor: Any?
     nonisolated(unsafe) private var escapeMonitor: Any?
+
+    convenience init(music: QuickPanelMusic) {
+        self.init()
+        self.music = music
+    }
 
     override init() {
         panel = QuickPanelWindow(
@@ -282,7 +288,8 @@ extension QuickPanelController {
         previousLocalWindow = nil
     }
 
-    func showToast(_ message: String) {
+    func showToast(_ message: String, informational: Bool = false) {
+        toastIsInformational = informational
         toastTask?.cancel()
         toastGeneration &+= 1
         let generation = toastGeneration

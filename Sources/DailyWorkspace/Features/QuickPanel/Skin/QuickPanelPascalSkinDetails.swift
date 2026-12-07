@@ -121,6 +121,9 @@ extension QuickPanelPascalSkin {
         }
     }
 
+}
+
+extension QuickPanelPascalSkin {
     // MARK: Rows
     //
     // Raycast's list row: a fixed leading column, the title in `.body`, a `.subtitle` beside it that truncates
@@ -298,17 +301,17 @@ extension QuickPanelPascalSkin {
 
     private func selectionHint(for row: QuickPanelDataRow) -> String? {
         if music {
-            return "↵ play"
+            return controller.focusedPane == "playlists" ? "↵ tracks" : "↵ play"
         }
         if route == .attention {
             if controller.attentionIdentities[row.id] != nil {
-                return "↵ jump · ⌘⌫ dismiss"
+                return controller.attentionPreview == nil ? "↵ inspect · ⌘⌫ dismiss" : "↵ jump · ⌘⌫ dismiss"
             }
             return row.action != nil ? "↵ focus" : nil
         }
         // Inside a shortcut tool, Return only shows the entry's keys in a toast; there is nothing to open.
         if route == .shortcuts && controller.shortcutTool != nil {
-            return nil
+            return "↵ preview"
         }
         // Return opens the session board (`openSessionBoardIfSession`) on every route; ⌘↵ goes to the session.
         if row.id.hasPrefix(QuickPanelController.sessionRowPrefix) && controller.sessionPage == nil
@@ -345,7 +348,7 @@ extension QuickPanelPascalSkin {
 
     /// The signal colour of a row's status tag; quiet `footer` text for a status without a signal.
     func badgeTint(for row: QuickPanelDataRow, hasAttention: Bool) -> Color {
-        rowSignal(for: row, hasAttention: hasAttention)?.tint ?? Ink.footer
+        rowSignal(for: row, hasAttention: hasAttention)?.tint ?? Ink.secondary
     }
 
     /// The soft ground behind a row's status tag (`header` for a status without a signal).

@@ -111,7 +111,7 @@ struct QuickPanelBoardHeader: View {
         case .attention: (Ink.coral, Ink.coralSoft)
         case .running: (Ink.cyan, Ink.cyanSoft)
         case .stale: (Ink.gold, Ink.goldSoft)
-        default: (Ink.footer, Ink.header)
+        default: (Ink.secondary, Ink.header)
         }
     }
 

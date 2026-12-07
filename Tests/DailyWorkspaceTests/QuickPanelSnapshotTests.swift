@@ -27,6 +27,17 @@ private struct PanelScene {
 final class QuickPanelSnapshotTests: XCTestCase {
     private static let scenes: [PanelScene] = [
         PanelScene(name: "home"),
+        PanelScene(name: "attentionAccessory") { stage in
+            stage.controller.sessionAttention.replaceSnapshot(
+                stage.controller.agentSessions.snapshot?.sessions ?? [])
+            stage.controller.updateRows()
+        },
+        PanelScene(name: "nowPlayingAccessory") { stage in
+            Task { try await stage.controller.music.load() }
+            RunLoopSpin.spin(until: { stage.controller.music.status != nil }, timeout: 2)
+            stage.controller.currentRoute = .music
+            stage.controller.updateRows()
+        },
         PanelScene(name: "agents") { $0.go(.agents) },
         PanelScene(name: "sessionBoard") { $0.showSessionBoard() },
         // Claude Code waiting on a permission prompt; the OpenCode tab can't report, so it is listed as not reporting.
@@ -180,7 +191,9 @@ final class QuickPanelSnapshotTests: XCTestCase {
 @MainActor
 private final class PanelStage {
     let workspace: SnapshotWorkspace
-    let controller = QuickPanelController()
+    let controller = QuickPanelController(
+        music: QuickPanelMusic(
+            transport: QuickPanelAccessoryMusicTransport(), observesSleep: false, automaticPolling: false))
     let test: XCTestCase
     var home: String { controller.dataProvider.home.path }
 

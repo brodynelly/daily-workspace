@@ -26,9 +26,8 @@ extension QuickPanelPascalSkin {
             footerRow(routeTabs(), hints: Array(hints.prefix(3)))
             footerRow(routeTabs(), hints: Array(hints.prefix(2)))
             footerRow(routeTabs(), hints: Array(hints.prefix(1)))
-            footerRow(routeTabs(), hints: [])
             footerRow(routeTabs(symbols: true), hints: Array(hints.prefix(2)))
-            footerRow(routeTabs(symbols: true), hints: [])
+            footerRow(routeTabs(symbols: true), hints: Array(hints.prefix(1)))
             footerRow(ScrollView(.horizontal, showsIndicators: false) { routeTabs(symbols: true) }, hints: [])
         }
         .padding(.horizontal, PascalMetrics.listInset)
@@ -51,6 +50,23 @@ extension QuickPanelPascalSkin {
                     }
                 }
                 .fixedSize()
+            }
+            if hints.count < footerHints.count {
+                Menu {
+                    ForEach(Array(footerHints.dropFirst(hints.count).enumerated()), id: \.offset) { _, hint in
+                        if let action = hint.action {
+                            Button("\(hint.label)  \(hint.keys)", action: action)
+                        } else {
+                            Text("\(hint.keys)  \(hint.label)")
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle").panelIcon(.small)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("More page keys")
+                .accessibilityLabel("More page keys")
             }
             QuickPanelHairline(vertical: true)
                 .frame(height: 16)
@@ -114,9 +130,9 @@ extension QuickPanelPascalSkin {
     }
 
     /// Clicking a footer action does what its key does.
-    private func footerAction(for keys: String) -> (() -> Void)? {
+    func footerAction(for keys: String) -> (() -> Void)? {
         switch keys {
-        case "↵": return { controller.activateSelected() }
+        case "↵": return { _ = controller.handleKey(keyCode: 36) }
         case "⌘↵": return { controller.activateSelected(alternate: true) }
         case "⌘⌫": return { controller.activateSelected(remove: true) }
         default: return nil
@@ -141,21 +157,27 @@ extension QuickPanelPascalSkin {
     struct ToastPayload: Equatable {
         let text: String
         let isError: Bool
+        var informational = false
     }
 
     var activeToast: ToastPayload? {
         if let error = controller.error, !error.isEmpty { return ToastPayload(text: error, isError: true) }
-        if let toast = controller.toastMessage, !toast.isEmpty { return ToastPayload(text: toast, isError: false) }
+        if let toast = controller.toastMessage, !toast.isEmpty {
+            return ToastPayload(text: toast, isError: false, informational: controller.toastIsInformational)
+        }
         return nil
     }
 
     /// A notice or error floating just above the footer; clicking it dismisses it.
-    func toastPill(text: String, isError: Bool) -> some View {
+    func toastPill(text: String, isError: Bool, informational: Bool = false) -> some View {
         let shape = RoundedRectangle(cornerRadius: PascalMetrics.cardCornerRadius, style: .continuous)
         return HStack(spacing: 8) {
-            Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                .panelIcon(.small)
-                .foregroundStyle(isError ? Ink.coral : Ink.secondary)
+            Image(
+                systemName: isError
+                    ? "exclamationmark.triangle.fill" : (informational ? "info.circle.fill" : "checkmark.circle.fill")
+            )
+            .panelIcon(.small)
+            .foregroundStyle(isError ? Ink.coral : Ink.secondary)
             Text(text)
                 .panelText(.callout, weight: .medium)
                 .foregroundStyle(isError ? Ink.coral : Ink.primary)
@@ -263,12 +285,12 @@ private struct QuickPanelFooterTab: View {
                 if let systemName {
                     Image(systemName: systemName)
                         .panelIcon(.small)
-                        .foregroundStyle(active ? Ink.cyan : (hovered ? Ink.primary : Ink.inactiveTitle))
+                        .foregroundStyle(active ? Ink.cyan : (hovered ? Ink.primary : Ink.secondary))
                 }
                 if showsTitle {
                     Text(title)
                         .panelText(.callout, weight: .medium)
-                        .foregroundStyle(active ? Ink.title : (hovered ? Ink.primary : Ink.inactiveTitle))
+                        .foregroundStyle(active ? Ink.title : (hovered ? Ink.primary : Ink.secondary))
                 }
                 if showsPip {
                     Circle()

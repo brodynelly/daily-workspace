@@ -93,7 +93,6 @@ final class QuickPanelDataProvider: ObservableObject {
 
     @Published var snapshot = QuickPanelDataSnapshot()
     @Published private(set) var refreshState: QuickPanelDataRefreshState = .idle
-    func replaceSnapshot(_ value: QuickPanelDataSnapshot) { (snapshot, refreshState) = (value, .ready) }
     private let run: Run
     private let desktopDiscovery: @MainActor () -> [QuickPanelDataRow]
     private let rexExecutable: URL?
@@ -146,12 +145,6 @@ final class QuickPanelDataProvider: ObservableObject {
         snapshot = result
         refreshTask = nil
         refreshState = .ready
-    }
-
-    func cancelRefresh() {
-        refreshTask?.cancel()
-        refreshTask = nil
-        refreshState = .idle
     }
 
     /// Actions are fetched only on drill-in, never during listing.
@@ -339,6 +332,20 @@ final class QuickPanelDataProvider: ObservableObject {
                     action: .activateWindow(bundleID: bundle, windowID: number)))
         }
         return rows
+    }
+}
+
+extension QuickPanelDataProvider {
+    /// Finished fixtures supersede even helpers that ignore cancellation and finish late.
+    func replaceSnapshot(_ value: QuickPanelDataSnapshot) {
+        cancelRefresh()
+        (snapshot, refreshState) = (value, .ready)
+    }
+
+    func cancelRefresh() {
+        refreshTask?.cancel()
+        refreshTask = nil
+        refreshState = .idle
     }
 }
 

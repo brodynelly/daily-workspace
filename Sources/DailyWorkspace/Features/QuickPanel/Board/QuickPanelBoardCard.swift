@@ -157,7 +157,7 @@ private enum QuickPanelBoardTag {
         case .active: (PascalInk.cyan, PascalInk.cyanSoft)
         case .danger, .attention: (PascalInk.coral, PascalInk.coralSoft)
         case .interrupted: (PascalInk.gold, PascalInk.goldSoft)
-        case .success, .neutral: (PascalInk.footer, PascalInk.header)
+        case .success, .neutral: (PascalInk.secondary, PascalInk.header)
         }
     }
 }

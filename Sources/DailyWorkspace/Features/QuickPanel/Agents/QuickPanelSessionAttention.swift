@@ -53,6 +53,16 @@ final class QuickPanelSessionAttention: ObservableObject {
         self.frontmost = frontmost
     }
 
+    /// Installs deterministic state without reading stores, arming watchers or notifying the panel.
+    func replaceSnapshot(_ sessions: [MergedSession]) {
+        stop()
+        generation += 1
+        self.sessions = sessions.filter { $0.state == .attention }
+        seen = Set(self.sessions.map(Self.key))
+        awaiting = []
+        hasBaseline = true
+    }
+
     func start() {
         watcher.start(registry: paths.claudeRegistry) { [weak self] in Task { await self?.check() } }
         Task { await check() }

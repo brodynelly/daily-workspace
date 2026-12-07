@@ -42,8 +42,7 @@ enum PascalInk {
     /// Full-width separators (under the search bar, above the footer bar).
     static let separator = rgba(255, 255, 255, 0.08)
 
-    // Text hierarchy. Prefer the four tiers `title`, `primary`, `secondary`, `tertiary`; the older names
-    // below them are kept for existing call sites and sit between those tiers.
+    // Text hierarchy: the four canonical tiers.
     /// Headings and selected or emphasised text.
     static let title = rgba(250, 249, 246)
     /// Row titles, field text, body copy.
@@ -52,12 +51,6 @@ enum PascalInk {
     static let secondary = rgba(245, 243, 239, 0.67)
     /// Counts, placeholders' quieter neighbours, disabled text, axis labels.
     static let tertiary = rgba(245, 243, 239, 0.46)
-    /// Key cap glyphs and badge text.
-    static let footer = rgba(255, 255, 255, 0.72)
-    /// Inactive tab labels & the search glyph.
-    static let inactiveTitle = rgba(255, 255, 255, 0.60)
-    /// Section counts, chevrons, selection hints.
-    static let meta = rgba(255, 255, 255, 0.46)
 
     // Semantic signals.
     /// Running / active blue (`#8ea8ed`).
@@ -185,7 +178,7 @@ struct PascalPane<Content: View>: View {
             if showsHeader && !title.isEmpty {
                 Text(title)
                     .panelText(.section)
-                    .foregroundStyle(active ? PascalInk.footer : PascalInk.secondary)
+                    .foregroundStyle(active ? PascalInk.primary : PascalInk.secondary)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -258,7 +251,7 @@ struct QuickPanelStatusDot: View {
 /// Tinted tags pass the signal colour as `tint` and its soft ground (`PascalInk.cyanSoft`, …) as `background`.
 struct QuickPanelBadgePill: View {
     let text: String
-    var tint: Color = PascalInk.footer
+    var tint: Color = PascalInk.secondary
     var background: Color = PascalInk.header
 
     var body: some View {
@@ -314,7 +307,7 @@ struct QuickPanelCircleButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .panelIcon(.small)
-                .foregroundStyle(hovered ? PascalInk.title : PascalInk.footer)
+                .foregroundStyle(hovered ? PascalInk.title : PascalInk.secondary)
                 .frame(width: PascalMetrics.controlSize, height: PascalMetrics.controlSize)
                 .background(
                     RoundedRectangle(cornerRadius: PascalMetrics.controlCornerRadius, style: .continuous)

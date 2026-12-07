@@ -31,7 +31,7 @@ extension QuickPanelController {
         let row = rows[selectedIndex]
         if currentRoute == .shortcuts, shortcutTool != nil, !remove {
             let preview = row.keys.isEmpty ? row.title : "\(row.title) · \(row.keys)"
-            showToast(preview)
+            showToast(preview, informational: true)
             return
         }
         if openSessionBoardIfSession(row, alternate: alternate, remove: remove)
@@ -185,6 +185,9 @@ extension QuickPanelController {
         }
     }
 
+}
+
+extension QuickPanelController {
     func escape() {
         if !query.isEmpty {
             query = ""
