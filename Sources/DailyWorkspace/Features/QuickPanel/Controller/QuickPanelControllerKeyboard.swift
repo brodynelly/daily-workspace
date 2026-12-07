@@ -23,6 +23,9 @@ extension QuickPanelController {
         }
         if event.isARepeat {
             let modifiers = event.modifierFlags
+            if focusedPane == "command", modifiers.contains(.command), [51, 117].contains(event.keyCode) {
+                return false
+            }
             if let handled = handleBoardRepeat(event) { return handled }
             if isRepeatableVimKey(event) {
                 return handleVimKey(characters: event.charactersIgnoringModifiers ?? "", modifiers: modifiers)
@@ -201,6 +204,8 @@ extension QuickPanelController {
 
     private func handleSelectionKey(_ keyCode: UInt16, command: Bool, shift: Bool) -> Bool {
         if command && [51, 117].contains(keyCode) {
+            // Search owns deletion even when empty; deleting the last character must not arm removal.
+            guard focusedPane != "command" else { return false }
             activateSelected(remove: true)
             return true
         }

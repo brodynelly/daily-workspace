@@ -97,6 +97,23 @@ final class QuickPanelVimKeysTests: XCTestCase {
         XCTAssertEqual(panel.vimHints.last?.1, " Clear search")
     }
 
+    func testSearchOwnsCommandDeletionIncludingEmptyQuery() {
+        for query in ["Row", ""] {
+            for code: UInt16 in [51, 117] {
+                let panel = makePanel(rows: 1)
+                panel.query = query
+                // Use fixture rows only, with no integration action attached.
+                panel.rows = [QuickPanelDataRow(id: "fixture", title: "Row", detail: "", group: "Test")]
+                panel.focusedPane = "command"
+                XCTAssertFalse(panel.handleKey(keyCode: code, modifiers: .command))
+                XCTAssertEqual(panel.query, query, "The native editor, not the panel, edits the query")
+                XCTAssertEqual(panel.focusedPane, "command")
+                XCTAssertEqual(panel.selectedIndex, 0)
+                XCTAssertEqual(panel.rows.first?.id, "fixture")
+            }
+        }
+    }
+
     func testPlainLettersCannotBeBoundAsPanelShortcuts() {
         let letter = ShortcutBinding(ShortcutStroke("j"))
         XCTAssertEqual(KeyboardShortcutCatalog.validate(letter, context: .quickPanel), .reservedStroke)
