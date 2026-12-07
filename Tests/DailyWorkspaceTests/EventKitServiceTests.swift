@@ -333,6 +333,41 @@ final class RemindersServiceTests: XCTestCase {
         XCTAssertFalse(service.loading)
     }
 
+    func testCancelledReadKeepsTheLastCompleteResult() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let initial = Task { await service.refresh() }
+        let initialRequest = await requests.next()
+        try XCTUnwrap(initialRequest).resume(returning: [reminder])
+        await initial.value
+
+        let refresh = Task { await service.refresh() }
+        let pending = await requests.next()
+        refresh.cancel()
+        try XCTUnwrap(pending).resume(returning: [])
+        await refresh.value
+
+        XCTAssertEqual(service.items, [reminder])
+        XCTAssertTrue(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+
+    func testCancelledFirstReadDoesNotPretendToHaveLoaded() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let refresh = Task { await service.refresh() }
+        let pending = await requests.next()
+        refresh.cancel()
+        try XCTUnwrap(pending).resume(returning: [reminder])
+        await refresh.value
+
+        XCTAssertTrue(service.items.isEmpty)
+        XCTAssertFalse(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+
     func testARevokedReadDoesNotPublishOrPretendToHaveLoaded() async throws {
         let store = ControlledReminderStore()
         let service = RemindersService(store: store)
