@@ -169,6 +169,114 @@ final class QuickPanelAIChatsTests: XCTestCase {
         XCTAssertTrue(model.assistant.turns.isEmpty, "a deleted chat is never reopened")
     }
 
+    func testUnsavedOriginalRemainsReachableAfterCrossContextFollowUp() async throws {
+        for changeVault in [false, true] {
+            let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+            let (panel, model) = makePanel(answers: 3, directory: directory)
+            let assistant = model.assistant
+            // No disk fallback: covers disabled history and an original that could not be saved.
+            assistant.onSave = nil
+            assistant.send("Opening question")
+            await assistant.waitForCompletion()
+            let original = try XCTUnwrap(assistant.archivedConversation())
+            XCTAssertTrue(panel.fileCurrentChat())
+            if changeVault {
+                assistant.startNewConversation(vaultAgents: nil, identity: "another-vault")
+            } else {
+                assistant.setModel("another-model")
+            }
+            panel.openAIChat(original.id)
+            XCTAssertEqual(assistant.conversationID, original.id)
+            XCTAssertEqual(assistant.conversationStartedAt, original.startedAt)
+            XCTAssertEqual(assistant.turns, original.turns)
+            XCTAssertEqual(assistant.archivedConversation()?.transcript, original.transcript)
+            XCTAssertTrue(panel.aiPopup.chats.contains { $0.id == original.id })
+            // Filing and reopening alone must preserve the cross-context restore state.
+            XCTAssertTrue(panel.fileCurrentChat())
+            panel.openAIChat(original.id)
+            assistant.send("Cross-context follow up")
+            await assistant.waitForCompletion()
+            let fork = try XCTUnwrap(assistant.archivedConversation())
+            XCTAssertNotEqual(fork.id, original.id)
+            XCTAssertGreaterThan(fork.startedAt, original.startedAt)
+            XCTAssertEqual(fork.turns.first, original.turns.first)
+            XCTAssertTrue(model.conversationArchive.conversations.isEmpty)
+
+            panel.stepAIChat(older: true)
+            XCTAssertEqual(assistant.conversationID, original.id)
+            panel.stepAIChat(older: false)
+            XCTAssertEqual(assistant.conversationID, fork.id)
+            assistant.send("Another follow up")
+            await assistant.waitForCompletion()
+            XCTAssertEqual(assistant.conversationStartedAt, fork.startedAt)
+            XCTAssertTrue(panel.fileCurrentChat())
+            panel.openAIChat(fork.id)
+            panel.stepAIChat(older: true)
+            XCTAssertEqual(assistant.conversationID, original.id)
+            XCTAssertEqual(assistant.archivedConversation()?.transcript, original.transcript)
+            panel.stepAIChat(older: false)
+            XCTAssertEqual(assistant.conversationID, fork.id)
+        }
+    }
+
+    func testForkNavigationSurvivesArchiveReload() async throws {
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 2, directory: directory)
+        let assistant = model.assistant
+        assistant.send("Shared opening question")
+        await assistant.waitForCompletion()
+        let original = try XCTUnwrap(assistant.archivedConversation())
+        XCTAssertTrue(panel.fileCurrentChat())
+        assistant.setModel("another-model")
+        panel.openAIChat(original.id)
+        assistant.send("Follow up")
+        await assistant.waitForCompletion()
+        let fork = try XCTUnwrap(assistant.archivedConversation())
+        XCTAssertNotEqual(fork.id, original.id)
+        XCTAssertTrue(panel.fileCurrentChat())
+        panel.aiPopup.chats.removeAll()
+        await model.conversationArchive.load()
+        panel.fileSavedChats(from: model)
+        panel.openAIChat(fork.id)
+        XCTAssertEqual(assistant.conversationStartedAt, fork.startedAt)
+        panel.stepAIChat(older: true)
+        XCTAssertEqual(assistant.conversationID, original.id)
+        XCTAssertEqual(assistant.archivedConversation()?.transcript, original.transcript)
+        panel.stepAIChat(older: false)
+        XCTAssertEqual(assistant.conversationID, fork.id)
+        XCTAssertEqual(assistant.conversationStartedAt, fork.startedAt)
+    }
+
+    func testEqualStartChatsUseTheSameTotalOrderInChatsAndNavigation() async throws {
+        let (panel, model) = makePanel(answers: 1)
+        let assistant = model.assistant
+        assistant.send("Shared opening question")
+        await assistant.waitForCompletion()
+        let source = try XCTUnwrap(assistant.archivedConversation())
+        assistant.leaveConversation()
+        let ids = [UUID(), UUID(), UUID()].sorted { $0.uuidString < $1.uuidString }
+        for id in ids {
+            panel.aiPopup.file(AssistantConversation(
+                id: id, turns: source.turns, transcript: source.transcript, provider: source.provider,
+                model: source.model, contextFingerprint: source.contextFingerprint,
+                startedAt: source.startedAt, archivedAt: source.archivedAt))
+        }
+        XCTAssertEqual(panel.aiPopup.chats.map(\.id), Array(ids.reversed()))
+        for id in ids.reversed() {
+            panel.stepAIChat(older: true)
+            XCTAssertEqual(assistant.conversationID, id)
+        }
+        panel.stepAIChat(older: true)
+        XCTAssertEqual(assistant.conversationID, ids.first)
+        for id in ids.dropFirst() {
+            panel.stepAIChat(older: false)
+            XCTAssertEqual(assistant.conversationID, id)
+        }
+        panel.stepAIChat(older: false)
+        XCTAssertTrue(assistant.turns.isEmpty, "the newer end still opens a fresh chat")
+        XCTAssertNil(assistant.conversationStartedAt)
+    }
+
     func testRestoreAfterModelChangeShowsAnswersWithoutReplayingContext() async throws {
         let (_, model) = makePanel(answers: 1)
         model.assistant.send("Question")

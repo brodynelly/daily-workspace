@@ -2,13 +2,21 @@ import DailyCore
 import Foundation
 import SwiftUI
 
+extension AssistantConversation {
+    /// A total order also keeps historical forks and equal-clock chats reachable.
+    static func startsBefore(_ lhs: AssistantConversation, _ rhs: AssistantConversation) -> Bool {
+        if lhs.startedAt != rhs.startedAt { return lhs.startedAt < rhs.startedAt }
+        return lhs.id.uuidString < rhs.id.uuidString
+    }
+}
+
 /// Earlier AI chats: this run's, plus saved ones when chat history is on (Settings → AI → Agent). They are
 /// opened explicitly from CHATS, ⌘[ / ⌘] or Return; opening the AI page always starts a fresh chat.
 extension QuickPanelAIPopup {
     func file(_ conversation: AssistantConversation) {
         chats.removeAll { $0.id == conversation.id }
         chats.append(conversation)
-        chats.sort { $0.startedAt > $1.startedAt }
+        chats.sort { AssistantConversation.startsBefore($1, $0) }
     }
 
     func take(_ id: AssistantConversation.ID) -> AssistantConversation? {
@@ -75,6 +83,8 @@ extension QuickPanelController {
         }
         if let current = assistant.archivedConversation() { aiPopup.file(current) }
         let resumed = assistant.restore(chosen)
+        // Keep the original even without disk history: the next follow-up replaces the session's identity.
+        if !resumed { aiPopup.file(chosen) }
         // A question the app quit or crashed on comes back as the draft, ready to ask again.
         model.navigation.assistantDraft = chosen.interruptedQuestion ?? ""
         aiPopup.focusedTurn = nil
@@ -88,17 +98,22 @@ extension QuickPanelController {
 
     /// ⌘[ opens the next older chat, ⌘] the next newer one, ordered by when each chat started.
     func stepAIChat(older: Bool) {
-        guard let assistant = model?.assistant else { return }
-        let currentStart = assistant.turns.first?.askedAt
+        guard let assistant = model?.assistant, !assistant.isStreaming else { return }
+        let current = assistant.archivedConversation()
         let candidates = aiPopup.chats.filter { chat in
-            guard let currentStart else { return older }
-            return older ? chat.startedAt < currentStart : chat.startedAt > currentStart
+            guard chat.id != assistant.conversationID else { return false }
+            guard let current else { return older }
+            return older
+                ? AssistantConversation.startsBefore(chat, current)
+                : AssistantConversation.startsBefore(current, chat)
         }
         let next =
-            older ? candidates.max { $0.startedAt < $1.startedAt } : candidates.min { $0.startedAt < $1.startedAt }
+            older
+            ? candidates.max(by: AssistantConversation.startsBefore)
+            : candidates.min(by: AssistantConversation.startsBefore)
         if let next {
             openAIChat(next.id)
-        } else if !older, currentStart != nil {
+        } else if !older, current != nil {
             fileCurrentChat()
             aiPopup.notice = "New chat"
         }
