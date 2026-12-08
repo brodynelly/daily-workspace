@@ -11,11 +11,9 @@ final class CalendarServiceTests: XCTestCase {
         let service = CalendarService(store: store)
         service.startWeekObservation()
         service.show(day: thursday)
-
         // What the app does when it is reactivated or the day changes.
         service.reload()
         store.onChange?()
-
         XCTAssertEqual(service.selectedDay, thursday)
         let thursdayStart = Calendar.current.startOfDay(for: thursday)
         let week = Calendar.current.dateInterval(of: .weekOfYear, for: thursday)!
@@ -32,13 +30,11 @@ final class CalendarServiceTests: XCTestCase {
         store.eventsByDayStart[Calendar.current.startOfDay(for: nextDay)] = [event]
         let service = CalendarService(store: store)
         service.startWeekObservation()
-
         service.show(day: thursday)
         XCTAssertTrue(service.events.isEmpty)
         XCTAssertEqual(service.weekEvents, [event])
         XCTAssertEqual(store.fetchedRanges.last?.start, week.start)
         XCTAssertEqual(store.fetchedRanges.last?.end, week.end)
-
         store.authorization = .denied
         service.reload()
         XCTAssertTrue(service.weekEvents.isEmpty)
@@ -53,9 +49,7 @@ final class CalendarServiceTests: XCTestCase {
         let overnight = event(
             "Overnight", start: day.addingTimeInterval(-1800),
             end: day.addingTimeInterval(1800))
-
         let slots = CalendarWeekPlacement.place([first, second, overnight], on: day)
-
         XCTAssertEqual(slots.map(\.minute), [0, 540, 570])
         XCTAssertEqual(slots.map(\.duration), [30, 60, 60])
         XCTAssertEqual(slots.map(\.lanes), [1, 2, 2])
@@ -68,7 +62,6 @@ final class CalendarServiceTests: XCTestCase {
         let draft = EventDraft(
             occurrence: nil, title: "Lunch", start: thursday, end: thursday, isAllDay: false, calendarID: "home",
             location: "")
-
         XCTAssertThrowsError(try service.save(draft))
         XCTAssertTrue(store.saved.isEmpty)
     }
@@ -84,10 +77,8 @@ final class CalendarServiceTests: XCTestCase {
         let draft = EventDraft(
             occurrence: selected, title: "Lunch", start: revisedStart, end: revisedStart.addingTimeInterval(3600),
             isAllDay: false, calendarID: "work", location: "")
-
         try service.save(draft)
         try service.deleteEvent(selected)
-
         XCTAssertEqual(store.saved.first?.occurrence, selected)
         XCTAssertNotEqual(store.saved.first?.occurrence, first)
         XCTAssertNotEqual(store.saved.first?.occurrence?.start, revisedStart)
@@ -100,7 +91,6 @@ final class CalendarServiceTests: XCTestCase {
             identifier: "series", id: "detached", title: "Lunch", start: nextWeek,
             end: nextWeek.addingTimeInterval(3600), isAllDay: false, calendarID: "home", calendarTitle: "Home",
             color: .blue, location: nil, occurrenceDate: thursday)
-
         XCTAssertTrue(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: thursday))
         XCTAssertFalse(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: nextWeek))
         XCTAssertFalse(event.occurrence.matches(identifier: "series", start: nextWeek, occurrenceDate: nil))
@@ -110,9 +100,7 @@ final class CalendarServiceTests: XCTestCase {
         let store = FakeCalendarStore()
         store.authorization = .denied
         let service = CalendarService(store: store)
-
         service.show(day: thursday)
-
         XCTAssertEqual(service.status, .denied)
         XCTAssertTrue(service.events.isEmpty)
         XCTAssertTrue(store.fetchedRanges.isEmpty)
@@ -133,9 +121,7 @@ final class CalendarServiceTests: XCTestCase {
         store.eventsByDayStart[Calendar.current.startOfDay(for: browsedEvent.start)] = [browsedEvent]
         let service = CalendarService(store: store)
         service.show(day: browsedEvent.start)
-
         let snapshot = service.todayAgenda(at: now, calendar: calendar)
-
         XCTAssertEqual(snapshot, .agenda(events: [todayEvent], next: todayEvent))
         XCTAssertEqual(service.selectedDay, browsedEvent.start)
         XCTAssertEqual(service.events, [browsedEvent])
@@ -157,7 +143,6 @@ final class CalendarServiceTests: XCTestCase {
         store.eventsByDayStart[todayStart] = [overnight]
         store.eventsByDayStart[tomorrowStart] = [overnight, breakfast]
         let service = CalendarService(store: store)
-
         XCTAssertEqual(
             service.todayAgenda(at: date(calendar, 2026, 11, 19, 23, 30), calendar: calendar),
             .agenda(events: [overnight], next: overnight))
@@ -188,7 +173,6 @@ final class CalendarServiceTests: XCTestCase {
         store.eventsByDayStart[today] = [allDay, later, ongoing]
         store.eventsByDayStart[tomorrow] = [nextDay]
         let service = CalendarService(store: store)
-
         XCTAssertEqual(
             service.todayAgenda(at: date(calendar, 2026, 11, 19, 9, 30), calendar: calendar),
             .agenda(events: [allDay, later, ongoing], next: ongoing))
@@ -330,6 +314,41 @@ final class RemindersServiceTests: XCTestCase {
 
         XCTAssertTrue(service.items.isEmpty)
         XCTAssertTrue(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+
+    func testCancelledReadKeepsTheLastCompleteResult() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let initial = Task { await service.refresh() }
+        let initialRequest = await requests.next()
+        try XCTUnwrap(initialRequest).resume(returning: [reminder])
+        await initial.value
+
+        let refresh = Task { await service.refresh() }
+        let pending = await requests.next()
+        refresh.cancel()
+        try XCTUnwrap(pending).resume(returning: [])
+        await refresh.value
+
+        XCTAssertEqual(service.items, [reminder])
+        XCTAssertTrue(service.hasLoaded)
+        XCTAssertFalse(service.loading)
+    }
+
+    func testCancelledFirstReadDoesNotPretendToHaveLoaded() async throws {
+        let store = ControlledReminderStore()
+        let service = RemindersService(store: store)
+        var requests = store.requests.makeAsyncIterator()
+        let refresh = Task { await service.refresh() }
+        let pending = await requests.next()
+        refresh.cancel()
+        try XCTUnwrap(pending).resume(returning: [reminder])
+        await refresh.value
+
+        XCTAssertTrue(service.items.isEmpty)
+        XCTAssertFalse(service.hasLoaded)
         XCTAssertFalse(service.loading)
     }
 

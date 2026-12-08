@@ -46,7 +46,7 @@ final class RemindersService: ObservableObject {
 
     func refresh() async {
         updateStatus()
-        guard status == .authorized else { return }
+        guard status == .authorized, !Task.isCancelled else { return }
         refreshGeneration += 1
         let generation = refreshGeneration
         if !loading { loading = true }
@@ -54,6 +54,10 @@ final class RemindersService: ObservableObject {
         guard generation == refreshGeneration else { return }
         updateStatus()
         guard status == .authorized else { return }
+        guard !Task.isCancelled else {
+            loading = false
+            return
+        }
         items = refreshed
         hasLoaded = true
         loading = false
