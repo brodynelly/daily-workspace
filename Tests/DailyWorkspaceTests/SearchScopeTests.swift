@@ -163,6 +163,58 @@ final class SearchScopeTests: XCTestCase {
             "3 folders or notes were skipped, so results may be missing notes.")
     }
 
+    /// Exercise the actual browse-scope readers and the status used by Search, not just warning copy.
+    /// Invalid UTF-8 is a deterministic read failure even when tests run with elevated file permissions.
+    func testPartialBrowseScansWarnWithAndWithoutHits() async throws {
+        for oversized in [false, true] {
+            for unreadable in [false, true] where oversized || unreadable {
+                for readable in [false, true] {
+                    let root = try makeTemporaryVault(self)
+                    if oversized {
+                        try write(
+                            String(repeating: "x", count: 2_000_001),
+                            to: root.appendingPathComponent("large.md"))
+                    }
+                    if unreadable {
+                        try Data([0xFF]).write(to: root.appendingPathComponent("unreadable.md"))
+                    }
+                    if readable {
+                        try write("A needle and [[target]].", to: root.appendingPathComponent("readable.md"))
+                    }
+                    let skipped = (oversized ? 1 : 0) + (unreadable ? 1 : 0)
+                    let search = VaultSearchModel(scope: .browse)
+                    await search.refresh(root: root)
+                    let index = try XCTUnwrap(search.index)
+                    XCTAssertFalse(index.isComplete)
+                    XCTAssertEqual(index.skippedCount, skipped)
+                    XCTAssertEqual(index.skippedUnreadable, unreadable ? 1 : 0)
+                    XCTAssertEqual(index.oversizedNotes.count, oversized ? 1 : 0)
+
+                    for query in ["", "needle", "absent"] {
+                        let results = search.results(for: query)
+                        XCTAssertEqual(results.count, readable && query != "absent" ? 1 : 0)
+                        let status = try XCTUnwrap(
+                            SearchResultsSection.status(
+                                notes: index.notes.count, results: results.count, query: query,
+                                skipped: index.skippedCount))
+                        XCTAssertEqual(status.tone, .attention)
+                        XCTAssertTrue(status.text.contains("skipped"))
+                        XCTAssertFalse(status.text.contains("The vault has no Markdown notes"))
+                        XCTAssertFalse(status.text.contains("No notes match"))
+                    }
+
+                    for target in ["target.md", "absent.md"] {
+                        let backlinks = BacklinkResult.read(to: target, root: root, scope: .browse)
+                        XCTAssertEqual(backlinks.links.count, readable && target == "target.md" ? 1 : 0)
+                        XCTAssertEqual(backlinks.skippedCount, skipped)
+                        XCTAssertEqual(backlinks.skippedUnreadable, unreadable ? 1 : 0)
+                        XCTAssertTrue(backlinks.incompleteText.contains("may be missing"))
+                    }
+                }
+            }
+        }
+    }
+
     // MARK: Fixture
 
     /// A disposable copy of `Tests/Fixtures/vault`, with the nested repository's `.git` marker git cannot track.
