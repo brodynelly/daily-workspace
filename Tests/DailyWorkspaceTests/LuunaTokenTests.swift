@@ -115,8 +115,8 @@ final class LuunaTokenTests: XCTestCase {
     }
 
     /// With no runtime URL saved in `luuna-host.json`, the token kept before tokens were keyed by origin is lent to
-    /// no origin: not at launch, not by the background read and not after a connect. The next save keeps it in the
-    /// unmatched account, which is never read.
+    /// no origin: not at launch, not by the background read and not after a connect. A successful save clears
+    /// the unmatched account only after host persistence succeeds.
     private func assertTheGlobalTokenIsUnmatched(_ prepareHost: () throws -> Void) async throws {
         keys.key = "global-token"
         try prepareHost()
@@ -141,8 +141,151 @@ final class LuunaTokenTests: XCTestCase {
         XCTAssertNil(model.luunaWorkToken)
         XCTAssertNil(launch().luunaWorkToken)
         XCTAssertNil(keys.key, "Moved out of the default account")
-        XCTAssertEqual(keys.fake(LuunaSettings.unmatchedAccount).key, "global-token", "Kept, never deleted")
+        XCTAssertNil(keys.fake(LuunaSettings.unmatchedAccount).key, "Cleared after a successful nil-token save")
         for origin: LuunaOrigin in [.standard, first, second] { XCTAssertNil(tokens(origin).key, "\(origin)") }
+    }
+
+    func testSuccessfulSavesClearExistingAndNewlyMigratedUnmatchedCredentials() {
+        for legacyInDefault in [false, true] {
+            // nil is keep/connect, not a token write; both it and an explicit replacement clean up.
+            for replacement: String? in [nil, "fixture-new"] {
+                keys.key = legacyInDefault ? "fixture-legacy" : nil
+                keys.fake(LuunaSettings.unmatchedAccount).key = legacyInDefault ? nil : "fixture-legacy"
+                tokens(first).key = "fixture-first"
+                tokens(second).key = "fixture-second"
+                // No saved host proves ownership of the legacy default account.
+                try? FileManager.default.removeItem(at: directory.luunaHostURL)
+                let model = launch()
+
+                XCTAssertNil(model.connectLuuna(origin: first.description, token: replacement))
+                XCTAssertEqual(tokens(first).key, replacement ?? "fixture-first")
+                XCTAssertEqual(tokens(second).key, "fixture-second")
+                XCTAssertNil(keys.key)
+                XCTAssertNil(keys.fake(LuunaSettings.unmatchedAccount).key)
+                XCTAssertEqual(launch().luunaWorkToken, replacement ?? "fixture-first")
+            }
+        }
+    }
+
+    func testRemoveClearsSelectedAndUnmatchedButNotOtherOrigins() {
+        for legacyInDefault in [false, true] {
+            try? FileManager.default.removeItem(at: directory.luunaHostURL)
+            keys.key = legacyInDefault ? "fixture-legacy" : nil
+            keys.fake(LuunaSettings.unmatchedAccount).key = legacyInDefault ? nil : "fixture-legacy"
+            tokens(first).key = "fixture-first"
+            tokens(second).key = "fixture-second"
+            let model = launch()
+
+            XCTAssertNil(model.connectLuuna(origin: first.description, token: ""))
+            XCTAssertNil(tokens(first).key)
+            XCTAssertNil(keys.key)
+            XCTAssertNil(keys.fake(LuunaSettings.unmatchedAccount).key)
+            XCTAssertEqual(tokens(second).key, "fixture-second")
+            XCTAssertNil(launch().luunaWorkToken)
+        }
+    }
+
+    func testRemoveCanClearOnlyAnUnmatchedCredential() {
+        keys.fake(LuunaSettings.unmatchedAccount).key = "fixture-legacy"
+        let model = launch()
+        XCTAssertFalse(model.luuna.hasToken)
+
+        XCTAssertNil(model.connectLuuna(origin: model.luuna.origin.description, token: ""))
+        XCTAssertNil(keys.fake(LuunaSettings.unmatchedAccount).key)
+        XCTAssertNil(launch().luunaWorkToken)
+    }
+
+    func testQuarantinedCredentialIsNeverUsedByLaunchOrBackgroundLoading() async throws {
+        keys.fake(LuunaSettings.unmatchedAccount).key = "fixture-legacy"
+        for origin: LuunaOrigin in [.standard, first, second] {
+            try LuunaHostAccessStore(directory: directory).save(LuunaHostAccess(origin: origin))
+            XCTAssertNil(launch().luunaWorkToken)
+            var dependencies = AppModel.Dependencies.test(directory: directory, luunaKeys: keys)
+            dependencies.observesSystem = true
+            let model = AppModel(dependencies: dependencies)
+            try await waitUntil { !model.luunaCredentialLoading }
+            XCTAssertNil(model.luunaWorkToken)
+            XCTAssertFalse(model.luuna.hasToken)
+            XCTAssertEqual(keys.fake(LuunaSettings.unmatchedAccount).key, "fixture-legacy")
+        }
+    }
+
+    func testFailedTokenSavePreservesExistingOrNewlyMigratedQuarantine() {
+        for legacyInDefault in [false, true] {
+            keys.key = legacyInDefault ? "fixture-legacy" : nil
+            keys.fake(LuunaSettings.unmatchedAccount).key = legacyInDefault ? nil : "fixture-legacy"
+            tokens(first).saveError = TestFailure("Refused")
+            let model = launch()
+
+            XCTAssertNotNil(model.connectLuuna(origin: first.description, token: "fixture-new"))
+            XCTAssertEqual(model.luuna.origin, .standard)
+            XCTAssertNil(model.luunaWorkToken)
+            XCTAssertEqual(keys.fake(LuunaSettings.unmatchedAccount).key, "fixture-legacy")
+        }
+    }
+
+    func testRefusedSelectedTokenRemovalPreservesQuarantineAndOtherOrigins() {
+        tokens(first).key = "fixture-first"
+        tokens(second).key = "fixture-second"
+        keys.fake(LuunaSettings.unmatchedAccount).key = "fixture-legacy"
+        tokens(first).saveError = TestFailure("Refused")
+        let model = launch()
+
+        XCTAssertNotNil(model.connectLuuna(origin: first.description, token: ""))
+        XCTAssertEqual(tokens(first).key, "fixture-first")
+        XCTAssertEqual(tokens(second).key, "fixture-second")
+        XCTAssertEqual(keys.fake(LuunaSettings.unmatchedAccount).key, "fixture-legacy")
+        XCTAssertEqual(model.luuna.origin, .standard)
+    }
+
+    func testInvalidOriginDoesNotMigrateOrCleanUpCredentials() {
+        keys.key = "fixture-legacy"
+        keys.fake(LuunaSettings.unmatchedAccount).key = "fixture-unmatched"
+        let model = launch()
+
+        XCTAssertNotNil(model.connectLuuna(origin: "https://localhost:4300", token: ""))
+        XCTAssertEqual(keys.key, "fixture-legacy")
+        XCTAssertEqual(keys.fake(LuunaSettings.unmatchedAccount).key, "fixture-unmatched")
+    }
+
+    func testCleanupRefusalIsReportedAndDoesNotReconnect() {
+        let unmatched = keys.fake(LuunaSettings.unmatchedAccount)
+        for replacement: String? in [nil, "fixture-new", ""] {
+            unmatched.key = "fixture-legacy"
+            unmatched.saveError = TestFailure("Refused")
+            tokens(first).key = "fixture-first"
+            tokens(second).key = "fixture-second"
+            let model = launch()
+            let previousOrigin = model.luuna.origin
+            let previousToken = model.luunaWorkToken
+
+            XCTAssertEqual(
+                model.connectLuuna(origin: first.description, token: replacement),
+                "The unmatched Luuna token could not be removed from the Keychain. Try again.")
+            XCTAssertEqual(model.luuna.origin, previousOrigin)
+            XCTAssertEqual(model.luunaWorkToken, previousToken)
+            XCTAssertEqual(unmatched.key, "fixture-legacy")
+            XCTAssertEqual(tokens(second).key, "fixture-second")
+            // Persistence has already succeeded; report partial completion, not a rollback.
+            XCTAssertEqual(tokens(first).key, replacement == "" ? nil : replacement ?? "fixture-first")
+            unmatched.saveError = nil
+            XCTAssertNil(model.connectLuuna(origin: first.description, token: replacement))
+            XCTAssertNil(unmatched.key)
+        }
+    }
+
+    func testLegacyMigrationDoesNotOverwriteANewerProvenOriginToken() throws {
+        try LuunaHostAccessStore(directory: directory).save(LuunaHostAccess(origin: first))
+        keys.key = "fixture-legacy"
+        tokens(first).key = "fixture-newer"
+        keys.fake(LuunaSettings.unmatchedAccount).key = "fixture-unmatched"
+        let model = launch()
+
+        XCTAssertNil(model.connectLuuna(origin: second.description, token: nil))
+        XCTAssertEqual(tokens(first).key, "fixture-newer")
+        XCTAssertNil(model.luunaWorkToken)
+        XCTAssertNil(keys.key)
+        XCTAssertNil(keys.fake(LuunaSettings.unmatchedAccount).key)
     }
 
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
