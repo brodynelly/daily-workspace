@@ -175,11 +175,9 @@ struct QuickPanelAIChatsView: View {
 
             QuickPanelHairline()
 
-            Text(preferences.agent.saveConversations ? "Chats are saved on this Mac" : "Chats stay until the app quits")
-                .panelText(.caption)
-                .foregroundStyle(Ink.tertiary)
-                .lineLimit(1)
-                .help("Settings → AI → Agent")
+            if let archive = controller.model?.conversationArchive {
+                QuickPanelChatStorageCaption(archive: archive, saving: preferences.agent.saveConversations)
+            }
         }
     }
 
@@ -243,7 +241,7 @@ struct QuickPanelAIPaneLabel: View {
         HStack(spacing: 6) {
             Text(title)
                 .panelText(.section)
-                .foregroundStyle(active ? Ink.footer : Ink.secondary)
+                .foregroundStyle(active ? Ink.primary : Ink.secondary)
             if !context.isEmpty {
                 Text(context)
                     .panelText(.section, weight: .regular)
@@ -265,28 +263,9 @@ struct QuickPanelAIEmptyState<Actions: View>: View {
     private typealias Ink = QuickPanelPascalSkin.Ink
 
     var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbol)
-                .panelIcon(.hero)
-                .foregroundStyle(Ink.tertiary)
-                .padding(.bottom, 4)
-                .accessibilityHidden(true)
-            Text(title)
-                .panelText(.title)
-                .foregroundStyle(Ink.title)
-            Text(detail)
-                .panelText(.subtitle)
-                .foregroundStyle(Ink.secondary)
-                .multilineTextAlignment(.center)
-                .lineSpacing(2)
-                .frame(maxWidth: 340)
-                .fixedSize(horizontal: false, vertical: true)
-            actions
-                .padding(.top, 8)
+        QuickPanelEmptyState(symbol: symbol, title: title, message: detail) {
+            actions.padding(.top, 8)
         }
-        .padding(PascalMetrics.edgeInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .contain)
     }
 }
 

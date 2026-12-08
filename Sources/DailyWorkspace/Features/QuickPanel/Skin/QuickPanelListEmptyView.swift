@@ -38,25 +38,8 @@ struct QuickPanelListEmptyView: View {
     var message = ""
 
     var body: some View {
-        VStack(spacing: 6) {
-            Image(systemName: symbol)
-                .panelIcon(.hero)
-                .foregroundStyle(PascalInk.tertiary)
-                .padding(.bottom, 6)
-            Text(title)
-                .panelText(.headline)
-                .foregroundStyle(PascalInk.primary)
-            if !message.isEmpty {
-                Text(message)
-                    .panelText(.subtitle)
-                    .foregroundStyle(PascalInk.secondary)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: 360)
-        .padding(PascalMetrics.edgeInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .accessibilityElement(children: .combine)
+        QuickPanelEmptyState(symbol: symbol, title: title, message: message) { EmptyView() }
+            .accessibilityElement(children: .combine)
     }
 }
 

@@ -128,17 +128,7 @@ struct QuickPanelAIList: View {
             Image(systemName: "magnifyingglass")
                 .panelIcon(.inline)
                 .foregroundStyle(Ink.tertiary)
-            HStack(spacing: 1) {
-                if query.isEmpty {
-                    caret
-                    Text(placeholder).foregroundStyle(Ink.tertiary)
-                } else {
-                    Text(query).foregroundStyle(Ink.primary)
-                    caret
-                }
-            }
-            .panelText(.body)
-            .lineLimit(1)
+            QuickPanelSearchLine(query: query, placeholder: placeholder)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 12)
@@ -147,12 +137,6 @@ struct QuickPanelAIList: View {
         .accessibilityLabel(query.isEmpty ? placeholder : "Filter: \(query)")
     }
 
-    private var caret: some View {
-        Rectangle()
-            .fill(Ink.cyan)
-            .frame(width: 1.5, height: PanelText.body.size + 2)
-            .accessibilityHidden(true)
-    }
 }
 
 /// The popover over the Chat pane for the current layer: Actions (⌘K), Models (⇧⌘M), or the `/` commands

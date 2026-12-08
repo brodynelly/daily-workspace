@@ -268,7 +268,13 @@ struct QuickPanelCommandPaletteOverlay: View {
     private func popover(items: [QuickPanelPaletteItem], listHeight: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: PascalMetrics.modalCornerRadius, style: .continuous)
         return VStack(alignment: .leading, spacing: 0) {
-            searchField
+            HStack(spacing: 0) {
+                searchField
+                QuickPanelCircleButton(systemName: "xmark", label: "Close actions") {
+                    controller.toggleCommandPalette()
+                }
+                .padding(.trailing, Layout.contentInset)
+            }
             QuickPanelHairline()
             list(items)
                 .frame(height: listHeight)
@@ -286,23 +292,7 @@ struct QuickPanelCommandPaletteOverlay: View {
 
     private var searchField: some View {
         HStack(spacing: 0) {
-            Rectangle()
-                .fill(Ink.primary)
-                .frame(width: 1.5, height: PanelText.body.size + 2)
-                .opacity(palette.query.isEmpty ? 1 : 0)
-                .accessibilityHidden(true)
-            Text(palette.query.isEmpty ? placeholder : palette.query)
-                .panelText(.body)
-                .foregroundStyle(palette.query.isEmpty ? Ink.tertiary : Ink.primary)
-                .lineLimit(1)
-                .padding(.leading, palette.query.isEmpty ? 2 : 0)
-            if !palette.query.isEmpty {
-                Rectangle()
-                    .fill(Ink.primary)
-                    .frame(width: 1.5, height: PanelText.body.size + 2)
-                    .padding(.leading, 1)
-                    .accessibilityHidden(true)
-            }
+            QuickPanelSearchLine(query: palette.query, placeholder: placeholder)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Layout.contentInset)

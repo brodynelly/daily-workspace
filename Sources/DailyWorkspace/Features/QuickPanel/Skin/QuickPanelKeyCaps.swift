@@ -86,7 +86,7 @@ struct QuickPanelKeyCaps: View {
 
     private func cap(_ text: some View) -> some View {
         text
-            .foregroundStyle(Ink.footer)
+            .foregroundStyle(Ink.secondary)
             .lineLimit(1)
             .padding(.horizontal, 5)
             .frame(minWidth: PascalMetrics.keycapSize, minHeight: PascalMetrics.keycapSize)

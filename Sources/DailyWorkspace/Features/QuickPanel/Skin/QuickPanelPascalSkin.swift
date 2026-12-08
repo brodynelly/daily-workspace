@@ -143,6 +143,9 @@ struct QuickPanelPascalSkin: View {
         }
     }
 
+}
+
+extension QuickPanelPascalSkin {
     /// The panel's own surface over the window's behind-window glass: a dark translucent base with a hairline
     /// rim that is lit along the top edge.
     private var panelBase: some View {
@@ -168,7 +171,7 @@ struct QuickPanelPascalSkin: View {
             .transition(reduceMotion ? .identity : .opacity)
             .overlay(alignment: .bottom) {
                 if let toast = activeToast {
-                    toastPill(text: toast.text, isError: toast.isError)
+                    toastPill(text: toast.text, isError: toast.isError, informational: toast.informational)
                         .frame(maxWidth: max(240, width * 0.7))
                         .padding(.bottom, PascalMetrics.cardSpacing)
                         .transition(
