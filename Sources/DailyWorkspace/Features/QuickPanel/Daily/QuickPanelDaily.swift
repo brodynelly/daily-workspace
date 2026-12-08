@@ -103,6 +103,10 @@ final class QuickPanelDaily: ObservableObject {
         if !reload, let entry, entry.exists, entry.id == previewPath,
             preview != nil || previewTask.map({ !$0.isCancelled }) == true
         {
+            if let openEditor = editorPreview(for: entry.id, model: model) {
+                cancelPreview()
+                showPreview(openEditor)
+            }
             return
         }
         cancelPreview()
@@ -156,6 +160,7 @@ final class QuickPanelDaily: ObservableObject {
             preview = ""
             previewNote = nil
         default:
+            preview = nil
             previewNote = state.message
         }
     }

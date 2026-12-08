@@ -183,6 +183,9 @@ final class QuickPanelDailyTests: XCTestCase {
         XCTAssertTrue(panel.paletteItems.contains { $0.id == "alternate" })
     }
 
+}
+
+extension QuickPanelDailyTests {
     func testTheViewsSelectionTaskNeverRestartsAReadAlreadyUnderway() async throws {
         try write("# Kept\n", to: root.appendingPathComponent("00-inbox/kept.md"))
         let (panel, _) = try dailyPanel()
@@ -254,6 +257,25 @@ final class QuickPanelDailyTests: XCTestCase {
         await previous?.value
         XCTAssertEqual(panel.daily.previewPath, "00-inbox/old-idea.md")
         XCTAssertEqual(panel.daily.preview, "# Old idea\n")
+    }
+
+    func testSelectionOnlyPreviewClearsTextWhenOpenEditorExceedsByteLimit() throws {
+        let daily = QuickPanelDaily()
+        daily.load(model: model)
+        let path = "00-inbox/old-idea.md"
+        let entry = try XCTUnwrap(daily.entries.first { $0.id == path })
+        model.openNote(path)
+        model.document.userEdited("# Unsaved idea\n")
+        daily.loadPreview(entry, model: model)
+        XCTAssertEqual(daily.preview, "# Unsaved idea\n")
+
+        model.document.userEdited(String(repeating: "é", count: QuickPanelMarkdownFile.maxBytes / 2 + 1))
+        daily.loadPreview(entry, model: model, reload: false)
+
+        XCTAssertNil(daily.preview, "The previous text must not hide the size-limit refusal")
+        XCTAssertTrue(daily.previewNote?.hasPrefix("Too large to preview") == true)
+        XCTAssertNil(daily.previewTask, "Open-editor previews do not start disk reads")
+        XCTAssertEqual(try contents(of: root.appendingPathComponent(path)), "# Old idea\n")
     }
 
     func testOpenEditorWinsOverAPendingDiskPreview() async throws {
