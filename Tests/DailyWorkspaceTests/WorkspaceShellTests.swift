@@ -168,6 +168,27 @@ final class WorkspaceShellTests: XCTestCase {
         XCTAssertEqual(WorkspaceSidebar.items.last, .settings)
     }
 
+    func testDebugLogIsAnActionOutsideTheSidebarNavigationOrder() {
+        XCTAssertEqual(SidebarItem.debugLog.title, "Debug log")
+        XCTAssertFalse(WorkspaceSidebar.items.contains(.debugLog), "Up and Down still end at Settings")
+    }
+
+    func testDebugLogDoesNotChangeTheScreenOrSettingsSelection() {
+        let navigation = AppNavigation()
+        navigation.section = .calendar
+
+        navigation.sidebarSelection = .debugLog
+        XCTAssertEqual(navigation.section, .calendar)
+        XCTAssertFalse(navigation.showingSettings)
+        XCTAssertEqual(navigation.sidebarSelection, .section(.calendar))
+
+        navigation.showSettings()
+        navigation.sidebarSelection = .debugLog
+        XCTAssertEqual(navigation.section, .calendar)
+        XCTAssertTrue(navigation.showingSettings)
+        XCTAssertEqual(navigation.sidebarSelection, .settings)
+    }
+
     func testTheSidebarToggleIsAMenuShortcutAndRebindable() {
         let preferences = Preferences(store: InMemorySettings())
         let binding = KeyboardShortcutCatalog.binding(for: "sidebar.toggle", preferences: preferences)
