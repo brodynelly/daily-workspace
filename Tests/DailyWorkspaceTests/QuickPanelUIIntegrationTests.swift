@@ -176,8 +176,8 @@ final class QuickPanelUIIntegrationTests: XCTestCase {
         XCTAssertEqual(actions, 1)
         panel.focusedPane = "command"
         XCTAssertFalse(panel.handleKey(try key(51, modifiers: .option)), "Held Option-Delete must reach search.")
-        XCTAssertTrue(
-            panel.handleKey(try key(51, modifiers: .command)), "Held Command-Delete must not repeat an action.")
+        XCTAssertFalse(
+            panel.handleKey(try key(51, modifiers: .command)), "Held Command-Delete belongs to search editing.")
     }
 
     func testReboundPanelRouteNoLongerUsesItsOriginalKey() throws {
