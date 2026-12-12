@@ -3,7 +3,8 @@ import SwiftUI
 
 enum QuickPanelChatStorage {
     static func caption(saving: Bool, error: String?) -> String {
-        if let error { return "Chat storage unavailable: \(error)" }
+        // Archive errors are whole sentences (a failed save or delete), so show them as they are.
+        if let error { return error }
         return saving ? "Chats are saved on this Mac" : "Chats stay until the app quits"
     }
 }
