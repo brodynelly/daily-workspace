@@ -248,6 +248,22 @@ extension QuickPanelAIChatsTests {
         XCTAssertFalse(model.conversationArchive.conversations.contains { $0.id == original.id })
     }
 
+    func testClearingAChatReopenedInAnotherContextKeepsTheOriginalListed() async throws {
+        let (panel, model) = makePanel(answers: 1)
+        let assistant = model.assistant
+        // No disk fallback: covers disabled history.
+        assistant.onSave = nil
+        assistant.send("Opening question")
+        await assistant.waitForCompletion()
+        let original = try XCTUnwrap(assistant.archivedConversation())
+        XCTAssertTrue(panel.fileCurrentChat())
+        assistant.setModel("another-model")
+        panel.openAIChat(original.id)
+        // New conversation from the main window, or a vault change, clears the session directly.
+        assistant.clear()
+        XCTAssertEqual(panel.aiPopup.chats.first { $0.id == original.id }?.transcript, original.transcript)
+    }
+
     func testForkNavigationSurvivesArchiveReload() async throws {
         let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
         let (panel, model) = makePanel(answers: 2, directory: directory)

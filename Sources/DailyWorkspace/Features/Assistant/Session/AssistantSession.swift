@@ -57,9 +57,9 @@ final class AssistantSession: ObservableObject {
     /// Saves the conversation: called with the question when it starts (so a crash shows it interrupted) and with
     /// nil once it is answered or fails.
     var onSave: (@MainActor (AssistantConversation, String?) -> Void)?
-    /// Receives a chat reopened in another context at the moment a follow-up continues it as a new conversation,
-    /// so a list can keep the original (unchanged) even when chat history is off.
-    var onContinueElsewhere: (@MainActor (AssistantConversation) -> Void)?
+    /// Receives a chat reopened in another context, unchanged, once the session stops holding it: a follow-up
+    /// continues it as a new conversation, or the session is cleared. A list can keep it even with history off.
+    var onSetAside: (@MainActor (AssistantConversation) -> Void)?
     /// The vault's AGENTS.md and identity (vault path and hash) the system prompt was built from.
     var vaultAgents: String?
     var contextIdentity = ""
@@ -179,7 +179,7 @@ extension AssistantSession {
         let askedAt = configuration.now()
         if let original = reopenedInOtherContext {
             reopenedInOtherContext = nil
-            onContinueElsewhere?(original)
+            onSetAside?(original)
             conversationID = UUID()
             conversationStartedAt = askedAt
         }
@@ -246,7 +246,10 @@ extension AssistantSession {
         generation += 1
         conversationID = UUID()
         conversationStartedAt = nil
-        reopenedInOtherContext = nil
+        if let original = reopenedInOtherContext {
+            reopenedInOtherContext = nil
+            onSetAside?(original)
+        }
         transcript = []
         turns = []
         conversationUsage = AgentUsage()
