@@ -57,7 +57,7 @@ extension QuickPanelPascalSkin {
                         if let action = hint.action {
                             Button("\(hint.label)  \(hint.keys)", action: action)
                         } else {
-                            Text("\(hint.keys)  \(hint.label)")
+                            Text("\(hint.label)  \(hint.keys)")
                         }
                     }
                 } label: {
@@ -124,8 +124,11 @@ extension QuickPanelPascalSkin {
                 .map { QuickPanelFooterHintItem(label: $0.1, keys: $0.0, action: nil) }
         }
         guard controller.rows.indices.contains(controller.selectedIndex) else { return [] }
+        // In the search field ⌘⌫ edits text, so the row action needs Tab to the results first.
+        let searchOwnsDelete = controller.focusedPane == "command"
         return actionHints(for: controller.rows[controller.selectedIndex]).map { hint in
-            QuickPanelFooterHintItem(label: hint.label, keys: hint.keys, action: footerAction(for: hint.keys))
+            let keys = searchOwnsDelete && hint.keys == "⌘⌫" ? "⇥ ⌘⌫" : hint.keys
+            return QuickPanelFooterHintItem(label: hint.label, keys: keys, action: footerAction(for: hint.keys))
         }
     }
 
@@ -229,7 +232,7 @@ private struct QuickPanelFooterHint: View {
     }
 
     /// ⌘⌫ closes a session or dismisses an attention item, so it reads in the attention colour, never like Open.
-    private var destructive: Bool { item.keys == "⌘⌫" }
+    private var destructive: Bool { item.keys.hasSuffix("⌘⌫") }
 
     var body: some View {
         if let action = item.action {

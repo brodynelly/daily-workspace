@@ -270,7 +270,7 @@ struct QuickPanelCommandPaletteOverlay: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 searchField
-                QuickPanelCircleButton(systemName: "xmark", label: "Close actions") {
+                QuickPanelCircleButton(systemName: "xmark", label: "Close \(palette.title.lowercased()) actions") {
                     controller.toggleCommandPalette()
                 }
                 .padding(.trailing, Layout.contentInset)

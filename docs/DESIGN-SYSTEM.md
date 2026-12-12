@@ -81,8 +81,9 @@ The Quick Panel is a popup, not a page, and is measured against Raycast and the 
 7. **Accessories are plain text unless they carry a signal.** A row's right side shows key caps and a tinted tag only
    for running, attention or stale; neutral statuses (idle, ended) and data (tab counts, costs, times) are plain
    `.callout` text. Rows reserve a 16 pt leading dot column only in lists where a dot can appear, so titles align.
-   Empty, loading, unavailable and no-match states use `QuickPanelListEmptyView` (hero symbol, `.headline` title,
-   `.subtitle` message) and stay distinct from one another.
+   Empty, loading, unavailable and no-match states use `QuickPanelListEmptyView`, built on the shared
+   `QuickPanelEmptyState` (hero symbol, `.title` title in `PascalInk.title`, `.subtitle` message, optional actions),
+   and stay distinct from one another.
 8. **Popovers are action panels.** The ⌘K panel and the AI menus open bottom-trailing above the footer on an opaque
    `titleBox`, `modalCornerRadius`, with a search field, quiet group labels and `menuRowHeight` (32 pt) rows.
 9. **Interface Size scales everything.** Raycast-style Default / Large / Larger (`QuickPanelInterfaceSize`, stored as
@@ -116,11 +117,12 @@ Migrating an old literal: 20, 16, 15 → `.title`; 14.25, 14, 13.5 → `.body` (
 
 | Piece | What it is |
 | --- | --- |
-| `PascalInk` | Frosted palette: surfaces (`overlay` over the `.hudWindow` glass, `overlayOpaque`, `footerBar`, `pane`, `header`, `titleBox` for popovers, `selection` 10 %, `hover` 6 %, `activePill`, `scrim`), hairlines (`separator`, `activeRule`, `idleRule`, `subtleRule`), the four text tiers plus older in-between names (`footer`, `inactiveTitle`, `meta`) and signals with soft grounds. `QuickPanelPascalSkin.Ink` is an alias. |
+| `PascalInk` | Frosted palette: surfaces (`overlay` over the `.hudWindow` glass, `overlayOpaque`, `footerBar`, `pane`, `header`, `titleBox` for popovers, `selection` 10 %, `hover` 6 %, `activePill`, `scrim`), hairlines (`separator`, `activeRule`, `idleRule`, `subtleRule`), the four text tiers and signals with soft grounds. `QuickPanelPascalSkin.Ink` is an alias. |
 | `PanelText`, `PanelIcon` | The type scale and symbol sizes above (`.panelText`, `.panelIcon` in `QuickPanelFont.swift`; `PanelText.font(preferred:)` and `.nsFont()` for attributed and AppKit text). |
 | `PascalMetrics` | `panelSize` 880 × 560 at Default; radii panel 16, modal 12, card 10, row 8, control 6, tag 5, key cap 4; `topBarHeight` 52, `footerHeight` 40, `rowHeight` 36, `sectionHeight` 30; insets `listInset` 8, `edgeInset` 16, `rowPadding` 10, `rowSpacing` 10, `cardSpacing` 10; `menuRowHeight` 32, `tagHeight` 18, `keycapSize` 20, `controlSize` 24; `0.14 s` / `0.16 s` ease-out motion. |
 | `PascalPane` / `QuickPanelFrameBox` / `QuickPanelMonitorBox` | Translucent `10 pt` rounded frosted cards with `0.5 pt` hairline rules. |
 | `QuickPanelStatusDot`, `QuickPanelBadgePill`, `QuickPanelSectionHeader`, `QuickPanelCircleButton`, `QuickPanelKeyCaps`, `QuickPanelHairline`, `.pascalSelection` | Status dots, SF Pro tags, quiet section labels, 24 pt rounded icon buttons, per-key square key caps (`⇧⌘P` → ⇧ ⌘ P), hairline separators and `8 pt` rounded selection highlights. |
+| `QuickPanelEmptyState`, `QuickPanelSearchLine` | The shared empty-state stack (hero symbol, title, message, caller-owned actions) and the display-only search text with its caret; the owning page keeps keyboard handling and the accessible label. |
 | `QuickPanelMeter`, `QuickPanelAreaGraph`, `QuickPanelSparkGraph` | Frosted capsule progress meters and rounded gradient area and bar sparkline graphs (`QuickPanelMonitorViews.swift`). |
 
 ## OpenAI UI Guidelines overhaul (2026-12-06)

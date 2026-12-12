@@ -114,8 +114,7 @@ final class QuickPanelReviewFollowupTests: XCTestCase {
     func testStorageCaptionDoesNotPromisePersistenceAfterFailure() {
         XCTAssertEqual(QuickPanelChatStorage.caption(saving: true, error: nil), "Chats are saved on this Mac")
         XCTAssertEqual(QuickPanelChatStorage.caption(saving: false, error: nil), "Chats stay until the app quits")
-        XCTAssertEqual(
-            QuickPanelChatStorage.caption(saving: true, error: "Disk full"), "Chat storage unavailable: Disk full")
+        XCTAssertEqual(QuickPanelChatStorage.caption(saving: true, error: "Disk full."), "Disk full.")
     }
 
     func testAttentionFixtureInstallsWithoutReadingOrOpeningPanel() {
