@@ -82,9 +82,10 @@ extension QuickPanelController {
             return
         }
         if let current = assistant.archivedConversation() { aiPopup.file(current) }
+        // Keep the original even without disk history once a follow-up gives the session a new identity. While it
+        // is still open it stays out of the list, so it can't be removed from there and then filed back.
+        assistant.onContinueElsewhere = { [weak self] original in self?.aiPopup.file(original) }
         let resumed = assistant.restore(chosen)
-        // Keep the original even without disk history: the next follow-up replaces the session's identity.
-        if !resumed { aiPopup.file(chosen) }
         // A question the app quit or crashed on comes back as the draft, ready to ask again.
         model.navigation.assistantDraft = chosen.interruptedQuestion ?? ""
         aiPopup.focusedTurn = nil

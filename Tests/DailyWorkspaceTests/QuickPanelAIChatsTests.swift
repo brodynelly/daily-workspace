@@ -192,7 +192,8 @@ extension QuickPanelAIChatsTests {
             XCTAssertEqual(assistant.conversationStartedAt, original.startedAt)
             XCTAssertEqual(assistant.turns, original.turns)
             XCTAssertEqual(assistant.archivedConversation()?.transcript, original.transcript)
-            XCTAssertTrue(panel.aiPopup.chats.contains { $0.id == original.id })
+            XCTAssertFalse(
+                panel.aiPopup.chats.contains { $0.id == original.id }, "the open chat is not also an earlier row")
             // Filing and reopening alone must preserve the cross-context restore state.
             XCTAssertTrue(panel.fileCurrentChat())
             panel.openAIChat(original.id)
@@ -203,6 +204,9 @@ extension QuickPanelAIChatsTests {
             XCTAssertGreaterThan(fork.startedAt, original.startedAt)
             XCTAssertEqual(fork.turns.first, original.turns.first)
             XCTAssertTrue(model.conversationArchive.conversations.isEmpty)
+            XCTAssertEqual(
+                panel.aiPopup.chats.first { $0.id == original.id }?.transcript, original.transcript,
+                "the follow-up files the unchanged original")
 
             panel.stepAIChat(older: true)
             XCTAssertEqual(assistant.conversationID, original.id)
@@ -219,6 +223,29 @@ extension QuickPanelAIChatsTests {
             panel.stepAIChat(older: false)
             XCTAssertEqual(assistant.conversationID, fork.id)
         }
+    }
+
+    func testDeletingAChatReopenedInAnotherContextKeepsItDeleted() async throws {
+        let directory = WorkspaceDirectory(url: try makeTemporaryVault(self))
+        let (panel, model) = makePanel(answers: 1, directory: directory)
+        let assistant = model.assistant
+        assistant.send("Opening question")
+        await assistant.waitForCompletion()
+        let original = try XCTUnwrap(assistant.archivedConversation())
+        XCTAssertTrue(panel.fileCurrentChat())
+        assistant.setModel("another-model")
+        panel.openAIChat(original.id)
+        XCTAssertEqual(assistant.conversationID, original.id)
+        XCTAssertFalse(panel.aiPopup.chats.contains { $0.id == original.id }, "no deletable duplicate row")
+        // Start a new chat, then delete the original from the list.
+        XCTAssertTrue(panel.fileCurrentChat())
+        let row = try XCTUnwrap(panel.aiPopup.chats.firstIndex { $0.id == original.id })
+        panel.aiPopup.chatIndex = row + 1
+        _ = panel.handleAIChatsKey(keyCode: 7, key: "x")
+        XCTAssertFalse(panel.aiPopup.chats.contains { $0.id == original.id })
+        XCTAssertTrue(panel.fileCurrentChat())
+        XCTAssertFalse(panel.aiPopup.chats.contains { $0.id == original.id }, "a deleted chat stays deleted")
+        XCTAssertFalse(model.conversationArchive.conversations.contains { $0.id == original.id })
     }
 
     func testForkNavigationSurvivesArchiveReload() async throws {
