@@ -46,6 +46,8 @@ final class AssistantSession: ObservableObject {
     var workspace: AgentWorkspace?
     /// Identifies this conversation's saved file; a new one starts with every `clear()`.
     private(set) var conversationID = UUID()
+    /// The conversation's own start, independent of turns inherited from another context.
+    private(set) var conversationStartedAt: Date?
     /// A chat restored into another context, exactly as it was saved, until the next question continues it under
     /// a new `conversationID`. Until then it is what `archivedConversation()` hands out, so neither a follow-up nor
     /// a copy filed elsewhere ever overwrites its saved transcript (tool calls and thinking included).
@@ -55,6 +57,9 @@ final class AssistantSession: ObservableObject {
     /// Saves the conversation: called with the question when it starts (so a crash shows it interrupted) and with
     /// nil once it is answered or fails.
     var onSave: (@MainActor (AssistantConversation, String?) -> Void)?
+    /// Receives a chat reopened in another context, unchanged, once the session stops holding it: a follow-up
+    /// continues it as a new conversation, or the session is cleared. A list can keep it even with history off.
+    var onSetAside: (@MainActor (AssistantConversation) -> Void)?
     /// The vault's AGENTS.md and identity (vault path and hash) the system prompt was built from.
     var vaultAgents: String?
     var contextIdentity = ""
@@ -154,7 +159,10 @@ final class AssistantSession: ObservableObject {
     func emit(_ event: AgentRunEvent) {
         for observer in runObservers { observer(event) }
     }
+}
 
+// Conversation lifecycle stays here so its identity and transcript can only be changed together.
+extension AssistantSession {
     /// Ask `text`, optionally attaching the current page's navigation metadata only to this request.
     /// Ignored while a turn is running or when `text` is blank.
     func send(_ text: String, pageFocus: AssistantPageFocus? = nil) {
@@ -168,13 +176,16 @@ final class AssistantSession: ObservableObject {
         // The Luuna engine asks with Luuna's own provider key; the app's key is never sent there.
         guard let key = configuration.engine == .luuna ? "" : readKey() else { return }
         begin(question: question)
-        if reopenedInOtherContext != nil {
+        let askedAt = configuration.now()
+        if let original = reopenedInOtherContext {
             reopenedInOtherContext = nil
+            onSetAside?(original)
             conversationID = UUID()
+            conversationStartedAt = askedAt
         }
+        if conversationStartedAt == nil { conversationStartedAt = askedAt }
         let generation = generation
         let base = transcript
-        let askedAt = configuration.now()
         // A slash command shows as typed; the model gets its playbook (AssistantCommand).
         let opening = userMessage(AssistantCommand.expand(question), pageFocus: pageFocus ?? attachment)
         attachment = nil
@@ -234,7 +245,11 @@ final class AssistantSession: ObservableObject {
         attachment = nil
         generation += 1
         conversationID = UUID()
-        reopenedInOtherContext = nil
+        conversationStartedAt = nil
+        if let original = reopenedInOtherContext {
+            reopenedInOtherContext = nil
+            onSetAside?(original)
+        }
         transcript = []
         turns = []
         conversationUsage = AgentUsage()
@@ -250,6 +265,7 @@ final class AssistantSession: ObservableObject {
     func restore(_ conversation: AssistantConversation) -> Bool {
         reset()
         conversationID = conversation.id
+        conversationStartedAt = conversation.startedAt
         turns = conversation.turns
         let sameContext =
             conversation.provider == configuration.provider && conversation.model == configuration.model
@@ -358,25 +374,7 @@ extension AssistantSession {
         turns.append(turn)
     }
 
-    /// Close a run's trace: publish and log its summary, count its tokens, and tell observers.
-    func finishRun(_ trace: AgentRunTrace, error: Error?, generation: Int) {
-        var summary = trace.summary
-        if let agentError = error as? AgentError {
-            summary.outcome = .failed(agentError.kind)
-        } else if error is CancellationError || (error != nil && Task.isCancelled) {
-            summary.outcome = .cancelled
-        } else if error != nil {
-            summary.outcome = .unknownFailure
-        }
-        // Counts and timings only, so the whole line can be public.
-        let usage = summary.usage
-        let line =
-            "Assistant \(summary.profile) run \(summary.outcomeName): \(summary.requests) requests, "
-            + "\(summary.toolCalls) tools, \(summary.toolErrors) tool errors, \(summary.toolTimeouts) timeouts, "
-            + "\(summary.retries) retries, \(usage.totalInputTokens) in, \(usage.cacheReadInputTokens) cached, "
-            + "\(usage.outputTokens) out, \(Int(summary.duration * 1000)) ms"
-        Log.assistant.info("\(line, privacy: .public)")
-        guard self.generation == generation else { return }
+    func recordRunSummary(_ summary: AgentRunSummary) {
         conversationUsage += summary.usage
         lastRunSummary = summary
         emit(.finished(summary))

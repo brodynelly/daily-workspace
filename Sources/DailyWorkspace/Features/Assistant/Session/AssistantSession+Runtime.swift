@@ -46,6 +46,28 @@ extension AssistantSession {
         }
     }
 
+    /// Close a run's trace: publish and log its summary, count its tokens, and tell observers.
+    func finishRun(_ trace: AgentRunTrace, error: Error?, generation: Int) {
+        var summary = trace.summary
+        if let agentError = error as? AgentError {
+            summary.outcome = .failed(agentError.kind)
+        } else if error is CancellationError || (error != nil && Task.isCancelled) {
+            summary.outcome = .cancelled
+        } else if error != nil {
+            summary.outcome = .unknownFailure
+        }
+        // Counts and timings only, so the whole line can be public.
+        let usage = summary.usage
+        let line =
+            "Assistant \(summary.profile) run \(summary.outcomeName): \(summary.requests) requests, "
+            + "\(summary.toolCalls) tools, \(summary.toolErrors) tool errors, \(summary.toolTimeouts) timeouts, "
+            + "\(summary.retries) retries, \(usage.totalInputTokens) in, \(usage.cacheReadInputTokens) cached, "
+            + "\(usage.outputTokens) out, \(Int(summary.duration * 1000)) ms"
+        Log.assistant.info("\(line, privacy: .public)")
+        guard self.generation == generation else { return }
+        recordRunSummary(summary)
+    }
+
     /// The current conversation, kept in memory so the Quick Panel can list it with earlier chats.
     /// Nil while a turn is running or when nothing has been asked. A chat reopened in another context comes back
     /// exactly as it was saved (its own id, context and transcript) until a follow-up continues it as a new one.
@@ -61,7 +83,7 @@ extension AssistantSession {
         var conversation = AssistantConversation(
             id: conversationID, turns: turns, transcript: transcript, provider: configuration.provider,
             model: configuration.model, contextFingerprint: contextFingerprint,
-            startedAt: turns.first?.askedAt ?? now, archivedAt: now)
+            startedAt: conversationStartedAt ?? now, archivedAt: now)
         conversation.origin = origin
         conversation.interruptedQuestion = running
         return conversation

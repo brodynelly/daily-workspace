@@ -20,12 +20,16 @@ private final class StubbornKeyStore: APIKeyStore, @unchecked Sendable {
 /// leaves the list only once its file (and for Delete all history, the key) is gone.
 @MainActor
 final class AssistantChatHistoryTests: XCTestCase {
-    private func makeSession(_ transport: FakeAgentTransport) -> AssistantSession {
+    private func makeSession(
+        _ transport: FakeAgentTransport, now: Date = AssistantTestClock.now
+    ) -> AssistantSession {
         let keys = FakeKeyStore()
         keys.key = "sk-ant-test"
+        var configuration = AssistantTestClock.configuration
+        configuration.now = { now }
         return AssistantSession(
             transport: transport, keyStore: keys, context: FakeAssistantContext(),
-            configuration: AssistantTestClock.configuration, isEnabled: true)
+            configuration: configuration, isEnabled: true)
     }
 
     private func makeArchive(_ folder: URL, keys: APIKeyStore) -> ConversationArchive {
@@ -143,8 +147,76 @@ final class AssistantChatHistoryTests: XCTestCase {
         XCTAssertEqual(kept.turns, original.turns)
     }
 
-    // MARK: Delete
+    func testForkStartSurvivesFailureRetryFilingAndArchiveReload() async throws {
+        let originalSession = makeSession(
+            FakeAgentTransport([
+                .success(agentResponse([.text("Original answer.")], stop: "end_turn"))
+            ]))
+        originalSession.send("Opening question")
+        await originalSession.waitForCompletion()
+        let original = try XCTUnwrap(originalSession.archivedConversation())
+        let continuationStart = original.startedAt.addingTimeInterval(30)
+        let session = makeSession(
+            FakeAgentTransport([
+                .failure(AgentError(.incomplete, "Failed.", shouldRetry: false)),
+                .success(agentResponse([.text("Retry answer.")], stop: "end_turn")),
+                .success(agentResponse([.text("Next answer.")], stop: "end_turn")),
+            ]), now: continuationStart)
+        let folder = try makeTemporaryVault(self)
+        let keys = FakeKeyStore()
+        let archive = makeArchive(folder, keys: keys)
+        archive.save(original)
+        var saves: [AssistantConversation] = []
+        session.onSave = { chat, _ in
+            saves.append(chat)
+            archive.save(chat)
+        }
+        session.setModel("another-model")
+        XCTAssertFalse(session.restore(original))
+        XCTAssertEqual(session.conversationStartedAt, original.startedAt)
+        let untouched = try XCTUnwrap(session.archivedConversation())
+        XCTAssertEqual(untouched.transcript, original.transcript)
+        XCTAssertEqual(untouched.startedAt, original.startedAt)
+        XCTAssertEqual(untouched.contextFingerprint, original.contextFingerprint)
 
+        session.send("Follow up")
+        let forkID = session.conversationID
+        XCTAssertNotEqual(forkID, original.id)
+        XCTAssertEqual(saves.first?.id, forkID, "identity changes before the interrupted save")
+        await session.waitForCompletion()
+        XCTAssertNotNil(session.error)
+        XCTAssertEqual(session.conversationStartedAt, continuationStart)
+        session.send("Retry")
+        await session.waitForCompletion()
+        XCTAssertEqual(session.conversationID, forkID)
+        let filed = try XCTUnwrap(session.archivedConversation())
+        XCTAssertEqual(filed.startedAt, continuationStart)
+        XCTAssertEqual(filed.turns.first?.askedAt, original.turns.first?.askedAt)
+        session.leaveConversation()
+        XCTAssertNil(session.conversationStartedAt)
+        XCTAssertTrue(session.restore(filed))
+        session.send("Continue in place")
+        await session.waitForCompletion()
+        XCTAssertEqual(session.conversationID, forkID)
+        XCTAssertTrue(saves.allSatisfy { $0.startedAt == continuationStart })
+
+        let reloaded = makeArchive(folder, keys: keys)
+        await reloaded.load()
+        let kept = try XCTUnwrap(reloaded.conversation(original.id))
+        XCTAssertEqual(kept.startedAt, original.startedAt)
+        XCTAssertEqual(kept.turns, original.turns)
+        XCTAssertEqual(kept.transcript, original.transcript)
+        let fork = try XCTUnwrap(reloaded.conversation(forkID))
+        XCTAssertEqual(fork.startedAt, continuationStart)
+        XCTAssertEqual(fork.turns.first, original.turns.first)
+        XCTAssertTrue(session.restore(fork))
+        XCTAssertEqual(session.conversationStartedAt, continuationStart)
+    }
+}
+
+// MARK: Delete
+
+extension AssistantChatHistoryTests {
     func testAReplacementThatCannotBeSavedKeepsThePreviouslySavedChatListed() throws {
         let folder = try makeTemporaryVault(self)
         let archive = makeArchive(folder, keys: FakeKeyStore())
