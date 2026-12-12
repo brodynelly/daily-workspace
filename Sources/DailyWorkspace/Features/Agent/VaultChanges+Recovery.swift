@@ -24,14 +24,10 @@ extension VaultChanges {
     static func noteState(of change: VaultChange, at allowed: VaultReadPolicy.Allowed, in vault: NoteVault) throws
         -> NoteState
     {
-        let hash: String?
-        if vault.exists(allowed.url) {
-            let bytes = try Data(contentsOf: allowed.url)
-            guard String(data: bytes, encoding: .utf8) != nil else { throw VaultError.notUTF8 }
-            hash = RestartLedger.sha256(of: bytes)
-        } else {
-            hash = nil
-        }
+        // Read through `NoteVault.load`, which re-checks containment (symlinks included) just before reading. Its
+        // decoder only accepts text that round-trips to the same bytes, so this hashes exactly what is on disk.
+        let hash =
+            try vault.exists(allowed.url) ? RestartLedger.sha256(of: Data(vault.load(allowed.url).text.utf8)) : nil
         // Before first: a merge that undid itself (`after` equal to `before`) was never approved, so it keeps waiting.
         if hash == change.beforeHash { return .before }
         if hash == change.afterHash { return .after }

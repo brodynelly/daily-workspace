@@ -335,7 +335,8 @@ extension VaultChanges {
     /// and reuse the surviving audit line when the quit happened between journaling and saving the queue.
     @discardableResult
     private func settleUndo(_ change: VaultChange, in vault: NoteVault, actor: String = "recovery") -> Bool {
-        guard change.canUndo,
+        // A change whose two sides are equal says nothing about whether it was undone.
+        guard change.canUndo, change.beforeHash != change.afterHash,
             let allowed = try? target(change.path, for: change).1,
             let state = try? Self.noteState(of: change, at: allowed, in: vault), state == .before
         else { return false }
