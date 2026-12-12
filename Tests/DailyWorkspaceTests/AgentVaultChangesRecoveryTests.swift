@@ -30,6 +30,97 @@ final class AgentVaultChangesRecoveryTests: XCTestCase {
 
     private var plan: URL { root.appendingPathComponent("01-projects/plan.md") }
 
+    func testInterruptedUndoRecoversWithOrWithoutItsJournalEvent() throws {
+        for journalSurvived in [false, true] {
+            let changes = makeChanges()
+            _ = try changes.propose(
+                .edit(path: "01-projects/plan.md", old: "- one", new: "- uno"), summary: "", run: chat)
+            let id = try XCTUnwrap(changes.pending.first?.id)
+            try changes.apply(id)
+            let appliedQueue = try Data(contentsOf: store.url)
+            // Compare dates at the queue store's encoded precision, not the original in-memory Date.
+            let applied = try XCTUnwrap(store.load().first { $0.id == id })
+            let journalBeforeUndo = try Data(contentsOf: store.journalURL)
+            try changes.undo(id)
+            let undoEntry = try XCTUnwrap(
+                try Data(contentsOf: store.journalURL).split(separator: 0x0A)
+                    .map { try PrivateFile.decoder().decode(VaultJournalEntry.self, from: Data($0)) }
+                    .last { $0.changeID == id && $0.event == .undone })
+            try appliedQueue.write(to: store.url)
+            if !journalSurvived { try journalBeforeUndo.write(to: store.journalURL) }
+            let noteBeforeRecovery = try Data(contentsOf: plan)
+
+            let reopened = makeChanges()
+            let recovered = try XCTUnwrap(reopened.history.first { $0.id == id })
+            XCTAssertEqual(recovered.status, .undone)
+            XCTAssertFalse(recovered.canUndo)
+            XCTAssertEqual(recovered.appliedAt, applied.appliedAt)
+            XCTAssertEqual(recovered.autoApplied, applied.autoApplied)
+            if journalSurvived { XCTAssertEqual(recovered.updatedAt, undoEntry.at) }
+            XCTAssertEqual(try Data(contentsOf: plan), noteBeforeRecovery)
+            let journal = try Data(contentsOf: store.journalURL)
+            reopened.reconcile()
+            let again = makeChanges()
+            again.reconcile()
+            XCTAssertEqual(again.history.first { $0.id == id }?.status, .undone)
+            XCTAssertEqual(again.history.first { $0.id == id }?.appliedAt, applied.appliedAt)
+            if journalSurvived { XCTAssertEqual(again.history.first { $0.id == id }?.updatedAt, undoEntry.at) }
+            XCTAssertEqual(try Data(contentsOf: store.journalURL), journal)
+            let lines = try XCTUnwrap(String(bytes: journal, encoding: .utf8))
+            let undoLines = lines.split(separator: "\n").filter {
+                $0.contains(id.uuidString) && $0.contains(#""event":"undone""#)
+            }
+            XCTAssertEqual(undoLines.count, 1)
+            XCTAssertEqual(undoLines.first?.contains(#""actor":"recovery""#), !journalSurvived)
+            XCTAssertFalse(lines.contains("uno"))
+            XCTAssertFalse(lines.contains("# Plan"))
+        }
+    }
+
+    func testUndoSettlesAnAlreadyRestoredNoteWithoutWriting() throws {
+        let changes = makeChanges()
+        _ = try changes.propose(
+            .edit(path: "01-projects/plan.md", old: "- one", new: "- uno"), summary: "", run: chat)
+        let id = try XCTUnwrap(changes.pending.first?.id)
+        try changes.apply(id)
+        try write("# Plan\n- one\n", to: plan)
+        var writes = 0
+        changes.onWrite = { writes += 1 }
+        try changes.undo(id)
+        XCTAssertEqual(changes.history.first?.status, .undone)
+        XCTAssertEqual(writes, 0)
+        XCTAssertEqual(try contents(of: plan), "# Plan\n- one\n")
+    }
+
+    func testAppliedRecoveryWaitsForItsVaultAndLeavesOtherContentsAlone() throws {
+        let changes = makeChanges()
+        _ = try changes.propose(
+            .edit(path: "01-projects/plan.md", old: "- one", new: "- uno"), summary: "", run: chat)
+        let id = try XCTUnwrap(changes.pending.first?.id)
+        try changes.apply(id)
+        let reopened = makeChanges()
+        XCTAssertTrue(try XCTUnwrap(reopened.history.first).canUndo, "after still allows ordinary Undo")
+        try write("independent edit\n", to: plan)
+        reopened.reconcile()
+        XCTAssertEqual(reopened.history.first?.status, .applied)
+        XCTAssertThrowsError(try reopened.undo(id))
+        try FileManager.default.removeItem(at: plan)
+        reopened.reconcile()
+        XCTAssertEqual(reopened.history.first?.status, .applied)
+        try write("# Plan\n- one\n", to: plan)
+        var selected: URL? = try makeTemporaryVault(self)
+        let switched = VaultChanges(
+            store: store, vault: { selected.map { NoteVault(root: $0) } }, editor: nil,
+            settings: { [unowned self] in settings })
+        XCTAssertEqual(switched.history.first?.status, .applied)
+        selected = nil
+        switched.reconcile()
+        XCTAssertEqual(switched.history.first?.status, .applied)
+        selected = root
+        switched.reconcile()
+        XCTAssertEqual(switched.history.first?.status, .undone)
+    }
+
     /// Finding 5: a quit after Apply wrote the note but before the queue was saved.
     func testAWriteInterruptedBeforeTheQueueWasSavedLoadsAsApplied() throws {
         let changes = makeChanges()
